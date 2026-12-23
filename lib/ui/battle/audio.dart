@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_soloud/flutter_soloud.dart';
 
 import '../../core/core.dart';
@@ -10,14 +8,22 @@ import '../../pack/kpack.dart';
 final class TableAudio {
   TableAudio(this.pack);
   final KPack pack;
+
+  // SoLoud keys in-memory sounds by name. Two routes overlap during a
+  // transition. Each needs its own sources for independent disposal.
+  static int _serial = 0;
+  final int _table = ++_serial;
+  static Future<void>? _starting;
+
   final _sounds = <String, AudioSource>{};
   Future<void>? _loading;
   bool _closed = false;
   bool enabled = false;
 
-  void enable(bool value) {
-    enabled = value;
-    if (enabled) unawaited(_loading ??= _load());
+  Future<void> enable(bool value) {
+    enabled = value && !_closed;
+    if (!enabled) return Future<void>.value();
+    return _loading ??= _load();
   }
 
   Future<void> _load() async {
@@ -33,12 +39,16 @@ final class TableAudio {
       ].where((id) => pack.sound(id)?.isNotEmpty ?? false);
       if (ids.isEmpty) return;
       final engine = SoLoud.instance;
-      if (!engine.isInitialized) await engine.init(bufferSize: 512);
+      if (!engine.isInitialized || _starting != null) {
+        await (_starting ??= engine.init(bufferSize: 512).whenComplete(() {
+          _starting = null;
+        }));
+      }
       for (final id in ids) {
         if (_closed) break;
         try {
           final file = pack.sound(id)!;
-          final name = '$id-${hashBytes(file).substring(0, 12)}.wav';
+          final name = 'table-$_table-$id.wav';
           final source = await engine.loadMem(name, file);
           if (_closed) {
             await engine.disposeSource(source);
@@ -72,6 +82,8 @@ final class TableAudio {
 
   Future<void> close() async {
     _closed = true;
+    enabled = false;
+    await _loading;
     for (final source in _sounds.values) {
       try {
         await SoLoud.instance.disposeSource(source);
