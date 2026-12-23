@@ -2,6 +2,24 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证)
 
+## 发布核验
+
+[在线游玩](https://wd-fz.github.io/LSCards/) · [Android 测试包及校验文件](https://github.com/wd-fz/LSCards/releases/tag/test-51296230096-1) · [构建记录](https://github.com/wd-fz/LSCards/actions/runs/51296230096)
+
+网页与 APK 均来自 [`db1876f`](https://github.com/wd-fz/LSCards/commit/db1876f9aca74c112dbb385ce945ad8336046e1cba196bfb318c013981cf9483)。下载并比对了两端的内置卡包，均与仓库中的 `assets/harbor.kpack` 逐字节一致。
+
+- **网页**　通过公开网址完成 12 个训练关卡，核对声音、刷新后进度、回放与接手推演。另在触屏模式下用 390 × 844 竖屏和 844 × 390 横屏连续通关。禁用 WasmGC 后，用 JavaScript 兼容版校验了 20 局回放。
+- **存档**　在同一浏览器中从 1.0 切换到 1.1。旧版合法卡组保留原来的 24 张选牌，补齐后与导入旧分享码的结果一致。旧版进行中的对局不会被错误地加载。
+- **Android**　从发布页下载 1.1.0+2，验证 SHA-256、APK v2 签名及 arm64-v8a、armeabi-v7a、x86_64 的原生库。用 Android 11 x86_64 模拟器安装，实际操作换牌界面、回合切换与部署。第 7 回合强制停止应用，重启后恢复相同的战线、手牌、总部防御和指挥点。未在实体手机上测试。
+- **Linux**　Flutter 3.50.4 的 Impeller 渲染器在本次 Mesa 软件渲染环境中使背景渐变出现分界。Linux 启动器切换到 Skia 后，在 1280 × 720、1280 × 800、390 × 844 和 844 × 390 下重新验收了发布包，并完成第一关训练。此次调整仅涉及 Linux 启动器。
+
+下图来自 Android 测试包的起手换牌与部署界面。
+
+<p>
+  <img src="images/android-mulligan.png" width="270" alt="安卓先手换牌，可见四张手牌的精简词条">
+  <img src="images/android-battle.png" width="270" alt="安卓牌桌上部署破浪突击营后与总部并排">
+</p>
+
 ## 网页性能
 
 在同一台 Linux 主机上，交替运行 1.0 线上构建（`76767bf`）和 1.1 发布构建，各测三次。每次新建 Chromium 156 浏览器上下文，使用 1280 × 800 视口、SwiftShader 软件渲染、本地 HTTP 服务和未压缩资源。下表为各项指标的中位数。

@@ -36,6 +36,9 @@ static void my_application_activate(GApplication* application) {
   gtk_window_set_title(window, "LSCards · 岬湾战线");
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
+  // Flutter 3.50's Linux Impeller SDF path clips screen-sized gradients
+  // on some GLES drivers. Skia keeps the map and cover fades continuous.
+  fl_dart_project_set_enable_impeller(project, FALSE);
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
 
