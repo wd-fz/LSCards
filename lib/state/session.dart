@@ -148,6 +148,8 @@ final class PlaySession {
     }
   }
 
+  ReplayTimeline review() => _game.review();
+
   Future<PlaySession> rematch(KPack pack, int seed) async {
     if (!finished || mode.temporary) throw StateError('No rematch');
     final previous = _game.log.setup;

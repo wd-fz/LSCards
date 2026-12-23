@@ -642,5 +642,21 @@
   "battle.exchange": "预计敌损 {0}，我损 {1}",
   "battle.unknown": "可能受到反制或技能影响",
   "battle.exchangeHint": "红色为敌损，蓝色为我损。问号表示结果可能变化。",
-  "battle.shortExchange": "红色敌损 · 蓝色我损"
+  "battle.shortExchange": "红色敌损 · 蓝色我损",
+  "report.title": "战况图",
+  "report.location": "第 {0} 步",
+  "report.goal": "总部防御",
+  "report.line": "底部色带为前线归属，灰色表示无主。拖动图表选择步骤。",
+  "report.prev": "上次变化",
+  "report.next": "下次变化",
+  "report.start": "回合起点",
+  "report.go": "查看第 {0} 步",
+  "report.deploy": "单位入场",
+  "report.death": "单位阵亡",
+  "report.orders": "执行指令",
+  "report.capture": "占领前线",
+  "report.reveal": "揭示反制",
+  "report.through": "截至所选步骤",
+  "report.legend": "甲方防御 {0}，乙方防御 {1}，前线归属为{2}",
+  "history.branchShort": "接手"
 }

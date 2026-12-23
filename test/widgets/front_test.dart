@@ -106,6 +106,13 @@ void main() {
       await tapText(t, '认输');
       await tapText(t, '确认');
       expect(by('final-result'), findsOneWidget);
+      await click(t, 'result-report');
+      expect(find.text('3 / 3'), findsOneWidget);
+      await click(t, 'report-start');
+      await click(t, 'report-go');
+      expect(by('replay-branch'), findsOneWidget);
+      await back(t);
+      expect(by('final-result'), findsOneWidget);
       await click(t, 'return-home');
       expect(await vault.hasPending(), isFalse);
       await click(t, 'home-record');

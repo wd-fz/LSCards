@@ -64,6 +64,7 @@ final class ReplayTimeline {
   int get length => _states.length;
   Side? get winner => _states.last.winner;
   int get turns => _states.last.turn;
+  late final BattleReport report = BattleReport._from(this);
   PlayerView view(int frame, Side side) => _engine.view(_states[frame], side);
   List<GameEvent> events(int frame) => _events[frame];
 

@@ -10,6 +10,7 @@ import '../pack/kpack.dart';
 import '../pack/share_code.dart';
 
 part 'replay.dart';
+part 'report.dart';
 
 enum MatchMode {
   practice,
@@ -164,6 +165,13 @@ final class MatchController {
     cosmeticHash: _pack.cosmeticHash,
     stateHash: stateHash,
   );
+
+  ReplayTimeline review() {
+    if (winner == null || _lineup == null) {
+      throw StateError('No finished replay');
+    }
+    return ReplayTimeline.verify(_pack, log);
+  }
 
   MatchLog get log {
     final lineup = _lineup;

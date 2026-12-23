@@ -8,6 +8,7 @@ import '../pack/image_limits.dart';
 import '../state/desk.dart';
 import '../state/match_controller.dart';
 import '../state/session.dart';
+import 'battle/replay.dart';
 import 'battle/screen.dart';
 import 'deck_builder/builder.dart';
 import 'editor/workshop.dart';
@@ -81,7 +82,14 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
         if (!mounted) break;
         final again = await push<bool>(
           context,
-          BattleScreen(session: session, pack: desk.pack),
+          BattleScreen(
+            session: session,
+            pack: desk.pack,
+            openReplay: (timeline, frame) => push<void>(
+              context,
+              ReplayScreen(pack: desk.pack, timeline: timeline, startAt: frame),
+            ),
+          ),
         );
         if (again != true || !mounted) break;
         session = await session.rematch(

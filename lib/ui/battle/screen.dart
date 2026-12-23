@@ -18,11 +18,18 @@ import 'audio.dart';
 import 'board.dart';
 import 'hand.dart';
 import 'handoff.dart';
+import 'report.dart';
 import 'selection.dart';
 import 'status.dart';
 
 class BattleScreen extends ConsumerStatefulWidget {
-  const BattleScreen({super.key, required this.session, required this.pack});
+  const BattleScreen({
+    super.key,
+    required this.session,
+    required this.pack,
+    this.openReplay,
+  });
+  final void Function(ReplayTimeline, int)? openReplay;
   final PlaySession session;
   final KPack pack;
 
@@ -748,6 +755,17 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     );
   }
 
+  Future<void> _report() async {
+    final replay = game.review();
+    final frame = await showBattleReport(
+      context,
+      widget.pack,
+      replay,
+      replay.length - 1,
+    );
+    if (mounted && frame != null) widget.openReplay?.call(replay, frame);
+  }
+
   Widget _result(PlayerView v) {
     final won = v.winner == (_rehearsal ? v.side : Side.a);
     final label = _training
@@ -791,6 +809,13 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                   onPressed: _showLog,
                   child: Text(context.tr('battle.log')),
                 ),
+                if (widget.openReplay != null && !game.mode.temporary)
+                  OutlinedButton.icon(
+                    key: const ValueKey('result-report'),
+                    onPressed: _report,
+                    icon: const Icon(Icons.show_chart_rounded),
+                    label: Text(context.tr('report.title')),
+                  ),
                 OutlinedButton(
                   key: const ValueKey('return-home'),
                   onPressed: () => Navigator.pop(context, false),

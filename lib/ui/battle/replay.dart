@@ -13,12 +13,19 @@ import '../style.dart';
 import '../words.dart';
 import 'board.dart';
 import 'hand.dart';
+import 'report.dart';
 import 'screen.dart';
 import 'selection.dart';
 import 'status.dart';
 
 class ReplayScreen extends StatefulWidget {
-  const ReplayScreen({super.key, required this.pack, required this.timeline});
+  const ReplayScreen({
+    super.key,
+    required this.pack,
+    required this.timeline,
+    this.startAt = 0,
+  });
+  final int startAt;
   final KPack pack;
   final ReplayTimeline timeline;
   @override
@@ -32,7 +39,7 @@ class _ReplayScreenState extends State<ReplayScreen>
     _stop();
     inspectCard(context, widget.pack, id, piece: unit);
   });
-  int _frame = 0;
+  late int _frame = widget.startAt;
   Side _side = Side.a;
   Timer? _timer;
   int get _last => widget.timeline.length - 1;
@@ -110,6 +117,17 @@ class _ReplayScreenState extends State<ReplayScreen>
     }
   }
 
+  Future<void> _report() async {
+    _stop();
+    final step = await showBattleReport(
+      context,
+      widget.pack,
+      widget.timeline,
+      _frame,
+    );
+    if (mounted && step != null) _seek(step);
+  }
+
   void _switchSide() {
     _stop();
     setState(() => _side = _side.other);
@@ -127,11 +145,27 @@ class _ReplayScreenState extends State<ReplayScreen>
             v,
             widget.timeline.events(_frame),
           );
-    final small = MediaQuery.sizeOf(context).width < 650;
+    final width = MediaQuery.sizeOf(context).width;
+    final small = width < 650;
+    final tiny = width < 365;
     return FieldPage(
       title: context.tr('replays'),
       subtitle: 'REPLAY',
       actions: [
+        if (small)
+          IconButton(
+            key: const ValueKey('replay-report'),
+            onPressed: _report,
+            tooltip: context.tr('report.title'),
+            icon: const Icon(Icons.show_chart_rounded),
+          )
+        else
+          TextButton.icon(
+            key: const ValueKey('replay-report'),
+            onPressed: _report,
+            icon: const Icon(Icons.show_chart_rounded),
+            label: Text(context.tr('report.title')),
+          ),
         if (small)
           IconButton(
             key: const ValueKey('replay-switch'),
@@ -158,8 +192,10 @@ class _ReplayScreenState extends State<ReplayScreen>
               minimumSize: const Size(54, 36),
               padding: EdgeInsets.symmetric(horizontal: small ? 9 : 15),
             ),
-            icon: const Icon(Icons.alt_route_rounded, size: 18),
-            label: Text(context.tr('history.branch')),
+            icon: tiny ? null : const Icon(Icons.alt_route_rounded, size: 18),
+            label: Text(
+              context.tr(tiny ? 'history.branchShort' : 'history.branch'),
+            ),
           ),
         ),
       ],
