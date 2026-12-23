@@ -12,14 +12,25 @@ import 'training.dart';
 import 'words.dart';
 
 /// Seeds are sampled once outside the rules engine and retained in each replay.
-Lineup freshLineup(Deck a, Deck b, MatchMode mode, Difficulty difficulty) =>
-    Lineup(
-      a: a,
-      b: b,
-      mode: mode,
-      difficulty: difficulty,
-      seed: DateTime.now().microsecondsSinceEpoch & XorShift32.mask,
-    );
+Lineup freshLineup(
+  Deck a,
+  Deck b,
+  MatchMode mode,
+  Difficulty difficulty, {
+  Side? first = Side.a,
+}) {
+  final seed = DateTime.now().microsecondsSinceEpoch & XorShift32.mask;
+  return Lineup(
+    a: a,
+    b: b,
+    mode: mode,
+    difficulty: difficulty,
+    first: first ?? Side.values[XorShift32(seed).take(2).$1],
+    seed: seed,
+  );
+}
+
+enum _Opening { first, random, second }
 
 class SortieSetup extends StatefulWidget {
   const SortieSetup({super.key, required this.desk});
@@ -36,6 +47,7 @@ class _SortieSetupState extends State<SortieSetup> {
       _pool.where((d) => d.faction != _a.faction).firstOrNull ?? _pool.last;
   MatchMode _mode = MatchMode.practice;
   Difficulty _level = Difficulty.officer;
+  _Opening _opening = _Opening.first;
   bool get _local => _mode == MatchMode.hotseat;
 
   @override
@@ -55,10 +67,45 @@ class _SortieSetupState extends State<SortieSetup> {
       selected: _level,
       onChanged: (l) => setState(() => _level = l),
     );
+    final opening = DropdownButtonHideUnderline(
+      child: DropdownButton<_Opening>(
+        key: const ValueKey('opening-order'),
+        value: _opening,
+        style: heading(14, color: Tone.gold),
+        items: [
+          for (final item in _Opening.values)
+            DropdownMenuItem(
+              value: item,
+              child: Text(
+                context.tr(
+                  _local && item != _Opening.random
+                      ? 'setup.hotseat.${item.name}'
+                      : 'setup.${item.name}',
+                ),
+              ),
+            ),
+        ],
+        onChanged: (choice) {
+          if (choice != null) setState(() => _opening = choice);
+        },
+      ),
+    );
     final enter = FilledButton.icon(
       key: const ValueKey('enter-battle'),
-      onPressed: () =>
-          Navigator.pop(context, freshLineup(_a, _b, _mode, _level)),
+      onPressed: () => Navigator.pop(
+        context,
+        freshLineup(
+          _a,
+          _b,
+          _mode,
+          _level,
+          first: switch (_opening) {
+            _Opening.first => Side.a,
+            _Opening.second => Side.b,
+            _Opening.random => null,
+          },
+        ),
+      ),
       icon: const Icon(Icons.double_arrow_rounded),
       label: Text(
         context.tr('battle.enter'),
@@ -95,8 +142,16 @@ class _SortieSetupState extends State<SortieSetup> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 470),
-                  child: modes,
+                  constraints: BoxConstraints(maxWidth: short ? 620 : 470),
+                  child: short
+                      ? Row(
+                          children: [
+                            Expanded(child: modes),
+                            const SizedBox(width: 16),
+                            opening,
+                          ],
+                        )
+                      : modes,
                 ),
                 if (!tight) ...[const SizedBox(height: 12), info],
                 SizedBox(
@@ -162,7 +217,16 @@ class _SortieSetupState extends State<SortieSetup> {
                         ? 18
                         : 30,
                   ),
-                  SizedBox(width: 265, height: 50, child: enter),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 360),
+                    child: Row(
+                      children: [
+                        opening,
+                        const SizedBox(width: 16),
+                        Expanded(child: SizedBox(height: 50, child: enter)),
+                      ],
+                    ),
+                  ),
                   if (!tight) ...[
                     const SizedBox(height: 12),
                     Text(
@@ -181,6 +245,14 @@ class _SortieSetupState extends State<SortieSetup> {
 
   String _deckTitle(Deck d) =>
       desk.starters.contains(d) ? context.tr('starter.label', d.name) : d.name;
+
+  String _coalition(Deck deck) {
+    final ally = deck.partner(desk.pack.rules);
+    final home = desk.pack.name(deck.faction);
+    return ally == null
+        ? home
+        : context.tr('deck.coalition', home, desk.pack.name(ally));
+  }
 
   Widget _banner(bool sideA, double height) {
     final deck = sideA ? _a : _b;
@@ -249,15 +321,30 @@ class _SortieSetupState extends State<SortieSetup> {
                           const SizedBox(width: 7),
                           Expanded(
                             child: Text(
-                              desk.pack.name(faction),
+                              _coalition(deck),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: heading(height > 150 ? 26 : 21),
+                              style: heading(
+                                deck.partner(desk.pack.rules) != null
+                                    ? (height > 150 ? 21 : 15)
+                                    : (height > 150 ? 26 : 21),
+                              ),
                             ),
                           ),
                           const Icon(Icons.expand_more),
                         ],
                       ),
+                      if (height > 185 &&
+                          desk.pack.lookup('theme.$faction') != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6, bottom: 4),
+                          child: Text(
+                            desk.pack.lookup('theme.$faction')!,
+                            style: TextStyle(color: tint, fontSize: 13),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       const SizedBox(height: 4),
                       Text(
                         _deckTitle(deck),
@@ -292,7 +379,9 @@ class _SortieSetupState extends State<SortieSetup> {
                   size: 27,
                 ),
                 title: Text(_deckTitle(deck)),
-                subtitle: Text(desk.pack.name(deck.faction)),
+                subtitle: Text(
+                  '${_coalition(deck)}  ·  ${context.tr('deck.startSize')}',
+                ),
                 trailing: (sideA ? _a : _b) == deck
                     ? const Icon(Icons.done, color: Tone.gold)
                     : null,

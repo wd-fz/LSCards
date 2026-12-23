@@ -17,9 +17,10 @@ import 'ui/style.dart';
 import 'ui/words.dart';
 
 Future<GameResources> loadGame() async {
+  final shaders = Shaders.load();
   final asset = await rootBundle.load('assets/harbor.kpack');
   final base = await compute(KPack.decode, Uint8List.sublistView(asset));
-  await Shaders.load();
+  await shaders;
   LocalStore store = Preferences();
   try {
     await store.get('sound');

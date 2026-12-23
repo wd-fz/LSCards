@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../deck/deck.dart';
 import '../deck/library.dart';
+import '../deck/presets.dart';
 import '../pack/kpack.dart';
 import 'match_controller.dart';
 import 'pack_shelf.dart';
@@ -68,8 +69,9 @@ final class Desk {
   final bool pending, sound, fast;
 
   late final List<Deck> starters = List.unmodifiable([
-    for (final id in pack.rules.factions.keys)
+    for (final id in pack.rules.mainFactions.map((f) => f.id))
       Deck.starter(pack.rules, id, pack.name(id)),
+    ...presets(pack),
   ]);
 
   List<Deck> get playable => [

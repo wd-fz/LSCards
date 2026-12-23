@@ -7,7 +7,7 @@ import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/state/match_controller.dart';
 
 Future<MatchLog> duel(KPack pack, int index) async {
-  final factions = pack.rules.factions.keys.toList();
+  final factions = pack.rules.mainFactions.map((f) => f.id).toList();
   Deck starter(int seat) {
     final id = factions[(index + seat) % factions.length];
     return Deck.starter(pack.rules, id, pack.name(id));

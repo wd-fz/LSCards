@@ -20,7 +20,7 @@ Future<void> main(List<String> args) async {
     return result.$1;
   }
 
-  final groups = pack.rules.factions.keys.toList();
+  final groups = pack.rules.mainFactions.map((f) => f.id).toList();
   Deck draft(int serial) {
     var round = Draft(
       pack.rules,
@@ -41,6 +41,7 @@ Future<void> main(List<String> args) async {
       a: draft(i * 2),
       b: draft(i * 2 + 1),
       seed: rng.state,
+      first: i.isEven ? Side.a : Side.b,
     );
     final players = [
       for (int side = 0; side < 2; side++)
@@ -94,13 +95,21 @@ Future<void> main(List<String> args) async {
           if (u.lane == Lane.front && after.front != u.owner) {
             problem('front contested');
           }
+          if (u.lane == Lane.front && u.has(Trait.smoke)) {
+            problem('smoke on the front');
+          }
           if (u.health > u.maxHealth ||
               (u.health < 1 && after.winner == null)) {
             problem('hp');
           }
         }
+        for (final (owner, lane, rank) in occupied) {
+          if (rank > 0 && !occupied.contains((owner, lane, rank - 1))) {
+            problem('gap in formation');
+          }
+        }
         for (final p in [after.me, after.opponent]) {
-          if (p.handCount > handLimit ||
+          if (p.handCount + p.secretCount > handLimit ||
               p.secretCount > secretLimit ||
               p.credits < 0 ||
               p.credits > creditLimit) {
@@ -109,7 +118,7 @@ Future<void> main(List<String> args) async {
         }
       }
       final state = match.view(Side.a);
-      if (state.winner == Side.a) wins++;
+      if (state.winner == lineup.first) wins++;
       if (match.revision > maxActions) maxActions = match.revision;
       if (state.turn > maxTurn) maxTurn = state.turn;
       steps += match.revision;

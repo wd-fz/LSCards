@@ -13,9 +13,11 @@ final class Appearance {
     this.ink = 0,
     this.vignette = .16,
     this.foil = false,
+    this.color,
   });
 
   final String art;
+  final int? color;
   final int columns, rows, index;
   final double zoom, x, y, ink, vignette;
   final bool foil;
@@ -33,6 +35,7 @@ final class Appearance {
     bool? foil,
   }) => Appearance(
     art: art ?? this.art,
+    color: color,
     columns: columns ?? this.columns,
     rows: rows ?? this.rows,
     index: index ?? this.index,
@@ -51,6 +54,7 @@ final class Appearance {
     final rows = (j['rows'] as int? ?? 1).clamp(1, 32).toInt();
     return Appearance(
       art: j['art'] as String? ?? '',
+      color: (j['color'] as int?)?.clamp(0, 0xffffff),
       columns: cols,
       rows: rows,
       index: (j['index'] as int? ?? 0).clamp(0, cols * rows - 1).toInt(),
@@ -65,6 +69,7 @@ final class Appearance {
 
   Json toJson() => {
     'art': art,
+    'color': ?color,
     'columns': columns,
     'rows': rows,
     'index': index,

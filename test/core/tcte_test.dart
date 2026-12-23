@@ -155,9 +155,12 @@ void main() {
       expect(t.state.a.hand, ['foot']);
       expect(t.state.a.deck, ['gun']);
       expect(t.state.b.credits, 0);
-      expect(t.state.piece(21)!.attack, 5);
-      expect(t.state.piece(21)!.health, 5);
-      expect(t.state.piece(3)!.attack, 3);
+      // The officer inserted between the HQ and tank, then the token
+      // joined on the far right. Only the tank is an adjacent unit.
+      expect(t.state.piece(21)!.attack, 3);
+      expect(t.state.piece(21)!.health, 4);
+      expect(t.state.piece(3)!.attack, 5);
+      expect(t.state.piece(3)!.health, 5);
       for (final id in [3, 20, 21]) {
         expect(t.state.piece(id)!.armor, 3);
       }
@@ -200,7 +203,7 @@ void main() {
       ],
       enemyHand: ['silence', 'recall'],
     );
-    s = act(s, const Advance(3, 2), game: g).state;
+    s = act(s, const Advance(3, 0), game: g).state;
     expect(s.piece(2)!.health, 8);
     s = act(s, const Attack(3, 4), game: g).state;
     expect(s.piece(4)!.health, 2);
@@ -270,7 +273,7 @@ void main() {
     illegal(b, const Attack(3, 2));
     expect(b.piece(2)!.health, 3);
     final infantry = arena(pieces: [unit(4, Side.a, 'foot', 0)]);
-    final moved = act(infantry, const Advance(4, 3)).state;
+    final moved = act(infantry, const Advance(4, 0)).state;
     illegal(moved, const Attack(4, 2));
   });
 }

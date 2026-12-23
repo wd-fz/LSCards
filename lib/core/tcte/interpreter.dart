@@ -1,7 +1,15 @@
 part of '../engine/engine.dart';
 
 final class _Context {
-  _Context(this.side, {this.self, this.source, this.chosen, this.played});
+  _Context(
+    this.side, {
+    this.self,
+    this.source,
+    this.chosen,
+    this.played,
+    this.neighbours,
+  });
+  final Set<int>? neighbours;
   final Side side;
   final Piece? self, source;
   final int? chosen;
@@ -15,13 +23,20 @@ extension _Interpreter on _Resolution {
     Trigger trigger, {
     Piece? source,
     int? chosen,
+    Set<int>? neighbours,
     int depth = 0,
   }) {
     if (unit.suppressed || finished) return;
     execute(
       rules[unit.cardId],
       trigger,
-      _Context(unit.owner, self: unit, source: source, chosen: chosen),
+      _Context(
+        unit.owner,
+        self: unit,
+        source: source,
+        chosen: chosen,
+        neighbours: neighbours,
+      ),
       depth,
     );
   }
@@ -132,17 +147,19 @@ extension _Interpreter on _Resolution {
       if (!Legality(rules).matches(selector, side, u)) return false;
       final area = !selector.includeHq && !rules[u.cardId].kind.isUnit;
       return switch (target) {
-        Target.manual =>
-          u.uid == ctx.chosen &&
-              !area &&
-              (u.owner == side || !u.has(Trait.smoke)),
+        Target.manual => u.uid == ctx.chosen && !area,
         Target.self => u.uid == ctx.self?.uid,
         Target.source => u.uid == ctx.source?.uid,
         Target.ownHq => u.uid == hq(side).uid,
         Target.enemyHq => u.uid == hq(side.other).uid,
         Target.allAllies || Target.randomAlly => !area && u.owner == side,
         Target.allEnemies || Target.randomEnemy => !area && u.owner != side,
-        Target.adjacent => !area && (ctx.self?.adjacent(u) ?? false),
+        Target.adjacent =>
+          !area &&
+              (ctx.neighbours?.contains(u.uid) ??
+                  (ctx.self == null
+                      ? false
+                      : s.piece(ctx.self!.uid)?.adjacent(u) ?? false)),
       };
     }).toList();
     if (options.isNotEmpty &&
@@ -167,7 +184,7 @@ extension _Interpreter on _Resolution {
       if (e.type == EffectType.draw ||
           e.type == EffectType.credits ||
           e.type == EffectType.summon) {
-        // 玩家效果对每方只结算一次。指令、亡语没有场上实体，self 仍指施放者。
+        // 玩家效果对每方只结算一次。指令、亡计没有场上实体，self 仍指施放者。
         final sides = selector.target == Target.self
             ? {ctx.side}
             : options.map((p) => p.owner).toSet();
@@ -194,7 +211,7 @@ extension _Interpreter on _Resolution {
       case EffectType.credits:
         final p = s.player(side);
         final amount = (p.credits + e.amount)
-            .clamp(0, max(creditLimit, p.credits))
+            .clamp(0, max(p.creditCeiling, p.credits))
             .toInt();
         player(side, p.copyWith(credits: amount));
         events.add(
@@ -203,15 +220,11 @@ extension _Interpreter on _Resolution {
       case EffectType.summon:
         final token = rules[e.token!];
         for (var n = 0; n < e.amount && !finished; n++) {
-          final free = [
-            for (var i = 0; i < laneSize; i++)
-              if (!s.pieces.any(
-                (u) => u.owner == side && u.lane == Lane.support && u.slot == i,
-              ))
-                i,
-          ];
-          if (free.isEmpty) return;
-          deploy(side, token, free.first, depth);
+          final count = s.pieces
+              .where((p) => p.owner == side && p.lane == Lane.support)
+              .length;
+          if (count >= laneSize) return;
+          deploy(side, token, count, depth);
         }
       default:
         throw StateError('Expected player effect');
@@ -226,10 +239,17 @@ extension _Interpreter on _Resolution {
 
     switch (e.type) {
       case EffectType.damage:
-        hits([(p, e.amount, source)], depth);
+        hits([(p, e.amount, source)], depth, ignoreArmor: true);
       case EffectType.heal:
-        final amount = min(p.maxHealth - p.health, max(0, e.amount));
-        replace(p.copyWith(health: p.health + amount));
+        final amount = base.kind == CardKind.headquarters
+            ? max(0, e.amount)
+            : min(p.maxHealth - p.health, max(0, e.amount));
+        replace(
+          p.copyWith(
+            health: p.health + amount,
+            maxHealth: max(p.maxHealth, p.health + amount),
+          ),
+        );
         events.add(
           GameEvent(EventType.heal, side: side, target: target, value: amount),
         );
@@ -252,13 +272,14 @@ extension _Interpreter on _Resolution {
       case EffectType.grant || EffectType.remove:
         final trait = e.trait!;
         final grant = e.type == EffectType.grant;
+        if (grant && trait == Trait.smoke && p.lane == Lane.front) return;
         replace(
           p.copyWith(
             traits: grant ? {...p.traits, trait} : p.traits.difference({trait}),
             armor: trait != Trait.armor
                 ? p.armor
                 : grant
-                ? max(1, e.amount)
+                ? min(3, p.armor + max(1, e.amount))
                 : 0,
           ),
         );
@@ -275,7 +296,7 @@ extension _Interpreter on _Resolution {
         if (!base.kind.isUnit) return;
         remove({target});
         final owner = s.player(side);
-        if (owner.hand.length >= handLimit) {
+        if (owner.handSize >= handLimit) {
           discard(side, p.cardId);
         } else {
           player(side, owner.copyWith(hand: [...owner.hand, p.cardId]));

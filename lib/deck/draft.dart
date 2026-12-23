@@ -19,10 +19,12 @@ final class Draft {
     final slots = <String, int>{};
     final available = rules.cards.values.where((c) => c.collectible);
     for (final c in available) {
-      slots[c.faction] = (slots[c.faction] ?? 0) + copyLimit;
+      slots[c.faction] = (slots[c.faction] ?? 0) + c.copyLimit;
     }
     final shortage = deckSize - (slots[deck.faction] ?? 0);
     if (shortage > allyLimit) return;
+    final selected = deck.partner(rules);
+    if (selected != null && (slots[selected] ?? 0) < shortage) return;
     final needsAlly = shortage > 0;
     if (needsAlly &&
         !slots.entries.any(

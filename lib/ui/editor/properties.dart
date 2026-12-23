@@ -104,6 +104,21 @@ class CardProperties extends StatelessWidget {
             ),
           ),
           gutter,
+          if (card.collectible) ...[
+            PickField<Rarity>(
+              id: 'edit-rarity',
+              label: context.tr('filter.rarity'),
+              value: card.rarity,
+              options: Rarity.values,
+              name: (r) => context.tr(
+                'rarity.copies',
+                context.tr('rarity.${r.name}'),
+                r.copies,
+              ),
+              onChanged: (r) => change(card.copyWith(rarity: r)),
+            ),
+            gutter,
+          ],
         ],
         if (unit) ...[
           Pair(

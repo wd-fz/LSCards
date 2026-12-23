@@ -2,11 +2,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:lscards/core/core.dart';
+import 'package:lscards/deck/presets.dart';
 import 'package:lscards/pack/kpack.dart';
 
 import 'sound_bank.dart';
 
-/// Rebuild from text sources. The pack itself holds the three original PNGs
+/// Rebuild from text sources. The pack itself holds the original art atlases
 /// to avoid duplicating them in the repo. An optional argument replaces them.
 void main(List<String> args) {
   final output = File('assets/harbor.kpack');
@@ -19,8 +20,16 @@ void main(List<String> args) {
       ),
     );
   } else if (args.isNotEmpty && args.single != '--no-art') {
-    for (final name in ['harbor', 'tide', 'ridge']) {
-      files['assets/art/$name.png'] = File('${args.single}/$name.png')
+    final art =
+        Directory(args.single)
+            .listSync()
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.webp'))
+            .toList()
+          ..sort((a, b) => a.path.compareTo(b.path));
+    if (art.isEmpty) throw const FormatException('No WebP art found');
+    for (final image in art) {
+      files['assets/art/${image.uri.pathSegments.last}'] = image
           .readAsBytesSync();
     }
   }
@@ -28,6 +37,7 @@ void main(List<String> args) {
   Object? source(String name) =>
       readJson(File('content/$name.json').readAsBytesSync());
   files['assets/training.json'] = jsonBytes(source('training'));
+  files['assets/presets.json'] = jsonBytes(source('presets'));
   final pack = KPack.create(
     id: 'harbor',
     rules: RuleBook.fromJson({
@@ -39,6 +49,7 @@ void main(List<String> args) {
         .map((k, v) => MapEntry(k, Appearance.fromJson(asJson(v)))),
     assets: files,
   );
+  presets(pack, strict: true);
   final bytes = pack.encode();
   final verified = KPack.decode(bytes);
   if (verified.rulesHash != pack.rulesHash ||

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
@@ -9,8 +10,20 @@ import '../style.dart';
 import '../words.dart';
 import 'art.dart';
 
-Color factionColor(KPack pack, String faction) =>
-    pack.rules.factions.keys.firstOrNull == faction ? Tone.cyan : Tone.orange;
+Color factionColor(KPack pack, String faction) {
+  final color = pack.style(faction).color;
+  if (color != null) return Color(0xff000000 | color);
+  return pack.rules.factions.keys.firstOrNull == faction
+      ? Tone.cyan
+      : Tone.orange;
+}
+
+Color rarityColor(Rarity rarity) => switch (rarity) {
+  Rarity.standard => const Color(0xffdfded2),
+  Rarity.limited => const Color(0xff96defa),
+  Rarity.special => const Color(0xffe2b3ff),
+  Rarity.elite => Tone.gold,
+};
 
 IconData kindIcon(CardKind kind) => switch (kind) {
   CardKind.headquarters => Icons.fort_outlined,
@@ -30,6 +43,9 @@ IconData traitIcon(Trait trait) => switch (trait) {
   Trait.smoke => Icons.cloud,
   Trait.armor => Icons.security,
   Trait.doubleStrike => Icons.double_arrow,
+  Trait.mobilize => Icons.trending_up,
+  Trait.mountain => Icons.terrain,
+  Trait.shock => Icons.flash_on,
 };
 
 class BattleCardWidget extends StatefulWidget {
@@ -64,7 +80,13 @@ class BattleCardWidget extends StatefulWidget {
 }
 
 class _BattleCardWidgetState extends State<BattleCardWidget> {
-  Offset _tilt = Offset.zero;
+  final _tilt = ValueNotifier(Offset.zero);
+  @override
+  void dispose() {
+    _tilt.dispose();
+    super.dispose();
+  }
+
   void _point(Offset point) {
     if (!mounted) return;
     final size = context.size;
@@ -73,11 +95,14 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
       (point.dx / size.width * 2 - 1).clamp(-1, 1).toDouble(),
       (point.dy / size.height * 2 - 1).clamp(-1, 1).toDouble(),
     );
-    if ((_tilt - t).distance > .04) setState(() => _tilt = t);
+    // CanvasKit redraws the whole surface for a perspective transform.
+    // Keep the pointer tilt but coalesce small cursor movements on the web.
+    const travel = kIsWeb ? .48 : .06;
+    if ((_tilt.value - t).distanceSquared > travel * travel) _tilt.value = t;
   }
 
   void _reset() {
-    if (mounted && _tilt != Offset.zero) setState(() => _tilt = Offset.zero);
+    if (mounted) _tilt.value = Offset.zero;
   }
 
   @override
@@ -112,6 +137,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
               height: 240,
               child: _PrintedFace(
                 card: card,
+                nation: pack.name(card.faction),
                 title: title,
                 description: widget.text ?? pack.description(card.id),
                 art: image,
@@ -137,12 +163,17 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
             if (widget.selected || widget.available)
               BoxShadow(
                 color: edge.withValues(alpha: .42),
-                blurRadius: widget.selected ? 15 : 7,
+                blurRadius: kIsWeb
+                    ? 0
+                    : widget.selected
+                    ? 15
+                    : 7,
+                spreadRadius: kIsWeb ? (widget.selected ? 2.5 : 1.5) : 0,
               ),
             BoxShadow(
               color: Colors.black.withValues(alpha: .48 * (1 - widget.burn)),
-              blurRadius: 7,
-              offset: Offset(1 - _tilt.dx * 3, 4 - _tilt.dy * 3),
+              blurRadius: kIsWeb ? 0 : 7,
+              offset: const Offset(1, 4),
             ),
           ],
         ),
@@ -178,11 +209,8 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
         ),
       ),
     );
-    if (!widget.tilt) return body;
-    final matrix = Matrix4.identity()
-      ..setEntry(3, 2, .0012)
-      ..rotateX(-_tilt.dy * .115)
-      ..rotateY(_tilt.dx * .115);
+    final painted = RepaintBoundary(child: body);
+    if (!widget.tilt) return painted;
     return MouseRegion(
       onExit: (_) => _reset(),
       onHover: (e) => _point(e.localPosition),
@@ -190,10 +218,17 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
         onPointerMove: (e) => _point(e.localPosition),
         onPointerUp: (_) => _reset(),
         onPointerCancel: (_) => _reset(),
-        child: Transform(
-          transform: matrix,
-          alignment: Alignment.center,
-          child: body,
+        child: ValueListenableBuilder(
+          valueListenable: _tilt,
+          child: painted,
+          builder: (_, point, child) => Transform(
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, .0012)
+              ..rotateX(-point.dy * .115)
+              ..rotateY(point.dx * .115),
+            alignment: Alignment.center,
+            child: child,
+          ),
         ),
       ),
     );
@@ -205,12 +240,13 @@ class _PrintedFace extends StatelessWidget {
     required this.card,
     required this.title,
     required this.description,
+    required this.nation,
     required this.art,
     required this.tint,
     required this.foil,
   });
   final CardDef card;
-  final String title, description;
+  final String title, description, nation;
   final Widget art;
   final Color tint;
   final bool foil;
@@ -246,8 +282,30 @@ class _PrintedFace extends StatelessWidget {
                     context.tr('kind.${card.kind.name}'),
                     style: heading(11, spacing: .3),
                   ),
-                  const Spacer(),
-                  if (foil)
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        nation,
+                        style: heading(10, color: tint, spacing: 0),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  if (card.collectible)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Text(
+                        context.tr('rarity.${card.rarity.name}'),
+                        style: heading(
+                          11,
+                          color: rarityColor(card.rarity),
+                          spacing: .2,
+                        ),
+                      ),
+                    )
+                  else if (foil)
                     const Padding(
                       padding: EdgeInsets.only(right: 6),
                       child: Icon(Icons.star, color: Tone.gold, size: 15),
@@ -294,8 +352,8 @@ class _PrintedFace extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: Color(0xff2e3a35),
-                fontSize: 11.3,
-                height: 1.18,
+                fontSize: 12,
+                height: 1.12,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -412,7 +470,7 @@ class _TableFace extends StatelessWidget {
                       Icons.fort,
                       color: Tone.paper,
                       size: top + 3,
-                      shadows: const [Shadow(blurRadius: 3)],
+                      shadows: kIsWeb ? null : const [Shadow(blurRadius: 3)],
                     ),
                   )
                 else if (w > 48)
@@ -502,7 +560,7 @@ class _TableFace extends StatelessWidget {
                       Icons.bedtime_rounded,
                       color: Tone.paper,
                       size: top,
-                      shadows: const [Shadow(blurRadius: 3)],
+                      shadows: kIsWeb ? null : const [Shadow(blurRadius: 3)],
                     ),
                   ),
               ],
@@ -534,7 +592,11 @@ class StatBadge extends StatelessWidget {
       shape: BoxShape.circle,
       border: Border.all(color: const Color(0xfff3e1b6), width: 1.15),
       boxShadow: const [
-        BoxShadow(color: Colors.black45, offset: Offset(0, 1), blurRadius: 3),
+        BoxShadow(
+          color: Colors.black45,
+          offset: Offset(0, 1),
+          blurRadius: kIsWeb ? 0 : 3,
+        ),
       ],
     ),
     child: FittedBox(

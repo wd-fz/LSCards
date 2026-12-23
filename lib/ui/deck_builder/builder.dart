@@ -54,7 +54,7 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
   }
 
   void _open(Deck? deck, {bool saved = false, bool dirty = false}) {
-    _deck = deck ?? Deck(_freeName(), pack.rules.factions.keys.first, []);
+    _deck = deck ?? Deck(_freeName(), pack.rules.mainFactions.first.id, []);
     _saved = saved ? _deck.name : null;
     _name.text = _deck.name;
     _dirty = dirty;
@@ -71,10 +71,45 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
     _dirty = true;
   });
 
+  Future<void> _setNations(String main, String? ally) async {
+    if (main == _deck.faction && ally == _deck.partner(pack.rules)) return;
+    // Keep the legal part of the list. Changing a selector must never
+    // discard the user's existing picks without a clear count and consent.
+    var next = Deck(_deck.name, main, const [], ally: ally);
+    for (final id in _deck.cards) {
+      final nation = pack.rules.cards[id]?.faction;
+      if ((nation == main || nation == ally) &&
+          next.additionIssue(pack.rules, id) == null) {
+        next = next.copyWith(cards: [...next.cards, id]);
+      }
+    }
+    final removed = _deck.cards.length - next.cards.length;
+    if (removed != 0 &&
+        !await ask(
+          context,
+          context.tr('deck.switch'),
+          context.tr('deck.switchBody', removed),
+        )) {
+      return;
+    }
+    if (mounted) _change(next);
+  }
+
   void _add(String id) {
     final issue = _deck.additionIssue(pack.rules, id);
     if (issue != null) {
-      notice(context, context.tr('deck.issue.${issue.name}'));
+      final card = pack.rules.cards[id];
+      notice(
+        context,
+        issue == DeckIssue.copies && card != null
+            ? context.tr(
+                'deck.copyMax',
+                context.tr('rarity.${card.rarity.name}'),
+                pack.name(id),
+                card.copyLimit,
+              )
+            : context.tr('deck.issue.${issue.name}'),
+      );
       return;
     }
     _change(_deck.copyWith(cards: [..._deck.cards, id]));
@@ -90,10 +125,12 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
     pack,
     id,
     actions: (c) => FilledButton(
-      onPressed: () {
-        Navigator.pop(c);
-        _add(id);
-      },
+      onPressed: _deck.additionIssue(pack.rules, id) == null
+          ? () {
+              Navigator.pop(c);
+              _add(id);
+            }
+          : null,
       child: Text(context.tr('deck.add')),
     ),
   );
@@ -117,7 +154,12 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
     if (!await _allowChange() || !mounted) return;
     final start = Draft(
       pack.rules,
-      Deck(_freeName(), _deck.faction, const []),
+      Deck(
+        _freeName(),
+        _deck.faction,
+        const [],
+        ally: _deck.partner(pack.rules),
+      ),
       DateTime.now().microsecondsSinceEpoch & XorShift32.mask,
     );
     final result = await push<Deck>(
@@ -144,7 +186,7 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
             for (final d in [...data.saved, ...data.starters])
               ListTile(
                 key: ValueKey(
-                  'deck-open-${data.saved.contains(d) ? d.name : d.faction}',
+                  'deck-open-${data.saved.contains(d) || d.ally != null ? d.name : d.faction}',
                 ),
                 leading: CommandMark(
                   size: 28,
@@ -156,7 +198,11 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
                       : d.name,
                 ),
                 subtitle: Text(
-                  '${pack.name(d.faction)}   /   ${context.tr('battle.pile', d.cards.length)}',
+                  [
+                    pack.name(d.faction),
+                    if (d.partner(pack.rules) case final ally?) pack.name(ally),
+                    context.tr('battle.pile', d.cards.length),
+                  ].join('  ·  '),
                 ),
                 trailing: d.inspect(pack.rules).isNotEmpty
                     ? const Icon(Icons.warning_amber_rounded, color: Tone.gold)
@@ -274,7 +320,11 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
       deck: _deck,
       name: _name,
       editName: (name) => _change(_deck.copyWith(name: name)),
-      chooseFaction: (f) => _change(_deck.copyWith(faction: f)),
+      chooseFaction: (f) {
+        final other = _deck.partner(pack.rules);
+        _setNations(f, f == other ? _deck.faction : other);
+      },
+      chooseAlly: (id) => _setNations(_deck.faction, id.isEmpty ? null : id),
       add: _add,
       remove: _remove,
       inspect: _inspect,

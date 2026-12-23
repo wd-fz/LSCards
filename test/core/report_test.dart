@@ -20,7 +20,14 @@ void main() {
     final report = replay.report;
     final events = <GameEvent>[];
     expect(report.points, hasLength(replay.length));
-    expect(report.peak, 22);
+    expect(report.points.first.a.defense, 20);
+    expect(report.points.first.b.defense, 20);
+    expect(
+      report.peak,
+      report.points
+          .expand((p) => [p.a.defense, p.b.defense])
+          .reduce((a, b) => a > b ? a : b),
+    );
     expect(() => report.points.clear(), throwsUnsupportedError);
     for (final (i, p) in report.points.indexed) {
       final view = replay.view(i, Side.a);
@@ -44,8 +51,9 @@ void main() {
         expect(score.revealed, count(EventType.reveal));
       }
     }
-    expect(report.points.last.a.defense, 0);
-    expect(report.points.last.b.defense, isPositive);
+    final end = report.points.last;
+    expect(replay.winner == Side.a ? end.b.defense : end.a.defense, 0);
+    expect(replay.winner == Side.a ? end.a.defense : end.b.defense, isPositive);
   });
   test(
     'previous and next jump to actual changes and turn start is inclusive',

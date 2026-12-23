@@ -27,7 +27,7 @@ void main() {
         await click(t, 'home-start');
         await click(t, 'open-training');
         await capture(t, 'training-$w');
-        expect(find.text('已完成 0 / 8'), findsOneWidget);
+        expect(find.text('已完成 0 / ${solutions.length}'), findsOneWidget);
         PlaySession session() =>
             t.widget<BattleScreen>(find.byType(BattleScreen)).session;
         await click(t, 'training-breakout');
@@ -55,14 +55,14 @@ void main() {
           if (entry.key == 'wings') await capture(t, 'training-iron');
         }
         await click(t, 'return-home');
-        final count = w < 1000 ? 1 : 8;
-        expect(find.text('已完成 $count / 8'), findsOneWidget);
+        final count = w < 1000 ? 1 : solutions.length;
+        expect(find.text('已完成 $count / ${solutions.length}'), findsOneWidget);
         await capture(t, 'completed-$w');
         await back(t);
         await back(t);
         await click(t, 'home-manual');
         await click(t, 'open-training');
-        expect(find.text('已完成 $count / 8'), findsOneWidget);
+        expect(find.text('已完成 $count / ${solutions.length}'), findsOneWidget);
         expect(find.text('最佳 3 步'), findsWidgets);
         await click(t, 'training-breakout');
         await click(t, 'battle-menu');

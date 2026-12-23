@@ -122,9 +122,9 @@ void main() {
       final lesson = (await TrainingLesson.load(changed, store)).first;
       for (final count in [4, 3, 4]) {
         final game = lesson.start();
-        await game.submit(const Play(0, slot: 4));
+        await game.submit(const Play(0, slot: 1));
         if (count == 4) await game.submit(const Play(1, target: 4));
-        await game.submit(const Advance(4, 1));
+        await game.submit(const Advance(4, 0));
         await game.submit(const Attack(4, 2));
         expect(game.solved, isTrue);
         expect(game.view!.revision, count);
@@ -143,7 +143,7 @@ void main() {
           {'card': 'tide.eel', 'slot': 2},
         ],
         [
-          {'card': 'tide.night', 'front': true, 'slot': 1},
+          {'card': 'tide.radio', 'front': true, 'slot': 1},
         ],
         [
           {'card': 'tide.scout', 'slot': 0, 'front': true},

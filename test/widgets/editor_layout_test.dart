@@ -130,7 +130,7 @@ void main() {
       await press(t, 'save-card');
       final pack = currentPack(t);
       expect(pack.description('custom.2'), '自定义行动说明。');
-      expect(pack.rules.cards.length, 32);
+      expect(pack.rules.cards.length, base.rules.cards.length + 2);
     },
   );
 

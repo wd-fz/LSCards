@@ -29,11 +29,13 @@ final class Lineup {
     required this.b,
     required this.seed,
     this.mode = MatchMode.practice,
+    this.first = Side.a,
     this.difficulty = Difficulty.officer,
   });
 
   final Deck a, b;
   final int seed;
+  final Side first;
   final MatchMode mode;
   final Difficulty difficulty;
 
@@ -42,6 +44,7 @@ final class Lineup {
     b: Deck.fromJson(asJson(j['b'])),
     seed: j['seed'] as int,
     mode: MatchMode.values.byName(j['mode'] as String),
+    first: Side.values.byName(j['first'] as String? ?? Side.a.name),
     difficulty: Difficulty.values.byName(j['difficulty'] as String),
   );
   Json toJson() => {
@@ -49,6 +52,7 @@ final class Lineup {
     'b': b.toJson(),
     'seed': seed,
     'mode': mode.name,
+    if (first != Side.a) 'first': first.name,
     'difficulty': difficulty.name,
   };
 
@@ -60,7 +64,7 @@ final class Lineup {
     if (seed < 0 || seed > XorShift32.mask || mode.temporary) {
       throw const FormatException('Invalid setup');
     }
-    return engine.start(a.loadout, b.loadout, seed: seed);
+    return engine.start(a.loadout, b.loadout, seed: seed, first: first);
   }
 }
 

@@ -30,35 +30,36 @@ void main() {
     });
   });
 
-  test(
-    'bundled source pack: all kinds, all traits, 30 cards and no diagnostics',
-    () {
-      expect(pack.rules.cards.length, 30);
-      expect(pack.rules.factions.length, 2);
-      expect(pack.rules.cards.values.where((c) => c.collectible).length, 26);
-      expect(
-        pack.rules.cards.values.map((c) => c.kind).toSet(),
-        CardKind.values.toSet(),
-      );
-      expect(
-        pack.rules.cards.values.expand((c) => c.traits).toSet(),
-        Trait.values.toSet(),
-      );
-      expect(const CardLinter().check(pack.rules), isEmpty);
-      for (final card in pack.rules.cards.values) {
-        expect(pack.name(card.id), isNot(card.id));
+  test('bundled source pack: all kinds, all traits, all rarities and no diagnostics', () {
+    expect(pack.rules.cards.length, 266);
+    expect(pack.rules.factions.length, 10);
+    expect(pack.rules.cards.values.where((c) => c.collectible).length, 255);
+    expect(
+      pack.rules.cards.values.map((c) => c.kind).toSet(),
+      CardKind.values.toSet(),
+    );
+    expect(
+      pack.rules.cards.values.expand((c) => c.traits).toSet(),
+      Trait.values.toSet(),
+    );
+    expect(const CardLinter().check(pack.rules), isEmpty);
+    for (final card in pack.rules.cards.values) {
+      expect(pack.name(card.id), isNot(card.id));
+      if (card.traits.isNotEmpty || card.abilities.isNotEmpty) {
         expect(pack.description(card.id), isNotEmpty);
-        expect(pack.artwork(card.id), isNotNull);
-        expect(small.artwork(card.id), isNull);
+      } else {
+        expect(pack.description(card.id), isEmpty);
       }
-      expect(ascii.decode(pack.sound('attack')!.sublist(0, 4)), 'RIFF');
-      expect(pack.sound('absent'), isNull);
-      expect(pack.style('ridge.basalt').foil, isTrue);
-      expect(pack.style('tide.hq').columns, 4);
-      expect(pack.rulesHash, small.rulesHash);
-      expect(pack.cosmeticHash, isNot(small.cosmeticHash));
-    },
-  );
+      expect(pack.artwork(card.id), isNotNull);
+      expect(small.artwork(card.id), isNull);
+    }
+    expect(ascii.decode(pack.sound('attack')!.sublist(0, 4)), 'RIFF');
+    expect(pack.sound('absent'), isNull);
+    expect(pack.style('ridge.basalt').foil, isTrue);
+    expect(pack.style('tide.hq').columns, 4);
+    expect(pack.rulesHash, small.rulesHash);
+    expect(pack.cosmeticHash, isNot(small.cosmeticHash));
+  });
 
   test('round trip retains hashes, text and valid memory-only cache', () {
     final bytes = small.encode();

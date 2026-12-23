@@ -161,6 +161,7 @@ final class PlaySession {
         seed: seed,
         mode: mode,
         difficulty: previous.difficulty,
+        first: previous.first,
       ),
       vault: _vault,
     );

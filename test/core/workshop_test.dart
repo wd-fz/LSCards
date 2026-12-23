@@ -18,6 +18,30 @@ void main() {
         .replaceAll('{2}', '$c');
   }, base.name);
 
+  test('generated faces use keyword lines, including deploy and death', () {
+    final sample = CardDraft.newUnit(base, '观察员');
+    expect(ink.card(sample.card), isEmpty);
+    final traits = sample.card.copyWith(traits: [Trait.blitz, Trait.ambush]);
+    expect(ink.card(traits), '伏击 · 闪击');
+    final abilities = [
+      for (final timing in [Trigger.deploy, Trigger.death])
+        Ability(timing, [const Effect(EffectType.draw)]),
+    ];
+    expect(
+      ink.card(traits.copyWith(abilities: abilities)),
+      '伏击 · 闪击\n部署 · 己方抽 1 张牌。\n亡计 · 己方抽 1 张牌。',
+    );
+    expect(ink.card(sample.kind(CardKind.order).card), '对敌方总部造成 1 点伤害。');
+  });
+
+  test('legacy atlas aliases are only used if a current atlas is present', () {
+    final card = CardDraft.load(base, 'tide.scout');
+    final old = card.copyWith(look: card.look.copyWith(art: 'tide.png'));
+    final code = old.share(base, base);
+    expect(CardDraft.fromCode(code).look.art, 'tide.png');
+    expect(CardDraft.fromCode(code, pack: base).look.art, 'tide.webp');
+  });
+
   test(
     'new card, nested logic, live diagnostics and portable memory trial',
     () async {
@@ -69,7 +93,7 @@ void main() {
       expect(after.piece(2)!.health, before.piece(2)!.health - 3);
       expect(after.hand.length, before.hand.length);
       expect(base.rules.cards.containsKey(tested.card.id), isFalse);
-      expect(pack.rules.cards.length, 31);
+      expect(pack.rules.cards.length, base.rules.cards.length + 1);
       final roundTrip = KPack.decode(pack.encode());
       expect(roundTrip.rulesHash, pack.rulesHash);
       expect(roundTrip.cosmeticHash, pack.cosmeticHash);

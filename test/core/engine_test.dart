@@ -118,7 +118,11 @@ void main() {
         unit(7, Side.b, 'plane', 4),
       ],
     );
-    illegal(s, const Attack(3, 2));
+    expect(act(s, const Attack(3, 2)).state.piece(2)!.health, 6);
+    illegal(
+      s,
+      const Attack(4, 2),
+    ); // The fighter in the support line intercepts.
     illegal(s, const Attack(5, 2));
     illegal(s, const Advance(5, 4));
     expect(act(s, const Attack(5, 6)).state.piece(5)!.health, 1);
@@ -141,7 +145,8 @@ void main() {
       final first = act(s, const Attack(3, 4));
       expect(first.state.piece(3), isNull);
       expect(first.state.piece(4)!.health, 4);
-      expect(first.state.piece(4)!.has(Trait.ambush), isFalse);
+      expect(first.state.piece(4)!.ambushUsed, isTrue);
+      expect(first.state.piece(4)!.has(Trait.ambush), isTrue);
       expect(
         first.events.map((e) => e.type),
         isNot(contains(EventType.attack)),
@@ -170,13 +175,13 @@ void main() {
     },
   );
 
-  test('smoke blocks attacks and manual orders until the unit acts', () {
+  test('smoke prevents unit attacks but allows targeted orders', () {
     final s = arena(
       hand: ['strike'],
       pieces: [unit(3, Side.a, 'gun', 1), unit(4, Side.b, 'fog', 0)],
     );
     illegal(s, const Attack(3, 4));
-    illegal(s, const Play(0, target: 4));
+    expect(act(s, const Play(0, target: 4)).state.piece(4)!.health, 1);
     final moved = act(s.copyWith(active: Side.b), const Advance(4, 0)).state;
     expect(moved.piece(4)!.has(Trait.smoke), isFalse);
     final open = act(moved, const EndTurn()).state;
@@ -191,7 +196,7 @@ void main() {
         unit(4, Side.b, 'armor', 0),
       ],
     );
-    expect(act(s, const Play(0, target: 4)).state.piece(4)!.health, 3);
+    expect(act(s, const Play(0, target: 4)).state.piece(4)!.health, 1);
     final t = act(s, const Attack(3, 4));
     expect(t.state.piece(4)!.health, 4);
     expect(t.events.last.value, 0);
@@ -207,15 +212,16 @@ void main() {
       illegal(s, const Play(0, target: 2, slot: 0));
       illegal(s, const Play(0));
       final tank = act(s, const Play(0, slot: 0)).state;
-      illegal(tank, const Play(0, slot: 0));
-      final front = act(tank, const Advance(20, 3)).state;
+      illegal(tank, const Play(0, slot: 3));
+      expect(act(tank, const Play(0, slot: 0)).state.piece(20)!.slot, 1);
+      final front = act(tank, const Advance(20, 0)).state;
       expect(front.a.credits, 1);
       expect(front.front, Side.a);
       final shot = act(front, const Attack(20, 2)).state;
       expect(shot.a.credits, 0);
       illegal(shot, const Attack(20, 2));
       illegal(shot, const Play(0, slot: 1));
-      final foot = act(s, const Play(1, slot: 3)).state;
+      final foot = act(s, const Play(1, slot: 1)).state;
       illegal(foot, const Advance(20, 0));
       expect(e.apply(s, Side.b, const Resign()).accepted, isFalse);
       expect(act(s, const Resign()).state.winner, Side.b);

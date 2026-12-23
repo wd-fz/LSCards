@@ -17,7 +17,7 @@ final class CardLinter {
 
   List<Diagnostic> check(RuleBook rules) {
     final issues = <Diagnostic>[];
-    if (rules.factions.isEmpty ||
+    if (rules.mainFactions.isEmpty ||
         rules.factions.length > 32 ||
         rules.cards.length > 512) {
       issues.add(const Diagnostic('pack', 'pack.size', Severity.error));
@@ -27,6 +27,7 @@ final class CardLinter {
       if (!identifier.hasMatch(faction.id)) {
         issues.add(Diagnostic(faction.id, 'id.invalid', Severity.error));
       }
+      if (faction.allyOnly) continue;
       if (hq == null ||
           hq.kind != CardKind.headquarters ||
           hq.faction != faction.id) {
@@ -59,9 +60,12 @@ final class CardLinter {
         card.health > (isHq ? 99 : 30)) {
       error('health.range');
     }
+    if (isHq && rules.factions[card.faction]?.allyOnly == true) {
+      error('hq.ally');
+    }
     if (card.token && !unit) error('token.kind');
     if (card.armor < 0 ||
-        card.armor > 9 ||
+        card.armor > 3 ||
         (card.armor > 0) != card.traits.contains(Trait.armor)) {
       error('armor.invalid');
     }
@@ -152,7 +156,7 @@ final class CardLinter {
                 e.amount < 1) ||
             (e.type == EffectType.grant &&
                 e.trait == Trait.armor &&
-                (e.amount < 1 || e.amount > 9))) {
+                (e.amount < 1 || e.amount > 3))) {
           error('value.range');
         }
         final needsPiece = !const {

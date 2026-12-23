@@ -17,7 +17,9 @@ final class DeckLibrary {
     final data = await store.get(_key);
     if (data == null) return [];
     final items = jsonDecode(data) as List<Object?>;
-    return items.map((item) => Deck.fromJson(asJson(item))).toList();
+    return items
+        .map((item) => Deck.fromJson(asJson(item)).upgrade(rules))
+        .toList();
   }
 
   Future<void> _write(Iterable<Deck> decks) =>

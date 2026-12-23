@@ -30,6 +30,9 @@ Future<void> issue(WidgetTester t, GameAction move) async {
     case Attack(:final unit, :final target):
       await click(t, 'unit-$unit');
       await click(t, 'unit-$target');
+    case Disarm(:final index):
+      await click(t, 'my-counters');
+      await click(t, 'disarm-$index');
     case CallReserve():
       await click(t, 'reserve');
     case EndTurn():

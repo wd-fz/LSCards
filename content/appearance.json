@@ -1,201 +1,1698 @@
 {
   "tide": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
-    "index": 15
+    "index": 15,
+    "color": 7460569
   },
   "tide.hq": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
     "index": 0
   },
   "tide.sailor": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
     "index": 1
   },
   "tide.scout": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
     "index": 2
   },
   "tide.guard": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
     "index": 3
   },
   "tide.fog": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
     "index": 4
   },
   "tide.eel": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
     "index": 5
   },
   "tide.coast": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
     "index": 6
   },
   "tide.tern": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
     "index": 7
   },
   "tide.night": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
     "index": 8,
     "foil": true
   },
   "tide.marines": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
     "index": 9
   },
   "tide.medic": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
     "index": 10
   },
   "tide.salvo": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
     "index": 11
   },
   "tide.radio": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
     "index": 12
   },
   "tide.smoke": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
     "index": 13
   },
   "tide.radar": {
-    "art": "tide.png",
+    "art": "tide.webp",
     "columns": 4,
     "rows": 4,
     "index": 14
   },
   "ridge": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
-    "index": 15
+    "index": 15,
+    "color": 15836272
   },
   "ridge.hq": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
     "index": 0
   },
   "ridge.reserve": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
     "index": 1
   },
   "ridge.sniper": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
     "index": 2
   },
   "ridge.guard": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
     "index": 3
   },
   "ridge.engineer": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
     "index": 4
   },
   "ridge.puma": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
     "index": 5
   },
   "ridge.basalt": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
     "index": 6,
     "foil": true
   },
   "ridge.howitzer": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
     "index": 7
   },
   "ridge.kite": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
     "index": 8
   },
   "ridge.crag": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
     "index": 9,
     "foil": true
   },
   "ridge.captain": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
     "index": 10
   },
   "ridge.bridge": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
     "index": 11
   },
   "ridge.convoy": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
     "index": 12
   },
   "ridge.flank": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
     "index": 13
   },
   "ridge.jam": {
-    "art": "ridge.png",
+    "art": "ridge.webp",
     "columns": 4,
     "rows": 4,
     "index": 14
   },
   "harbor": {
-    "art": "harbor.png",
+    "art": "harbor.webp",
     "vignette": 0
+  },
+  "river": {
+    "color": 16767606,
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0
+  },
+  "ember": {
+    "color": 16748152,
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0
+  },
+  "pine": {
+    "color": 9623699,
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0
+  },
+  "dune": {
+    "color": 15777675,
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0
+  },
+  "reef": {
+    "color": 6676926,
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12
+  },
+  "frost": {
+    "color": 11393023,
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4
+  },
+  "forge": {
+    "color": 13944243,
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16
+  },
+  "dusk": {
+    "color": 13217535,
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8
+  },
+  "tide.runner": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 0
+  },
+  "tide.lookout": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 1
+  },
+  "tide.diver": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 2
+  },
+  "tide.cable": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 3
+  },
+  "tide.surge": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 4
+  },
+  "tide.corps": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 5
+  },
+  "tide.admiral": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 6,
+    "foil": true
+  },
+  "tide.beach": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 7
+  },
+  "tide.otter": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 8
+  },
+  "tide.tow": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 9
+  },
+  "tide.orca": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 10,
+    "foil": true
+  },
+  "tide.tube": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 11
+  },
+  "tide.flak": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 12
+  },
+  "tide.skimmer": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 13
+  },
+  "tide.escort": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 14
+  },
+  "tide.watch": {
+    "art": "tide2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 15
+  },
+  "tide.wall": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0
+  },
+  "tide.cargo": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1
+  },
+  "tide.mine": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2
+  },
+  "tide.flags": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3
+  },
+  "tide.flare": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4
+  },
+  "tide.barrage": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5,
+    "foil": true
+  },
+  "tide.return": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6
+  },
+  "tide.scope": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7
+  },
+  "tide.beam": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8
+  },
+  "tide.decoy": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9
+  },
+  "ridge.relay": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 0
+  },
+  "ridge.ski": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 1
+  },
+  "ridge.fuse": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 2
+  },
+  "ridge.ditch": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 3
+  },
+  "ridge.nurse": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 4
+  },
+  "ridge.marshal": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 5,
+    "foil": true
+  },
+  "ridge.redoubt": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 6
+  },
+  "ridge.fox": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 7
+  },
+  "ridge.flame": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 8
+  },
+  "ridge.repair": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 9
+  },
+  "ridge.monolith": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 10,
+    "foil": true
+  },
+  "ridge.spg": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 11
+  },
+  "ridge.rockets": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 12
+  },
+  "ridge.snow": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 13
+  },
+  "ridge.hawk": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 14
+  },
+  "ridge.sundown": {
+    "art": "ridge2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 15
+  },
+  "ridge.logs": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10
+  },
+  "ridge.train": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11
+  },
+  "ridge.blast": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12
+  },
+  "ridge.oath": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13
+  },
+  "ridge.drop": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14
+  },
+  "ridge.gorge": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15,
+    "foil": true
+  },
+  "ridge.tracks": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16
+  },
+  "ridge.beacon": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17
+  },
+  "ridge.wire": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18
+  },
+  "ridge.hide": {
+    "art": "tactics.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19
+  },
+  "river.hq": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0
+  },
+  "river.cycle": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1
+  },
+  "river.willow": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2
+  },
+  "river.phone": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3
+  },
+  "river.lock": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4
+  },
+  "river.ferry": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5
+  },
+  "river.span": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6
+  },
+  "river.planner": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7,
+    "foil": true
+  },
+  "river.charge": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8
+  },
+  "river.horn": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9
+  },
+  "river.gold": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10
+  },
+  "river.duck": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11
+  },
+  "river.rill": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12
+  },
+  "river.flood": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13
+  },
+  "river.twins": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14,
+    "foil": true
+  },
+  "river.mortar": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15
+  },
+  "river.cannon": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16
+  },
+  "river.needle": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17
+  },
+  "river.barge": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18
+  },
+  "river.sky": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19,
+    "foil": true
+  },
+  "river.bird": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0
+  },
+  "river.silver": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1
+  },
+  "river.twin": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2
+  },
+  "river.pond": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3
+  },
+  "river.yellow": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4
+  },
+  "river.cloud": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5
+  },
+  "river.levee": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6
+  },
+  "river.haze": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7
+  },
+  "river.junk": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8
+  },
+  "river.watch": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9
+  },
+  "river.banner": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10
+  },
+  "river.splash": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11
+  },
+  "river.sluice": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12,
+    "foil": true
+  },
+  "river.retreat": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13
+  },
+  "river.mill": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14
+  },
+  "river.signal": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15
+  },
+  "river.bridge": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16
+  },
+  "river.hidden": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17
+  },
+  "river.splinter": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18
+  },
+  "river.beam": {
+    "art": "river2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19
+  },
+  "river.home": {
+    "art": "river1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2
+  },
+  "ember.hq": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0
+  },
+  "ember.trail": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1
+  },
+  "ember.wrench": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2
+  },
+  "ember.medic": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3
+  },
+  "ember.toss": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4
+  },
+  "ember.bikes": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5
+  },
+  "ember.leader": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6
+  },
+  "ember.battalion": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7
+  },
+  "ember.sniper": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8
+  },
+  "ember.raid": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9,
+    "foil": true
+  },
+  "ember.scout": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10
+  },
+  "ember.bug": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11
+  },
+  "ember.runner": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12
+  },
+  "ember.rush": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13
+  },
+  "ember.flame": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14
+  },
+  "ember.wedge": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15
+  },
+  "ember.brick": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16
+  },
+  "ember.titan": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17,
+    "foil": true
+  },
+  "ember.convoy": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18
+  },
+  "ember.gun": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19
+  },
+  "ember.cannon": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0
+  },
+  "ember.howitzer": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1
+  },
+  "ember.blast": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2
+  },
+  "ember.red": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3
+  },
+  "ember.silver": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4
+  },
+  "ember.formation": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5,
+    "foil": true
+  },
+  "ember.stuka": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6
+  },
+  "ember.wing": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7
+  },
+  "ember.drum": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8
+  },
+  "ember.sunset": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9
+  },
+  "ember.dash": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10
+  },
+  "ember.mud": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11
+  },
+  "ember.dust": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12
+  },
+  "ember.shells": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13
+  },
+  "ember.depot": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14,
+    "foil": true
+  },
+  "ember.redflag": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15
+  },
+  "ember.flare": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16
+  },
+  "ember.bridge": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17
+  },
+  "ember.pit": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18
+  },
+  "ember.bombs": {
+    "art": "ember2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19
+  },
+  "ember.recruit": {
+    "art": "ember1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7
+  },
+  "pine.hq": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0
+  },
+  "pine.ranger": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1
+  },
+  "pine.dog": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2
+  },
+  "pine.guide": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3
+  },
+  "pine.picket": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4
+  },
+  "pine.surgery": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5
+  },
+  "pine.radio": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6
+  },
+  "pine.hunter": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7
+  },
+  "pine.rush": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8
+  },
+  "pine.officer": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9,
+    "foil": true
+  },
+  "pine.jeep": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10
+  },
+  "pine.leaf": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11
+  },
+  "pine.fern": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12
+  },
+  "pine.stump": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13
+  },
+  "pine.bear": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14,
+    "foil": true
+  },
+  "pine.hollow": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15
+  },
+  "pine.gun": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16
+  },
+  "pine.howitzer": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17
+  },
+  "pine.flak": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18
+  },
+  "pine.torrent": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19,
+    "foil": true
+  },
+  "pine.green": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0
+  },
+  "pine.silver": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1
+  },
+  "pine.pair": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2
+  },
+  "pine.summit": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3
+  },
+  "pine.dive": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4
+  },
+  "pine.bomber": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5
+  },
+  "pine.owl": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6
+  },
+  "pine.call": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7
+  },
+  "pine.fence": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8
+  },
+  "pine.pass": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9
+  },
+  "pine.fog": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10
+  },
+  "pine.camp": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11
+  },
+  "pine.sled": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12
+  },
+  "pine.slide": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13,
+    "foil": true
+  },
+  "pine.fire": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14
+  },
+  "pine.flag": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15
+  },
+  "pine.volley": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16
+  },
+  "pine.mines": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17
+  },
+  "pine.trip": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18
+  },
+  "pine.tracer": {
+    "art": "pine2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19
+  },
+  "pine.warden": {
+    "art": "pine1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4
+  },
+  "dune.trail": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0
+  },
+  "dune.radio": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1
+  },
+  "dune.dash": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2
+  },
+  "dune.repair": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3
+  },
+  "dune.wisp": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4
+  },
+  "dune.sun": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5,
+    "foil": true
+  },
+  "dune.rock": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6
+  },
+  "dune.swift": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7
+  },
+  "dune.well": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8
+  },
+  "dune.haze": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9
+  },
+  "dune.fuel": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10
+  },
+  "dune.pit": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11
+  },
+  "reef.crew": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12
+  },
+  "reef.palms": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13
+  },
+  "reef.jump": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14
+  },
+  "reef.crab": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15
+  },
+  "reef.gun": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16
+  },
+  "reef.skua": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17
+  },
+  "reef.float": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18
+  },
+  "reef.dart": {
+    "art": "allies1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19,
+    "foil": true
+  },
+  "reef.cargo": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0
+  },
+  "reef.shell": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1
+  },
+  "reef.surf": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2
+  },
+  "reef.net": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3
+  },
+  "frost.ice": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4
+  },
+  "frost.patrol": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5
+  },
+  "frost.medic": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6
+  },
+  "frost.leader": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7,
+    "foil": true
+  },
+  "frost.fox": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8
+  },
+  "frost.sledge": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9
+  },
+  "frost.cannon": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10
+  },
+  "frost.fighter": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11
+  },
+  "frost.aurora": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12
+  },
+  "frost.break": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13
+  },
+  "frost.fire": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14
+  },
+  "frost.package": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15
+  },
+  "forge.smith": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16
+  },
+  "forge.worker": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17
+  },
+  "forge.gray": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18
+  },
+  "forge.steel": {
+    "art": "allies2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19
+  },
+  "forge.twin": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0,
+    "foil": true
+  },
+  "forge.forge": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1
+  },
+  "forge.dark": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2
+  },
+  "forge.casting": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3
+  },
+  "forge.line": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4
+  },
+  "forge.bolt": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5
+  },
+  "forge.weld": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6
+  },
+  "forge.cog": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7
+  },
+  "dusk.spy": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8
+  },
+  "dusk.lamp": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9
+  },
+  "dusk.drop": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10
+  },
+  "dusk.car": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11
+  },
+  "dusk.mortar": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12
+  },
+  "dusk.black": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13
+  },
+  "dusk.silver": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14,
+    "foil": true
+  },
+  "dusk.stealth": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15
+  },
+  "dusk.boat": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16
+  },
+  "dusk.plan": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17
+  },
+  "dusk.blackout": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18
+  },
+  "dusk.flash": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19
+  },
+  "dusk.scout": {
+    "art": "allies3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9
   }
 }

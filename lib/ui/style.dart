@@ -1,4 +1,7 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -250,10 +253,58 @@ class MapSurface extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      const RepaintBoundary(child: CustomPaint(painter: _Topography())),
+      const RepaintBoundary(
+        child: kIsWeb ? _TerrainBitmap() : CustomPaint(painter: _Topography()),
+      ),
       child,
     ],
   );
+}
+
+/// On the web a retained display list can still replay thousands of line
+/// segments for every pointer movement. Rasterize only when the size changes.
+class _TerrainBitmap extends StatefulWidget {
+  const _TerrainBitmap();
+  @override
+  State<_TerrainBitmap> createState() => _TerrainBitmapState();
+}
+
+class _TerrainBitmapState extends State<_TerrainBitmap> {
+  Size? _size;
+  ui.Image? _bitmap;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, bounds) {
+      final size = bounds.biggest;
+      if (!size.isFinite || size.isEmpty) return const SizedBox.shrink();
+      if (size != _size) {
+        _size = size;
+        final scale = math.min(1.0, 1920 / size.longestSide);
+        final rec = ui.PictureRecorder();
+        final canvas = Canvas(rec)..scale(scale);
+        const _Topography().paint(canvas, size);
+        final picture = rec.endRecording();
+        _bitmap?.dispose();
+        _bitmap = picture.toImageSync(
+          (size.width * scale).ceil(),
+          (size.height * scale).ceil(),
+        );
+        picture.dispose();
+      }
+      return RawImage(
+        image: _bitmap,
+        fit: BoxFit.fill,
+        filterQuality: FilterQuality.low,
+      );
+    },
+  );
+
+  @override
+  void dispose() {
+    _bitmap?.dispose();
+    super.dispose();
+  }
 }
 
 class _Topography extends CustomPainter {

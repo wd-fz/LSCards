@@ -27,13 +27,21 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - [卡包](lib/pack/kpack.dart)把 ZIP 解析为只读字节和 `RuleBook`。原生端使用应用支持目录，Web 用 IndexedDB 保存活动卡包。卡组按包 ID 隔离，对局存档与历史按规则哈希隔离。详见[卡包指南](docs/CONTENT.md)。
 - 游戏状态保存 XorShift32 的完整进度。规范化 JSON 对对象键递归排序并保留数组顺序，UTF-8 编码后计算 SHA-256。系统时间只用于局外选种，动画和音效不会推进随机数。
 
+## 队形与版本
+
+- [队形](lib/core/models/match.dart)按所属排与控制方分组。`Piece.uid` 表示永久身份，`slot` 只表示从左至右的顺序。向有 n 张牌的队列插入时，合法位置是 0 至 n。离场后压紧排序，保持其他单位的相对顺序以及触发顺序。
+- [结算](lib/core/engine/combat.dart)在同批单位离场前记录相邻关系，随后统一补位。亡计读取已记录的邻居，其余操作按新阵形判断守护。[动画](lib/state/animation_director.dart)按事件保存变化前后的队形，牌桌按 UID 插值。动画不回写规则状态。
+- [卡组](lib/deck/deck.dart)按主国、盟国、稀有度和卡牌编号校验。`assets/presets.json` 为可选的开局模板。进入对局后双方使用实际卡牌序列，无需共享模板。
+- 协议 2 与早期固定位置的回放不兼容。存储键包含协议代次和规则哈希，旧记录不会被新局覆盖。进行中每步写 JSON，终局与分享码再压缩。卡包 ZIP 的格式版本与对局协议版本各自独立。
+- 网页构建同时包含 WebAssembly 和 JavaScript。卡包与字体由站点分发，静态地形按尺寸缓存，牌面和命中效果分开重绘。原生端保留连续倾斜与柔和投影，网页端合并小幅指针移动并减少模糊绘制。
+
 ## 对接外部传输
 
 以 [MatchTransport](lib/network/transport.dart) 为边界，在 `lib/network/` 新增适配器。可以用 MQTT 或 WebRTC，但选择、建链、鉴权和重连由适配器及其上层房间管理负责。引擎不依赖具体协议。
 
-1. 双方约定两个座位及同一份 [Lineup](lib/state/match_controller.dart) JSON，包含双方卡组、名称与原始顺序、无符号 32 位种子、模式、难度。甲方先换牌并先行。使用不同于既有对局的新种子。控制器会校验卡组，`matchId` 取开局 JSON 哈希的前 24 个十六进制字符。沙盒不进入此流程。
+1. 双方约定两个座位及同一份 [Lineup](lib/state/match_controller.dart) JSON，包含双方卡组、名称与原始顺序、无符号 32 位种子、模式、难度和先手方 `first`（缺省为 `a`）。先手先换牌并先行，后手多一张起手牌并获得预备补给。使用不同于既有对局的新种子。控制器会校验卡组，`matchId` 取开局 JSON 哈希的前 24 个十六进制字符。沙盒不进入此流程。
 2. 建立本地控制器并传入适配器。适配器先阻止动作流量，握手使用独立的控制消息。双方交换 [MatchHello](lib/network/envelope.dart) 的 `toJson()`，用 `fromJson()` 解码，再用 `compare` 核对。
-3. 协议版本、对局 ID、规则哈希和当前状态哈希必须一致。仅外观不同可提示后继续。两端确认通过后再解锁输入及 `incoming`。握手期间收到的游戏消息不得提前交给控制器。
+3. 协议版本（当前为 2）、对局 ID、规则哈希和当前状态哈希必须一致。仅外观不同可提示后继续。两端确认通过后再解锁输入及 `incoming`。握手期间收到的游戏消息不得提前交给控制器。
 
 ```dart
 // transport 在完成握手前暂停投递。peerHelloJson 由房间控制通道提供。

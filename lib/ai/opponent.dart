@@ -32,28 +32,52 @@ final class Opponent {
 
   int _score(PlayerView v, GameAction action) {
     switch (action) {
-      case Resign():
+      case Resign() || Disarm():
         return -100000;
       case CallReserve():
-        if (v.me.capacity < 5) return -1;
-        return v.afterReserve.any((move) => _score(v, move) > 0) ? 1 : -1;
+        // Use the single extra credit only if it unlocks a better move now.
+        // Already affordable moves are also in the preview, so discount it.
+        var best = 0;
+        for (final move in v.afterReserve) {
+          final score = _score(v, move);
+          if (score >= 100000) return score - 1;
+          if (score > best) best = score;
+        }
+        return best - (v.me.capacity < 5 ? 12 : 4);
       case EndTurn():
         return 0;
       case Mulligan(:final indices):
         var score = 0;
         for (final i in indices) {
           final card = rules[v.hand[i]];
-          score += card.cost > 3
-              ? 5
-              : card.kind == CardKind.counter
-              ? 2
-              : -2;
+          if (card.cost > 3 || card.kind == CardKind.counter) {
+            score += 4;
+          } else if (level != Difficulty.cadet && card.kind == CardKind.order) {
+            // Keep early removal. A hand of boosts with no units is stranded.
+            final removal = card.abilities
+                .expand((a) => a.effects)
+                .any(
+                  (e) =>
+                      e.type == EffectType.damage &&
+                      e.selector.side == Allegiance.enemy,
+                );
+            score += removal ? -1 : 1;
+          } else {
+            score -= 2;
+          }
         }
         return score;
       case Advance(:final unit, :final slot):
         final u = v.piece(unit)!;
         final kind = rules[u.cardId].kind;
-        final center = 2 - (slot - 2).abs();
+        if (!kind.isGround &&
+            !rules[u.cardId].abilities.any(
+              (a) => a.trigger == Trigger.capture,
+            )) {
+          return -1;
+        }
+        final count = v.pieces.where((p) => p.lane == Lane.front).length;
+        final center = 2 - (slot * 2 - count).abs();
         return (v.front == null ? 67 : 35) +
             center +
             u.attack * 3 +
@@ -104,17 +128,34 @@ final class Opponent {
                 rules[p.cardId].kind == CardKind.headquarters,
           );
           if (card.traits.contains(Trait.guard) &&
-              (slot! - hq.slot).abs() == 1) {
+              (slot == hq.slot || slot == hq.slot + 1)) {
             score += 14;
           }
-          score += v.pieces
-              .where(
-                (p) =>
-                    p.owner == v.side &&
-                    p.lane == Lane.support &&
-                    (p.slot - slot!).abs() == 1,
-              )
-              .length;
+          // A gap belongs to both neighbours. Prefer two useful targets
+          // over buffering the HQ with a unit-only deployment ability.
+          final adjacent = card.abilities.any(
+            (a) =>
+                a.trigger == Trigger.deploy &&
+                a.effects.any((e) => e.selector.target == Target.adjacent),
+          );
+          if (card.traits.contains(Trait.mountain)) {
+            score +=
+                5 *
+                v.pieces
+                    .where((u) => u.owner == v.side && u.has(Trait.mountain))
+                    .length;
+          }
+          score +=
+              (adjacent ? 8 : 1) *
+              v.pieces
+                  .where(
+                    (p) =>
+                        p.owner == v.side &&
+                        p.lane == Lane.support &&
+                        (!adjacent || rules[p.cardId].kind.isUnit) &&
+                        (p.slot == slot || p.slot + 1 == slot),
+                  )
+                  .length;
         }
         if (card.kind == CardKind.counter) score -= 10;
         final victim = target == null ? null : v.piece(target);
@@ -123,9 +164,50 @@ final class Opponent {
               in card.abilities
                   .where((a) => a.trigger == Trigger.deploy)
                   .expand((a) => a.effects)) {
-            if (effect.type == EffectType.draw &&
-                v.hand.length >= handLimit - 1) {
-              score -= 40;
+            final aim = effect.selector.target;
+            if (effect.type == EffectType.draw) {
+              final held = v.hand.length + v.secrets.length - 1;
+              if (held + effect.amount > handLimit) score -= 40;
+            }
+            if (effect.type == EffectType.damage && aim == Target.allEnemies) {
+              final targets = v.pieces.where(
+                (p) =>
+                    p.owner != v.side &&
+                    (effect.selector.includeHq ||
+                        rules[p.cardId].kind.isUnit) &&
+                    Legality(rules).matches(effect.selector, v.side, p),
+              );
+              if (targets.isEmpty && !card.kind.isUnit) score -= 60;
+              for (final u in targets) {
+                score += (effect.amount >= u.health ? 32 : 7) + u.attack;
+              }
+            }
+            if (effect.type == EffectType.summon &&
+                !card.kind.isUnit &&
+                v.pieces
+                        .where(
+                          (u) => u.owner == v.side && u.lane == Lane.support,
+                        )
+                        .length >=
+                    laneSize) {
+              score -= 50;
+            }
+            if (aim == Target.manual && victim != null) {
+              if (effect.type == EffectType.heal) {
+                score +=
+                    min(victim.maxHealth - victim.health, effect.amount) * 7;
+              }
+              if (effect.type == EffectType.grant) {
+                final trait = effect.trait;
+                if ((trait == Trait.smoke && victim.lane == Lane.front) ||
+                    (trait == Trait.armor && victim.armor >= 3) ||
+                    (trait != Trait.armor && victim.traits.contains(trait))) {
+                  score -= 24;
+                } else if (trait == Trait.blitz && victim.fresh ||
+                    trait == Trait.doubleStrike && victim.attacks == 1) {
+                  score += 30;
+                }
+              }
             }
             if (effect.type == EffectType.damage) {
               final manual = effect.selector.target == Target.manual;
@@ -136,12 +218,12 @@ final class Opponent {
               );
               if ((effect.selector.target == Target.enemyHq ||
                       (manual && victim == hq)) &&
-                  effect.amount >= hq.health + hq.armor) {
+                  effect.amount >= hq.health) {
                 return 100000;
               }
               if (manual && victim != null && victim.owner != v.side) {
                 score += victim.attack * 3 + rules[victim.cardId].cost;
-                if (effect.amount >= victim.health + victim.armor) score += 57;
+                if (effect.amount >= victim.health) score += 57;
               }
             }
             if (effect.type == EffectType.buff &&
@@ -151,10 +233,10 @@ final class Opponent {
                 !victim.fresh) {
               score += victim.lane == Lane.front ? 61 : 11;
             }
-            if (level == Difficulty.veteran &&
-                effect.type == EffectType.suppress &&
-                victim != null) {
-              score += victim.traits.length * 15;
+            if (effect.type == EffectType.suppress && victim != null) {
+              score +=
+                  victim.traits.length * (level == Difficulty.veteran ? 15 : 7);
+              if (victim.suppressed && victim.traits.isEmpty) score -= 15;
             }
           }
         }

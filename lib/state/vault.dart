@@ -54,7 +54,7 @@ typedef Statistics = ({
 
 /// A saved game never becomes publicly browsable history until it is over.
 final class BattleVault {
-  BattleVault(this.store, KPack pack) : _key = 'matches.v1.${pack.rulesHash}';
+  BattleVault(this.store, KPack pack) : _key = 'matches.v2.${pack.rulesHash}';
   final LocalStore store;
   final String _key;
 
@@ -84,7 +84,8 @@ final class BattleVault {
     final log = controller.log;
     final winner = controller.winner;
     if (winner == null) {
-      await store.put('$_key.active', log.code);
+      // Short-lived local checkpoints need no per-move gzip on web.
+      await store.put('$_key.active', jsonEncode(log.toJson()));
       return;
     }
     final sheet = await stats();

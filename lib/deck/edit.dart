@@ -6,37 +6,17 @@ import 'deck.dart';
 extension DeckEdit on Deck {
   DeckIssue? additionIssue(RuleBook rules, String id) {
     if (cards.length >= deckSize) return DeckIssue.size;
-    final next = copyWith(cards: [...cards, id]);
-    return next
-        .inspect(rules)
-        .where((e) => e != DeckIssue.size && e != DeckIssue.name)
-        .firstOrNull;
-  }
-
-  int alliedCount(RuleBook rules) =>
-      cards.where((id) => rules.cards[id]?.faction != faction).length;
-
-  /// Make a low-cost, varied list without dropping any manually selected card.
-  Deck fill(RuleBook rules) {
-    var result = this;
-    final pool = rules.cards.values.where((card) => card.collectible).toList()
-      ..sort(
-        (a, b) =>
-            a.cost != b.cost ? a.cost.compareTo(b.cost) : a.id.compareTo(b.id),
-      );
-    final ally = preferredAlly(rules, faction, cards);
-    for (final main in [true, false]) {
-      final sorted = pool.where((c) => c.faction == (main ? faction : ally));
-      for (var i = 0; i < copyLimit; i++) {
-        for (final c in sorted) {
-          if (result.cards.length >= deckSize) return result;
-          if (result.additionIssue(rules, c.id) == null) {
-            result = result.copyWith(cards: [...result.cards, c.id]);
-          }
-        }
-      }
+    if (rules.factions[faction]?.allyOnly != false) return DeckIssue.faction;
+    final card = rules.cards[id];
+    if (card == null) return DeckIssue.unknown;
+    if (!card.collectible) return DeckIssue.forbidden;
+    if ((counts[id] ?? 0) >= card.copyLimit) return DeckIssue.copies;
+    if (card.faction != faction) {
+      final current = partner(rules);
+      if (current != null && current != card.faction) return DeckIssue.allies;
+      if (alliedCount(rules) >= allyLimit) return DeckIssue.allyLimit;
     }
-    return result;
+    return null;
   }
 
   List<int> curve(RuleBook rules) {

@@ -32,197 +32,285 @@ class BattleBoard extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
       final grid = _Grid(c.biggest);
-      return AnimatedBuilder(
-        animation: Listenable.merge([director, input]),
-        builder: (context, _) {
-          final event = director.event;
-          final t = director.progress;
-          final pieces = director.visiblePieces(view).toList();
-          final byCell = {for (final u in pieces) cellOf(u, view.side): u};
-          final centers = {
-            for (final u in pieces)
-              u.uid: grid.slot(cellOf(u, view.side)).center,
-          };
-          final focus = centers[event?.target];
-          final origin = centers[event?.source];
-          final hit =
-              event?.type == EventType.damage && (event?.value ?? 0) > 0;
-          final shake = hit
-              ? Offset(math.sin(42 * t), math.cos(29 * t)) * (1 - t) * 4
-              : Offset.zero;
-          final shot =
-              event?.type == EventType.attack ||
-              event?.type == EventType.retaliate;
-          final move = event?.type == EventType.advance;
-          final cells = [
-            for (var row = 0; row < 3; row++)
-              for (var slot = 0; slot < laneSize; slot++)
-                (row: row, slot: slot),
-          ];
-          final moving = cells
-              .where(
-                (cell) =>
-                    byCell[cell]?.uid == event?.source && event?.source != null,
-              )
-              .firstOrNull;
-          if (moving != null && (move || shot)) {
-            cells.remove(moving);
-            cells.add(moving);
-          }
+      return RepaintBoundary(
+        child: ListenableBuilder(
+          listenable: Listenable.merge([director, input]),
+          builder: (context, _) {
+            final event = director.event;
+            final start = director.before(view);
+            final end = director.after(view);
+            final from = grid.positions(start, view.side);
+            final to = identical(start, end)
+                ? from
+                : grid.positions(end, view.side);
+            final visible = [
+              ...start,
+              for (final p in end)
+                if (!from.containsKey(p.uid)) p,
+            ];
+            // The card making the move passes in front of the formation.
+            final actor = visible
+                .where((p) => p.uid == event?.source)
+                .firstOrNull;
+            if (actor != null) {
+              visible.remove(actor);
+              visible.add(actor);
+            }
+            final faces = {
+              for (final p in visible) p.uid: _unit(context, p, grid),
+            };
+            final table = [
+              for (var row = 0; row < 3; row++)
+                Positioned.fromRect(
+                  rect: grid.lane(row),
+                  child: _Lane(view: view, row: row, grid: grid),
+                ),
+            ];
+            final zones = _destinations(context, grid);
+            if (event == null) {
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  ...table,
+                  for (final piece in visible)
+                    Positioned.fromRect(
+                      key: ValueKey(piece.uid),
+                      rect: from[piece.uid]!,
+                      child: faces[piece.uid]!,
+                    ),
+                  ...zones,
+                ],
+              );
+            }
+            final shot =
+                event.type == EventType.attack ||
+                event.type == EventType.retaliate;
+            final hit =
+                event.type == EventType.damage && (event.value ?? 0) > 0;
+            final closing =
+                event.type == EventType.death || event.type == EventType.recall;
+            final focus = from[event.target]?.center;
+            final origin = from[event.source]?.center;
+            return AnimatedBuilder(
+              animation: director.clock,
+              builder: (context, _) {
+                final t = director.progress;
+                final progress = Curves.easeInOut.transform(
+                  closing ? ((t - .44) / .56).clamp(0, 1).toDouble() : t,
+                );
+                final shake = hit
+                    ? Offset(math.sin(42 * t), math.cos(29 * t)) * (1 - t) * 4
+                    : Offset.zero;
+                Widget position(Piece piece) {
+                  final id = piece.uid;
+                  final a = from[id] ?? to[id]!;
+                  final b = to[id] ?? a;
+                  var rect = a == b ? a : Rect.lerp(a, b, progress)!;
+                  var scale = 1.0;
+                  if (shot && event.source == id && focus != null) {
+                    final wave = math.sin(t * math.pi);
+                    rect = rect.shift((focus - a.center) * wave * .25);
+                    scale = 1 + .06 * wave;
+                  } else if (event.type == EventType.deploy &&
+                      event.source == id) {
+                    scale = .32 + .68 * Curves.easeOutBack.transform(t);
+                    rect = rect.shift(
+                      Offset(
+                        0,
+                        (1 - t) *
+                            grid.cardHeight *
+                            .55 *
+                            (piece.owner == view.side ? 1 : -1),
+                      ),
+                    );
+                  } else if (event.type == EventType.recall &&
+                      event.target == id) {
+                    scale = 1 - .96 * t;
+                  }
+                  final face = faces[id]!;
+                  return Positioned.fromRect(
+                    key: ValueKey(id),
+                    rect: rect,
+                    child: scale == 1
+                        ? face
+                        : Transform.scale(scale: scale, child: face),
+                  );
+                }
 
-          return Transform.translate(
-            offset: shake,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                for (var row = 0; row < 3; row++)
-                  Positioned.fromRect(
-                    rect: grid.lane(row),
-                    child: _Lane(view: view, row: row, grid: grid),
-                  ),
-                for (final cell in cells)
-                  Positioned.fromRect(
-                    key: ValueKey('cell-${cell.row}-${cell.slot}'),
-                    rect: grid.slot(cell),
-                    child: _slot(context, cell, byCell[cell], grid, focus),
-                  ),
-                if (event != null && shot && origin != null && focus != null)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: CustomPaint(painter: _Tracer(origin, focus, t)),
-                    ),
-                  ),
-                if (event != null &&
-                    focus != null &&
-                    (hit ||
-                        event.type == EventType.heal ||
-                        (event.type == EventType.damage && event.value == 0)))
-                  Positioned(
-                    left: focus.dx - 44,
-                    top: focus.dy - 26 - t * grid.cardHeight * .44,
-                    width: 88,
-                    child: IgnorePointer(
-                      child: Opacity(
-                        opacity: (1 - t * t * t).clamp(0, 1).toDouble(),
-                        child: Text(
-                          '${event.type == EventType.heal ? '+' : '−'}${event.value}',
-                          textAlign: TextAlign.center,
-                          style:
-                              figures(
-                                38,
-                                color: hit
-                                    ? const Color(0xffffcc9e)
-                                    : Tone.mint,
-                              ).copyWith(
-                                shadows: const [
-                                  Shadow(
-                                    color: Colors.black,
-                                    blurRadius: 5,
-                                    offset: Offset(1, 2),
-                                  ),
-                                ],
+                return Transform.translate(
+                  offset: shake,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      ...table,
+                      for (final p in visible) position(p),
+                      if (shot && origin != null && focus != null)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              painter: _Tracer(origin, focus, t),
+                            ),
+                          ),
+                        ),
+                      if (focus != null &&
+                          (hit ||
+                              event.type == EventType.heal ||
+                              (event.type == EventType.damage &&
+                                  event.value == 0)))
+                        Positioned(
+                          left: focus.dx - 44,
+                          top: focus.dy - 26 - t * grid.cardHeight * .44,
+                          width: 88,
+                          child: IgnorePointer(
+                            child: Opacity(
+                              opacity: (1 - t * t * t).clamp(0, 1).toDouble(),
+                              child: Text(
+                                '${event.type == EventType.heal ? '+' : '−'}${event.value}',
+                                textAlign: TextAlign.center,
+                                style:
+                                    figures(
+                                      38,
+                                      color: hit
+                                          ? const Color(0xffffcc9e)
+                                          : Tone.mint,
+                                    ).copyWith(
+                                      shadows: const [
+                                        Shadow(
+                                          color: Colors.black,
+                                          blurRadius: 5,
+                                          offset: Offset(1, 2),
+                                        ),
+                                      ],
+                                    ),
                               ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                      if ((event.type == EventType.order ||
+                          event.type == EventType.reveal ||
+                          event.type == EventType.cancel ||
+                          event.type == EventType.secretSet))
+                        Center(
+                          child: IgnorePointer(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 25,
+                                vertical: 13,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Tone.deep.withValues(alpha: .96),
+                                border: Border.all(color: Tone.gold),
+                                borderRadius: corners,
+                              ),
+                              child: Text(
+                                event.cardId == null
+                                    ? context.tr(
+                                        event.type == EventType.cancel
+                                            ? 'event.cancel'
+                                            : 'battle.playCounter',
+                                      )
+                                    : pack.name(event.cardId!),
+                                style: heading(20, color: Tone.gold),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                if (event != null &&
-                    (event.type == EventType.order ||
-                        event.type == EventType.reveal ||
-                        event.type == EventType.cancel ||
-                        event.type == EventType.secretSet))
-                  Center(
-                    child: IgnorePointer(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 25,
-                          vertical: 13,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Tone.deep.withValues(alpha: .96),
-                          border: Border.all(color: Tone.gold),
-                          borderRadius: corners,
-                        ),
-                        child: Text(
-                          event.cardId == null
-                              ? context.tr(
-                                  event.type == EventType.cancel
-                                      ? 'event.cancel'
-                                      : 'battle.playCounter',
-                                )
-                              : pack.name(event.cardId!),
-                          style: heading(20, color: Tone.gold),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
+                );
+              },
+            );
+          },
+        ),
       );
     },
   );
 
-  Widget _slot(
-    BuildContext context,
-    Cell at,
-    Piece? piece,
-    _Grid grid,
-    Offset? target,
-  ) {
+  /// Hit areas join at each card's centre. Even a drop near a screen edge
+  /// chooses the nearest legal gap. There are no permanent empty cells.
+  List<Widget> _destinations(BuildContext context, _Grid grid) {
+    final choice = input.selection;
+    if (!interactive || choice == null) return const [];
+    final untargeted = choice.untargeted(view);
+    if (untargeted) {
+      return [
+        Positioned.fill(
+          child: DragTarget<Selection>(
+            onWillAcceptWithDetails: (d) => d.data.untargeted(view),
+            onAcceptWithDetails: (_) => input.confirm(view),
+            builder: (_, incoming, _) => GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => input.confirm(view),
+              child: ColoredBox(
+                color: incoming.isEmpty
+                    ? Colors.transparent
+                    : Tone.mint.withValues(alpha: .09),
+              ),
+            ),
+          ),
+        ),
+      ];
+    }
+    final row = choice.unit == null ? 2 : 1;
+    final count = view.pieces
+        .where((p) => cellOf(p, view.side).row == row)
+        .length;
+    final result = <Widget>[];
+    for (var gap = 0; gap <= count; gap++) {
+      final at = (row: row, slot: gap);
+      final marked = row == 2 && choice.slot == gap;
+      if (!marked && choice.match(view, at, null) == null) continue;
+      final area = grid.dropZone(at, count);
+      final dx = grid.slot(at, count + 1).center.dx - area.left;
+      Widget indicator(bool hover) =>
+          _Insertion(dx: dx, active: hover, marked: marked, empty: count == 0);
+      result.add(
+        Positioned.fromRect(
+          key: ValueKey('cell-$row-$gap'),
+          rect: area,
+          child: marked
+              ? IgnorePointer(child: indicator(true))
+              : Semantics(
+                  button: true,
+                  label: context.tr('battle.insert', gap + 1),
+                  child: DragTarget<Selection>(
+                    onWillAcceptWithDetails: (d) =>
+                        d.data.match(view, at, null) != null,
+                    onAcceptWithDetails: (d) =>
+                        input.activate(view, at, null, dragged: d.data),
+                    builder: (_, incoming, _) => MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => input.activate(view, at, null),
+                        child: indicator(incoming.isNotEmpty),
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+      );
+    }
+    return result;
+  }
+
+  Widget _unit(BuildContext context, Piece piece, _Grid grid) {
+    final at = cellOf(piece, view.side);
     final selected = input.selection;
     final dest = selected?.match(view, at, piece);
-    final marked = at.row == 2 && selected?.slot == at.slot;
-    final highlight = interactive && (dest != null || marked);
-    final t = director.progress;
+    final highlight =
+        interactive && dest != null && !selected!.untargeted(view);
     final event = director.event;
-    final isActor = piece != null && event?.source == piece.uid;
+    final burn = event?.source == piece.uid && event?.type == EventType.death;
     final damaged =
-        piece != null &&
-        event?.target == piece.uid &&
-        event?.type == EventType.damage;
-    final hitColor =
-        dest is Attack || (piece != null && piece.owner != view.side)
+        event?.target == piece.uid && event?.type == EventType.damage;
+    final hitColor = dest is Attack || piece.owner != view.side
         ? Tone.red
         : Tone.mint;
-
-    Widget contents() {
-      if (piece == null) {
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => input.activate(view, at, null),
-          child: _Vacancy(
-            active: highlight,
-            marker: marked ? Tone.gold : hitColor,
-            slot: at.slot,
-          ),
-        );
-      }
-      final choice = Selection.unit(piece.uid);
-      final available = interactive && choice.options(view).isNotEmpty;
-      final actor = isActor ? event?.type : null;
-      var delta = Offset.zero;
-      var scale = 1.0;
-      if (actor == EventType.advance) {
-        final end = grid.slot((row: 1, slot: event!.slot!)).center;
-        delta = (end - grid.slot(at).center) * Curves.easeInOut.transform(t);
-      } else if ((actor == EventType.attack || actor == EventType.retaliate) &&
-          target != null) {
-        final vector = target - grid.slot(at).center;
-        delta = vector * math.sin(t * math.pi) * .25;
-        scale = 1 + .06 * math.sin(t * math.pi);
-      } else if (actor == EventType.deploy) {
-        scale = .66 + .34 * Curves.easeOutBack.transform(t);
-        delta = Offset(
-          0,
-          (1 - t) * grid.cardHeight * .25 * (piece.owner == view.side ? 1 : -1),
-        );
-      } else if (event?.type == EventType.recall &&
-          event?.target == piece.uid) {
-        scale = 1 - .8 * t;
-      }
-      final face = BattleCardWidget(
+    final choice = Selection.unit(piece.uid);
+    final available = interactive && choice.options(view).isNotEmpty;
+    Widget face(double t) => RepaintBoundary(
+      child: BattleCardWidget(
         pack: pack,
         card: pack.rules[piece.cardId],
         key: ValueKey('unit-${piece.uid}'),
@@ -230,56 +318,55 @@ class BattleBoard extends StatelessWidget {
         selected: choice.same(selected),
         available: available && selected == null,
         tilt: false,
-        burn: actor == EventType.death ? t : 0,
+        burn: burn ? t : 0,
         flash: damaged ? math.pow(1 - t, 3).toDouble() : 0,
-      );
-      return Transform.translate(
-        offset: delta,
-        child: Transform.scale(
-          scale: scale,
-          child: MouseRegion(
-            onEnter: (_) => onFocus?.call(piece.cardId),
-            onExit: (_) => onFocus?.call(null),
-            child: PickSource(
-              input: input,
-              source: choice,
-              view: view,
-              id: piece.cardId,
-              unit: piece,
-              enabled: interactive,
-              onTap: () => interactive
-                  ? input.activate(view, at, piece)
-                  : input.inspect(piece.cardId, piece),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  face,
-                  if (highlight)
-                    IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: corners,
-                          border: Border.all(color: hitColor, width: 3),
-                          color: hitColor.withValues(alpha: .17),
-                        ),
-                      ),
-                    ),
-                  if (highlight && dest is Attack)
-                    IgnorePointer(
-                      child: _ExchangeTag(
-                        key: ValueKey('estimate-${piece.uid}'),
-                        compact: grid.cardWidth < 96,
-                        estimate: estimateFire(pack.rules, view, dest),
-                      ),
-                    ),
-                ],
+      ),
+    );
+    final card = burn || damaged
+        ? AnimatedBuilder(
+            animation: director.clock,
+            builder: (_, _) => face(director.progress),
+          )
+        : face(0);
+    final body = MouseRegion(
+      onEnter: (_) => onFocus?.call(piece.cardId),
+      onExit: (_) => onFocus?.call(null),
+      child: PickSource(
+        input: input,
+        source: choice,
+        view: view,
+        id: piece.cardId,
+        unit: piece,
+        enabled: interactive,
+        onTap: () => interactive
+            ? input.activate(view, at, piece)
+            : input.inspect(piece.cardId, piece),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            card,
+            if (highlight)
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: corners,
+                    border: Border.all(color: hitColor, width: 3),
+                    color: hitColor.withValues(alpha: .17),
+                  ),
+                ),
               ),
-            ),
-          ),
+            if (highlight && dest is Attack)
+              IgnorePointer(
+                child: _ExchangeTag(
+                  key: ValueKey('estimate-${piece.uid}'),
+                  compact: grid.cardWidth < 96,
+                  estimate: estimateFire(pack.rules, view, dest),
+                ),
+              ),
+          ],
         ),
-      );
-    }
-
+      ),
+    );
     return DragTarget<Selection>(
       onWillAcceptWithDetails: (d) =>
           interactive && d.data.match(view, at, piece) != null,
@@ -289,7 +376,7 @@ class BattleBoard extends StatelessWidget {
         fit: StackFit.expand,
         clipBehavior: Clip.none,
         children: [
-          contents(),
+          body,
           if (incoming.isNotEmpty)
             IgnorePointer(
               child: DecoratedBox(
@@ -400,14 +487,39 @@ class _Grid {
       math.max(1, math.min(cardWidth * 1.55, rowHeight - labelHeight - gap));
   Rect lane(int row) =>
       Rect.fromLTWH(0, row * rowHeight, size.width, rowHeight);
-  Rect slot(Cell cell) => Rect.fromCenter(
+  Rect slot(Cell cell, int count) => Rect.fromCenter(
     center: Offset(
-      size.width / 2 + (cell.slot - 2) * (cardWidth + gap),
+      size.width / 2 + (cell.slot - (count - 1) / 2) * (cardWidth + gap),
       (cell.row + .5) * rowHeight + labelHeight / 2,
     ),
     width: cardWidth,
     height: cardHeight,
   );
+
+  Rect dropZone(Cell at, int count) {
+    final row = at.row;
+    final left = at.slot == 0
+        ? 0.0
+        : slot((row: row, slot: at.slot - 1), count).center.dx;
+    final right = at.slot == count ? size.width : slot(at, count).center.dx;
+    return Rect.fromLTRB(
+      left,
+      row * rowHeight + labelHeight,
+      right,
+      (row + 1) * rowHeight,
+    );
+  }
+
+  Map<int, Rect> positions(List<Piece> pieces, Side viewer) {
+    final cells = {for (final p in pieces) p.uid: cellOf(p, viewer)};
+    final counts = [0, 0, 0];
+    for (final cell in cells.values) {
+      counts[cell.row]++;
+    }
+    return {
+      for (final e in cells.entries) e.key: slot(e.value, counts[e.value.row]),
+    };
+  }
 }
 
 class _Lane extends StatelessWidget {
@@ -489,34 +601,97 @@ class _Lane extends StatelessWidget {
   }
 }
 
-class _Vacancy extends StatelessWidget {
-  const _Vacancy({
+class _Insertion extends StatefulWidget {
+  const _Insertion({
+    required this.dx,
     required this.active,
-    required this.marker,
-    required this.slot,
+    required this.marked,
+    required this.empty,
   });
-  final bool active;
-  final Color marker;
-  final int slot;
+  final double dx;
+  final bool active, marked, empty;
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      borderRadius: corners,
-      color: active ? marker.withValues(alpha: .12) : const Color(0x33091413),
-      border: Border.all(
-        width: active ? 1.8 : 1,
-        color: active ? marker : const Color(0x385b8076),
-      ),
-    ),
-    child: Center(
-      child: active
-          ? Icon(Icons.add_circle_outline, color: marker, size: 25)
-          : Text(
-              ['I', 'II', 'III', 'IV', 'V'][slot],
-              style: figures(15, color: const Color(0x4785a59c), spacing: 2),
+  State<_Insertion> createState() => _InsertionState();
+}
+
+class _InsertionState extends State<_Insertion> {
+  bool hover = false;
+  @override
+  Widget build(BuildContext context) {
+    final hot = hover || widget.active;
+    final color = hot ? Tone.gold : Tone.mint;
+    return MouseRegion(
+      onEnter: (_) => setState(() => hover = true),
+      onExit: (_) => setState(() => hover = false),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          if (widget.empty || hot)
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.transparent,
+                      color.withValues(alpha: hot ? .15 : .07),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
             ),
-    ),
-  );
+          Positioned(
+            left: widget.dx - 1.5,
+            top: 6,
+            bottom: 6,
+            width: 3,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    color,
+                    color,
+                    Colors.transparent,
+                  ],
+                ),
+                boxShadow: hot
+                    ? [
+                        BoxShadow(
+                          color: color.withValues(alpha: .45),
+                          blurRadius: 9,
+                        ),
+                      ]
+                    : null,
+              ),
+            ),
+          ),
+          Positioned(
+            left: widget.dx - 13,
+            top: 0,
+            bottom: 0,
+            width: 26,
+            child: Center(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Tone.deep,
+                  border: Border.all(color: color, width: 1.5),
+                ),
+                child: Icon(
+                  widget.marked ? Icons.check : Icons.add,
+                  size: hot ? 23 : 18,
+                  color: color,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Tracer extends CustomPainter {

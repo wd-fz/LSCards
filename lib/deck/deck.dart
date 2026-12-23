@@ -1,9 +1,9 @@
 import '../core/core.dart';
 import '../pack/share_code.dart';
 
-const deckSize = 24;
-const copyLimit = 3;
-const allyLimit = 6;
+/// Headquarters come from the main nation and never enter the draw pile.
+const deckSize = 39;
+const allyLimit = 12;
 
 enum DeckIssue {
   name,
@@ -17,27 +17,45 @@ enum DeckIssue {
 }
 
 final class Deck {
-  Deck(this.name, this.faction, Iterable<String> cards)
+  Deck(this.name, this.faction, Iterable<String> cards, {this.ally})
     : cards = List.unmodifiable(cards);
 
   final String name, faction;
+
+  /// Optional explicit choice. A first allied pick can also choose it implicitly.
+  final String? ally;
   final List<String> cards;
   Loadout get loadout => (faction: faction, cards: cards);
+  late final Map<String, int> counts = _count();
 
-  Map<String, int> get counts {
+  Map<String, int> _count() {
     final result = <String, int>{};
     for (final id in cards) {
       result[id] = (result[id] ?? 0) + 1;
     }
-    return result;
+    return Map.unmodifiable(result);
   }
+
+  String? partner(RuleBook rules) {
+    if (ally != null) return ally;
+    for (final id in cards) {
+      final nation = rules.cards[id]?.faction;
+      if (nation != null && nation != faction) return nation;
+    }
+    return null;
+  }
+
+  int alliedCount(RuleBook rules) =>
+      cards.where((id) => rules.cards[id]?.faction != faction).length;
 
   Set<DeckIssue> inspect(RuleBook rules) {
     final issues = <DeckIssue>{};
     if (name.trim().isEmpty || name.length > 36) issues.add(DeckIssue.name);
-    if (!rules.factions.containsKey(faction)) issues.add(DeckIssue.faction);
+    if (rules.factions[faction]?.allyOnly != false) {
+      issues.add(DeckIssue.faction);
+    }
     if (cards.length != deckSize) issues.add(DeckIssue.size);
-    final allies = <String>{};
+    final allies = <String>{?ally};
     var allied = 0;
     for (final entry in counts.entries) {
       final card = rules.cards[entry.key];
@@ -45,14 +63,21 @@ final class Deck {
         issues.add(DeckIssue.unknown);
         continue;
       }
-      if (!card.collectible) issues.add(DeckIssue.forbidden);
-      if (entry.value > copyLimit) issues.add(DeckIssue.copies);
+      if (!card.collectible) {
+        issues.add(DeckIssue.forbidden);
+      } else if (entry.value > card.copyLimit) {
+        issues.add(DeckIssue.copies);
+      }
       if (card.faction != faction) {
         allies.add(card.faction);
         allied += entry.value;
       }
     }
-    if (allies.length > 1) issues.add(DeckIssue.allies);
+    if (allies.length > 1 ||
+        allies.contains(faction) ||
+        !allies.every(rules.factions.containsKey)) {
+      issues.add(DeckIssue.allies);
+    }
     if (allied > allyLimit) issues.add(DeckIssue.allyLimit);
     return issues;
   }
@@ -67,16 +92,30 @@ final class Deck {
   }
 
   Deck copyWith({String? name, String? faction, Iterable<String>? cards}) =>
-      Deck(name ?? this.name, faction ?? this.faction, cards ?? this.cards);
+      Deck(
+        name ?? this.name,
+        faction ?? this.faction,
+        cards ?? this.cards,
+        ally: faction != null && faction == ally ? null : ally,
+      );
 
-  factory Deck.fromJson(Json j) =>
-      Deck(j['name'] as String, j['faction'] as String, strings(j['cards']));
-  Json toJson() => {'name': name, 'faction': faction, 'cards': cards};
+  factory Deck.fromJson(Json j) => Deck(
+    j['name'] as String,
+    j['faction'] as String,
+    strings(j['cards']),
+    ally: j['ally'] as String?,
+  );
+  Json toJson() => {
+    'name': name,
+    'faction': faction,
+    if (ally != null) 'ally': ally,
+    'cards': cards,
+  };
   String get code => compressCode('LSD1', toJson());
 
   factory Deck.fromCode(String code, RuleBook rules) {
     try {
-      final deck = Deck.fromJson(expandCode('LSD1', code));
+      final deck = Deck.fromJson(expandCode('LSD1', code)).upgrade(rules);
       deck.validate(rules);
       return deck;
     } on FormatException {
@@ -86,56 +125,72 @@ final class Deck {
     }
   }
 
-  /// Deterministic starting list for any sufficiently large pack, favoring an
-  /// early game but including expensive units and orders on the first pass.
-  factory Deck.starter(RuleBook rules, String faction, String name) {
-    final pool =
-        rules.cards.values
-            .where((card) => card.collectible && card.faction == faction)
-            .toList()
-          ..sort(
-            (a, b) => a.cost != b.cost
-                ? a.cost.compareTo(b.cost)
-                : a.id.compareTo(b.id),
-          );
-    final result = <String>[];
-    for (var copy = 0; copy < copyLimit; copy++) {
-      for (final card in pool) {
-        if (result.length == deckSize) break;
-        result.add(card.id);
+  /// Only recognize valid first-edition lists. Keep every original selection
+  /// and leave incompatible lists intact for repair in the library.
+  Deck upgrade(RuleBook rules) {
+    if (cards.length != 24 ||
+        ally != null ||
+        counts.values.any((v) => v > 3) ||
+        alliedCount(rules) > 6 ||
+        inspect(rules).any((i) => i != DeckIssue.size)) {
+      return this;
+    }
+    final grown = fill(rules);
+    return grown.cards.length == deckSize ? grown : this;
+  }
+
+  factory Deck.starter(RuleBook rules, String faction, String name) =>
+      Deck(name, faction, const []).fill(rules);
+
+  /// Prefer distinct cards at each pass, and only a single eligible ally.
+  /// Explicit allies receive up to 12 slots. Existing picks never get dropped.
+  Deck fill(RuleBook rules) {
+    if (cards.length >= deckSize ||
+        rules.factions[faction]?.allyOnly != false) {
+      return this;
+    }
+    final pool = rules.cards.values.where((c) => c.collectible).toList()
+      ..sort(
+        (a, b) =>
+            a.cost != b.cost ? a.cost.compareTo(b.cost) : a.id.compareTo(b.id),
+      );
+    final chosen = partner(rules);
+    final maxByNation = <String, int>{};
+    for (final card in pool) {
+      if (card.faction == faction) continue;
+      maxByNation[card.faction] =
+          (maxByNation[card.faction] ?? 0) + card.copyLimit;
+    }
+    final other =
+        chosen ??
+        (maxByNation.isEmpty
+            ? null
+            : maxByNation.entries
+                  .reduce((a, b) => a.value >= b.value ? a : b)
+                  .key);
+    final result = cards.toList();
+    final used = {...counts};
+    var allies = alliedCount(rules);
+    void put(String? nation) {
+      if (nation == null) return;
+      final candidates = pool.where((c) => c.faction == nation);
+      for (var copy = 1; copy <= Rarity.standard.copies; copy++) {
+        for (final c in candidates) {
+          if (result.length >= deckSize ||
+              (nation != faction && allies >= allyLimit)) {
+            return;
+          }
+          if (copy > c.copyLimit || (used[c.id] ?? 0) >= copy) continue;
+          result.add(c.id);
+          used[c.id] = copy;
+          if (nation != faction) allies++;
+        }
       }
     }
-    // A smaller primary faction may still form a legal coalition.
-    if (result.length < deckSize) {
-      final ally = preferredAlly(rules, faction, result);
-      final extras = rules.cards.values.where(
-        (c) => c.collectible && c.faction == ally,
-      );
-      final count = (deckSize - result.length).clamp(0, allyLimit).toInt();
-      result.addAll(
-        [
-          for (var i = 0; i < copyLimit; i++)
-            for (final card in extras) card.id,
-        ].take(count),
-      );
-    }
-    return Deck(name, faction, result);
-  }
-}
 
-/// Respect an existing coalition or prefer the faction with the largest
-/// remaining card pool when automatically completing an undersized deck.
-String? preferredAlly(RuleBook rules, String faction, Iterable<String> cards) {
-  for (final id in cards) {
-    final c = rules.cards[id];
-    if (c != null && c.faction != faction) return c.faction;
+    if (chosen != null) put(other);
+    put(faction);
+    if (chosen == null) put(other);
+    return copyWith(cards: result);
   }
-  final counts = <String, int>{};
-  for (final c in rules.cards.values) {
-    if (c.faction != faction && c.collectible) {
-      counts[c.faction] = (counts[c.faction] ?? 0) + 1;
-    }
-  }
-  if (counts.isEmpty) return null;
-  return counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
 }

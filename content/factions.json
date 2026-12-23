@@ -6,5 +6,37 @@
   {
     "id": "ridge",
     "hq": "ridge.hq"
+  },
+  {
+    "id": "river",
+    "hq": "river.hq"
+  },
+  {
+    "id": "ember",
+    "hq": "ember.hq"
+  },
+  {
+    "id": "pine",
+    "hq": "pine.hq"
+  },
+  {
+    "id": "dune",
+    "allyOnly": true
+  },
+  {
+    "id": "reef",
+    "allyOnly": true
+  },
+  {
+    "id": "frost",
+    "allyOnly": true
+  },
+  {
+    "id": "forge",
+    "allyOnly": true
+  },
+  {
+    "id": "dusk",
+    "allyOnly": true
   }
 ]

@@ -75,6 +75,8 @@ class _CardArtState extends State<CardArt> {
 
   ui.FragmentShader? get _shader => widget.burn > 0
       ? _dissolve ??= Shaders.dissolve?.fragmentShader()
+      : widget.look.ink == 0
+      ? null
       : _poster ??= Shaders.poster?.fragmentShader();
 
   late final _listener = ImageStreamListener(
@@ -164,9 +166,21 @@ class _Illustration extends CustomPainter {
         rect,
         bounds,
         Paint()
-          ..filterQuality = FilterQuality.medium
+          ..filterQuality = FilterQuality.low
           ..color = Colors.white.withValues(alpha: 1 - burn),
       );
+      if (look.vignette > 0 && burn == 0) {
+        final shade = Colors.black.withValues(alpha: look.vignette);
+        canvas.drawRect(
+          bounds,
+          Paint()
+            ..shader = RadialGradient(
+              radius: .75,
+              colors: [Colors.transparent, shade],
+              stops: const [.4, 1],
+            ).createShader(bounds),
+        );
+      }
       return;
     }
     shader
@@ -213,7 +227,9 @@ class _FoilSweepState extends State<FoilSweep>
   Widget build(BuildContext context) {
     final shader = _shader;
     if (shader == null) return const SizedBox.shrink();
-    return CustomPaint(painter: _FoilPainter(_controller, shader));
+    return RepaintBoundary(
+      child: CustomPaint(painter: _FoilPainter(_controller, shader)),
+    );
   }
 
   @override

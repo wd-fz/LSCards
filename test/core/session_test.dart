@@ -46,14 +46,14 @@ void main() {
     expect(a.inspect(pack.rules), isEmpty);
     expect(b.inspect(pack.rules), isEmpty);
     final coalition = Deck('盟军', 'tide', [
-      ...a.cards.take(18),
-      ...b.cards.take(6),
+      ...a.cards.take(27),
+      ...b.cards.take(12),
     ]);
     expect(coalition.inspect(pack.rules), isEmpty);
     expect(
       Deck('盟军', 'tide', [
-        ...a.cards.take(17),
-        ...b.cards.take(7),
+        ...a.cards.take(26),
+        ...b.cards.take(13),
       ]).inspect(pack.rules),
       contains(DeckIssue.allyLimit),
     );
@@ -61,7 +61,7 @@ void main() {
       'tide.hq',
       'tide.sailor',
       'x',
-      ...List.filled(4, 'tide.guard'),
+      ...List.filled(5, 'tide.guard'),
     ]);
     expect(
       invalid.inspect(pack.rules),
@@ -173,6 +173,67 @@ void main() {
     expect(m.hello.compare(next.hello), Handshake.desynchronized);
     await m.close();
     await next.close();
+  });
+
+  test(
+    'second seat can open, with persisted order, hands, supply and rematches',
+    () async {
+      final vault = BattleVault(MemoryStore(), pack);
+      final second = Lineup(a: a, b: b, seed: setup.seed, first: Side.b);
+      expect(second.matchId, isNot(setup.matchId));
+      final game = PlaySession.start(pack, second, vault: vault);
+      addTearDown(game.close);
+      expect(game.botTurn, isTrue);
+      expect(game.view!.hand, hasLength(5));
+      expect(game.view!.opponent.handCount, 4);
+      expect(game.view!.me.reserve, isTrue);
+      expect(game.view!.opponent.reserve, isFalse);
+      await game.stepBot();
+      expect(game.canInput, isTrue);
+      final pending = (await vault.pending())!;
+      expect(pending.setup.first, Side.b);
+      final resumed = PlaySession.resume(pack, pending, vault);
+      addTearDown(resumed.close);
+      expect(resumed.view!.side, Side.a);
+      await resumed.submit(Mulligan());
+      expect(resumed.active, Side.b);
+      expect(resumed.view!.turn, 1);
+      while (resumed.botTurn) {
+        await resumed.stepBot();
+      }
+      expect(resumed.view!.turn, 2);
+      expect(resumed.view!.legal.whereType<CallReserve>(), hasLength(1));
+      await resumed.submit(const Resign());
+      final replay = (await vault.stats()).recent.single.replay(pack);
+      expect(replay.view(0, Side.a).active, Side.b);
+      expect(replay.winner, Side.b);
+      final retry = await resumed.rematch(pack, 95);
+      addTearDown(retry.close);
+      expect(retry.active, Side.b);
+      expect(retry.view!.me.reserve, isTrue);
+    },
+  );
+
+  test('AI spends supply for a useful opening or a lethal attack, never for a pass', () {
+    final bot = Opponent(e.rules);
+    final s = arena(cp: 0, hand: ['foot']);
+    final ready = s.copyWith(a: s.a.copyWith(reserve: true));
+    expect(bot.choose(e.view(ready, Side.a)), isA<CallReserve>());
+    final waiting = ready.copyWith(a: ready.a.copyWith(hand: []));
+    expect(bot.choose(e.view(waiting, Side.a)), isA<EndTurn>());
+    final p = waiting.copyWith(
+      pieces: [
+        s.piece(1)!,
+        s.piece(2)!.copyWith(health: 1),
+        unit(3, Side.a, 'gun', 1),
+      ],
+    );
+    expect(bot.choose(e.view(p, Side.a)), isA<CallReserve>());
+    final boosted = e.apply(p, Side.a, const CallReserve()).state;
+    expect(
+      bot.choose(e.view(boosted, Side.a)).toJson(),
+      const Attack(3, 2).toJson(),
+    );
   });
 
   test('hotseat handoff hides both views, resume is covered and finished history replays', () async {

@@ -14,11 +14,13 @@ ReturnFire returnFire(RuleBook rules, Piece attacker, Piece defender) {
   final to = rules[defender.cardId].kind;
   // 先看兵种是否允许反击。伏击不能迫使火炮或免疫反击的轰炸机挨打。
   if (to == CardKind.headquarters ||
+      to == CardKind.bomber ||
+      attacker.has(Trait.shock) ||
       from == CardKind.artillery ||
       (from == CardKind.bomber && to != CardKind.fighter)) {
     return ReturnFire.none;
   }
-  return defender.has(Trait.ambush)
+  return defender.has(Trait.ambush) && !defender.ambushUsed
       ? ReturnFire.ambush
       : ReturnFire.simultaneous;
 }

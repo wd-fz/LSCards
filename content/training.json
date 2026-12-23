@@ -6,9 +6,15 @@
     "enemy": "ridge",
     "credits": 5,
     "defense": 3,
-    "hand": ["tide.eel", "tide.coast"],
+    "hand": [
+      "tide.eel",
+      "tide.coast"
+    ],
     "pieces": [
-      {"card": "ridge.sniper", "slot": 4}
+      {
+        "card": "ridge.sniper",
+        "slot": 4
+      }
     ]
   },
   {
@@ -20,10 +26,23 @@
     "defense": 3,
     "hand": [],
     "pieces": [
-      {"card": "tide.coast", "slot": 0},
-      {"card": "tide.marines", "slot": 2, "front": true},
-      {"card": "ridge.guard", "slot": 3},
-      {"card": "ridge.sniper", "slot": 4}
+      {
+        "card": "tide.coast",
+        "slot": 0
+      },
+      {
+        "card": "tide.marines",
+        "slot": 2,
+        "front": true
+      },
+      {
+        "card": "ridge.guard",
+        "slot": 3
+      },
+      {
+        "card": "ridge.sniper",
+        "slot": 4
+      }
     ]
   },
   {
@@ -33,11 +52,24 @@
     "enemy": "tide",
     "credits": 5,
     "defense": 4,
-    "hand": ["ridge.flank", "ridge.bridge"],
+    "hand": [
+      "ridge.flank",
+      "ridge.bridge"
+    ],
     "pieces": [
-      {"card": "ridge.puma", "slot": 2, "front": true},
-      {"card": "tide.guard", "slot": 1},
-      {"card": "tide.tern", "slot": 4}
+      {
+        "card": "ridge.puma",
+        "slot": 2,
+        "front": true
+      },
+      {
+        "card": "tide.guard",
+        "slot": 1
+      },
+      {
+        "card": "tide.tern",
+        "slot": 4
+      }
     ]
   },
   {
@@ -47,27 +79,57 @@
     "enemy": "tide",
     "credits": 3,
     "defense": 5,
-    "hand": ["ridge.engineer"],
-    "secrets": ["tide.radar"],
-    "enemyDeck": ["tide.smoke"],
+    "hand": [
+      "ridge.engineer"
+    ],
+    "secrets": [
+      "tide.radar"
+    ],
+    "enemyDeck": [
+      "tide.smoke"
+    ],
     "pieces": [
-      {"card": "ridge.puma", "slot": 0, "front": true},
-      {"card": "ridge.basalt", "slot": 3, "front": true},
-      {"card": "tide.tern", "slot": 4}
+      {
+        "card": "ridge.puma",
+        "slot": 0,
+        "front": true
+      },
+      {
+        "card": "ridge.basalt",
+        "slot": 3,
+        "front": true
+      },
+      {
+        "card": "tide.tern",
+        "slot": 4
+      }
     ]
   },
   {
     "id": "ambush",
-    "cover": "tide.tern",
+    "cover": "tide.fog",
     "faction": "tide",
     "enemy": "ridge",
     "credits": 4,
     "defense": 3,
-    "hand": ["tide.smoke", "tide.guard"],
+    "hand": [
+      "tide.smoke",
+      "tide.guard"
+    ],
     "pieces": [
-      {"card": "tide.eel", "slot": 1},
-      {"card": "tide.tern", "slot": 3},
-      {"card": "ridge.sniper", "slot": 2, "front": true}
+      {
+        "card": "tide.eel",
+        "slot": 1
+      },
+      {
+        "card": "tide.fog",
+        "slot": 3
+      },
+      {
+        "card": "ridge.sniper",
+        "slot": 2,
+        "front": true
+      }
     ]
   },
   {
@@ -77,12 +139,26 @@
     "enemy": "ridge",
     "credits": 5,
     "defense": 6,
-    "hand": ["tide.scout", "tide.smoke"],
-    "deck": ["tide.salvo"],
+    "hand": [
+      "tide.scout",
+      "tide.smoke"
+    ],
+    "deck": [
+      "tide.salvo"
+    ],
     "pieces": [
-      {"card": "tide.night", "slot": 4},
-      {"card": "ridge.guard", "slot": 1},
-      {"card": "ridge.crag", "slot": 3}
+      {
+        "card": "tide.night",
+        "slot": 4
+      },
+      {
+        "card": "ridge.guard",
+        "slot": 1
+      },
+      {
+        "card": "ridge.crag",
+        "slot": 3
+      }
     ]
   },
   {
@@ -90,14 +166,35 @@
     "cover": "ridge.kite",
     "faction": "ridge",
     "enemy": "tide",
-    "credits": 4,
-    "defense": 4,
-    "hand": ["ridge.flank", "ridge.engineer"],
+    "credits": 3,
+    "defense": 5,
+    "hand": [
+      "ridge.flank",
+      "ridge.engineer"
+    ],
     "pieces": [
-      {"card": "ridge.kite", "slot": 0},
-      {"card": "ridge.puma", "slot": 3},
-      {"card": "tide.scout", "slot": 1, "front": true},
-      {"card": "tide.medic", "slot": 3, "front": true}
+      {
+        "card": "ridge.kite",
+        "slot": 0
+      },
+      {
+        "card": "ridge.puma",
+        "slot": 3
+      },
+      {
+        "card": "tide.scout",
+        "slot": 1,
+        "front": true
+      },
+      {
+        "card": "tide.medic",
+        "slot": 3,
+        "front": true
+      },
+      {
+        "card": "tide.guard",
+        "slot": 1
+      }
     ]
   },
   {
@@ -107,13 +204,139 @@
     "enemy": "ridge",
     "credits": 8,
     "defense": 3,
-    "hand": ["tide.salvo", "ridge.bridge", "tide.smoke", "tide.radio"],
-    "deck": ["tide.medic", "tide.marines"],
-    "secrets": ["ridge.jam"],
+    "hand": [
+      "tide.salvo",
+      "ridge.bridge",
+      "tide.smoke",
+      "tide.radio"
+    ],
+    "deck": [
+      "tide.medic",
+      "tide.marines"
+    ],
+    "secrets": [
+      "ridge.jam"
+    ],
     "pieces": [
-      {"card": "tide.eel", "slot": 3},
-      {"card": "ridge.basalt", "slot": 2, "front": true},
-      {"card": "ridge.howitzer", "slot": 4}
+      {
+        "card": "tide.eel",
+        "slot": 3
+      },
+      {
+        "card": "ridge.basalt",
+        "slot": 2,
+        "front": true
+      },
+      {
+        "card": "ridge.howitzer",
+        "slot": 4
+      }
+    ]
+  },
+  {
+    "id": "form",
+    "cover": "ridge.engineer",
+    "faction": "ridge",
+    "enemy": "tide",
+    "credits": 6,
+    "defense": 8,
+    "hand": [
+      "ridge.engineer",
+      "ridge.sniper"
+    ],
+    "pieces": [
+      {
+        "card": "ridge.howitzer",
+        "slot": 0
+      },
+      {
+        "card": "ridge.howitzer",
+        "slot": 1
+      },
+      {
+        "card": "tide.guard",
+        "slot": 1
+      }
+    ]
+  },
+  {
+    "id": "cover",
+    "cover": "tide.night",
+    "faction": "tide",
+    "enemy": "ridge",
+    "credits": 3,
+    "defense": 4,
+    "hand": [
+      "tide.scout"
+    ],
+    "pieces": [
+      {
+        "card": "tide.coast",
+        "slot": 0
+      },
+      {
+        "card": "tide.night",
+        "slot": 1
+      },
+      {
+        "card": "ridge.kite",
+        "slot": 0
+      },
+      {
+        "card": "ridge.guard",
+        "slot": 1
+      },
+      {
+        "card": "ridge.sniper",
+        "slot": 2,
+        "front": true
+      }
+    ]
+  },
+  {
+    "id": "smoke",
+    "cover": "ember.depot",
+    "faction": "ember",
+    "enemy": "tide",
+    "credits": 6,
+    "defense": 5,
+    "hand": [
+      "ember.depot",
+      "ember.shells"
+    ],
+    "pieces": [
+      {
+        "card": "ember.red",
+        "slot": 0
+      },
+      {
+        "card": "tide.fog",
+        "slot": 0
+      }
+    ]
+  },
+  {
+    "id": "chain",
+    "cover": "pine.summit",
+    "faction": "pine",
+    "enemy": "ember",
+    "credits": 10,
+    "defense": 8,
+    "hand": [
+      "pine.summit",
+      "pine.ranger",
+      "ember.dash"
+    ],
+    "pieces": [
+      {
+        "card": "pine.guide",
+        "slot": 1
+      },
+      {
+        "card": "ember.sniper",
+        "slot": 0,
+        "front": true
+      }
     ]
   }
 ]

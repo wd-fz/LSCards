@@ -161,12 +161,23 @@ final class CardDraft {
     });
   }
 
-  factory CardDraft.fromCode(String input) {
+  factory CardDraft.fromCode(String input, {KPack? pack}) {
     try {
       final json = expandCode('LSC1', input, limit: 12 * 1024 * 1024);
       var look = Appearance.fromJson(asJson(json['look']));
       final raw = json['image'] as String?;
       final bytes = raw == null ? null : base64.decode(raw);
+      // A reference-only code can predate the built-in atlas conversion.
+      // Keep an exact match (including custom packs and embedded pictures).
+      if (bytes == null &&
+          pack != null &&
+          look.art.endsWith('.png') &&
+          !pack.files.containsKey('assets/art/${look.art}')) {
+        final alternate = '${look.art.substring(0, look.art.length - 4)}.webp';
+        if (pack.files.containsKey('assets/art/$alternate')) {
+          look = look.copyWith(art: alternate);
+        }
+      }
       if (bytes != null) {
         if (bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
           throw const FormatException('Image size');

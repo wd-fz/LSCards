@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/deck/deck.dart';
@@ -88,7 +89,7 @@ void main() {
     expect(rect.left, greaterThanOrEqualTo(768));
     expect(rect.right, lessThan(1152));
     expect(rect.top, greaterThan(256));
-    final missing = base.change({'assets/art/tide.png': null});
+    final missing = base.change({'assets/art/tide.webp': null});
     await mount(
       t,
       Scaffold(
@@ -110,6 +111,52 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('all built-in printed descriptions fit without ellipsis', (
+    t,
+  ) async {
+    final page = ValueNotifier<List<CardDef>>([]);
+    addTearDown(page.dispose);
+    await mount(
+      t,
+      Scaffold(
+        body: ValueListenableBuilder(
+          valueListenable: page,
+          builder: (context, cards, _) => Wrap(
+            children: [
+              for (final card in cards)
+                SizedBox(
+                  key: ValueKey('printed-${card.id}'),
+                  width: 174,
+                  height: 240,
+                  child: BattleCardWidget(pack: base, card: card, tilt: false),
+                ),
+            ],
+          ),
+        ),
+      ),
+      viewport: const Size(1060, 980),
+    );
+    final cards = base.rules.cards.values.toList();
+    final overflow = <String>[];
+    for (var i = 0; i < cards.length; i += 24) {
+      page.value = cards.skip(i).take(24).toList();
+      await t.pumpAndSettle();
+      for (final card in page.value) {
+        final description = base.description(card.id);
+        if (description.isEmpty) continue;
+        final text = find.descendant(
+          of: by('printed-${card.id}'),
+          matching: find.text(description),
+        );
+        if (t.renderObject<RenderParagraph>(text).didExceedMaxLines) {
+          overflow.add('${card.id} $description');
+        }
+      }
+    }
+    expect(overflow, isEmpty);
     expect(t.takeException(), isNull);
   });
 
@@ -182,12 +229,29 @@ void main() {
         );
         await capture(t, 'battle-${dimensions.width.round()}');
         expect(game.view!.pieces.length, 7);
+        double center(int id) => t.getCenter(by('unit-$id')).dx;
+        final start = center(1);
+        expect(center(6), closeTo(start, .1));
+        expect(by('cell-2-1'), findsNothing);
         await click(t, 'hand-0');
+        for (var i = 0; i < 4; i++) {
+          expect(by('cell-2-$i'), findsOneWidget);
+        }
+        expect(by('cell-2-4'), findsNothing);
         await click(t, 'cell-2-1');
         expect(game.view!.piece(8)!.slot, 1);
+        expect(center(8), lessThan(start));
+        expect(center(1), greaterThan(start));
+        expect((center(8) + center(1)) / 2, closeTo(start, .1));
         await click(t, 'unit-8');
         await click(t, 'cell-1-0');
         expect(game.view!.piece(8)!.lane, Lane.front);
+        expect(center(1), closeTo(start, .1));
+        expect((center(8) + center(6)) / 2, closeTo(start, .1));
+        await t.longPress(by('unit-8'));
+        await t.pumpAndSettle();
+        expect(find.text('当前词条 · 闪击'), findsOneWidget);
+        await back(t);
         await click(t, 'unit-8');
         expect(
           by('estimate-2'),
@@ -223,16 +287,54 @@ void main() {
     );
   }
 
+  testWidgets('a primed counter can be cancelled and refunded from its pile', (
+    t,
+  ) async {
+    final game = PlaySession.sandbox(
+      base,
+      MatchState(
+        phase: Phase.battle,
+        active: Side.a,
+        turn: 5,
+        nextUid: 3,
+        rng: 71,
+        a: Commander(
+          faction: 'tide',
+          hand: ['tide.radar'],
+          credits: 3,
+          capacity: 3,
+        ),
+        b: Commander(faction: 'ridge'),
+        pieces: [
+          Piece.deploy(1, Side.a, base.rules['tide.hq'], 0, fresh: false),
+          Piece.deploy(2, Side.b, base.rules['ridge.hq'], 0, fresh: false),
+        ],
+      ),
+    );
+    await mount(t, BattleScreen(session: game, pack: base));
+    await click(t, 'hand-0');
+    await click(t, 'confirm-order');
+    expect(game.view!.secrets, ['tide.radar']);
+    expect(game.view!.me.credits, 1);
+    await click(t, 'my-counters');
+    await click(t, 'disarm-0');
+    expect(game.view!.hand, ['tide.radar']);
+    expect(game.view!.me.credits, 3);
+    expect(game.view!.secrets, isEmpty);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('pointer path deploys a card, advances and aims at a unit', (
     t,
   ) async {
     final game = table();
     await mount(t, BattleScreen(session: game, pack: base));
     Future<void> drag(String from, String to) async {
-      final start = t.getCenter(by(from)), end = t.getCenter(by(to));
+      final start = t.getCenter(by(from));
       final gesture = await t.startGesture(start);
       await gesture.moveBy(const Offset(0, -24));
       await t.pump();
+      final end = t.getCenter(by(to));
       await gesture.moveTo(Offset.lerp(start, end, .6)!);
       await t.pump();
       await gesture.moveTo(end);
@@ -243,7 +345,7 @@ void main() {
 
     await drag('hand-0', 'cell-2-1');
     expect(game.view!.piece(8)?.slot, 1);
-    await drag('unit-8', 'cell-1-1');
+    await drag('unit-8', 'cell-1-0');
     expect(game.view!.piece(8)?.lane, Lane.front);
     await drag('unit-8', 'unit-3');
     expect(game.view!.piece(3), isNull);

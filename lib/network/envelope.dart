@@ -2,7 +2,7 @@ import '../core/actions/action.dart';
 import '../core/engine/codec.dart';
 import '../core/models/types.dart';
 
-const protocolVersion = 1;
+const protocolVersion = 2;
 
 final class ActionEnvelope {
   const ActionEnvelope({

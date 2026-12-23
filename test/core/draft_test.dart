@@ -9,8 +9,8 @@ import 'package:test/test.dart';
 
 void main() {
   final pack = KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
-  test('drafting in both factions produces legal, reproducible lineups', () {
-    for (final faction in pack.rules.factions.keys) {
+  test('drafting in all main nations produces legal, reproducible lineups', () {
+    for (final faction in pack.rules.mainFactions.map((f) => f.id)) {
       for (var seed = 1; seed <= 12; seed++) {
         final initial = Deck('Draft', faction, []);
         var a = Draft(pack.rules, initial, seed);
@@ -37,14 +37,14 @@ void main() {
         for (final f in ['a', 'b', 'c']) Faction(f, 'hq.$f'),
       ],
       cards: [
-        for (final (name, n) in [('a', 6), ('b', 1), ('c', 2)])
+        for (final (name, n) in [('a', 7), ('b', 1), ('c', 3)])
           for (var i = 0; i < n; i++)
             CardDef(id: '$name.$i', faction: name, kind: CardKind.infantry),
       ],
     );
     final starting = Deck('Test', 'a', ['a.0']);
     var draft = Draft(small, starting, 19);
-    for (var i = 0; i < 23; i++) {
+    for (var i = 0; i < deckSize - 1; i++) {
       expect(draft.offers, isNot(contains('b.0')));
       draft = draft.choose(0);
     }

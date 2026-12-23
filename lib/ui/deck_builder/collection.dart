@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../deck/deck.dart';
+import '../../deck/edit.dart';
 import '../../pack/kpack.dart';
 import '../cards/battle_card.dart';
 import '../style.dart';
@@ -30,7 +31,28 @@ class _CollectionState extends State<Collection> {
   final _search = TextEditingController();
   String? _faction;
   CardKind? _kind;
+  Rarity? _rarity;
   int? _cost;
+  final _searchText = <String, String>{};
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _searchText.clear();
+  }
+
+  @override
+  void didUpdateWidget(Collection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final rules = widget.pack.rules;
+    final ally = widget.deck.partner(rules);
+    if ((oldWidget.deck.faction != widget.deck.faction ||
+            oldWidget.deck.partner(rules) != ally) &&
+        _faction != widget.deck.faction &&
+        _faction != ally) {
+      _faction = null;
+    }
+  }
+
   late final List<CardDef> _pool =
       widget.pack.rules.cards.values.where((c) => c.collectible).toList()..sort(
         (a, b) =>
@@ -46,26 +68,38 @@ class _CollectionState extends State<Collection> {
   bool _visible(CardDef card) {
     if (_faction != null && _faction != card.faction ||
         _kind != null && _kind != card.kind ||
+        _rarity != null && _rarity != card.rarity ||
         _cost != null && _cost != math.min(card.cost, 6)) {
       return false;
     }
     final query = _search.text.trim().toLowerCase();
     if (query.isEmpty) return true;
-    return [
+    return (_searchText[card.id] ??= [
       card.id,
       widget.pack.name(card.id),
       widget.pack.description(card.id),
       widget.pack.name(card.faction),
       context.tr('kind.${card.kind.name}'),
+      context.tr('rarity.${card.rarity.name}'),
       for (final trait in card.traits) context.tr('trait.${trait.name}'),
-    ].join(' ').toLowerCase().contains(query);
+    ].join(' ').toLowerCase()).contains(query);
   }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
       final wide = c.maxWidth >= 775;
-      final cards = _pool.where(_visible).toList();
+      final partner = widget.deck.partner(widget.pack.rules);
+      final pool = _pool.where(_visible).toList();
+      final cards = [
+        ...pool.where((c) => c.faction == widget.deck.faction),
+        if (partner != null) ...pool.where((c) => c.faction == partner),
+        // An explicit nation filter can still browse the entire collection.
+        if (partner == null || _faction != null)
+          ...pool.where(
+            (c) => c.faction != widget.deck.faction && c.faction != partner,
+          ),
+      ];
       final counts = widget.deck.counts;
       final field = TextField(
         key: const ValueKey('find-card'),
@@ -108,6 +142,17 @@ class _CollectionState extends State<Collection> {
           ),
           const SizedBox(width: 7),
           Expanded(
+            flex: 10,
+            child: _filter<Rarity>(
+              'rarity',
+              _rarity,
+              Rarity.values,
+              (r) => context.tr('rarity.${r.name}'),
+              (v) => _rarity = v,
+            ),
+          ),
+          const SizedBox(width: 7),
+          Expanded(
             flex: 8,
             child: _filter<int>(
               'cost',
@@ -129,7 +174,7 @@ class _CollectionState extends State<Collection> {
                     children: [
                       Expanded(child: field),
                       const SizedBox(width: 12),
-                      SizedBox(width: 400, child: filters),
+                      SizedBox(width: 470, child: filters),
                     ],
                   )
                 : Column(children: [field, const SizedBox(height: 7), filters]),
@@ -160,6 +205,12 @@ class _CollectionState extends State<Collection> {
                     itemBuilder: (context, i) {
                       final card = cards[i];
                       final qty = counts[card.id] ?? 0;
+                      final allowed =
+                          widget.deck.additionIssue(
+                            widget.pack.rules,
+                            card.id,
+                          ) ==
+                          null;
                       return Column(
                         children: [
                           Expanded(
@@ -197,7 +248,7 @@ class _CollectionState extends State<Collection> {
                                     () => widget.remove(card.id),
                                   ),
                                 Text(
-                                  '$qty/$copyLimit',
+                                  '$qty/${card.copyLimit}',
                                   style: figures(
                                     15,
                                     color: qty > 0 ? Tone.gold : Tone.dim,
@@ -207,7 +258,7 @@ class _CollectionState extends State<Collection> {
                                   'more-${card.id}',
                                   Icons.add,
                                   context.tr('deck.add'),
-                                  () => widget.add(card.id),
+                                  allowed ? () => widget.add(card.id) : null,
                                 ),
                               ],
                             ),
@@ -222,7 +273,7 @@ class _CollectionState extends State<Collection> {
     },
   );
 
-  Widget _pill(String key, IconData icon, String label, VoidCallback onTap) =>
+  Widget _pill(String key, IconData icon, String label, VoidCallback? onTap) =>
       IconButton(
         key: ValueKey(key),
         onPressed: onTap,
@@ -243,15 +294,42 @@ class _CollectionState extends State<Collection> {
     ValueChanged<T?> set,
   ) {
     final options = values.toList();
-    final label = context.tr('filter.$id');
+    final paired =
+        id == 'faction' && widget.deck.partner(widget.pack.rules) != null;
+    final label = context.tr(paired ? 'filter.coalition' : 'filter.$id');
     return PopupMenuButton<int>(
       key: ValueKey('filter-$id'),
       onSelected: (i) => setState(() => set(i < 0 ? null : options[i])),
       tooltip: label,
       itemBuilder: (context) => [
-        PopupMenuItem(value: -1, child: Text(context.tr('all'))),
+        PopupMenuItem(
+          value: -1,
+          child: Text(paired ? label : context.tr('all')),
+        ),
         for (final (i, value) in options.indexed)
-          PopupMenuItem(value: i, child: Text(name(value))),
+          PopupMenuItem(
+            value: i,
+            child: id == 'faction'
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name(value)),
+                      Text(
+                        context.tr(
+                          widget.pack.rules.factions[value]?.allyOnly == true
+                              ? 'deck.allyOnly'
+                              : 'deck.mainOnly',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Tone.secondary,
+                        ),
+                      ),
+                    ],
+                  )
+                : Text(name(value)),
+          ),
       ],
       child: Container(
         height: 42,

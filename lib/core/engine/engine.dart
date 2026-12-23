@@ -22,29 +22,38 @@ final class GameEngine {
   final RuleBook rules;
   final int maxDepth, maxSteps;
 
-  MatchState start(Loadout a, Loadout b, {required int seed}) {
+  MatchState start(
+    Loadout a,
+    Loadout b, {
+    required int seed,
+    Side first = Side.a,
+  }) {
     var rng = XorShift32(seed);
     final pieces = <Piece>[];
 
     Commander deal(Loadout loadout, Side side, int count) {
-      final hq = rules[rules.factions[loadout.faction]!.hq];
-      pieces.add(
-        Piece.deploy(side.index + 1, side, hq, laneSize ~/ 2, fresh: false),
-      );
+      final hq = rules[rules.primary(loadout.faction).hq];
+      pieces.add(Piece.deploy(side.index + 1, side, hq, 0, fresh: false));
       final (shuffled, next) = rng.shuffle(loadout.cards);
       rng = next;
       return Commander(
         faction: loadout.faction,
-        reserve: side == Side.b,
+        reserve: side != first,
         hand: shuffled.take(count),
         deck: shuffled.skip(count),
       );
     }
 
     // 后手多一张起手牌，双方第一个行动回合都不再抽牌。
-    final first = deal(a, Side.a, 4);
-    final second = deal(b, Side.b, 5);
-    return MatchState(a: first, b: second, rng: rng.state, pieces: pieces);
+    final left = deal(a, Side.a, first == Side.a ? 4 : 5);
+    final right = deal(b, Side.b, first == Side.b ? 4 : 5);
+    return MatchState(
+      a: left,
+      b: right,
+      active: first,
+      rng: rng.state,
+      pieces: pieces,
+    );
   }
 
   PlayerView view(MatchState state, Side side) {
@@ -148,10 +157,11 @@ final class _Resolution {
         events.add(
           GameEvent(EventType.mulligan, side: side, value: indices.length),
         );
-        if (side == Side.a) {
-          s = s.copyWith(active: Side.b);
+        // 两次换牌按先后手进行。第二次完成后由先手开始，不交换视角。
+        if (s.revision == 0) {
+          s = s.copyWith(active: side.other);
         } else {
-          begin(Side.a);
+          begin(side.other);
         }
       case Play():
         play(action);
@@ -165,7 +175,7 @@ final class _Resolution {
           moved: true,
           traits: u.traits.difference({Trait.smoke}),
         );
-        replace(moved);
+        s = s.copyWith(pieces: insertInLine(s.pieces, moved));
         events.add(
           GameEvent(EventType.advance, side: side, source: unit, slot: slot),
         );
@@ -175,6 +185,26 @@ final class _Resolution {
         }
       case Attack():
         fight(action);
+      case Disarm(:final index):
+        final p = s.player(side);
+        final secrets = p.secrets.toList();
+        final id = secrets.removeAt(index);
+        final credits = min(
+          max(p.creditCeiling, p.credits),
+          p.credits + rules[id].cost,
+        );
+        player(
+          side,
+          p.copyWith(hand: [...p.hand, id], secrets: secrets, credits: credits),
+        );
+        events.add(
+          GameEvent(
+            EventType.credits,
+            side: side,
+            code: 'disarm',
+            value: credits - p.credits,
+          ),
+        );
       case CallReserve():
         // 后手可在任一己方行动回合调用一次预备补给，不改变永久上限。
         final p = s.player(side);
@@ -208,20 +238,47 @@ final class _Resolution {
   void begin(Side side) {
     final p = s.player(side);
     final capacity = min(creditLimit, p.capacity + 1);
-    player(side, p.copyWith(credits: capacity, capacity: capacity));
+    // A counter protects the next opposing turn only. Return untriggered
+    // cards before drawing. They already occupied hand capacity.
+    player(
+      side,
+      p.copyWith(
+        credits: capacity,
+        capacity: capacity,
+        hand: [...p.hand, ...p.secrets],
+        secrets: const [],
+      ),
+    );
     s = s.copyWith(
       turn: s.turn + 1,
       phase: Phase.battle,
       active: side,
       pieces: s.pieces.map(
         (u) => u.owner != side
-            ? u
+            ? u.ambushUsed
+                  ? u.copyWith(ambushUsed: false)
+                  : u
             : u.copyWith(moved: false, attacks: 0, fresh: false),
       ),
     );
     events.add(GameEvent(EventType.turn, side: side, value: s.turn));
     if (s.turn > 2) draw(side, 1, 0);
-    if (!finished) turnTriggers(side, Trigger.turnStart);
+    if (finished) return;
+    for (final u in s.pieces.where(
+      (p) => p.owner == side && p.has(Trait.mobilize),
+    )) {
+      replace(
+        u.copyWith(
+          attack: u.attack + 1,
+          health: u.health + 1,
+          maxHealth: u.maxHealth + 1,
+        ),
+      );
+      events.add(
+        GameEvent(EventType.buff, side: side, target: u.uid, value: 1),
+      );
+    }
+    turnTriggers(side, Trigger.turnStart);
   }
 
   void draw(Side side, int count, int depth) {
@@ -234,7 +291,7 @@ final class _Resolution {
         events.add(GameEvent(EventType.fatigue, side: side, value: penalty));
         hits([(hq(side), penalty, null)], depth, ignoreArmor: true);
       } else {
-        final overflow = p.hand.length >= handLimit;
+        final overflow = p.handSize >= handLimit;
         player(
           side,
           p.copyWith(
@@ -297,15 +354,30 @@ final class _Resolution {
 
   void deploy(Side side, CardDef card, int slot, int depth, {int? chosen}) {
     budget.spend(depth);
-    if (s.pieces.any(
-      (u) => u.owner == side && u.lane == Lane.support && u.slot == slot,
-    )) {
-      // 反制的连锁效果可能抢占刚才选中的格子。
+    // A counter may change the formation between selection and resolution.
+    final count = s.pieces
+        .where((p) => p.owner == side && p.lane == Lane.support)
+        .length;
+    if (count >= laneSize) {
       discard(side, card.id);
       return;
     }
-    final unit = Piece.deploy(s.nextUid, side, card, slot);
-    s = s.copyWith(nextUid: s.nextUid + 1, pieces: [...s.pieces, unit]);
+    slot = min(slot, count);
+    var unit = Piece.deploy(s.nextUid, side, card, slot);
+    if (unit.has(Trait.mountain)) {
+      final n = s.pieces
+          .where((p) => p.owner == side && p.has(Trait.mountain))
+          .length;
+      unit = unit.copyWith(
+        attack: unit.attack + n,
+        health: unit.health + n,
+        maxHealth: unit.maxHealth + n,
+      );
+    }
+    s = s.copyWith(
+      nextUid: s.nextUid + 1,
+      pieces: insertInLine(s.pieces, unit),
+    );
     events.add(
       GameEvent(
         EventType.deploy,

@@ -8,6 +8,7 @@ final class CardDef {
     required this.id,
     required this.faction,
     required this.kind,
+    this.rarity = Rarity.standard,
     this.cost = 0,
     this.operation = 0,
     this.attack = 0,
@@ -21,6 +22,8 @@ final class CardDef {
 
   final String id, faction;
   final CardKind kind;
+  final Rarity rarity;
+  int get copyLimit => collectible ? rarity.copies : 0;
   final int cost, operation, attack, health, armor;
   final bool token;
   final Set<Trait> traits;
@@ -37,6 +40,7 @@ final class CardDef {
     String? id,
     String? faction,
     CardKind? kind,
+    Rarity? rarity,
     int? cost,
     int? operation,
     int? attack,
@@ -49,6 +53,7 @@ final class CardDef {
     id: id ?? this.id,
     faction: faction ?? this.faction,
     kind: kind ?? this.kind,
+    rarity: rarity ?? this.rarity,
     cost: cost ?? this.cost,
     operation: operation ?? this.operation,
     attack: attack ?? this.attack,
@@ -63,6 +68,7 @@ final class CardDef {
     id: j['id'] as String,
     faction: j['faction'] as String,
     kind: CardKind.values.byName(j['kind'] as String),
+    rarity: Rarity.values.byName(j['rarity'] as String? ?? 'standard'),
     cost: j['cost'] as int? ?? 0,
     operation: j['operation'] as int? ?? 0,
     attack: j['attack'] as int? ?? 0,
@@ -77,6 +83,7 @@ final class CardDef {
     'id': id,
     'faction': faction,
     'kind': kind.name,
+    if (collectible) 'rarity': rarity.name,
     'cost': cost,
     'operation': operation,
     'attack': attack,
@@ -90,10 +97,20 @@ final class CardDef {
 
 final class Faction {
   const Faction(this.id, this.hq);
+  const Faction.ally(this.id) : hq = '';
   final String id, hq;
-  factory Faction.fromJson(Json j) =>
-      Faction(j['id'] as String, j['hq'] as String);
-  Json toJson() => {'id': id, 'hq': hq};
+  bool get allyOnly => hq.isEmpty;
+
+  factory Faction.fromJson(Json j) {
+    final id = j['id'] as String;
+    if (j['allyOnly'] == true && j['hq'] == null) return Faction.ally(id);
+    final hq = j['hq'] as String;
+    if (hq.isEmpty || j['allyOnly'] == true) {
+      throw const FormatException('Invalid nation role');
+    }
+    return Faction(id, hq);
+  }
+  Json toJson() => {'id': id, if (allyOnly) 'allyOnly': true else 'hq': hq};
 }
 
 final class RuleBook {
@@ -105,6 +122,17 @@ final class RuleBook {
 
   final Map<String, CardDef> cards;
   final Map<String, Faction> factions;
+
+  Iterable<Faction> get mainFactions =>
+      factions.values.where((f) => !f.allyOnly);
+
+  Faction primary(String id) {
+    final f = factions[id];
+    if (f == null || f.allyOnly) {
+      throw FormatException('Invalid main nation: $id');
+    }
+    return f;
+  }
 
   CardDef operator [](String id) =>
       cards[id] ?? (throw FormatException('Unknown card: $id'));

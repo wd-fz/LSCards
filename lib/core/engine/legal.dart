@@ -26,7 +26,6 @@ final class Legality {
     }
     // 一张牌只提交一个目标，多段指向效果必须全部接受该目标。
     for (final p in s.pieces) {
-      if (p.owner != s.active && p.has(Trait.smoke)) continue;
       if (choices.every(
         (c) =>
             matches(c, s.active, p) &&
@@ -38,15 +37,14 @@ final class Legality {
   }
 
   Iterable<int> _slots(MatchState s, Lane lane) sync* {
-    for (var slot = 0; slot < laneSize; slot++) {
-      if (!s.pieces.any(
-        (p) =>
-            p.lane == lane &&
-            p.slot == slot &&
-            (lane == Lane.front || p.owner == s.active),
-      )) {
-        yield slot;
-      }
+    final count = s.pieces
+        .where(
+          (p) => p.lane == lane && (lane == Lane.front || p.owner == s.active),
+        )
+        .length;
+    if (count >= laneSize) return;
+    for (var gap = 0; gap <= count; gap++) {
+      yield gap;
     }
   }
 
@@ -58,16 +56,23 @@ final class Legality {
     final reaches = switch (kind) {
       CardKind.infantry || CardKind.tank =>
         attacker.lane == Lane.front || defender.lane == Lane.front,
-      CardKind.artillery || CardKind.bomber => true,
-      CardKind.fighter =>
-        defender.lane == Lane.front || rules[defender.cardId].kind.isAir,
+      CardKind.artillery || CardKind.fighter || CardKind.bomber => true,
       _ => false,
     };
     if (!reaches) return false;
+    if (kind == CardKind.bomber) {
+      // A fighter covers its own line only. A concealed fighter cannot intercept.
+      return rules[defender.cardId].kind == CardKind.fighter ||
+          !s.pieces.any(
+            (p) =>
+                p.owner == defender.owner &&
+                p.lane == defender.lane &&
+                rules[p.cardId].kind == CardKind.fighter &&
+                !p.has(Trait.smoke),
+          );
+    }
     // 守护之间不互锁。烟幕中的守卫未暴露，不会挡住邻位。
-    if (kind == CardKind.artillery ||
-        kind == CardKind.bomber ||
-        defender.has(Trait.guard)) {
+    if (kind == CardKind.artillery || defender.has(Trait.guard)) {
       return true;
     }
     return !s.pieces.any(
@@ -90,6 +95,9 @@ final class Legality {
       return;
     }
     yield const EndTurn();
+    for (var i = 0; i < p.secrets.length; i++) {
+      yield Disarm(i);
+    }
     if (p.reserve && p.credits < creditLimit) yield const CallReserve();
     for (final (i, id) in p.hand.indexed) {
       final card = rules[id];
@@ -115,8 +123,7 @@ final class Legality {
           (u.fresh && !u.has(Trait.blitz))) {
         continue;
       }
-      if (card.kind.isGround &&
-          u.lane == Lane.support &&
+      if (u.lane == Lane.support &&
           !u.moved &&
           u.attacks == 0 &&
           (s.front == null || s.front == actor)) {
@@ -147,6 +154,7 @@ final class Legality {
             a.index == b.index && a.slot == b.slot && a.target == b.target,
           (Advance a, Advance b) => a.unit == b.unit && a.slot == b.slot,
           (Attack a, Attack b) => a.unit == b.unit && a.target == b.target,
+          (Disarm a, Disarm b) => a.index == b.index,
           (CallReserve(), CallReserve()) ||
           (EndTurn(), EndTurn()) ||
           (Resign(), Resign()) => true,

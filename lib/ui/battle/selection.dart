@@ -39,19 +39,18 @@ final class Selection {
   bool untargeted(PlayerView view) =>
       options(view).any((a) => a is Play && a.target == null && a.slot == null);
 
-  GameAction? match(PlayerView view, Cell cell, Piece? piece) =>
-      options(view)
-          .where(
-            (a) => switch (a) {
-              Play p when p.slot != null && slot == null =>
-                cell.row == 2 && cell.slot == p.slot,
-              Play p => p.target == null || p.target == piece?.uid,
-              Advance m => cell.row == 1 && cell.slot == m.slot,
-              Attack a => a.target == piece?.uid,
-              _ => false,
-            },
-          )
-          .firstOrNull;
+  GameAction? match(PlayerView view, Cell cell, Piece? piece) => options(view)
+      .where(
+        (a) => switch (a) {
+          Play p when p.slot != null && slot == null =>
+            piece == null && cell.row == 2 && cell.slot == p.slot,
+          Play p => p.target == null || p.target == piece?.uid,
+          Advance m => piece == null && cell.row == 1 && cell.slot == m.slot,
+          Attack a => a.target == piece?.uid,
+          _ => false,
+        },
+      )
+      .firstOrNull;
 }
 
 final class BattleInput extends ChangeNotifier {

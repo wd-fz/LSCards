@@ -7,34 +7,64 @@ import '../core/core.dart';
 /// controller. Skipping completes the same transaction without replaying it.
 final class AnimationDirector extends ChangeNotifier {
   AnimationDirector(TickerProvider vsync)
-    : _clock = AnimationController(vsync: vsync) {
-    _clock.addListener(notifyListeners);
-  }
+    : _clock = AnimationController(vsync: vsync);
 
   final AnimationController _clock;
-  final _gone = <int>{};
-  final _arrived = <int>{};
-  final _moved = <int>{};
   GameEvent? _event;
   bool _locked = false, _skip = false, _disposed = false;
-  PlayerView? _next;
+  List<Piece>? _from, _to;
 
   GameEvent? get event => _event;
   bool get locked => _locked;
+
+  /// The board rebuilds the card faces only at event boundaries. The ticker
+  /// drives positioning and the effect on the affected card independently.
+  Animation<double> get clock => _clock.view;
   double get progress => _clock.value;
 
-  Iterable<Piece> visiblePieces(PlayerView current) sync* {
-    final next = _next;
-    if (next == null || !_locked) {
-      yield* current.pieces;
-      return;
-    }
-    for (final piece in current.pieces) {
-      if (_gone.contains(piece.uid)) continue;
-      yield _moved.contains(piece.uid) ? next.piece(piece.uid) ?? piece : piece;
-    }
-    for (final p in next.pieces) {
-      if (_arrived.contains(p.uid) && current.piece(p.uid) == null) yield p;
+  List<Piece> before(PlayerView view) => _from ?? view.pieces;
+  List<Piece> after(PlayerView view) => _to ?? view.pieces;
+
+  List<Piece> _stage(
+    List<Piece> pieces,
+    GameEvent e,
+    PlayerView? next,
+    RuleBook? rules,
+  ) {
+    final actor = pieces.where((p) => p.uid == e.source).firstOrNull;
+    switch (e.type) {
+      case EventType.advance:
+        if (actor == null || e.slot == null) return pieces;
+        return insertInLine(
+          pieces,
+          actor.copyWith(lane: Lane.front, slot: e.slot),
+        );
+      case EventType.deploy:
+        if (e.source == null ||
+            e.slot == null ||
+            e.side == null ||
+            e.cardId == null) {
+          return pieces;
+        }
+        final unit = rules == null
+            ? next?.piece(e.source!)
+            : Piece.deploy(e.source!, e.side!, rules[e.cardId!], e.slot!);
+        return unit == null ? pieces : insertInLine(pieces, unit);
+      case EventType.death:
+      case EventType.recall:
+        final uid = e.type == EventType.recall ? e.target : e.source;
+        return compactLines(pieces.where((p) => p.uid != uid));
+      case EventType.damage:
+      case EventType.heal:
+        final sign = e.type == EventType.heal ? 1 : -1;
+        return [
+          for (final p in pieces)
+            p.uid != e.target
+                ? p
+                : p.copyWith(health: p.health + sign * (e.value ?? 0)),
+        ];
+      default:
+        return pieces;
     }
   }
 
@@ -56,6 +86,8 @@ final class AnimationDirector extends ChangeNotifier {
   Future<void> play(
     List<GameEvent> events,
     PlayerView? next, {
+    PlayerView? from,
+    RuleBook? rules,
     bool instant = false,
     void Function(GameEvent)? onCue,
   }) async {
@@ -64,37 +96,26 @@ final class AnimationDirector extends ChangeNotifier {
     }
     _locked = true;
     _skip = false;
-    _next = next;
-    _arrived.clear();
-    _moved.clear();
-    _gone.clear();
-    notifyListeners();
+    _to = from?.pieces;
+    _from = _to;
     try {
       for (final e in events) {
         if (_skip || _disposed) break;
         _event = e;
         onCue?.call(e);
         if (instant || duration(e) == 0) continue;
-        if (e.type == EventType.deploy && e.source != null) {
-          _arrived.add(e.source!);
-        }
+        final start = _from = _to;
+        if (start != null) _to = _stage(start, e, next, rules);
         _clock.duration = Duration(milliseconds: duration(e));
         _clock.value = 0;
         notifyListeners();
         await _clock.forward().orCancel;
-        if (e.type == EventType.advance && e.source != null) {
-          _moved.add(e.source!);
-        }
-        if (e.type == EventType.death && e.source != null) _gone.add(e.source!);
-        if (e.type == EventType.recall && e.target != null) {
-          _gone.add(e.target!);
-        }
       }
     } on TickerCanceled {
       // Explicit skip or route disposal.
     } finally {
       _event = null;
-      _next = null;
+      _from = _to = null;
       _locked = false;
       if (!_disposed) notifyListeners();
     }

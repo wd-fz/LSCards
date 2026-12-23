@@ -24,21 +24,24 @@ final class RuleText {
             : tr('trait.${trait.name}'),
       );
     }
-    for (final a in card.abilities) {
-      words.add(ability(a));
-    }
-    return words.isEmpty
-        ? ''
-        : words.join(tr('sep.sentence')) + tr('sep.sentence');
+    return [
+      if (words.isNotEmpty) words.join(tr('sep.keyword')),
+      for (final a in card.abilities)
+        ability(a, order: card.kind == CardKind.order) + tr('sep.sentence'),
+    ].join('\n');
   }
 
-  String ability(Ability a) {
-    final parts = [
-      tr('trigger.${a.trigger.name}'),
+  String ability(Ability a, {bool order = false}) {
+    final effects = [
       if (a.condition != null) tr('desc.if', condition(a.condition!)),
       for (final e in a.effects) effect(e),
-    ];
-    return parts.join(tr('sep.then'));
+    ].join(tr('sep.then'));
+    if (order && a.trigger == Trigger.deploy) return effects;
+    final separator = switch (a.trigger) {
+      Trigger.deploy || Trigger.death => tr('sep.keyword'),
+      _ => tr('sep.then'),
+    };
+    return tr('trigger.${a.trigger.name}') + separator + effects;
   }
 
   String condition(Condition c) {

@@ -84,6 +84,8 @@ class _ReplayScreenState extends State<ReplayScreen>
     await _director.play(
       widget.timeline.events(next),
       widget.timeline.view(next, _side),
+      from: widget.timeline.view(_frame, _side),
+      rules: widget.pack.rules,
     );
     if (!mounted || _timer != playback) return;
     setState(() => _frame = next);

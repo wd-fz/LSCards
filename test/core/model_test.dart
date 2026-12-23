@@ -224,7 +224,7 @@ void main() {
     Handshake result(Json patch) =>
         hello.compare(MatchHello.fromJson({...hello.toJson(), ...patch}));
     expect(result({}), Handshake.compatible);
-    expect(result({'protocol': 2}), Handshake.wrongProtocol);
+    expect(result({'protocol': 1}), Handshake.wrongProtocol);
     expect(result({'matchId': 'x'}), Handshake.wrongMatch);
     expect(result({'cosmeticHash': 'x'}), Handshake.appearanceDiffers);
     expect(result({'rulesHash': 'x'}), Handshake.wrongRules);

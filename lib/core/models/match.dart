@@ -24,7 +24,10 @@ final class Piece {
     this.moved = false,
     this.attacks = 0,
     this.suppressed = false,
-  }) : traits = Set.unmodifiable(traits);
+    this.ambushUsed = false,
+  }) : traits = Set.unmodifiable(
+         lane == Lane.front ? traits.where((t) => t != Trait.smoke) : traits,
+       );
 
   factory Piece.deploy(
     int uid,
@@ -49,10 +52,12 @@ final class Piece {
   final Side owner;
   final String cardId;
   final Lane lane;
+
+  /// Zero-based order within the line. A piece has no fixed screen position.
   final int slot;
   final int attack, health, maxHealth, armor;
   final Set<Trait> traits;
-  final bool fresh, moved, suppressed;
+  final bool fresh, moved, suppressed, ambushUsed;
   final int attacks;
 
   bool has(Trait t) => traits.contains(t);
@@ -73,6 +78,7 @@ final class Piece {
     bool? moved,
     int? attacks,
     bool? suppressed,
+    bool? ambushUsed,
   }) => Piece(
     uid: uid,
     owner: owner,
@@ -88,6 +94,7 @@ final class Piece {
     moved: moved ?? this.moved,
     attacks: attacks ?? this.attacks,
     suppressed: suppressed ?? this.suppressed,
+    ambushUsed: ambushUsed ?? this.ambushUsed,
   );
 
   factory Piece.fromJson(Json j) => Piece(
@@ -103,6 +110,7 @@ final class Piece {
     fresh: j['fresh'] as bool,
     moved: j['moved'] as bool,
     suppressed: j['suppressed'] as bool,
+    ambushUsed: j['ambushUsed'] as bool? ?? false,
     attacks: j['attacks'] as int,
     traits: strings(j['traits']).map(Trait.values.byName),
   );
@@ -122,7 +130,54 @@ final class Piece {
     'moved': moved,
     'attacks': attacks,
     'suppressed': suppressed,
+    if (ambushUsed) 'ambushUsed': true,
   };
+}
+
+/// Compact gaps without reordering the underlying list. Trigger resolution
+/// and seeded random selection continue to follow creation order.
+List<Piece> compactLines(Iterable<Piece> input) {
+  final pieces = input.toList(growable: false);
+  final occupied = [0, 0, 0];
+  int line(Piece p) => p.lane == Lane.front ? 2 : p.owner.index;
+  for (final p in pieces) {
+    if (p.slot < 0 || p.slot >= laneSize) {
+      throw const FormatException('Invalid position');
+    }
+    final bit = 1 << p.slot;
+    final row = line(p);
+    if (occupied[row] & bit != 0) {
+      throw const FormatException('Duplicate position');
+    }
+    occupied[row] |= bit;
+  }
+  if (occupied.any((row) => row & (row + 1) != 0)) {
+    for (final (i, p) in pieces.indexed) {
+      final mask = occupied[line(p)];
+      var rank = 0;
+      for (var gap = 0; gap < p.slot; gap++) {
+        rank += (mask >> gap) & 1;
+      }
+      if (p.slot != rank) pieces[i] = p.copyWith(slot: rank);
+    }
+  }
+  return List.unmodifiable(pieces);
+}
+
+/// Insert at the requested gap, shifting neighbours to its right. Also used
+/// by the presentation layer to reconstruct intermediate event positions.
+List<Piece> insertInLine(List<Piece> pieces, Piece unit) {
+  bool shift(Piece p) =>
+      p.lane == unit.lane && p.owner == unit.owner && p.slot >= unit.slot;
+  return compactLines([
+    for (final p in pieces)
+      p.uid == unit.uid
+          ? unit
+          : shift(p)
+          ? p.copyWith(slot: p.slot + 1)
+          : p,
+    if (!pieces.any((p) => p.uid == unit.uid)) unit,
+  ]);
 }
 
 final class Commander {
@@ -145,6 +200,11 @@ final class Commander {
   final int credits, capacity, fatigue;
   final bool reserve;
   final List<String> deck, hand, secrets, discard;
+  // Activated counters stay reserved against the same nine-card limit.
+  int get handSize => hand.length + secrets.length;
+
+  // The workshop's 99-credit scenario can also refund activated counters.
+  int get creditCeiling => capacity > creditLimit ? capacity : creditLimit;
 
   Commander copyWith({
     int? credits,
@@ -206,7 +266,7 @@ final class MatchState {
     this.nextUid = 3,
     this.revision = 0,
     this.winner,
-  }) : pieces = List.unmodifiable(pieces);
+  }) : pieces = compactLines(pieces);
 
   final Commander a, b;
   final List<Piece> pieces;
@@ -214,7 +274,7 @@ final class MatchState {
   final int turn, nextUid, revision, rng;
   final Side active;
   final Side? winner;
-  String get hash => hashJson(toJson());
+  late final String hash = hashJson(toJson());
   Commander player(Side side) => side == Side.a ? a : b;
   Piece? piece(int uid) => pieces.where((u) => u.uid == uid).firstOrNull;
   Side? get front =>

@@ -49,6 +49,10 @@ List<String> describeEvents(
       EventType.buff => context.tr(key, target),
       EventType.fatigue => context.tr(key, who, event.value),
       EventType.cancel => context.tr(key),
+      EventType.credits when event.code == 'disarm' => context.tr(
+        'event.disarm',
+        who,
+      ),
       EventType.credits when event.code == 'reserve' => context.tr(
         'event.reserve',
         who,
@@ -172,10 +176,12 @@ class FieldStats extends StatelessWidget {
     this.mine = false,
     this.short = false,
     this.showPiles = true,
+    this.onDisarm,
   });
   final PlayerView view;
   final KPack pack;
   final bool mine, short, showPiles;
+  final ValueChanged<int>? onDisarm;
 
   @override
   Widget build(BuildContext context) {
@@ -184,8 +190,12 @@ class FieldStats extends StatelessWidget {
     void open(List<String> ids, String title) {
       showDialog<void>(
         context: context,
-        builder: (_) =>
-            PileStrip(pack: pack, ids: ids, title: context.tr(title)),
+        builder: (_) => PileStrip(
+          pack: pack,
+          ids: ids,
+          title: context.tr(title),
+          onDisarm: title == 'battle.secrets' && view.canAct ? onDisarm : null,
+        ),
       );
     }
 
@@ -226,6 +236,7 @@ class FieldStats extends StatelessWidget {
           ),
           if (!short || p.secretCount > 0)
             _Count(
+              key: mine ? const ValueKey('my-counters') : null,
               icon: Icons.radar,
               label: context.tr('battle.secret'),
               text: '${p.secretCount}',
@@ -249,6 +260,7 @@ class FieldStats extends StatelessWidget {
 
 class _Count extends StatelessWidget {
   const _Count({
+    super.key,
     required this.icon,
     required this.label,
     required this.text,

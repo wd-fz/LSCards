@@ -29,12 +29,15 @@ void main() {
       await t.ensureVisible(by('home-decks'));
       await click(t, 'home-decks');
       await capture(t, 'deck-$w');
+      await t.enterText(by('find-card'), '迂回路线');
+      await t.pumpAndSettle();
       await click(t, 'add-ridge.flank');
       if (w < 855) await click(t, 'choice-true');
+      expect(find.text('还差 38 张，总部自动加入'), findsOneWidget);
       await capture(t, 'list-$w');
       await t.ensureVisible(by('fill-list'));
       await click(t, 'fill-list');
-      expect(find.text('24 / 24'), findsOneWidget);
+      expect(find.text('39 / 39'), findsOneWidget);
       await click(t, 'save-deck');
       await back(t);
       expect(by('home-start'), findsOneWidget);
@@ -47,6 +50,80 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets(
+    'main and ally pickers, rarity filters and preserving saved choices',
+    (t) async {
+      final data = await boot(t);
+      final library = DeckLibrary(data.store, base.id, base.rules);
+      await click(t, 'home-decks');
+      final main = t.widget<DropdownButton<String>>(by('main-faction'));
+      expect(main.items!.map((i) => i.value), hasLength(5));
+      expect(main.items!.map((i) => i.value), isNot(contains('dune')));
+      await click(t, 'main-faction');
+      await tapText(t, base.name('ember'));
+      final ally = t.widget<DropdownButton<String>>(by('ally-faction'));
+      expect(ally.items!.map((i) => i.value), hasLength(10));
+      expect(ally.items!.map((i) => i.value), isNot(contains('ember')));
+      await click(t, 'ally-faction');
+      await tapText(t, base.name('dune'));
+      await click(t, 'filter-rarity');
+      await tapText(t, '精英');
+      expect(by('add-ember.titan'), findsOneWidget);
+      expect(by('add-ember.scout'), findsNothing);
+      expect(by('add-tide.admiral'), findsNothing);
+      expect(find.text('主国与盟国'), findsOneWidget);
+      await click(t, 'add-ember.titan');
+      expect(t.widget<IconButton>(by('more-ember.titan')).onPressed, isNull);
+      expect(
+        t.widget<IconButton>(by('deck.add-ember.titan')).onPressed,
+        isNull,
+      );
+      await click(t, 'filter-faction');
+      await tapText(t, base.name('tide'));
+      expect(by('add-tide.admiral'), findsOneWidget);
+      expect(t.widget<IconButton>(by('more-tide.admiral')).onPressed, isNull);
+      await click(t, 'filter-faction');
+      await tapText(t, '主国与盟国');
+      expect(by('add-tide.admiral'), findsNothing);
+      await click(t, 'add-ember.titan');
+      await click(t, 'fill-list');
+      await click(t, 'save-deck');
+      final choice = (await library.load()).single;
+      expect(choice.faction, 'ember');
+      expect(choice.ally, 'dune');
+      expect(choice.alliedCount(base.rules), 12);
+      expect(choice.counts['ember.titan'], 1);
+      await click(t, 'ally-faction');
+      await tapText(t, base.name('reef'));
+      expect(find.textContaining('移除 12 张'), findsOneWidget);
+      await tapText(t, '取消');
+      expect(
+        t.widget<DropdownButton<String>>(by('ally-faction')).value,
+        'dune',
+      );
+      expect(find.text('39 / 39'), findsOneWidget);
+      await capture(t, 'coalition');
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'choosing to play second starts the bot and offers five visible cards',
+    (t) async {
+      final data = await boot(t);
+      final vault = BattleVault(data.store, base);
+      await click(t, 'home-start');
+      await click(t, 'opening-order');
+      await tapText(t, '我方后手');
+      await click(t, 'enter-battle');
+      expect(by('mulligan-4'), findsOneWidget);
+      expect((await vault.pending())!.setup.first.name, 'b');
+      await click(t, 'mulligan-go');
+      expect(by('reserve'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
 
   testWidgets('deck search, import, save, rename, reopen, delete and share', (
     t,
@@ -136,7 +213,7 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
-  testWidgets('pick 24 cards, undo one round, accept the draft and save it', (
+  testWidgets('pick 39 cards, undo one round, accept the draft and save it', (
     t,
   ) async {
     final data = await boot(t);

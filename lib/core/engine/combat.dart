@@ -28,9 +28,12 @@ extension _Combat on _Resolution {
     if (a == null || d == null || finished) return;
     final reaction = returnFire(rules, a, d);
 
+    if (a.has(Trait.shock)) {
+      replace(a.copyWith(traits: a.traits.difference({Trait.shock})));
+    }
     // 伏击先打一次。攻击者若已离场，绝不能再用旧快照补伤害。
     if (reaction == ReturnFire.ambush) {
-      replace(d.copyWith(traits: d.traits.difference({Trait.ambush})));
+      replace(d.copyWith(ambushUsed: true));
       events.add(GameEvent(EventType.retaliate, source: d.uid, target: a.uid));
       hits([(a, d.attack, d)], 0);
     }
@@ -58,7 +61,10 @@ extension _Combat on _Resolution {
     for (final (target, raw, source) in batch) {
       budget.spend(depth);
       final amount = damageAfterArmor(target, raw, ignoreArmor: ignoreArmor);
-      final after = target.copyWith(health: max(0, target.health - amount));
+      final after = target.copyWith(
+        health: max(0, target.health - amount),
+        traits: amount > 0 ? target.traits.difference({Trait.mobilize}) : null,
+      );
       replace(after);
       events.add(
         GameEvent(
@@ -94,12 +100,19 @@ extension _Combat on _Resolution {
         ),
       );
     }
-    // 先腾空所有阵亡槽位和前线归属，再按伤害顺序处理亡语与受伤。
+    // 先让所有阵亡单位离场并补位，再按伤害顺序处理亡计与受伤。
+    final formation = s.pieces;
     if (dead.isNotEmpty) remove(dead);
     for (final (piece, source) in damaged) {
       if (finished) return;
       if (dead.contains(piece.uid)) {
-        fire(piece, Trigger.death, source: source, depth: depth + 1);
+        fire(
+          piece,
+          Trigger.death,
+          source: source,
+          depth: depth + 1,
+          neighbours: {for (final p in formation.where(piece.adjacent)) p.uid},
+        );
       } else {
         final alive = s.piece(piece.uid);
         if (alive != null) {

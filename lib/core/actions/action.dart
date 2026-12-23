@@ -12,6 +12,7 @@ sealed class GameAction {
     ),
     'advance' => Advance(j['unit'] as int, j['slot'] as int),
     'attack' => Attack(j['unit'] as int, j['target'] as int),
+    'disarm' => Disarm(j['index'] as int),
     'reserve' => const CallReserve(),
     'end' => const EndTurn(),
     'resign' => const Resign(),
@@ -54,6 +55,14 @@ final class Attack extends GameAction {
   final int unit, target;
   @override
   Json toJson() => {'type': 'attack', 'unit': unit, 'target': target};
+}
+
+/// Return an activated counter to its owner's hand before ending the turn.
+final class Disarm extends GameAction {
+  const Disarm(this.index);
+  final int index;
+  @override
+  Json toJson() => {'type': 'disarm', 'index': index};
 }
 
 final class CallReserve extends GameAction {

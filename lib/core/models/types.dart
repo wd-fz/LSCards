@@ -27,6 +27,26 @@ enum CardKind {
   bool get isGround => this == infantry || this == tank;
 }
 
-enum Trait { blitz, guard, ambush, smoke, armor, doubleStrike }
+enum Trait {
+  blitz,
+  guard,
+  ambush,
+  smoke,
+  armor,
+  doubleStrike,
+  mobilize,
+  mountain,
+  shock,
+}
+
+enum Rarity {
+  standard(4),
+  limited(3),
+  special(2),
+  elite(1);
+
+  const Rarity(this.copies);
+  final int copies;
+}
 
 enum Allegiance { ally, enemy, any }

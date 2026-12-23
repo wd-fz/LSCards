@@ -70,9 +70,15 @@ final class KPack {
       e.key: readJson(e.value),
   });
 
+  // change() shares immutable byte views between revisions. Every external
+  // input is first copied, so a changed asset must always be hashed afresh.
+  static final _digests = Expando<String>('artwork digests');
+  static String _contentDigest(Uint8List data) =>
+      _digests[data] ??= hashBytes(data);
+
   late final String cosmeticHash = hashJson({
     for (final e in files.entries.where((e) => !e.key.startsWith('rules/')))
-      e.key: hashBytes(e.value),
+      e.key: _contentDigest(e.value),
   });
 
   Json get manifest => {

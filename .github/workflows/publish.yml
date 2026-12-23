@@ -24,7 +24,12 @@ jobs:
         with:
           flutter-version: '3.50.4'
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build web --release --base-href /LSCards/ --no-web-resources-cdn
+      - run: flutter build web --wasm --release --base-href /LSCards/ --no-web-resources-cdn
+      - name: Check web renderers and bundled game data
+        run: |
+          test -s build/web/main.dart.wasm
+          test -s build/web/main.dart.js
+          cmp assets/harbor.kpack build/web/assets/assets/harbor.kpack
       - uses: actions/upload-pages-artifact@v5
         with:
           path: build/web
@@ -54,4 +59,17 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk LSCards-test.apk
           "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose LSCards-test.apk
           sha256sum LSCards-test.apk > SHA256SUMS.txt
-          gh release create "test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" --target "$GITHUB_SHA" --prerelease --title "岬湾战线 · Android 测试版" --notes "使用临时测试签名。若签名不同，安装前请先备份存档并卸载旧测试版。" LSCards-test.apk SHA256SUMS.txt
+          version="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
+          cat > test-notes.md <<'NOTES'
+          [直接在浏览器中游玩](https://wd-fz.github.io/LSCards/) · [作战手册](https://github.com/wd-fz/LSCards/blob/main/docs/RULES.md)
+
+          - 10 个国家，255 张可构筑牌，10 副预组与 12 个训练关卡。
+          - 39 张可抽牌加一个主国总部。支持插入队形、自动补位和选择先后手。
+          - 旧版对局与回放无法在新版规则下继续。旧版合法卡组会尝试保留原有选牌并自动补齐。
+
+          下载 `LSCards-test.apk`，可用 `SHA256SUMS.txt` 核对文件。此包使用临时测试签名。如无法覆盖安装，请先导出自制卡包、卡组和回放，再卸载旧测试版。
+          NOTES
+          gh release create "test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "岬湾战线 $version · Android 测试版" \
+            --notes-file test-notes.md LSCards-test.apk SHA256SUMS.txt

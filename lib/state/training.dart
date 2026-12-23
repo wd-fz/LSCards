@@ -69,8 +69,8 @@ final class TrainingLesson {
   }
 
   static MatchState _position(RuleBook rules, Json data) {
-    final me = rules.factions[data['faction']]!;
-    final enemy = rules.factions[data['enemy']]!;
+    final me = rules.primary(data['faction'] as String);
+    final enemy = rules.primary(data['enemy'] as String);
     final credits = data['credits'] as int;
     final defense = data['defense'] as int;
     final hq = rules[enemy.hq];
@@ -109,7 +109,6 @@ final class TrainingLesson {
           (side == Side.b && card.faction != enemy.id) ||
           slot < 0 ||
           slot >= laneSize ||
-          (front && !card.kind.isGround) ||
           pieces.any(
             (p) =>
                 p.lane == lane &&

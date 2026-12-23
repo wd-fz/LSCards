@@ -134,7 +134,7 @@ extension _WorkspaceActions on _WorkshopState {
         );
       }
       if (code == null || !mounted) return;
-      var next = CardDraft.fromCode(code);
+      var next = CardDraft.fromCode(code, pack: pack);
       if (next.image != null) await validateArtwork(next.image!);
       if (!mounted) return;
       final existing = pack.rules.cards[next.card.id];

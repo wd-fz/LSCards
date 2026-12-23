@@ -21,12 +21,15 @@ final class Words extends InheritedWidget {
       oldWidget.pack != pack || oldWidget.base != base;
 }
 
+final _parameter = RegExp(r'\{([012])\}');
+
 extension Translate on BuildContext {
   String tr(String key, [Object? a, Object? b, Object? c]) {
     final words = Words.of(this);
     final text = words.pack.lookup(key) ?? words.base.lookup(key) ?? key;
+    if (!text.contains('{')) return text;
     return text.replaceAllMapped(
-      RegExp(r'\{([012])\}'),
+      _parameter,
       (m) => [a, b, c][int.parse(m[1]!)].toString(),
     );
   }

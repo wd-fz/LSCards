@@ -17,6 +17,7 @@ class Roster extends StatelessWidget {
     required this.name,
     required this.editName,
     required this.chooseFaction,
+    required this.chooseAlly,
     required this.add,
     required this.remove,
     required this.inspect,
@@ -27,13 +28,68 @@ class Roster extends StatelessWidget {
   final KPack pack;
   final Deck deck;
   final TextEditingController name;
-  final ValueChanged<String> editName, chooseFaction, add, remove, inspect;
+  final ValueChanged<String> editName,
+      chooseFaction,
+      chooseAlly,
+      add,
+      remove,
+      inspect;
   final VoidCallback fill, clear;
   final VoidCallback? delete;
 
   @override
   Widget build(BuildContext context) {
     final counts = deck.counts;
+    final hq = pack.rules.factions[deck.faction]?.hq;
+    final partner = deck.partner(pack.rules);
+    Widget dropdown(bool ally) {
+      final selected = ally ? partner : deck.faction;
+      final choices = [
+        if (ally) '',
+        for (final f in pack.rules.factions.values)
+          if (ally ? f.id != deck.faction : !f.allyOnly) f.id,
+      ];
+      return Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              context.tr(ally ? 'deck.partner' : 'deck.main'),
+              style: const TextStyle(fontSize: 12, color: Tone.secondary),
+            ),
+            DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                key: ValueKey(ally ? 'ally-faction' : 'main-faction'),
+                isExpanded: true,
+                value: choices.contains(selected)
+                    ? selected
+                    : (ally ? '' : null),
+                onChanged: (v) {
+                  if (v != null) (ally ? chooseAlly : chooseFaction)(v);
+                },
+                items: [
+                  for (final id in choices)
+                    DropdownMenuItem(
+                      value: id,
+                      child: Text(
+                        id.isEmpty ? context.tr('deck.noAlly') : pack.name(id),
+                        style: heading(
+                          14,
+                          color: id.isEmpty
+                              ? Tone.secondary
+                              : factionColor(pack, id),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final list = counts.keys.toList()
       ..sort(
         (a, b) => (pack.rules.cards[a]?.cost ?? -1).compareTo(
@@ -72,44 +128,46 @@ class Roster extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 12),
           Row(
             children: [
-              Text(
-                context.tr('deck.main'),
-                style: const TextStyle(fontSize: 13, color: Tone.secondary),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    key: const ValueKey('main-faction'),
-                    isExpanded: true,
-                    value: pack.rules.factions.containsKey(deck.faction)
-                        ? deck.faction
-                        : null,
-                    onChanged: (v) {
-                      if (v != null) chooseFaction(v);
-                    },
-                    items: [
-                      for (final faction in pack.rules.factions.keys)
-                        DropdownMenuItem(
-                          value: faction,
-                          child: Text(
-                            pack.name(faction),
-                            style: heading(
-                              15,
-                              color: factionColor(pack, faction),
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
+              dropdown(false),
+              const SizedBox(width: 12),
+              dropdown(true),
+            ],
+          ),
+          if (hq != null && hq.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+              decoration: BoxDecoration(
+                color: Tone.ground,
+                borderRadius: corners,
+                border: Border(
+                  left: BorderSide(
+                    color: factionColor(pack, deck.faction),
+                    width: 3,
                   ),
                 ),
               ),
-            ],
-          ),
+              child: Row(
+                children: [
+                  const Icon(Icons.fort_outlined, color: Tone.gold, size: 17),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      pack.name(hq),
+                      style: heading(13),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    context.tr('deck.total', deck.cards.length + 1),
+                    style: const TextStyle(color: Tone.gold, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
           Text(
             context.tr('deck.rules'),
             style: const TextStyle(
@@ -143,14 +201,12 @@ class Roster extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  context.tr(
-                    problem == null
-                        ? 'deck.ready'
-                        : 'deck.issue.${problem.name}',
-                  ),
-                  style: TextStyle(color: color, fontSize: 12),
-                ),
+                child: Text(switch (problem) {
+                  null => context.tr('deck.ready'),
+                  DeckIssue.size when deck.cards.length < deckSize =>
+                    context.tr('deck.remaining', deckSize - deck.cards.length),
+                  _ => context.tr('deck.issue.${problem.name}'),
+                }, style: TextStyle(color: color, fontSize: 12)),
               ),
               TextButton.icon(
                 key: const ValueKey('fill-list'),
@@ -223,7 +279,13 @@ class Roster extends StatelessWidget {
             ),
             _small(id, Icons.remove, 'deck.less', context, () => remove(id)),
             Text('$count', style: figures(17)),
-            _small(id, Icons.add, 'deck.add', context, () => add(id)),
+            _small(
+              id,
+              Icons.add,
+              'deck.add',
+              context,
+              deck.additionIssue(pack.rules, id) == null ? () => add(id) : null,
+            ),
           ],
         ),
       ),
@@ -235,7 +297,7 @@ class Roster extends StatelessWidget {
     IconData icon,
     String hint,
     BuildContext context,
-    VoidCallback tap,
+    VoidCallback? tap,
   ) => IconButton(
     key: ValueKey('$hint-$id'),
     tooltip: context.tr(hint),

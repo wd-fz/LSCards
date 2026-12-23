@@ -152,6 +152,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         await _director.play(
           result.events,
           after,
+          from: before,
+          rules: widget.pack.rules,
           instant: fast || _skip,
           onCue: _sound.cue,
         );
@@ -654,6 +656,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                 view: v,
                 pack: widget.pack,
                 mine: true,
+                onDisarm: (index) => _command(Disarm(index)),
                 short: compact,
                 showPiles: !locked,
               ),

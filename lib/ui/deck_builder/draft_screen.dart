@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../deck/deck.dart';
 import '../../deck/draft.dart';
-import '../../deck/edit.dart';
 import '../../pack/kpack.dart';
 import '../cards/battle_card.dart';
 import '../cards/inspect.dart';
@@ -105,7 +104,13 @@ class _DraftScreenState extends State<DraftScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              pack.name(faction),
+                              deck.partner(pack.rules) == null
+                                  ? pack.name(faction)
+                                  : context.tr(
+                                      'deck.coalition',
+                                      pack.name(faction),
+                                      pack.name(deck.partner(pack.rules)!),
+                                    ),
                               overflow: TextOverflow.ellipsis,
                               style: heading(
                                 narrow ? 15 : 19,

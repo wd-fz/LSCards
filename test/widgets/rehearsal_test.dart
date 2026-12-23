@@ -16,7 +16,16 @@ void main() {
   setUpAll(() async {
     await prepareUi();
     timeline = ReplayTimeline.verify(base, await duel(base, 0));
-    finish = await duel(base, 1);
+    // Find a second-seat win even if the bundled deck balance changes.
+    for (var i = 0; i < 30; i++) {
+      final log = await duel(base, i);
+      if (log.actions.last.playerId == Side.b &&
+          ReplayTimeline.verify(base, log).winner == Side.b) {
+        finish = log;
+        return;
+      }
+    }
+    fail('No completed win for seat B');
   });
   for (final size in [
     const Size(320, 568),

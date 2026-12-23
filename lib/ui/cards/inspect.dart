@@ -18,7 +18,6 @@ Future<void> inspectCard(
   context: context,
   builder: (c) {
     final card = pack.rules[id];
-    final traits = piece?.traits ?? card.traits;
     final narrow = MediaQuery.sizeOf(c).width < 560;
     final picture = SizedBox(
       width: narrow ? 178 : 210,
@@ -27,6 +26,17 @@ Future<void> inspectCard(
         child: BattleCardWidget(pack: pack, card: card),
       ),
     );
+    final liveTraits = piece == null
+        ? const <String>[]
+        : [
+            for (final trait in piece.traits)
+              if (trait == Trait.armor)
+                c.tr('desc.armor', piece.armor)
+              else if (trait == Trait.ambush && piece.ambushUsed)
+                c.tr('battle.spent', c.tr('trait.ambush'))
+              else
+                c.tr('trait.${trait.name}'),
+          ];
     final detail = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -37,6 +47,18 @@ Future<void> inspectCard(
           '${pack.name(card.faction)}  ·  ${c.tr('kind.${card.kind.name}')}',
           style: TextStyle(color: factionColor(pack, card.faction)),
         ),
+        if (card.collectible)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              c.tr(
+                'rarity.copies',
+                c.tr('rarity.${card.rarity.name}'),
+                card.copyLimit,
+              ),
+              style: TextStyle(color: rarityColor(card.rarity)),
+            ),
+          ),
         const SizedBox(height: 14),
         if (piece != null)
           Text(
@@ -46,7 +68,16 @@ Future<void> inspectCard(
               fontWeight: FontWeight.bold,
             ),
           ),
-        if (pack.description(id).isNotEmpty)
+        if (piece != null && piece.suppressed)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              c.tr('battle.suppressed'),
+              style: heading(14, color: Tone.red),
+            ),
+          ),
+        if (pack.description(id).isNotEmpty &&
+            (piece == null || (!piece.suppressed && card.abilities.isNotEmpty)))
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
@@ -54,25 +85,17 @@ Future<void> inspectCard(
               style: const TextStyle(height: 1.52, color: Tone.paper),
             ),
           ),
-        const SizedBox(height: 12),
-        Text(
-          c.tr('help.${card.kind.name}'),
-          style: const TextStyle(
-            color: Tone.secondary,
-            height: 1.45,
-            fontSize: 13,
-          ),
-        ),
-        for (final t in traits)
+        if (piece != null && (liveTraits.isNotEmpty || card.traits.isNotEmpty))
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              '${c.tr('trait.${t.name}')}  ·  ${c.tr('help.${t.name}', piece?.armor ?? card.armor)}',
-              style: const TextStyle(
-                color: Tone.gold,
-                height: 1.4,
-                fontSize: 13,
+              c.tr(
+                'battle.activeTraits',
+                liveTraits.isEmpty
+                    ? c.tr('battle.noTraits')
+                    : liveTraits.join(c.tr('sep.keyword')),
               ),
+              style: const TextStyle(color: Tone.gold),
             ),
           ),
       ],
@@ -127,10 +150,12 @@ class PileStrip extends StatelessWidget {
     required this.pack,
     required this.ids,
     required this.title,
+    this.onDisarm,
   });
   final KPack pack;
   final List<String> ids;
   final String title;
+  final ValueChanged<int>? onDisarm;
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -142,7 +167,7 @@ class PileStrip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (ids.isEmpty) Text(context.tr('battle.empty')),
-            for (final id in ids.reversed)
+            for (final (i, id) in ids.reversed.indexed)
               ListTile(
                 onTap: () => inspectCard(context, pack, id),
                 title: Text(pack.name(id)),
@@ -151,10 +176,21 @@ class PileStrip extends StatelessWidget {
                   kindIcon(pack.rules[id].kind),
                   color: factionColor(pack, pack.rules[id].faction),
                 ),
-                trailing: Text(
-                  '${pack.rules[id].cost}',
-                  style: figures(18, color: Tone.gold),
-                ),
+                trailing: onDisarm != null
+                    ? TextButton(
+                        key: ValueKey('disarm-${ids.length - 1 - i}'),
+                        onPressed: () {
+                          Navigator.pop(context);
+                          onDisarm!(ids.length - 1 - i);
+                        },
+                        child: Text(
+                          context.tr('battle.disarm', pack.rules[id].cost),
+                        ),
+                      )
+                    : Text(
+                        '${pack.rules[id].cost}',
+                        style: figures(18, color: Tone.gold),
+                      ),
               ),
           ],
         ),

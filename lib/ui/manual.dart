@@ -40,6 +40,7 @@ class FieldManual extends StatelessWidget {
                     context.tr('help.intro'),
                   ),
                   for (final (id, icon) in [
+                    ('deck', Icons.collections_bookmark_outlined),
                     ('first', Icons.style_outlined),
                     ('turn', Icons.hexagon_outlined),
                     ('front', Icons.double_arrow_rounded),
