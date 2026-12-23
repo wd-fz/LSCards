@@ -1,0 +1,172 @@
+import '../ai/opponent.dart';
+import '../core/core.dart';
+import '../pack/kpack.dart';
+import 'match_controller.dart';
+import 'store.dart';
+import 'vault.dart';
+
+part 'training.dart';
+
+/// Sole live-game facade for widgets. A seat handoff exposes no snapshot until
+/// the receiving player explicitly opens it. The bot also sees just one view.
+final class PlaySession {
+  PlaySession._(
+    this._game,
+    this.mode,
+    this._bot,
+    this._vault,
+    this._covered, {
+    this._human = Side.a,
+    this.lesson,
+  });
+  final TrainingLesson? lesson;
+  final Side _human;
+  final MatchController _game;
+  final MatchMode mode;
+  final Opponent _bot;
+  final BattleVault? _vault;
+  bool _covered;
+  bool _busy = false;
+  bool _saveFailed = false;
+  int _botActions = 0;
+  final _failed = <String>{};
+
+  factory PlaySession.start(KPack pack, Lineup setup, {BattleVault? vault}) =>
+      PlaySession._(
+        MatchController.start(pack, setup),
+        setup.mode,
+        Opponent(pack.rules, level: setup.difficulty),
+        vault,
+        false,
+      );
+
+  factory PlaySession.resume(KPack pack, MatchLog log, BattleVault vault) =>
+      PlaySession._(
+        MatchController.resume(pack, log),
+        log.setup.mode,
+        Opponent(pack.rules, level: log.setup.difficulty),
+        vault,
+        log.setup.mode == MatchMode.hotseat,
+      );
+
+  factory PlaySession.sandbox(KPack pack, MatchState position) => PlaySession._(
+    MatchController.sandbox(pack, position),
+    MatchMode.sandbox,
+    Opponent(pack.rules),
+    null,
+    false,
+  );
+
+  /// The human takes the acting seat even when viewing a replay from the
+  /// other perspective. Nothing in the subsequent history is reused.
+  factory PlaySession.rehearse(KPack pack, ReplayTimeline timeline, int frame) {
+    final game = timeline.rehearse(pack, frame);
+    return PlaySession._(
+      game,
+      MatchMode.rehearsal,
+      Opponent(pack.rules),
+      null,
+      false,
+      human: game.active,
+    );
+  }
+
+  Side get active => _game.active;
+  bool get covered => _covered;
+  bool get saveFailed => _saveFailed;
+  bool get finished =>
+      _game.phase == Phase.finished || (lesson != null && active != _human);
+  bool get solved =>
+      lesson != null && active == _human && _game.winner == _human;
+  bool get botTurn =>
+      !finished && mode != MatchMode.hotseat && active != _human;
+  bool get canInput => !_covered && !_busy && !botTurn && !finished;
+  PlayerView? get view =>
+      _covered ? null : _game.view(mode == MatchMode.hotseat ? active : _human);
+
+  void uncover() {
+    _covered = false;
+  }
+
+  Future<void> checkpoint() async {
+    try {
+      if (solved) await lesson!._record(_game.revision);
+      await _vault?.save(_game);
+      _saveFailed = false;
+    } catch (_) {
+      // A full browser storage quota must not make a completed move unplayable.
+      _saveFailed = true;
+    }
+  }
+
+  Future<MatchUpdate> submit(GameAction action) async {
+    if (!canInput) throw StateError('Seat locked');
+    return _send(action);
+  }
+
+  Future<MatchUpdate> stepBot() async {
+    if (!botTurn || _busy) throw StateError('Bot inactive');
+    final seat = _game.view(active);
+    bool available(GameAction a) =>
+        a is! Resign && !_failed.contains(canonicalJson(a.toJson()));
+    final canEnd = seat.legal.whereType<EndTurn>().any(available);
+    // 自定义连锁可能让合法动作在执行时熔断。换招仍无解时先尝试结束回合。
+    // 若连结束回合也无法结算，使用标准认输操作，让日志仍可重放。
+    final GameAction action;
+    if (_botActions >= 96 || _failed.length >= 8) {
+      action = canEnd ? const EndTurn() : const Resign();
+    } else if (!seat.legal.any(available)) {
+      action = const Resign();
+    } else {
+      action = _bot.choose(seat, exclude: _failed);
+    }
+    _botActions++;
+    final result = await _send(action);
+    if (result.accepted) {
+      _failed.clear();
+    } else {
+      _failed.add(canonicalJson(action.toJson()));
+    }
+    return result;
+  }
+
+  Future<MatchUpdate> _send(GameAction action) async {
+    _busy = true;
+    try {
+      final seat = active;
+      final update = await _game.dispatch(seat, action);
+      if (!update.accepted) return update;
+      if (seat != active) {
+        _covered = mode == MatchMode.hotseat && !finished;
+        _botActions = 0;
+        _failed.clear();
+      }
+      await checkpoint();
+      return update;
+    } finally {
+      _busy = false;
+    }
+  }
+
+  ReplayTimeline review() => _game.review();
+
+  Future<PlaySession> rematch(KPack pack, int seed) async {
+    if (!finished || mode.temporary) throw StateError('No rematch');
+    final previous = _game.log.setup;
+    final next = PlaySession.start(
+      pack,
+      Lineup(
+        a: previous.a,
+        b: previous.b,
+        seed: seed,
+        mode: mode,
+        difficulty: previous.difficulty,
+      ),
+      vault: _vault,
+    );
+    await next.checkpoint();
+    return next;
+  }
+
+  Future<void> close() => _game.close();
+}

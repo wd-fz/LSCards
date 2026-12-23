@@ -1,0 +1,88 @@
+import 'dart:typed_data' show Endian;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_soloud/flutter_soloud.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:lscards/core/core.dart';
+import 'package:lscards/pack/kpack.dart';
+import 'package:lscards/ui/battle/audio.dart';
+
+// ALSA's null sink can finish a short voice before play() returns. Check the
+// actual PCM output instead of polling the set of still-playing handles.
+Future<void> _checkOutput(
+  TableAudio table,
+  EventType type, {
+  bool muted = false,
+}) async {
+  final engine = SoLoud.instance;
+  final output = engine.startMixerOutputStream(chunkPCMFrames: 4096);
+  try {
+    table.cue(GameEvent(type));
+    final frames = muted ? output.take(4) : output;
+    final signal = frames.any((bytes) {
+      final pcm = ByteData.sublistView(bytes);
+      for (var i = 0; i < pcm.lengthInBytes; i += 4) {
+        if (pcm.getFloat32(i, Endian.little).abs() > .001) return true;
+      }
+      return false;
+    });
+    expect(await signal.timeout(const Duration(seconds: 3)), !muted);
+  } finally {
+    engine.stopMixerOutputStream();
+  }
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets(
+    'overlapping tables keep playing after the previous route is disposed',
+    (t) async {
+      final bytes = await rootBundle.load('assets/harbor.kpack');
+      final pack = KPack.decode(Uint8List.sublistView(bytes));
+      final first = TableAudio(pack), second = TableAudio(pack);
+      final engine = SoLoud.instance;
+      addTearDown(() async {
+        await first.close();
+        await second.close();
+        if (engine.isInitialized) engine.deinit();
+      });
+      final count = pack.files.keys
+          .where((p) => p.startsWith('assets/sfx/'))
+          .length;
+      expect(count, isPositive);
+      await first.enable(true);
+      expect(
+        engine.activeSounds.length,
+        count,
+        reason: 'Use an audio device or a virtual output for this integration test.',
+      );
+      await second.enable(true);
+      expect(engine.activeSounds.length, count * 2);
+      await first.close();
+      expect(
+        engine.activeSounds.length,
+        count,
+        reason: 'The next route must retain its own sounds.',
+      );
+      await second.enable(false);
+      await _checkOutput(second, EventType.attack, muted: true);
+      await second.enable(true);
+      await _checkOutput(second, EventType.attack);
+      await second.close();
+      expect(engine.activeSounds, isEmpty);
+
+      // Simulate a fast restart while the preceding table is still loading.
+      final third = TableAudio(pack), fourth = TableAudio(pack);
+      await Future.wait([
+        third.enable(true),
+        fourth.enable(true),
+        third.close(),
+      ]);
+      expect(engine.activeSounds.length, count);
+      await _checkOutput(fourth, EventType.advance);
+      await fourth.close();
+      expect(engine.activeSounds, isEmpty);
+    },
+  );
+}

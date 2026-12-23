@@ -1,0 +1,646 @@
+[
+  {
+    "id": "tide.hq",
+    "faction": "tide",
+    "kind": "headquarters",
+    "cost": 0,
+    "operation": 0,
+    "attack": 0,
+    "health": 22
+  },
+  {
+    "id": "tide.sailor",
+    "faction": "tide",
+    "kind": "infantry",
+    "cost": 1,
+    "operation": 1,
+    "attack": 1,
+    "health": 2,
+    "token": true
+  },
+  {
+    "id": "tide.scout",
+    "faction": "tide",
+    "kind": "infantry",
+    "cost": 1,
+    "operation": 0,
+    "attack": 1,
+    "health": 1,
+    "traits": [
+      "blitz"
+    ],
+    "abilities": [
+      {
+        "trigger": "capture",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tide.guard",
+    "faction": "tide",
+    "kind": "infantry",
+    "cost": 2,
+    "operation": 1,
+    "attack": 2,
+    "health": 4,
+    "traits": [
+      "guard"
+    ]
+  },
+  {
+    "id": "tide.fog",
+    "faction": "tide",
+    "kind": "infantry",
+    "cost": 3,
+    "operation": 1,
+    "attack": 3,
+    "health": 2,
+    "traits": [
+      "smoke",
+      "ambush"
+    ]
+  },
+  {
+    "id": "tide.eel",
+    "faction": "tide",
+    "kind": "tank",
+    "cost": 3,
+    "operation": 1,
+    "attack": 3,
+    "health": 4,
+    "traits": [
+      "blitz"
+    ]
+  },
+  {
+    "id": "tide.coast",
+    "faction": "tide",
+    "kind": "artillery",
+    "cost": 3,
+    "operation": 1,
+    "attack": 3,
+    "health": 3
+  },
+  {
+    "id": "tide.tern",
+    "faction": "tide",
+    "kind": "fighter",
+    "cost": 2,
+    "operation": 1,
+    "attack": 3,
+    "health": 2,
+    "traits": [
+      "blitz"
+    ]
+  },
+  {
+    "id": "tide.night",
+    "faction": "tide",
+    "kind": "bomber",
+    "cost": 5,
+    "operation": 2,
+    "attack": 4,
+    "health": 4,
+    "abilities": [
+      {
+        "trigger": "beforeAttack",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "enemyHq"
+            },
+            "amount": 1
+          }
+        ],
+        "condition": {
+          "test": "frontline"
+        }
+      }
+    ]
+  },
+  {
+    "id": "tide.marines",
+    "faction": "tide",
+    "kind": "infantry",
+    "cost": 4,
+    "operation": 1,
+    "attack": 3,
+    "health": 4,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "summon",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1,
+            "token": "tide.sailor"
+          }
+        ]
+      },
+      {
+        "trigger": "death",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tide.medic",
+    "faction": "tide",
+    "kind": "infantry",
+    "cost": 2,
+    "operation": 1,
+    "attack": 2,
+    "health": 2,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "heal",
+            "selector": {
+              "target": "ownHq"
+            },
+            "amount": 2
+          },
+          {
+            "type": "heal",
+            "selector": {
+              "target": "allAllies"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tide.salvo",
+    "faction": "tide",
+    "kind": "order",
+    "cost": 2,
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 4
+          }
+        ]
+      },
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "enemyHq"
+            },
+            "amount": 1
+          }
+        ],
+        "condition": {
+          "test": "frontline"
+        }
+      }
+    ]
+  },
+  {
+    "id": "tide.radio",
+    "faction": "tide",
+    "kind": "order",
+    "cost": 2,
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tide.smoke",
+    "faction": "tide",
+    "kind": "order",
+    "cost": 1,
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "grant",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 1,
+            "trait": "smoke"
+          },
+          {
+            "type": "buff",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 0,
+            "defense": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tide.radar",
+    "faction": "tide",
+    "kind": "counter",
+    "cost": 2,
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "enemyAttack",
+        "effects": [
+          {
+            "type": "cancel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.hq",
+    "faction": "ridge",
+    "kind": "headquarters",
+    "cost": 0,
+    "operation": 0,
+    "attack": 0,
+    "health": 22
+  },
+  {
+    "id": "ridge.reserve",
+    "faction": "ridge",
+    "kind": "infantry",
+    "cost": 1,
+    "operation": 1,
+    "attack": 2,
+    "health": 1,
+    "token": true
+  },
+  {
+    "id": "ridge.sniper",
+    "faction": "ridge",
+    "kind": "infantry",
+    "cost": 1,
+    "operation": 1,
+    "attack": 2,
+    "health": 1,
+    "traits": [
+      "ambush"
+    ]
+  },
+  {
+    "id": "ridge.guard",
+    "faction": "ridge",
+    "kind": "infantry",
+    "cost": 2,
+    "operation": 1,
+    "attack": 2,
+    "health": 3,
+    "traits": [
+      "guard"
+    ]
+  },
+  {
+    "id": "ridge.engineer",
+    "faction": "ridge",
+    "kind": "infantry",
+    "cost": 2,
+    "operation": 1,
+    "attack": 2,
+    "health": 2,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "buff",
+            "selector": {
+              "target": "adjacent"
+            },
+            "amount": 1,
+            "defense": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.puma",
+    "faction": "ridge",
+    "kind": "tank",
+    "cost": 2,
+    "operation": 1,
+    "attack": 2,
+    "health": 2,
+    "traits": [
+      "blitz"
+    ]
+  },
+  {
+    "id": "ridge.basalt",
+    "faction": "ridge",
+    "kind": "tank",
+    "cost": 6,
+    "operation": 2,
+    "attack": 5,
+    "health": 6,
+    "traits": [
+      "armor"
+    ],
+    "armor": 2
+  },
+  {
+    "id": "ridge.howitzer",
+    "faction": "ridge",
+    "kind": "artillery",
+    "cost": 4,
+    "operation": 2,
+    "attack": 3,
+    "health": 4,
+    "abilities": [
+      {
+        "trigger": "death",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "randomEnemy"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.kite",
+    "faction": "ridge",
+    "kind": "fighter",
+    "cost": 3,
+    "operation": 1,
+    "attack": 3,
+    "health": 3,
+    "traits": [
+      "doubleStrike"
+    ]
+  },
+  {
+    "id": "ridge.crag",
+    "faction": "ridge",
+    "kind": "bomber",
+    "cost": 5,
+    "operation": 2,
+    "attack": 4,
+    "health": 3,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "allEnemies"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.captain",
+    "faction": "ridge",
+    "kind": "infantry",
+    "cost": 4,
+    "operation": 1,
+    "attack": 3,
+    "health": 4,
+    "abilities": [
+      {
+        "trigger": "turnEnd",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ],
+        "condition": {
+          "join": "any",
+          "children": [
+            {
+              "test": "frontline"
+            },
+            {
+              "test": "hqHealth",
+              "compare": "atMost",
+              "value": 10
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "ridge.bridge",
+    "faction": "ridge",
+    "kind": "order",
+    "cost": 3,
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "suppress",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 1
+          },
+          {
+            "type": "damage",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.convoy",
+    "faction": "ridge",
+    "kind": "order",
+    "cost": 2,
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "summon",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1,
+            "token": "ridge.reserve"
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.flank",
+    "faction": "ridge",
+    "kind": "order",
+    "cost": 1,
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "buff",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 2
+          }
+        ]
+      },
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "credits",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ],
+        "condition": {
+          "test": "frontline",
+          "side": "enemy"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ridge.jam",
+    "faction": "ridge",
+    "kind": "counter",
+    "cost": 2,
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "enemyPlay",
+        "effects": [
+          {
+            "type": "cancel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          },
+          {
+            "type": "damage",
+            "selector": {
+              "target": "enemyHq"
+            },
+            "amount": 1
+          }
+        ],
+        "condition": {
+          "test": "kind",
+          "kind": "order"
+        }
+      }
+    ]
+  }
+]

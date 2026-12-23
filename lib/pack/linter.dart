@@ -1,0 +1,198 @@
+import '../core/core.dart';
+
+enum Severity { warning, error }
+
+final class Diagnostic {
+  const Diagnostic(this.id, this.code, this.severity, [this.path = '']);
+  final String id, code, path;
+  final Severity severity;
+  bool get isError => severity == Severity.error;
+  @override
+  String toString() => '$id $path $code (${severity.name})';
+}
+
+final class CardLinter {
+  const CardLinter();
+  static final identifier = RegExp(r'^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$');
+
+  List<Diagnostic> check(RuleBook rules) {
+    final issues = <Diagnostic>[];
+    if (rules.factions.isEmpty ||
+        rules.factions.length > 32 ||
+        rules.cards.length > 512) {
+      issues.add(const Diagnostic('pack', 'pack.size', Severity.error));
+    }
+    for (final faction in rules.factions.values) {
+      final hq = rules.cards[faction.hq];
+      if (!identifier.hasMatch(faction.id)) {
+        issues.add(Diagnostic(faction.id, 'id.invalid', Severity.error));
+      }
+      if (hq == null ||
+          hq.kind != CardKind.headquarters ||
+          hq.faction != faction.id) {
+        issues.add(Diagnostic(faction.id, 'hq.missing', Severity.error));
+      }
+    }
+    for (final card in rules.cards.values) {
+      issues.addAll(inspect(card, rules));
+    }
+    return issues;
+  }
+
+  List<Diagnostic> inspect(CardDef card, RuleBook rules) {
+    final issues = <Diagnostic>[];
+    var path = '';
+    void error(String code) =>
+        issues.add(Diagnostic(card.id, code, Severity.error, path));
+    void warn(String code) =>
+        issues.add(Diagnostic(card.id, code, Severity.warning, path));
+    if (!identifier.hasMatch(card.id)) error('id.invalid');
+    if (!rules.factions.containsKey(card.faction)) error('faction.missing');
+    if (card.cost < 0 || card.cost > creditLimit) error('cost.range');
+    if (card.operation < 0 || card.operation > creditLimit) {
+      error('operation.range');
+    }
+    if (card.attack < 0 || card.attack > 30) error('attack.range');
+    final isHq = card.kind == CardKind.headquarters;
+    final unit = card.kind.isUnit;
+    if (card.health < (isHq || unit ? 1 : 0) ||
+        card.health > (isHq ? 99 : 30)) {
+      error('health.range');
+    }
+    if (card.token && !unit) error('token.kind');
+    if (card.armor < 0 ||
+        card.armor > 9 ||
+        (card.armor > 0) != card.traits.contains(Trait.armor)) {
+      error('armor.invalid');
+    }
+    if (!unit &&
+        !isHq &&
+        (card.attack != 0 ||
+            card.operation != 0 ||
+            card.health != 0 ||
+            card.traits.isNotEmpty)) {
+      error('spell.stats');
+    }
+    if (!unit && !isHq && card.abilities.isEmpty) error('spell.empty');
+    if (card.cost == 0 && !card.token && !isHq) warn('cost.free');
+    if (unit &&
+        !card.token &&
+        card.cost > 0 &&
+        card.attack + card.health > card.cost * 3 + 5) {
+      warn('stats.high');
+    }
+    if (card.abilities.length > 16) error('tree.large');
+
+    void condition(Condition? c, int depth) {
+      if (depth > 10) {
+        error('tree.deep');
+        return;
+      }
+      switch (c) {
+        case null:
+          return;
+        case Group(:final children, :final join):
+          if (children.isEmpty ||
+              (join == Junction.not && children.length != 1)) {
+            error('group.arity');
+          }
+          if (children.length > 16) error('tree.large');
+          for (final child in children) {
+            condition(child, depth + 1);
+          }
+        case Check():
+          if (c.test == Predicate.kind && c.kind == null) {
+            error('condition.kind');
+          }
+          if (c.test == Predicate.trait && c.trait == null) {
+            error('trait.missing');
+          }
+          if (c.value.abs() > 999) error('value.range');
+      }
+    }
+
+    for (final (index, a) in card.abilities.indexed) {
+      path = '${index + 1}';
+      if ((card.kind == CardKind.counter) != a.trigger.isReaction ||
+          (card.kind == CardKind.order && a.trigger != Trigger.deploy)) {
+        error('trigger.invalid');
+      }
+      condition(a.condition, 1);
+      if (a.effects.isEmpty) error('effects.empty');
+      if (a.effects.length > 32) error('tree.large');
+      for (final (i, e) in a.effects.indexed) {
+        path = '${index + 1}.${i + 1}';
+        final target = e.selector.target;
+        if (target == Target.manual &&
+            (a.trigger != Trigger.deploy || isHq || card.token)) {
+          error('manual.timing');
+        }
+        if (e.type == EffectType.summon) {
+          final token = rules.cards[e.token];
+          if (token == null || !token.token || !token.kind.isUnit) {
+            error('token.missing');
+          }
+          if (e.token == card.id) warn('token.recursion');
+        }
+        if (e.type == EffectType.cancel && !a.trigger.isReaction) {
+          error('cancel.timing');
+        }
+        if ((e.type == EffectType.grant || e.type == EffectType.remove) &&
+            e.trait == null) {
+          error('trait.missing');
+        }
+        if (e.amount.abs() > 99 ||
+            e.defense.abs() > 30 ||
+            (const {
+                  EffectType.draw,
+                  EffectType.summon,
+                  EffectType.damage,
+                  EffectType.heal,
+                }.contains(e.type) &&
+                e.amount < 1) ||
+            (e.type == EffectType.grant &&
+                e.trait == Trait.armor &&
+                (e.amount < 1 || e.amount > 9))) {
+          error('value.range');
+        }
+        final needsPiece = !const {
+          EffectType.draw,
+          EffectType.credits,
+          EffectType.summon,
+          EffectType.cancel,
+        }.contains(e.type);
+        if (needsPiece &&
+            (target == Target.self || target == Target.adjacent) &&
+            !unit &&
+            !isHq) {
+          warn('target.absent');
+        }
+        if (needsPiece && target == Target.self && a.trigger == Trigger.death) {
+          warn('target.absent');
+        }
+        if (a.trigger == Trigger.hurt &&
+            e.type == EffectType.damage &&
+            target == Target.self) {
+          warn('trigger.recursion');
+        }
+      }
+    }
+    path = '';
+    final choices = card.choices.toList();
+    final sides = choices
+        .map((c) => c.side)
+        .where((s) => s != Allegiance.any)
+        .toSet();
+    final kinds = choices.map((c) => c.kind).whereType<CardKind>().toSet();
+    if (sides.length > 1 ||
+        kinds.length > 1 ||
+        kinds.contains(CardKind.headquarters) &&
+            choices.any((c) => !c.includeHq)) {
+      error('target.conflict');
+    }
+    if (kinds.any((k) => k == CardKind.order || k == CardKind.counter)) {
+      error('manual.empty');
+    }
+    return issues;
+  }
+}

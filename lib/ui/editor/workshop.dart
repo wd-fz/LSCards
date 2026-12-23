@@ -1,0 +1,401 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/core.dart';
+import '../../pack/card_draft.dart';
+import '../../pack/description.dart';
+import '../../pack/kpack.dart';
+import '../../state/desk.dart';
+import '../../state/sandbox.dart';
+import '../../state/workbench.dart';
+import '../../state/workshop_files.dart';
+import '../battle/screen.dart';
+import '../setup.dart';
+import '../share.dart';
+import '../style.dart';
+import '../words.dart';
+import 'abilities.dart';
+import 'art_controls.dart';
+import 'library.dart';
+import 'preview.dart';
+import 'properties.dart';
+
+part 'workspace_actions.dart';
+
+class Workshop extends ConsumerStatefulWidget {
+  const Workshop({super.key});
+  @override
+  ConsumerState<Workshop> createState() => _WorkshopState();
+}
+
+class _WorkshopState extends ConsumerState<Workshop> {
+  late Workbench _bench;
+  bool _busy = false;
+  String _pane = 'list', _tab = 'basic';
+  KPack get pack => _bench.pack;
+  CardDraft get draft => _bench.current;
+  GameResources get data => ref.read(resourcesProvider);
+  WorkshopFiles get files => ref.read(workshopFilesProvider);
+  bool get wide => MediaQuery.sizeOf(context).width >= 995;
+  String get description => draft.automatic
+      ? RuleText(context.tr, pack.name).card(draft.card)
+      : draft.text;
+
+  @override
+  void initState() {
+    super.initState();
+    _bench = _initial(ref.read(deskProvider).pack);
+  }
+
+  Workbench _initial(KPack active) {
+    final first =
+        active.rules.cards.values.where((c) => c.collectible).firstOrNull ??
+        active.rules.cards.values.first;
+    return Workbench.open(active, first.id);
+  }
+
+  Future<void> _run(String error, Future<void> Function() action) async {
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
+    try {
+      await action();
+    } on Exception catch (_) {
+      if (mounted) notice(context, context.tr(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _update(CardDraft next) => setState(() => _bench.change(next));
+
+  void _replace(Workbench bench, {bool reset = true}) {
+    setState(() {
+      _bench = bench;
+      if (reset) {
+        _tab = 'basic';
+        _pane = 'edit';
+      }
+    });
+  }
+
+  Future<bool> _allowDiscard() async =>
+      !_bench.dirty ||
+      await ask(
+        context,
+        context.tr('editor.discard'),
+        context.tr('editor.discardInfo'),
+      );
+
+  Future<void> _create() async {
+    if (!await _allowDiscard() || !mounted) return;
+    _replace(
+      Workbench.newCard(
+        pack,
+        CardDraft.newUnit(pack, context.tr('editor.blank')),
+      ),
+    );
+  }
+
+  Future<void> _select(String id) async {
+    if (id == _bench.source) {
+      setState(() => _pane = 'edit');
+      return;
+    }
+    if (!await _allowDiscard() || !mounted) return;
+    _replace(Workbench.open(pack, id));
+  }
+
+  void _copy() {
+    final next = _bench.duplicate(context.tr('editor.copyTitle', draft.title));
+    _replace(Workbench.newCard(pack, next));
+  }
+
+  void _showIssues() {
+    setState(() => _pane = 'preview');
+    notice(context, context.tr('editor.fix'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final issues = _bench.diagnostics;
+    final small = MediaQuery.sizeOf(context).width < 600;
+    final canUndo = _bench.canUndo;
+    final canRedo = _bench.canRedo;
+    final tools = <String, (IconData, VoidCallback)>{
+      if (small) ...{
+        if (canUndo) 'undo': (Icons.undo, () => setState(_bench.undo)),
+        if (canRedo) 'redo': (Icons.redo, () => setState(_bench.redo)),
+      },
+      if (draft.card.kind != CardKind.headquarters)
+        'duplicate': (Icons.copy_all_rounded, _copy),
+      'share': (Icons.share_outlined, () => _share(false)),
+      'shareFile': (Icons.save_alt_outlined, () => _share(true)),
+      'importCard': (Icons.content_paste_rounded, () => _importCard(false)),
+      'openCardFile': (Icons.file_open_outlined, () => _importCard(true)),
+      'exportPack': (Icons.archive_outlined, _exportPack),
+      'openPack': (Icons.folder_open_rounded, _importPack),
+      'useBuiltIn': (Icons.settings_backup_restore, _reset),
+      if (_bench.source != null && draft.card.kind != CardKind.headquarters)
+        'deleteCard': (Icons.delete_outline, _delete),
+    };
+
+    return PopScope(
+      canPop: !_busy && !_bench.dirty,
+      onPopInvokedWithResult: (popped, _) async {
+        if (!popped && !_busy && await _allowDiscard() && context.mounted) {
+          Navigator.pop(context);
+        }
+      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          FieldPage(
+            title: context.tr('editor') + (_bench.dirty ? ' *' : ''),
+            subtitle: wide ? 'WORKSHOP' : null,
+            actions: [
+              if (!small) ...[
+                IconButton(
+                  key: const ValueKey('undo'),
+                  tooltip: context.tr('editor.undo'),
+                  onPressed: canUndo ? () => setState(_bench.undo) : null,
+                  icon: const Icon(Icons.undo),
+                ),
+                IconButton(
+                  key: const ValueKey('redo'),
+                  tooltip: context.tr('editor.redo'),
+                  onPressed: canRedo ? () => setState(_bench.redo) : null,
+                  icon: const Icon(Icons.redo),
+                ),
+              ],
+              PopupMenuButton<String>(
+                key: const ValueKey('workshop-menu'),
+                tooltip: context.tr('editor.menu'),
+                icon: const Icon(Icons.more_horiz),
+                onSelected: (v) => tools[v]!.$2(),
+                itemBuilder: (c) => [
+                  for (final e in tools.entries)
+                    PopupMenuItem(
+                      value: e.key,
+                      key: ValueKey('menu-${e.key}'),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            e.value.$1,
+                            size: 20,
+                            color: e.key == 'deleteCard'
+                                ? Tone.red
+                                : Tone.secondary,
+                          ),
+                          const SizedBox(width: 13),
+                          Text(context.tr('editor.${e.key}')),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              if (small)
+                IconButton(
+                  key: const ValueKey('sandbox'),
+                  tooltip: context.tr('sandbox'),
+                  onPressed: _trial,
+                  icon: const Icon(Icons.play_arrow, color: Tone.mint),
+                )
+              else
+                OutlinedButton.icon(
+                  key: const ValueKey('sandbox'),
+                  onPressed: _trial,
+                  icon: const Icon(Icons.play_arrow, color: Tone.mint),
+                  label: Text(context.tr('sandbox')),
+                ),
+              SizedBox(width: small ? 3 : 11),
+              FilledButton(
+                key: const ValueKey('save-card'),
+                onPressed: _save,
+                style: small
+                    ? FilledButton.styleFrom(
+                        minimumSize: const Size(58, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      )
+                    : null,
+                child: Text(context.tr(small ? 'save' : 'editor.save')),
+              ),
+            ],
+            body: LayoutBuilder(
+              builder: (context, c) {
+                final list = CardLibrary(
+                  pack: pack,
+                  id: _bench.source,
+                  select: _select,
+                  create: _create,
+                );
+                if (wide) {
+                  return Row(
+                    children: [
+                      SizedBox(
+                        width: (c.maxWidth * .204).clamp(222.0, 288.0),
+                        child: list,
+                      ),
+                      Expanded(child: _preview(issues)),
+                      SizedBox(
+                        width: (c.maxWidth * .36).clamp(398.0, 590.0),
+                        child: _properties(issues),
+                      ),
+                    ],
+                  );
+                }
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 5, 10, 5),
+                      child: ChoiceStrip<String>(
+                        values: const ['list', 'preview', 'edit'],
+                        selected: _pane,
+                        label: (v) => context.tr('editor.$v'),
+                        icon: (v) => switch (v) {
+                          'list' => Icons.list,
+                          'preview' => Icons.crop_rounded,
+                          _ => Icons.edit_outlined,
+                        },
+                        onChanged: (v) => setState(() => _pane = v),
+                      ),
+                    ),
+                    Expanded(
+                      child: switch (_pane) {
+                        'list' => list,
+                        'preview' => _preview(issues),
+                        _ => _properties(issues),
+                      },
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          if (_busy && ModalRoute.isCurrentOf(context) == true) ...[
+            const ModalBarrier(color: Color(0x95071113), dismissible: false),
+            const Center(child: CircularProgressIndicator()),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _preview(List<Diagnostic> issues) => LayoutBuilder(
+    builder: (context, c) {
+      final width = math.min(
+        c.maxWidth - 40,
+        math.min(320.0, math.max(172.0, (c.maxHeight - 239) * .70)),
+      );
+      return Center(
+        child: SingleChildScrollView(
+          key: const PageStorageKey('preview-column'),
+          padding: const EdgeInsets.all(18),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _bench.dirty
+                      ? context.tr('editor.dirty')
+                      : pack.name(pack.id),
+                  textAlign: TextAlign.center,
+                  style: heading(
+                    13,
+                    color: _bench.dirty ? Tone.gold : Tone.secondary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                CardPreview(
+                  maxWidth: width,
+                  pack: pack,
+                  draft: draft,
+                  description: description,
+                  onCamera: (look) => _update(draft.copyWith(look: look)),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  context.tr('editor.pan'),
+                  style: const TextStyle(color: Tone.secondary, fontSize: 12),
+                  textAlign: TextAlign.center,
+                ),
+                if (description.isNotEmpty) ...[
+                  const SizedBox(height: 9),
+                  Text(
+                    description,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 13.5, height: 1.52),
+                  ),
+                ],
+                const SizedBox(height: 17),
+                Diagnostics(data: issues, current: _bench.id),
+                if (!wide) ...[const SizedBox(height: 22), _art()],
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _art() =>
+      ArtControls(draft: draft, pack: pack, onChanged: _update, pick: _pickArt);
+
+  Widget _properties(List<Diagnostic> issues) {
+    final tab = !wide && _tab == 'design' ? 'basic' : _tab;
+    return Material(
+      color: const Color(0xf01a2d2e),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 3),
+            child: ChoiceStrip<String>(
+              values: ['basic', 'effects', if (wide) 'design'],
+              selected: tab,
+              label: (v) => context.tr('editor.$v'),
+              onChanged: (v) => setState(() => _tab = v),
+            ),
+          ),
+          if (!wide && issues.isNotEmpty)
+            TextButton.icon(
+              onPressed: () => setState(() => _pane = 'preview'),
+              icon: const Icon(Icons.warning_amber_rounded, size: 17),
+              label: Text(
+                context.tr('lint.${issues.first.code}'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          Expanded(
+            child: SingleChildScrollView(
+              key: PageStorageKey('${_bench.source}-$tab'),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(16, 17, 16, 27),
+              child: switch (tab) {
+                'basic' => CardProperties(
+                  draft: draft,
+                  locked: _bench.source != null,
+                  pack: pack,
+                  description: description,
+                  onChanged: _update,
+                ),
+                'effects' => Abilities(
+                  draft: draft,
+                  pack: pack,
+                  onChanged: _update,
+                ),
+                _ => _art(),
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

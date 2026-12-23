@@ -1,0 +1,156 @@
+import '../actions/action.dart';
+import '../models/cards.dart';
+import '../models/match.dart';
+import '../models/types.dart';
+import '../tcte/nodes.dart';
+
+/// The very same predicates validate submitted actions and enumerate UI/AI
+/// choices. No legal move depends on the contents of a hidden zone.
+final class Legality {
+  const Legality(this.rules);
+  final RuleBook rules;
+
+  bool matches(Selector filter, Side side, Piece piece) {
+    final kind = rules[piece.cardId].kind;
+    return (filter.side == Allegiance.any ||
+            (filter.side == Allegiance.ally) == (side == piece.owner)) &&
+        (filter.kind == null || filter.kind == kind) &&
+        (filter.trait == null || piece.has(filter.trait!));
+  }
+
+  Iterable<int?> _choices(MatchState s, CardDef card) sync* {
+    final choices = card.choices.toList();
+    if (choices.isEmpty) {
+      yield null;
+      return;
+    }
+    // 一张牌只提交一个目标，多段指向效果必须全部接受该目标。
+    for (final p in s.pieces) {
+      if (p.owner != s.active && p.has(Trait.smoke)) continue;
+      if (choices.every(
+        (c) =>
+            matches(c, s.active, p) &&
+            (c.includeHq || rules[p.cardId].kind != CardKind.headquarters),
+      )) {
+        yield p.uid;
+      }
+    }
+  }
+
+  Iterable<int> _slots(MatchState s, Lane lane) sync* {
+    for (var slot = 0; slot < laneSize; slot++) {
+      if (!s.pieces.any(
+        (p) =>
+            p.lane == lane &&
+            p.slot == slot &&
+            (lane == Lane.front || p.owner == s.active),
+      )) {
+        yield slot;
+      }
+    }
+  }
+
+  bool inRange(MatchState s, Piece attacker, Piece defender) {
+    if (attacker.owner == defender.owner || defender.has(Trait.smoke)) {
+      return false;
+    }
+    final kind = rules[attacker.cardId].kind;
+    final reaches = switch (kind) {
+      CardKind.infantry || CardKind.tank =>
+        attacker.lane == Lane.front || defender.lane == Lane.front,
+      CardKind.artillery || CardKind.bomber => true,
+      CardKind.fighter =>
+        defender.lane == Lane.front || rules[defender.cardId].kind.isAir,
+      _ => false,
+    };
+    if (!reaches) return false;
+    // 守护之间不互锁。烟幕中的守卫未暴露，不会挡住邻位。
+    if (kind == CardKind.artillery ||
+        kind == CardKind.bomber ||
+        defender.has(Trait.guard)) {
+      return true;
+    }
+    return !s.pieces.any(
+      (p) => p.adjacent(defender) && p.has(Trait.guard) && !p.has(Trait.smoke),
+    );
+  }
+
+  Iterable<GameAction> choices(MatchState s, Side actor) sync* {
+    if (s.phase == Phase.finished || s.active != actor) return;
+    yield const Resign();
+    final p = s.player(actor);
+    if (s.phase == Phase.mulligan) {
+      for (var mask = 0; mask < 1 << p.hand.length; mask++) {
+        final indices = [
+          for (var i = 0; i < p.hand.length; i++)
+            if ((mask & (1 << i)) != 0) i,
+        ];
+        if (indices.length <= p.deck.length) yield Mulligan(indices);
+      }
+      return;
+    }
+    yield const EndTurn();
+    if (p.reserve && p.credits < creditLimit) yield const CallReserve();
+    for (final (i, id) in p.hand.indexed) {
+      final card = rules[id];
+      if (p.credits < card.cost || card.kind == CardKind.headquarters) continue;
+      if (card.kind == CardKind.counter && p.secrets.length >= secretLimit) {
+        continue;
+      }
+      for (final target in _choices(s, card)) {
+        if (card.kind.isUnit) {
+          for (final slot in _slots(s, Lane.support)) {
+            yield Play(i, slot: slot, target: target);
+          }
+        } else {
+          yield Play(i, target: target);
+        }
+      }
+    }
+    for (final u in s.pieces) {
+      final card = rules[u.cardId];
+      if (u.owner != actor ||
+          !card.kind.isUnit ||
+          card.operation > p.credits ||
+          (u.fresh && !u.has(Trait.blitz))) {
+        continue;
+      }
+      if (card.kind.isGround &&
+          u.lane == Lane.support &&
+          !u.moved &&
+          u.attacks == 0 &&
+          (s.front == null || s.front == actor)) {
+        for (final slot in _slots(s, Lane.front)) {
+          yield Advance(u.uid, slot);
+        }
+      }
+      // 坦克推进后仍可攻击，但每个动作分别付费。
+      if (u.attack <= 0 ||
+          (u.moved && card.kind != CardKind.tank) ||
+          u.attacks >= (u.has(Trait.doubleStrike) ? 2 : 1)) {
+        continue;
+      }
+      for (final d in s.pieces) {
+        if (inRange(s, u, d)) yield Attack(u.uid, d.uid);
+      }
+    }
+  }
+
+  bool accepts(MatchState state, Side actor, GameAction action) =>
+      choices(state, actor).any(
+        (candidate) => switch ((candidate, action)) {
+          (Mulligan a, Mulligan b) =>
+            a.indices.length == b.indices.length &&
+                b.indices.toSet().length == b.indices.length &&
+                b.indices.every(a.indices.contains),
+          (Play a, Play b) =>
+            a.index == b.index && a.slot == b.slot && a.target == b.target,
+          (Advance a, Advance b) => a.unit == b.unit && a.slot == b.slot,
+          (Attack a, Attack b) => a.unit == b.unit && a.target == b.target,
+          (CallReserve(), CallReserve()) ||
+          (EndTurn(), EndTurn()) ||
+          (Resign(), Resign()) => true,
+          _ => false,
+        },
+      );
+}
