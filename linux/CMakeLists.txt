@@ -108,9 +108,14 @@ endforeach(bundled_library)
 
 # Copy the native assets provided by the hook/build.dart from all packages.
 set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/linux/")
+# A preceding 'flutter test' leaves a host-specific JIT manifest beside the
+# libraries. AOT already embeds its own relocatable native asset mapping.
+if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
+  set(NATIVE_ASSET_FILTER PATTERN "native_assets.json" EXCLUDE)
+endif()
 install(DIRECTORY "${NATIVE_ASSETS_DIR}"
    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
-   COMPONENT Runtime)
+   COMPONENT Runtime ${NATIVE_ASSET_FILTER})
 
 # Fully re-copy the assets directory on each build to avoid having stale files
 # from a previous install.
