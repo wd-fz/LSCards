@@ -9,6 +9,7 @@ import 'package:lscards/main.dart';
 import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/state/desk.dart';
 import 'package:lscards/state/store.dart';
+import 'package:lscards/state/workshop_files.dart';
 import 'package:lscards/ui/cards/art.dart';
 import 'package:lscards/ui/style.dart';
 import 'package:lscards/ui/words.dart';
@@ -55,13 +56,17 @@ Future<void> mount(
   WidgetTester t,
   Widget? screen, {
   GameResources? data,
+  WorkshopFiles? files,
   Size viewport = const Size(1280, 800),
 }) async {
   size(t, viewport);
   final app = data ?? resources;
   await t.pumpWidget(
     ProviderScope(
-      overrides: [resourcesProvider.overrideWithValue(app)],
+      overrides: [
+        resourcesProvider.overrideWithValue(app),
+        if (files != null) workshopFilesProvider.overrideWithValue(files),
+      ],
       child: RepaintBoundary(
         key: frameKey,
         child: screen == null

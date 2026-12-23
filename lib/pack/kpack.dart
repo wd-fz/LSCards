@@ -18,8 +18,8 @@ const int _mb = 1024 * 1024;
 
 Uint8List jsonBytes(Object? value) => utf8.encode(canonicalJson(value));
 
-Object? readJson(Uint8List bytes) {
-  if (bytes.length > 2 * _mb) throw const FormatException('JSON exceeds 2 MiB');
+Object? readJson(Uint8List bytes, {int limit = 2 * _mb}) {
+  if (bytes.length > limit) throw const FormatException('JSON size limit');
   final root = jsonDecode(utf8.decode(bytes)) as Object?;
   // Validate nesting before instantiating recursive condition nodes.
   void visit(Object? node, int depth) {
@@ -125,23 +125,67 @@ final class KPack {
     required String text,
     required Appearance appearance,
     Uint8List? image,
+    bool? generatedText,
   }) {
     final cards = {...rules.cards, card.id: card};
+    final existing = rules.cards[card.id];
+    final locale = {
+      ...?locales['zh_CN'],
+      'name.${card.id}': title,
+      'text.${card.id}': text,
+    };
+    final flag = 'auto.${card.id}';
+    if (generatedText == true) {
+      locale[flag] = '1';
+    } else if (generatedText == false) {
+      locale.remove(flag);
+    }
+    // Preserve the exact representation of imported rules on cosmetic edits.
+    final sameRules =
+        existing != null &&
+        canonicalJson(existing.toJson()) == canonicalJson(card.toJson());
     return change({
-      _cards: jsonBytes(cards.values.map((c) => c.toJson()).toList()),
-      'locale/zh_CN.json': jsonBytes({
-        ...?locales['zh_CN'],
-        'name.${card.id}': title,
-        'text.${card.id}': text,
-      }),
+      if (!sameRules)
+        _cards: jsonBytes(cards.values.map((c) => c.toJson()).toList()),
+      'locale/zh_CN.json': jsonBytes(locale),
       _appearance: jsonBytes(
         {
           ...appearances,
           card.id: appearance,
         }.map((key, value) => MapEntry(key, value.toJson())),
       ),
+      if (style(card.id).art != appearance.art) ..._pruneImage(card.id),
       'assets/art/${appearance.art}': ?image,
     });
+  }
+
+  Map<String, Uint8List?> _pruneImage(String id) {
+    final previous = style(id).art;
+    if (!RegExp(r'^custom-[0-9a-f]{64}\.img$').hasMatch(previous)) return {};
+    if (appearances.entries.any(
+      (e) => e.key != id && e.value.art == previous,
+    )) {
+      return {};
+    }
+    return {'assets/art/$previous': null};
+  }
+
+  KPack withoutCard(String cardId) {
+    final next = {...rules.cards}..remove(cardId);
+    final styles = {...appearances}..remove(cardId);
+    final edits = <String, Uint8List?>{
+      _cards: jsonBytes(next.values.map((c) => c.toJson()).toList()),
+      _appearance: jsonBytes(styles.map((k, v) => MapEntry(k, v.toJson()))),
+      ..._pruneImage(cardId),
+    };
+    for (final locale in locales.entries) {
+      final words = {...locale.value}
+        ..remove('name.$cardId')
+        ..remove('text.$cardId')
+        ..remove('auto.$cardId');
+      edits['locale/${locale.key}.json'] = jsonBytes(words);
+    }
+    return change(edits);
   }
 
   static KPack _checked(

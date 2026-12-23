@@ -5,6 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'pack/kpack.dart';
 import 'state/desk.dart';
+import 'state/pack_shelf.dart';
+import 'state/platform/shelf_memory.dart'
+    if (dart.library.io) 'state/platform/shelf_io.dart'
+    if (dart.library.js_interop) 'state/platform/shelf_web.dart';
 import 'state/preferences.dart';
 import 'state/store.dart';
 import 'ui/cards/art.dart';
@@ -22,7 +26,11 @@ Future<GameResources> loadGame() async {
   } catch (_) {
     store = MemoryStore();
   }
-  return GameResources.load(base, store);
+  return GameResources.load(
+    base,
+    store,
+    repository: PackRepository(deviceShelf(), worker: true),
+  );
 }
 
 Future<void> main() async {

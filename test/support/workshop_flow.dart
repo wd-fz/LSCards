@@ -1,0 +1,144 @@
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lscards/core/core.dart';
+import 'package:lscards/pack/kpack.dart';
+import 'package:lscards/state/desk.dart';
+import 'package:lscards/state/workshop_files.dart';
+import 'package:lscards/ui/battle/screen.dart';
+import 'package:lscards/ui/editor/workshop.dart';
+import 'package:material_ui/material_ui.dart';
+
+class Exchange implements WorkshopFiles {
+  final files = <String, Uint8List>{};
+  Uint8List? artwork;
+  @override
+  Future<Uint8List?> pick(WorkshopFile kind) async =>
+      kind == WorkshopFile.artwork
+      ? artwork
+      : files.entries
+            .where((e) => e.key.endsWith('.${kind.extensions.first}'))
+            .lastOrNull
+            ?.value;
+  @override
+  Future<bool> save(String fileName, Uint8List bytes) async {
+    files[fileName] = Uint8List.fromList(bytes);
+    return true;
+  }
+}
+
+Finder control(String id) => find.byKey(ValueKey(id));
+Future<void> reveal(WidgetTester t, String id) async {
+  final finder = control(id);
+  expect(finder, findsOneWidget, reason: id);
+  await t.ensureVisible(finder);
+  await t.pumpAndSettle();
+}
+
+Future<void> press(WidgetTester t, String id) async {
+  await reveal(t, id);
+  await t.tap(control(id));
+  await t.pumpAndSettle();
+}
+
+Future<void> enter(WidgetTester t, String id, String text) async {
+  await reveal(t, id);
+  await t.enterText(control(id), text);
+  await t.pumpAndSettle();
+}
+
+Future<void> menu(WidgetTester t, String id) async {
+  await press(t, 'workshop-menu');
+  await press(t, 'menu-$id');
+}
+
+KPack currentPack(WidgetTester t) => ProviderScope.containerOf(
+  t.element(find.byType(Workshop)),
+  listen: false,
+).read(deskProvider).pack;
+
+/// Runs from the real home screen. Only OS file dialogs are replaced so the
+/// same assertions work in a Flutter widget test and on a Linux desktop.
+Future<void> workshopFlow(
+  WidgetTester t,
+  Exchange disk, {
+  Future<void> Function(WidgetTester, String)? screenshot,
+}) async {
+  await press(t, 'home-editor');
+  final original = currentPack(t);
+  await screenshot?.call(t, 'editor');
+  await press(t, 'new-card');
+  await enter(t, 'edit-title', '海峡联络队');
+  await enter(t, 'stat-cost', '0');
+  expect(control('lint-cost.free'), findsOneWidget);
+  await enter(t, 'stat-cost', '2');
+  expect(control('lint-cost.free'), findsNothing);
+
+  await press(t, 'choice-effects');
+  await press(t, 'ability-add');
+  await press(t, 'add-group-a0');
+  await press(t, 'add-subgroup-a0');
+  await press(t, 'effect-0-0');
+  await enter(t, 'effect-value', '3');
+  await press(t, 'apply-block');
+  await press(t, 'effect-add-0');
+  await press(t, 'effect-type');
+  await press(t, 'effect-type-5');
+  await press(t, 'apply-block');
+  await reveal(t, 'drag-effect-0-1');
+  final from = t.getCenter(control('drag-effect-0-0'));
+  final to = t.getCenter(control('drag-effect-0-1'));
+  final drag = await t.startGesture(from);
+  await t.pump();
+  for (var i = 1; i <= 8; i++) {
+    await drag.moveTo(Offset.lerp(from, to + const Offset(0, 20), i / 8)!);
+    await t.pump(const Duration(milliseconds: 55));
+  }
+  await t.pump(const Duration(milliseconds: 300));
+  await drag.up();
+  await t.pumpAndSettle();
+  await screenshot?.call(t, 'effects');
+  await press(t, 'sandbox');
+  final game = t.widget<BattleScreen>(find.byType(BattleScreen)).session;
+  final start = game.view!;
+  final id = start.hand.first;
+  expect(start.me.credits, 99);
+  expect(id, 'custom.1');
+  expect(original.rules.cards.containsKey(id), isFalse);
+  await screenshot?.call(t, 'sandbox');
+  await press(t, 'hand-0');
+  await press(t, 'cell-2-0');
+  final v = game.view!;
+  expect(v.me.credits, 97);
+  expect(v.piece(2)!.health, start.piece(2)!.health - 3);
+  expect(v.hand.length, start.hand.length);
+  expect(v.piece(9)!.cardId, id);
+  await press(t, 'battle-menu');
+  expect(control('effect-0-1'), findsOneWidget);
+  expect(currentPack(t), same(original));
+  await press(t, 'save-card');
+  final saved = currentPack(t);
+  expect(saved.rulesHash, isNot(original.rulesHash));
+  expect(saved.name(id), '海峡联络队');
+  final ability = saved.rules[id].abilities.single;
+  expect((ability.condition as Group).children.length, 2);
+  expect(ability.effects.map((e) => e.type), [
+    EffectType.draw,
+    EffectType.damage,
+  ]);
+
+  await menu(t, 'exportPack');
+  final bytes = disk.files['harbor.kpack']!;
+  expect(KPack.decode(bytes).rulesHash, saved.rulesHash);
+  await menu(t, 'useBuiltIn');
+  await t.tap(find.text('确认').last);
+  await t.pumpAndSettle();
+  expect(currentPack(t).rulesHash, original.rulesHash);
+  await menu(t, 'openPack');
+  await t.tap(find.text('使用导入的卡包').last);
+  await t.pumpAndSettle();
+  expect(currentPack(t).rulesHash, saved.rulesHash);
+  expect(currentPack(t).cosmeticHash, saved.cosmeticHash);
+  expect(t.takeException(), isNull);
+}

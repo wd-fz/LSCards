@@ -209,10 +209,13 @@ class FieldPage extends StatelessWidget {
                       child: Row(
                         children: [
                           Flexible(
-                            child: Text(
-                              title,
-                              style: heading(compact ? 17 : 21),
-                              overflow: TextOverflow.ellipsis,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                title,
+                                style: heading(compact ? 17 : 21),
+                                maxLines: 1,
+                              ),
                             ),
                           ),
                           if (subtitle != null &&

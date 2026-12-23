@@ -177,6 +177,22 @@ final class CardLinter {
         }
       }
     }
+    path = '';
+    final choices = card.choices.toList();
+    final sides = choices
+        .map((c) => c.side)
+        .where((s) => s != Allegiance.any)
+        .toSet();
+    final kinds = choices.map((c) => c.kind).whereType<CardKind>().toSet();
+    if (sides.length > 1 ||
+        kinds.length > 1 ||
+        kinds.contains(CardKind.headquarters) &&
+            choices.any((c) => !c.includeHq)) {
+      error('target.conflict');
+    }
+    if (kinds.any((k) => k == CardKind.order || k == CardKind.counter)) {
+      error('manual.empty');
+    }
     return issues;
   }
 }

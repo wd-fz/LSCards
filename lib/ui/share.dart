@@ -16,15 +16,15 @@ Future<void> copyText(BuildContext context, String value) async {
   }
 }
 
-/// Keep long sharing codes out of the text layout. A full selection is still
-/// available in the dialog when the browser denies clipboard permission.
+/// Show a short preview for a large code. The copy action always receives the
+/// full payload, which is also available as a .lscard file for custom images.
 Future<void> shareText(
   BuildContext context,
   String title,
   String hint,
   String value,
 ) async {
-  final long = value.length > 4096;
+  final long = value.length > 65536;
   await showDialog<void>(
     context: context,
     builder: (c) => AlertDialog(
@@ -90,6 +90,26 @@ class _ReceiveBox extends StatefulWidget {
 
 class _ReceiveBoxState extends State<_ReceiveBox> {
   final _field = TextEditingController();
+  bool _error = false;
+  Future<void> _paste() async {
+    try {
+      final clipboard = await Clipboard.getData(Clipboard.kTextPlain);
+      final text = clipboard?.text?.trim();
+      if (!mounted) return;
+      if (text != null && text.isNotEmpty) {
+        // Avoid laying out several megabytes of Base64 in the input field.
+        if (text.length > 65536) {
+          Navigator.pop(context, text);
+        } else {
+          _field.text = text;
+        }
+        return;
+      }
+    } catch (_) {
+      // The user may still paste via the platform's text editing menu.
+    }
+    if (mounted) setState(() => _error = true);
+  }
 
   @override
   void dispose() {
@@ -110,7 +130,19 @@ class _ReceiveBoxState extends State<_ReceiveBox> {
           maxLines: 6,
           autocorrect: false,
           enableSuggestions: false,
-          decoration: InputDecoration(hintText: widget.hint),
+          decoration: InputDecoration(
+            hintText: widget.hint,
+            errorText: _error ? context.tr('paste.failed') : null,
+            errorMaxLines: 2,
+            suffixIcon: IconButton(
+              tooltip: context.tr('paste'),
+              onPressed: _paste,
+              icon: const Icon(Icons.content_paste_outlined, size: 20),
+            ),
+          ),
+          onChanged: (_) {
+            if (_error) setState(() => _error = false);
+          },
           style: const TextStyle(fontSize: 13),
         ),
       ),

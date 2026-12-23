@@ -6,6 +6,7 @@ import '../deck/deck.dart';
 import '../deck/library.dart';
 import '../pack/kpack.dart';
 import 'match_controller.dart';
+import 'pack_shelf.dart';
 import 'session.dart';
 import 'store.dart';
 import 'vault.dart';
@@ -16,18 +17,41 @@ final resourcesProvider = Provider<GameResources>(
 final deskProvider = NotifierProvider<DeskController, Desk>(DeskController.new);
 
 final class GameResources {
-  const GameResources(this.base, this.store, this.initial);
+  const GameResources(
+    this.base,
+    this.store,
+    this.initial,
+    this.repository,
+    this.restoreFailed,
+  );
 
   final KPack base;
   final LocalStore store;
   final Desk initial;
+  final PackRepository repository;
+  final bool restoreFailed;
 
   static Future<GameResources> load(
     KPack base,
     LocalStore store, {
     KPack? active,
-  }) async =>
-      GameResources(base, store, await Desk.read(active ?? base, store));
+    PackRepository? repository,
+  }) async {
+    final repo = repository ?? PackRepository(MemoryShelf());
+    var failed = false;
+    try {
+      active ??= await repo.read();
+    } catch (_) {
+      failed = true;
+    }
+    return GameResources(
+      base,
+      store,
+      await Desk.read(active ?? base, store),
+      repo,
+      failed,
+    );
+  }
 }
 
 final class Desk {
@@ -97,6 +121,12 @@ final class DeskController extends Notifier<Desk> {
   Future<void> refresh({KPack? pack}) async {
     final next = await Desk.read(pack ?? state.pack, _store);
     if (ref.mounted) state = next;
+  }
+
+  Future<void> activate(KPack? pack) async {
+    final resources = ref.read(resourcesProvider);
+    await resources.repository.save(pack);
+    if (ref.mounted) await refresh(pack: pack ?? resources.base);
   }
 
   Future<void> settings({bool? sound, bool? fast}) async {

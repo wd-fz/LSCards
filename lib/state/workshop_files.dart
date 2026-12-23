@@ -1,0 +1,49 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+enum WorkshopFile {
+  artwork(['png', 'jpg', 'jpeg', 'webp'], 8),
+  pack(['kpack', 'zip'], 50),
+  card(['lscard', 'txt'], 24);
+
+  const WorkshopFile(this.extensions, this.maxMiB);
+  final List<String> extensions;
+  final int maxMiB;
+}
+
+final workshopFilesProvider = Provider<WorkshopFiles>(
+  (ref) => const DeviceFiles(),
+);
+
+abstract interface class WorkshopFiles {
+  Future<Uint8List?> pick(WorkshopFile kind);
+  Future<bool> save(String fileName, Uint8List bytes);
+}
+
+final class DeviceFiles implements WorkshopFiles {
+  const DeviceFiles();
+
+  @override
+  Future<Uint8List?> pick(WorkshopFile kind) async {
+    final selected = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: kind.extensions,
+    );
+    if (selected == null) return null;
+    final limit = kind.maxMiB * 1024 * 1024;
+    if ((await selected.length() ?? 0) > limit) {
+      throw const FormatException('File too large');
+    }
+    final bytes = await selected.readAsBytes();
+    if (bytes.isEmpty || bytes.length > limit) {
+      throw const FormatException('Invalid length');
+    }
+    return bytes;
+  }
+
+  @override
+  Future<bool> save(String fileName, Uint8List bytes) async =>
+      await FilePicker.saveFile(fileName: fileName, bytes: bytes) != null;
+}

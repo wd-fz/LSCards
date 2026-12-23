@@ -9,6 +9,7 @@ import '../state/match_controller.dart';
 import '../state/session.dart';
 import 'battle/screen.dart';
 import 'deck_builder/builder.dart';
+import 'editor/workshop.dart';
 import 'history.dart';
 import 'manual.dart';
 import 'settings.dart';
@@ -24,6 +25,16 @@ class CommandHome extends ConsumerStatefulWidget {
 
 class _CommandHomeState extends ConsumerState<CommandHome> {
   bool _starting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(resourcesProvider).restoreFailed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) notice(context, context.tr('editor.restoreFailed'));
+      });
+    }
+  }
 
   Future<void> _newOrResume({bool resume = false}) async {
     if (_starting) return;
@@ -347,6 +358,13 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
           icon: Icons.style_outlined,
           height: button,
           onTap: () => push<void>(context, const DeckBuilderScreen()),
+        ),
+        SizedBox(height: gap),
+        _MenuButton(
+          id: 'editor',
+          icon: Icons.design_services_outlined,
+          height: button,
+          onTap: () => push<void>(context, const Workshop()),
         ),
         SizedBox(height: gap),
         _MenuButton(

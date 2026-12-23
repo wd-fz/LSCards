@@ -25,6 +25,7 @@ Json expandCode(String prefix, String input, {int limit = 16384}) {
           verify: true,
           maxOutputSize: limit,
         ),
+        limit: limit,
       ),
     );
   } catch (_) {
