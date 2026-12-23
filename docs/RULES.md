@@ -40,11 +40,25 @@
 | 战斗机 | 可以从己方支援线直接攻击敌方支援线和总部。仍受守护限制，可拦截同排遭遇的轰炸 |
 | 轰炸机 | 可以跨线，绕过守护。目标排有可攻击的战斗机时须先攻击战斗机。只有战斗机可还击。轰炸机被攻击时无法反击 |
 
-前线被对方占领时，须先清空敌军才能推进。推进会失去烟幕，前线单位也不能重新获得烟幕。烟幕阻止单位攻击，指令仍可指定目标。
+前线被对方占领时，须先清空敌军才能推进。推进会失去烟幕，前线单位也不能重新获得烟幕。烟幕中的单位不会成为敌军的攻击目标，仍可被指令指定。该单位主动攻击时失去烟幕。
 
 ## 牌面与结算
 
 战斗词条只显示名称及必要数值。「部署」「亡计」后只写实际效果。指令直接列出效果，反制写明触发条件。对局中可长按或右键查看大图和当前属性，在「作战手册」中查表。
+
+以下牌面截自网页版的卡组构筑器。山口卫队只写「守护」。岩羊抢修车和山地榴弹炮分别在「部署」「亡计」后写明目标和数值。点图可放大。
+
+<p>
+  <a href="images/card-guard.png"><img src="images/card-guard.png" width="171" alt="普通，山口卫队。守护"></a>
+  <a href="images/card-repair.png"><img src="images/card-repair.png" width="171" alt="限定，岩羊抢修车。重甲 1，部署后所有友军坦克恢复 2 点防御"></a>
+  <a href="images/card-howitzer.png"><img src="images/card-howitzer.png" width="171" alt="限定，山地榴弹炮。亡计，对随机一个敌军单位造成 2 点伤害"></a>
+  <a href="images/card-redoubt.png"><img src="images/card-redoubt.png" width="171" alt="特殊，石垒机枪班。伏击、守护"></a>
+  <a href="images/card-twins.png"><img src="images/card-twins.png" width="171" alt="精英，双龙突击坦克。重甲 1、奋战"></a>
+</p>
+
+在 Android 竖屏的[卡牌库](images/android-collection.png)或[大图详情](images/android-card.png)中，岬角传令兵的效果都只写「亡计 · 抽 1 张牌。」
+
+### 交火与触发顺序
 
 - 普通交火同时扣除防御。伏击每个敌方回合首次能反击时抢先造成伤害，攻击者若被击毁则不能再造成战斗伤害。冲击让一次攻击避开还击与伏击。
 - 守护保护相邻的非守护友军及总部。处于烟幕时不提供保护。重甲只减少战斗伤害，最多叠到 3，指令和能力伤害不受影响。
@@ -53,12 +67,14 @@
 
 ## 参考资料与本作取舍
 
-本作的国家、牌库、插画、数值、预组和关卡均为原创内容。下列公开资料用于核对通用玩法。核对范围包括中文 Wiki 的游戏知识、基本知识、卡片查询和九个国家的介绍页，以及官方帮助中心的规则条目。
+本作的国家、牌库、插画、数值、预组和关卡均为原创内容。下列公开资料用于核对通用玩法。核对范围包括中文 Wiki 的规则、国家图鉴、卡片查询、卡组分享、攻略栏目和官方帮助中心的规则条目。国家图鉴的九个目录与本作的十个原创国家分别列出，未逐张审阅 Wiki 上的单卡页面。
 
 | 核对内容 | 公开资料 |
 | --- | --- |
 | 坦克的行动顺序、反制费用的可见性 | [游戏知识](https://wiki.biligame.com/kards/游戏知识) · [基本知识](https://wiki.biligame.com/kards/基本知识) |
 | 中文术语、烟幕、山地、冲击、动员 | [中文 Wiki 首页与关键词](https://wiki.biligame.com/kards/首页) · [官方术语表](https://www.kards.com/vocabulary) |
+| Wiki 列出的五个主国 | [苏联](https://wiki.biligame.com/kards/苏联) · [美国](https://wiki.biligame.com/kards/美国) · [日本](https://wiki.biligame.com/kards/日本) · [德国](https://wiki.biligame.com/kards/德国) · [英国](https://wiki.biligame.com/kards/英国) |
+| Wiki 列出的四个专属盟国 | [法国](https://wiki.biligame.com/kards/法国) · [意大利](https://wiki.biligame.com/kards/意大利) · [波兰](https://wiki.biligame.com/kards/波兰) · [芬兰](https://wiki.biligame.com/kards/芬兰) |
 | 主国与盟国、稀有度上限 | [卡片查询](https://wiki.biligame.com/kards/卡片查询) · [Nations](https://support.kards.com/hc/en-us/articles/360026461872-Nations) · [Cards](https://support.kards.com/hc/en-us/articles/360026768151-Cards) |
 | 战线、兵种和射程 | [How to play](https://www.kards.com/how-to-play) · [Support Line](https://support.kards.com/hc/en-us/articles/360026757171-Battlefield-elements-The-Support-Line) · [Frontline](https://support.kards.com/hc/en-us/articles/360026464712-Battlefield-elements-The-Frontline) |
 | 起手、手牌、反制窗口 | [Hands](https://support.kards.com/hc/en-us/articles/360026500332-Battlefield-elements-Hands) · [Countermeasure](https://support.kards.com/hc/en-us/articles/360026404872-Countermeasure) |
