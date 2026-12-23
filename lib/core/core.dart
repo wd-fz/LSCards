@@ -8,5 +8,6 @@ export 'models/types.dart';
 export 'tcte/nodes.dart';
 export 'engine/engine.dart';
 export 'engine/legal.dart';
+export 'engine/exchange.dart';
 export 'engine/view.dart';
 export 'tcte/budget.dart';

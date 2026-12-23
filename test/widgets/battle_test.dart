@@ -189,7 +189,30 @@ void main() {
         await click(t, 'cell-1-0');
         expect(game.view!.piece(8)!.lane, Lane.front);
         await click(t, 'unit-8');
+        expect(
+          by('estimate-2'),
+          findsNothing,
+          reason: 'guard blocks attacks on HQ',
+        );
+        expect(by('estimate-3'), findsOneWidget);
+        expect(
+          find.descendant(of: by('estimate-3'), matching: find.text('-3')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: by('estimate-3'), matching: find.text('-2')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: by('estimate-3'),
+            matching: find.byIcon(Icons.help_outline),
+          ),
+          findsOneWidget,
+        );
+        await capture(t, 'exchange-${dimensions.width.round()}');
         await click(t, 'unit-3');
+        expect(by('estimate-4'), findsNothing);
         expect(game.view!.piece(3), isNull);
         await click(t, 'hand-0');
         await click(t, 'unit-4');

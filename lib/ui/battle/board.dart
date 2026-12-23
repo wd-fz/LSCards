@@ -264,6 +264,14 @@ class BattleBoard extends StatelessWidget {
                         ),
                       ),
                     ),
+                  if (highlight && dest is Attack)
+                    IgnorePointer(
+                      child: _ExchangeTag(
+                        key: ValueKey('estimate-${piece.uid}'),
+                        compact: grid.cardWidth < 96,
+                        estimate: estimateFire(pack.rules, view, dest),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -293,6 +301,79 @@ class BattleBoard extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _ExchangeTag extends StatelessWidget {
+  const _ExchangeTag({
+    super.key,
+    required this.estimate,
+    required this.compact,
+  });
+  final bool compact;
+  final FireEstimate estimate;
+
+  @override
+  Widget build(BuildContext context) {
+    final (:dealt, :taken, :conditional) = estimate;
+    final label = context.tr('battle.exchange', dealt, taken);
+    final size = compact ? 16.0 : 21.0;
+    return Semantics(
+      label: conditional ? '$label · ${context.tr('battle.unknown')}' : label,
+      excludeSemantics: true,
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: compact ? 2 : 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 3 : 7,
+                vertical: 3,
+              ),
+              decoration: const BoxDecoration(
+                color: Color(0xf5091518),
+                borderRadius: corners,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!compact) ...[
+                    const Icon(
+                      Icons.gps_fixed_rounded,
+                      size: 15,
+                      color: Tone.red,
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(
+                    dealt == 0 ? '0' : '-$dealt',
+                    style: figures(size, color: Tone.red, spacing: 0),
+                  ),
+                  SizedBox(width: compact ? 5 : 8),
+                  if (!compact) ...[
+                    const Icon(Icons.reply_rounded, size: 17, color: Tone.cyan),
+                    const SizedBox(width: 3),
+                  ],
+                  Text(
+                    taken == 0 ? '0' : '-$taken',
+                    style: figures(size, color: Tone.cyan, spacing: 0),
+                  ),
+                  if (conditional) ...[
+                    SizedBox(width: compact ? 3 : 6),
+                    Icon(
+                      Icons.help_outline,
+                      size: compact ? 12 : 15,
+                      color: Tone.gold,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

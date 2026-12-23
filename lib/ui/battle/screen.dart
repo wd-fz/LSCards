@@ -622,6 +622,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       null when _training && v.hand.isEmpty => 'training.units',
       null when _training => _hasAction(v) ? 'training.goal' : 'training.stuck',
       null => _hasAction(v) ? 'battle.hint' : 'battle.noLegal',
+      _ when choice.unit != null && choice.options(v).any((a) => a is Attack) =>
+        compact ? 'battle.shortExchange' : 'battle.exchangeHint',
       _ when choice.unit != null => 'battle.move',
       _ when choice.slot != null => 'battle.aim',
       _ when choice.options(v).whereType<Play>().firstOrNull?.slot != null =>

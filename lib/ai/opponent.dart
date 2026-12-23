@@ -1,4 +1,4 @@
-import 'dart:math' show max, min;
+import 'dart:math' show min;
 
 import '../core/core.dart';
 
@@ -63,19 +63,18 @@ final class Opponent {
         final d = v.piece(target)!;
         final attacker = rules[a.cardId];
         final defender = rules[d.cardId];
-        final dealt = max(0, a.attack - d.armor);
+        final dealt = damageAfterArmor(d, a.attack);
         if (defender.kind == CardKind.headquarters) {
           if (dealt >= d.health) return 100000;
           return 68 + dealt * 6 + (d.health < 9 ? 35 : 0);
         }
-        final returns =
-            attacker.kind != CardKind.artillery &&
-            (attacker.kind != CardKind.bomber ||
-                defender.kind == CardKind.fighter);
-        final loss = returns ? max(0, d.attack - a.armor) : 0;
+        final reaction = returnFire(rules, a, d);
+        final loss = reaction == ReturnFire.none
+            ? 0
+            : damageAfterArmor(a, d.attack);
         final fatal = loss >= a.health;
         if (level == Difficulty.cadet) return 40 + min(dealt, d.health) * 4;
-        if (fatal && d.has(Trait.ambush)) return -10;
+        if (fatal && reaction == ReturnFire.ambush) return -10;
         if (dealt == 0) return -1;
         final kill = dealt >= d.health;
         return 42 +

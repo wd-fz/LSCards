@@ -3,7 +3,6 @@ part of 'engine.dart';
 extension _Combat on _Resolution {
   void fight(Attack action) {
     final original = s.piece(action.unit)!;
-    final kind = rules[original.cardId].kind;
     pay(original.owner, rules[original.cardId].operation);
     final declared = original.copyWith(
       attacks: original.attacks + 1,
@@ -27,15 +26,10 @@ extension _Combat on _Resolution {
     final a = s.piece(action.unit);
     final d = s.piece(action.target);
     if (a == null || d == null || finished) return;
-    final defender = rules[d.cardId].kind;
-    final canRetaliate =
-        defender != CardKind.headquarters &&
-        kind != CardKind.artillery &&
-        (kind != CardKind.bomber || defender == CardKind.fighter);
-    final firstStrike = canRetaliate && d.has(Trait.ambush);
+    final reaction = returnFire(rules, a, d);
 
     // 伏击先打一次。攻击者若已离场，绝不能再用旧快照补伤害。
-    if (firstStrike) {
+    if (reaction == ReturnFire.ambush) {
       replace(d.copyWith(traits: d.traits.difference({Trait.ambush})));
       events.add(GameEvent(EventType.retaliate, source: d.uid, target: a.uid));
       hits([(a, d.attack, d)], 0);
@@ -44,7 +38,7 @@ extension _Combat on _Resolution {
     final target = s.piece(d.uid);
     if (attacker == null || target == null || finished) return;
     events.add(GameEvent(EventType.attack, source: a.uid, target: d.uid));
-    final strikeBack = canRetaliate && !firstStrike;
+    final strikeBack = reaction == ReturnFire.simultaneous;
     if (strikeBack) {
       events.add(GameEvent(EventType.retaliate, source: d.uid, target: a.uid));
     }
@@ -63,8 +57,7 @@ extension _Combat on _Resolution {
     final damaged = <(Piece, Piece?)>[];
     for (final (target, raw, source) in batch) {
       budget.spend(depth);
-      final armor = ignoreArmor || !target.has(Trait.armor) ? 0 : target.armor;
-      final amount = max(0, raw - armor);
+      final amount = damageAfterArmor(target, raw, ignoreArmor: ignoreArmor);
       final after = target.copyWith(health: max(0, target.health - amount));
       replace(after);
       events.add(
