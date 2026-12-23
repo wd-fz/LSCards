@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import '../ai/opponent.dart';
 import '../core/core.dart';
@@ -83,7 +84,10 @@ final class MatchController {
       _history = history {
     _subscription = _wire.incoming.listen(
       _receive,
-      onDone: () => _abort('closed'),
+      onDone: () {
+        _ended = true;
+        _abort('closed');
+      },
       onError: (Object _) => _abort('transport'),
     );
   }
@@ -135,7 +139,7 @@ final class MatchController {
   late final StreamSubscription<ActionEnvelope> _subscription;
   MatchState _state;
   ({String payload, Completer<MatchUpdate> result})? _waiting;
-  bool _closed = false;
+  bool _closed = false, _ended = false;
 
   String get matchId => _lineup?.matchId ?? 'sandbox';
   Stream<MatchUpdate> get changes => _changes.stream;
@@ -167,7 +171,7 @@ final class MatchController {
       MatchUpdate(revision, [GameEvent(EventType.error, code: code)]);
 
   Future<MatchUpdate> dispatch(Side player, GameAction action) async {
-    if (_closed) return _reject('closed');
+    if (_closed || _ended) return _reject('closed');
     if (_waiting != null) return _reject('busy');
     final envelope = ActionEnvelope(
       matchId: matchId,
@@ -178,13 +182,25 @@ final class MatchController {
     );
     final result = Completer<MatchUpdate>();
     _waiting = (payload: canonicalJson(envelope.toJson()), result: result);
+    // 只有有序回送才能确认操作。适配器的写入即使迟迟未返回，
+    // 关闭对局或断开连接也必须立即解除等待。
+    unawaited(_send(envelope, result));
     try {
-      await _wire.send(envelope);
       return await result.future;
-    } catch (_) {
-      return result.isCompleted ? await result.future : _reject('transport');
     } finally {
       if (_waiting?.result == result) _waiting = null;
+    }
+  }
+
+  Future<void> _send(
+    ActionEnvelope envelope,
+    Completer<MatchUpdate> result,
+  ) async {
+    try {
+      await _wire.send(envelope);
+    } catch (_) {
+      // A late write error must never fail the next pending action.
+      if (!result.isCompleted) result.complete(_reject('transport'));
     }
   }
 

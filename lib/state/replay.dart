@@ -32,8 +32,25 @@ final class MatchLog {
     );
   }
   String get code => compressCode('LSR1', toJson());
-  factory MatchLog.decode(String code) =>
-      MatchLog.fromJson(expandCode('LSR1', code, limit: 1536 * 1024));
+
+  /// A manual JSON paste must obey the same limits as a compressed replay.
+  factory MatchLog.decode(String input) {
+    const limit = 1536 * 1024;
+    if (input.length > limit * 2) {
+      throw const FormatException('Replay size limit');
+    }
+    final code = input.trim();
+    try {
+      final json = code.startsWith('{')
+          ? asJson(readJson(utf8.encode(code), limit: limit))
+          : expandCode('LSR1', code, limit: limit);
+      return MatchLog.fromJson(json);
+    } on FormatException {
+      rethrow;
+    } catch (_) {
+      throw const FormatException('Invalid replay');
+    }
+  }
 }
 
 /// Check every prefix before exposing even a single frame. Scrubbing uses

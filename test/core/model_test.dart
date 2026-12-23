@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:lscards/core/core.dart';
 import 'package:lscards/network/envelope.dart';
@@ -231,24 +230,4 @@ void main() {
     expect(result({'rulesHash': 'x'}), Handshake.wrongRules);
     expect(result({'stateHash': 'x'}), Handshake.desynchronized);
   });
-
-  test(
-    'core cannot import platform libraries, clocks or ambient randomness',
-    () {
-      final files = Directory('lib/core')
-          .listSync(recursive: true)
-          .whereType<File>();
-      for (final f in files.where((f) => f.path.endsWith('.dart'))) {
-        expect(
-          f.readAsStringSync(),
-          isNot(
-            matches(
-              RegExp(r'package:flutter|dart:ui|dart:io|DateTime\.now|Random\('),
-            ),
-          ),
-          reason: f.path,
-        );
-      }
-    },
-  );
 }

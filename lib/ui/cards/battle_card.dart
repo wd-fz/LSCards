@@ -154,13 +154,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
               cardFace,
               if (look.foil && widget.burn == 0)
                 IgnorePointer(
-                  child: TweenAnimationBuilder<double>(
-                    key: ValueKey((title, widget.selected)),
-                    tween: Tween(begin: 0, end: 1),
-                    duration: const Duration(milliseconds: 1450),
-                    builder: (context, value, _) =>
-                        CustomPaint(painter: FoilPainter(value)),
-                  ),
+                  child: FoilSweep(key: ValueKey((title, widget.selected))),
                 ),
               if (widget.flash > 0)
                 ColoredBox(

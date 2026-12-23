@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
+import '../../pack/image_limits.dart';
 import '../../pack/kpack.dart';
 import '../style.dart';
 
@@ -68,6 +69,14 @@ class CardArt extends StatefulWidget {
 class _CardArtState extends State<CardArt> {
   ImageStream? _stream;
   ImageInfo? _image;
+  // CanvasKit may rasterize after paint returns. Uniform buffers and image
+  // samplers must stay alive for as long as the recorded picture is visible.
+  ui.FragmentShader? _poster, _dissolve;
+
+  ui.FragmentShader? get _shader => widget.burn > 0
+      ? _dissolve ??= Shaders.dissolve?.fragmentShader()
+      : _poster ??= Shaders.poster?.fragmentShader();
+
   late final _listener = ImageStreamListener(
     (info, sync) {
       if (!mounted) {
@@ -87,6 +96,9 @@ class _CardArtState extends State<CardArt> {
   );
 
   void _clear() {
+    _poster?.dispose();
+    _dissolve?.dispose();
+    _poster = _dissolve = null;
     _image?.dispose();
     _image = null;
   }
@@ -101,7 +113,7 @@ class _CardArtState extends State<CardArt> {
     _stream?.removeListener(_listener);
     _clear();
     final bytes = widget.bytes;
-    if (bytes == null || bytes.isEmpty) return;
+    if (bytes == null || !allowsArtwork(bytes)) return;
     _stream = MemoryImage(bytes).resolve(ImageConfiguration.empty)
       ..addListener(_listener);
   }
@@ -126,7 +138,7 @@ class _CardArtState extends State<CardArt> {
       child: CustomPaint(
         painter: image == null
             ? MilitarySymbol(widget.kind, widget.tint)
-            : _Illustration(image, widget.look, widget.burn),
+            : _Illustration(image, widget.look, widget.burn, _shader),
         size: Size.infinite,
       ),
     );
@@ -134,7 +146,8 @@ class _CardArtState extends State<CardArt> {
 }
 
 class _Illustration extends CustomPainter {
-  const _Illustration(this.image, this.look, this.burn);
+  const _Illustration(this.image, this.look, this.burn, this.program);
+  final ui.FragmentShader? program;
   final ui.Image image;
   final Appearance look;
   final double burn;
@@ -144,8 +157,8 @@ class _Illustration extends CustomPainter {
     final bounds = Offset.zero & size;
     final input = Size(image.width.toDouble(), image.height.toDouble());
     final rect = artWindow(input, size, look);
-    final program = burn > 0 ? Shaders.dissolve : Shaders.poster;
-    if (program == null) {
+    final shader = program;
+    if (shader == null) {
       canvas.drawImageRect(
         image,
         rect,
@@ -156,7 +169,7 @@ class _Illustration extends CustomPainter {
       );
       return;
     }
-    final shader = program.fragmentShader()
+    shader
       ..setFloat(0, size.width)
       ..setFloat(1, size.height)
       ..setFloat(2, rect.left / input.width)
@@ -164,10 +177,9 @@ class _Illustration extends CustomPainter {
       ..setFloat(4, rect.width / input.width)
       ..setFloat(5, rect.height / input.height)
       ..setFloat(6, burn > 0 ? burn : look.ink)
-      ..setImageSampler(0, image);
+      ..setImageSampler(0, image, filterQuality: FilterQuality.low);
     if (burn == 0) shader.setFloat(7, look.vignette);
     canvas.drawRect(bounds, Paint()..shader = shader);
-    shader.dispose();
   }
 
   @override
@@ -175,28 +187,61 @@ class _Illustration extends CustomPainter {
       image != old.image || look != old.look || burn != old.burn;
 }
 
-class FoilPainter extends CustomPainter {
-  const FoilPainter(this.progress);
-  final double progress;
+class FoilSweep extends StatefulWidget {
+  const FoilSweep({super.key});
 
   @override
-  void paint(Canvas canvas, Size size) {
-    if (Shaders.foil == null ||
-        progress <= 0 ||
-        progress >= 1 ||
-        size.isEmpty) {
-      return;
-    }
-    final shader = Shaders.foil!.fragmentShader()
-      ..setFloat(0, size.width)
-      ..setFloat(1, size.height)
-      ..setFloat(2, progress);
-    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
-    shader.dispose();
+  State<FoilSweep> createState() => _FoilSweepState();
+}
+
+class _FoilSweepState extends State<FoilSweep>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1450),
+    );
+    if (_shader != null) _controller.forward();
+  }
+
+  final _shader = Shaders.foil?.fragmentShader();
+
+  @override
+  Widget build(BuildContext context) {
+    final shader = _shader;
+    if (shader == null) return const SizedBox.shrink();
+    return CustomPaint(painter: _FoilPainter(_controller, shader));
   }
 
   @override
-  bool shouldRepaint(FoilPainter old) => old.progress != progress;
+  void dispose() {
+    _controller.dispose();
+    _shader?.dispose();
+    super.dispose();
+  }
+}
+
+class _FoilPainter extends CustomPainter {
+  _FoilPainter(this.progress, this.shader) : super(repaint: progress);
+  final Animation<double> progress;
+  final ui.FragmentShader shader;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress.value <= 0 || progress.value >= 1 || size.isEmpty) return;
+    shader
+      ..setFloat(0, size.width)
+      ..setFloat(1, size.height)
+      ..setFloat(2, progress.value);
+    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+  }
+
+  @override
+  bool shouldRepaint(_FoilPainter old) =>
+      old.progress != progress || old.shader != shader;
 }
 
 class MilitarySymbol extends CustomPainter {

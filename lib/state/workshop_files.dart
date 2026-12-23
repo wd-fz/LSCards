@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum WorkshopFile {
@@ -44,6 +45,9 @@ final class DeviceFiles implements WorkshopFiles {
   }
 
   @override
-  Future<bool> save(String fileName, Uint8List bytes) async =>
-      await FilePicker.saveFile(fileName: fileName, bytes: bytes) != null;
+  Future<bool> save(String fileName, Uint8List bytes) async {
+    final uri = await FilePicker.saveFile(fileName: fileName, bytes: bytes);
+    // The default browser download returns null even when it was started.
+    return kIsWeb || uri != null;
+  }
 }

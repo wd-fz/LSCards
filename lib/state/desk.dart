@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../deck/deck.dart';
@@ -163,9 +161,7 @@ final class DeskController extends Notifier<Desk> {
   }
 
   ReplayTimeline openReplay(String code) {
-    final log = code.trim().startsWith('{')
-        ? MatchLog.fromJson(jsonDecode(code) as Map<String, Object?>)
-        : MatchLog.decode(code);
+    final log = MatchLog.decode(code);
     final replay = ReplayTimeline.verify(state.pack, log);
     if (replay.winner == null) throw const FormatException('Incomplete replay');
     return replay;

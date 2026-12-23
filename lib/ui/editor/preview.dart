@@ -6,38 +6,32 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../pack/card_draft.dart';
+import '../../pack/image_limits.dart';
 import '../../pack/kpack.dart';
 import '../cards/battle_card.dart';
 import '../style.dart';
 import '../words.dart';
 
 Future<void> validateArtwork(Uint8List bytes) async {
-  if (bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
+  if (!allowsArtwork(bytes)) {
     throw const FormatException('Image size');
   }
-  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-  try {
-    final info = await ui.ImageDescriptor.encoded(buffer);
-    try {
-      if (info.width * info.height > 16 * 1024 * 1024 ||
-          info.width > 8192 ||
-          info.height > 8192) {
+  // ImageDescriptor.width/height are unsupported on the web. This API
+  // reports the intrinsic size on both engines and owns the input buffer.
+  final codec = await ui.instantiateImageCodecWithSize(
+    await ui.ImmutableBuffer.fromUint8List(bytes),
+    getTargetSize: (w, h) {
+      if (w * h > 16 * 1024 * 1024 || w > 8192 || h > 8192) {
         throw const FormatException('Image dimensions');
       }
-      final codec = await info.instantiateCodec(
-        targetWidth: math.min(128, info.width),
-      );
-      try {
-        final frame = await codec.getNextFrame();
-        frame.image.dispose();
-      } finally {
-        codec.dispose();
-      }
-    } finally {
-      info.dispose();
-    }
+      return ui.TargetImageSize(width: math.min(128, w));
+    },
+  );
+  try {
+    final frame = await codec.getNextFrame();
+    frame.image.dispose();
   } finally {
-    buffer.dispose();
+    codec.dispose();
   }
 }
 

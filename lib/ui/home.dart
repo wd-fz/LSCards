@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/core.dart';
+import '../pack/image_limits.dart';
 import '../state/desk.dart';
 import '../state/match_controller.dart';
 import '../state/session.dart';
@@ -99,7 +100,10 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
     final desk = ref.watch(deskProvider);
     final base = ref.watch(resourcesProvider).base;
     final pack = desk.pack;
-    final art = pack.artwork(pack.id) ?? base.artwork(base.id);
+    final cover = pack.artwork(pack.id);
+    final art = cover != null && allowsArtwork(cover)
+        ? cover
+        : base.artwork(base.id);
     return Scaffold(
       body: LayoutBuilder(
         builder: (context, c) {
