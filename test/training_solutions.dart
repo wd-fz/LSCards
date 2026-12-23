@@ -27,4 +27,22 @@ const solutions = <String, List<GameAction>>{
     Attack(6, 2),
   ],
   'crossing': [Attack(3, 4), Advance(3, 0), Attack(3, 2)],
+  'supply': [Play(0, slot: 1), Play(0), Attack(3, 2), Attack(5, 2)],
+  'aid': [Play(0, target: 3), Play(0, target: 3), Attack(3, 4), Attack(3, 2)],
+  'fallback': [
+    Play(0, target: 4),
+    Play(0, target: 4),
+    Advance(3, 0),
+    Attack(3, 2),
+  ],
+  'pin': [Attack(4, 2), Attack(3, 2), Attack(3, 2)],
+  'reinforce': [
+    Play(0),
+    Play(0, slot: 0),
+    Play(0, target: 7),
+    Attack(7, 2),
+    Attack(4, 2),
+  ],
+  'pair': [Play(0, slot: 1, target: 3), Attack(3, 2), Attack(3, 2)],
+  'protect': [Play(0, target: 3), Attack(3, 2)],
 };

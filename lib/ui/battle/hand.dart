@@ -168,6 +168,7 @@ class _HandFanState extends State<HandFan> {
       child: BattleCardWidget(
         pack: pack,
         card: pack.rules[id],
+        mountain: mountainBonus(pack.rules, v.pieces, v.side, pack.rules[id]),
         available: widget.interactive && source.options(v).isNotEmpty,
         selected: source.same(input.selection),
         tilt: widget.interactive,

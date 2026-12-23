@@ -350,7 +350,10 @@
     "operation": 1,
     "attack": 2,
     "health": 1,
-    "token": true
+    "token": true,
+    "traits": [
+      "mountain"
+    ]
   },
   {
     "id": "ridge.sniper",
@@ -452,7 +455,10 @@
         ]
       }
     ],
-    "rarity": "limited"
+    "rarity": "limited",
+    "traits": [
+      "mountain"
+    ]
   },
   {
     "id": "ridge.kite",
@@ -526,7 +532,10 @@
         }
       }
     ],
-    "rarity": "standard"
+    "rarity": "standard",
+    "traits": [
+      "mountain"
+    ]
   },
   {
     "id": "ridge.bridge",
@@ -6133,7 +6142,7 @@
     "attack": 3,
     "health": 3,
     "traits": [
-      "smoke",
+      "ambush",
       "shock"
     ]
   },
@@ -6326,6 +6335,717 @@
     "token": true,
     "traits": [
       "ambush"
+    ]
+  },
+  {
+    "id": "tide.buoy",
+    "faction": "tide",
+    "kind": "order",
+    "cost": 2,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "retreat",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tide.light",
+    "faction": "tide",
+    "kind": "infantry",
+    "cost": 2,
+    "rarity": "standard",
+    "attack": 1,
+    "health": 3,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "remove",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 1,
+            "trait": "smoke"
+          },
+          {
+            "type": "pin",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.cableway",
+    "faction": "ridge",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "mountain",
+      "guard"
+    ]
+  },
+  {
+    "id": "ridge.barrage",
+    "faction": "ridge",
+    "kind": "order",
+    "cost": 4,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "allEnemies"
+            },
+            "amount": 1
+          },
+          {
+            "type": "pin",
+            "selector": {
+              "target": "allEnemies",
+              "kind": "infantry"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "river.lift",
+    "faction": "river",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "retreat",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 1
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "river.rescue",
+    "faction": "river",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "standard",
+    "attack": 2,
+    "health": 3,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "heal",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 3
+          }
+        ]
+      },
+      {
+        "trigger": "death",
+        "effects": [
+          {
+            "type": "heal",
+            "selector": {
+              "target": "ownHq"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ember.kite",
+    "faction": "ember",
+    "kind": "fighter",
+    "cost": 4,
+    "rarity": "special",
+    "attack": 3,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "shock"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "pin",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ember.column",
+    "faction": "ember",
+    "kind": "order",
+    "cost": 2,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "retreat",
+            "selector": {
+              "target": "manual",
+              "side": "enemy",
+              "kind": "tank"
+            },
+            "amount": 1
+          },
+          {
+            "type": "credits",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pine.spotter",
+    "faction": "pine",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "standard",
+    "attack": 2,
+    "health": 2,
+    "operation": 1,
+    "traits": [
+      "mountain"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "pin",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pine.airlift",
+    "faction": "pine",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "summon",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2,
+            "token": "pine.sentry"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dune.squall",
+    "faction": "dune",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "pin",
+            "selector": {
+              "target": "allEnemies",
+              "kind": "infantry"
+            },
+            "amount": 1
+          },
+          {
+            "type": "pin",
+            "selector": {
+              "target": "allEnemies",
+              "kind": "tank"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reef.cutter",
+    "faction": "reef",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "retreat",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 1
+          },
+          {
+            "type": "heal",
+            "selector": {
+              "target": "ownHq"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frost.storm",
+    "faction": "frost",
+    "kind": "order",
+    "cost": 2,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "pin",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 1
+          },
+          {
+            "type": "buff",
+            "selector": {
+              "target": "allAllies",
+              "trait": "mountain"
+            },
+            "amount": 0,
+            "defense": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "forge.hoist",
+    "faction": "forge",
+    "kind": "tank",
+    "cost": 4,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 5,
+    "operation": 2,
+    "traits": [
+      "guard"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "heal",
+            "selector": {
+              "target": "adjacent"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dusk.silence",
+    "faction": "dusk",
+    "kind": "counter",
+    "cost": 3,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "enemyAttack",
+        "effects": [
+          {
+            "type": "cancel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          },
+          {
+            "type": "pin",
+            "selector": {
+              "target": "source"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pine.sentry",
+    "faction": "pine",
+    "kind": "infantry",
+    "cost": 1,
+    "token": true,
+    "attack": 1,
+    "health": 2,
+    "operation": 1,
+    "traits": [
+      "mountain"
+    ]
+  },
+  {
+    "id": "tide.semaphore",
+    "faction": "tide",
+    "kind": "infantry",
+    "cost": 2,
+    "rarity": "standard",
+    "attack": 1,
+    "health": 3,
+    "operation": 1,
+    "traits": [],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "link",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.guntractor",
+    "faction": "ridge",
+    "kind": "tank",
+    "cost": 4,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 4,
+    "operation": 1,
+    "traits": [
+      "armor"
+    ],
+    "armor": 1,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "link",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "river.rig",
+    "faction": "river",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "special",
+    "attack": 1,
+    "health": 3,
+    "operation": 1,
+    "traits": [],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "link",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ember.pincer",
+    "faction": "ember",
+    "kind": "tank",
+    "cost": 4,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "blitz"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "link",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pine.rope",
+    "faction": "pine",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 2,
+    "operation": 1,
+    "traits": [
+      "mountain"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "link",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reef.haven",
+    "faction": "reef",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "heal",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 2
+          },
+          {
+            "type": "immunity",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "forge.plate",
+    "faction": "forge",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "immunity",
+            "selector": {
+              "target": "manual",
+              "side": "ally",
+              "kind": "tank"
+            },
+            "amount": 1
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dusk.canopy",
+    "faction": "dusk",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "elite",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "immunity",
+            "selector": {
+              "target": "ownHq"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dune.arch",
+    "faction": "dune",
+    "kind": "order",
+    "cost": 2,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "immunity",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frost.hut",
+    "faction": "frost",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "immunity",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 1
+          }
+        ]
+      },
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "buff",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 1,
+            "defense": 1
+          }
+        ],
+        "condition": {
+          "test": "trait",
+          "trait": "mountain"
+        }
+      }
     ]
   }
 ]

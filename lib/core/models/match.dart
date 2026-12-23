@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import '../engine/codec.dart';
 import 'cards.dart';
 import 'types.dart';
@@ -14,7 +16,7 @@ final class Piece {
     required this.owner,
     required this.cardId,
     required this.slot,
-    required this.attack,
+    required int attack,
     required this.health,
     required this.maxHealth,
     this.lane = Lane.support,
@@ -24,8 +26,16 @@ final class Piece {
     this.moved = false,
     this.attacks = 0,
     this.suppressed = false,
+    this.pinnedUntil = 0,
+    this.immune = false,
+    Map<int, int> links = const {},
     this.ambushUsed = false,
-  }) : traits = Set.unmodifiable(
+  }) : _attack = attack,
+       attack = links.isEmpty
+           ? attack
+           : links.values.fold<int>(attack, (sum, n) => sum + n),
+       links = links.isEmpty ? const {} : Map.unmodifiable(links),
+       traits = Set.unmodifiable(
          lane == Lane.front ? traits.where((t) => t != Trait.smoke) : traits,
        );
 
@@ -35,6 +45,7 @@ final class Piece {
     CardDef card,
     int slot, {
     bool fresh = true,
+    bool legacy = false,
   }) => Piece(
     uid: uid,
     owner: owner,
@@ -44,7 +55,13 @@ final class Piece {
     health: card.health,
     maxHealth: card.health,
     armor: card.armor,
-    traits: card.traits,
+    traits:
+        legacy ||
+            (card.kind.isUnit &&
+                card.kind != CardKind.fighter &&
+                !card.traits.contains(Trait.guard))
+        ? card.traits
+        : card.traits.difference({Trait.smoke}),
     fresh: fresh,
   );
 
@@ -57,14 +74,40 @@ final class Piece {
   final int slot;
   final int attack, health, maxHealth, armor;
   final Set<Trait> traits;
-  final bool fresh, moved, suppressed, ambushUsed;
+  final bool fresh, moved, suppressed, ambushUsed, immune;
+  // 每个钳击伙伴单独记账。加减攻击只作用于自身属性，断开连接不抹掉后来获得的加成。
+  final Map<int, int> links;
+  final int _attack;
+  int get linkedAttack => attack - _attack;
+  Piece withLink(int uid, int bonus) => copyWith(
+    links: bonus > 0 ? {...links, uid: bonus} : (Map.of(links)..remove(uid)),
+  );
   final int attacks;
+  final int pinnedUntil;
+  bool get pinned => pinnedUntil != 0;
+  bool canReceiveSmoke(CardKind kind) =>
+      lane == Lane.support &&
+      kind.isUnit &&
+      kind != CardKind.fighter &&
+      !has(Trait.guard);
 
   bool has(Trait t) => traits.contains(t);
   bool adjacent(Piece other) =>
       owner == other.owner &&
       lane == other.lane &&
       (slot - other.slot).abs() == 1;
+
+  // 防御没有硬上限。maxHealth 只记录当前增益下的最高防御，供受伤标识使用。
+  Piece gainDefense(int amount) => copyWith(
+    health: health + amount,
+    maxHealth: max(maxHealth, health + amount),
+  );
+
+  Piece boost(int power, int defense) => copyWith(
+    attack: max(0, _attack + power),
+    health: max(0, health + defense),
+    maxHealth: max(1, maxHealth + defense),
+  );
 
   Piece copyWith({
     int? slot,
@@ -78,6 +121,9 @@ final class Piece {
     bool? moved,
     int? attacks,
     bool? suppressed,
+    int? pinnedUntil,
+    bool? immune,
+    Map<int, int>? links,
     bool? ambushUsed,
   }) => Piece(
     uid: uid,
@@ -85,7 +131,9 @@ final class Piece {
     cardId: cardId,
     slot: slot ?? this.slot,
     lane: lane ?? this.lane,
-    attack: attack ?? this.attack,
+    attack: attack ?? _attack,
+    immune: immune ?? this.immune,
+    links: links ?? this.links,
     health: health ?? this.health,
     maxHealth: maxHealth ?? this.maxHealth,
     armor: armor ?? this.armor,
@@ -94,6 +142,7 @@ final class Piece {
     moved: moved ?? this.moved,
     attacks: attacks ?? this.attacks,
     suppressed: suppressed ?? this.suppressed,
+    pinnedUntil: pinnedUntil ?? this.pinnedUntil,
     ambushUsed: ambushUsed ?? this.ambushUsed,
   );
 
@@ -104,12 +153,20 @@ final class Piece {
     slot: j['slot'] as int,
     lane: Lane.values.byName(j['lane'] as String),
     attack: j['attack'] as int,
+    immune: j['immune'] as bool? ?? false,
+    links: j['links'] == null
+        ? const {}
+        : {
+            for (final e in asJson(j['links']).entries)
+              int.parse(e.key): e.value as int,
+          },
     health: j['health'] as int,
     maxHealth: j['maxHealth'] as int,
     armor: j['armor'] as int,
     fresh: j['fresh'] as bool,
     moved: j['moved'] as bool,
     suppressed: j['suppressed'] as bool,
+    pinnedUntil: j['pinnedUntil'] as int? ?? 0,
     ambushUsed: j['ambushUsed'] as bool? ?? false,
     attacks: j['attacks'] as int,
     traits: strings(j['traits']).map(Trait.values.byName),
@@ -121,7 +178,10 @@ final class Piece {
     'cardId': cardId,
     'lane': lane.name,
     'slot': slot,
-    'attack': attack,
+    'attack': _attack,
+    if (immune) 'immune': true,
+    if (links.isNotEmpty)
+      'links': {for (final e in links.entries) e.key.toString(): e.value},
     'health': health,
     'maxHealth': maxHealth,
     'armor': armor,
@@ -130,8 +190,27 @@ final class Piece {
     'moved': moved,
     'attacks': attacks,
     'suppressed': suppressed,
+    if (pinned) 'pinnedUntil': pinnedUntil,
     if (ambushUsed) 'ambushUsed': true,
   };
+}
+
+/// 山地只在新单位进场时计数。手牌预览、AI 和结算读取同一份公开队形。
+int mountainBonus(
+  RuleBook rules,
+  Iterable<Piece> field,
+  Side side,
+  CardDef card,
+) {
+  if (!card.kind.isUnit || !card.traits.contains(Trait.mountain)) return 0;
+  return field
+      .where(
+        (u) =>
+            u.owner == side &&
+            u.has(Trait.mountain) &&
+            rules[u.cardId].kind.isUnit,
+      )
+      .length;
 }
 
 /// Compact gaps without reordering the underlying list. Trigger resolution
@@ -202,15 +281,6 @@ final class Commander {
   final List<String> deck, hand, secrets, discard;
   // Activated counters stay reserved against the same nine-card limit.
   int get handSize => hand.length + secrets.length;
-
-  // The workshop's 99-credit scenario can also refund activated counters.
-  int get creditCeiling => capacity > creditLimit ? capacity : creditLimit;
-
-  // The displayed balance of an opponent equals the credits they would
-  // have if all their armed counters were released at once.
-  int refunded(int cost) => (credits + cost)
-      .clamp(credits, credits > creditCeiling ? credits : creditCeiling)
-      .toInt();
 
   Commander copyWith({
     int? credits,

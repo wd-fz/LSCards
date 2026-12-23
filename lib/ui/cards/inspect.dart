@@ -8,11 +8,30 @@ import '../style.dart';
 import '../words.dart';
 import 'battle_card.dart';
 
+String activeTraits(BuildContext c, Piece piece) {
+  final labels = [
+    if (piece.immune) c.tr('effect.immunity'),
+    if (piece.links.isNotEmpty) c.tr('battle.linkBonus', piece.linkedAttack),
+    for (final trait in piece.traits)
+      if (trait == Trait.armor)
+        c.tr('desc.armor', piece.armor)
+      else if (trait == Trait.ambush && piece.ambushUsed)
+        c.tr('battle.spent', c.tr('trait.ambush'))
+      else
+        c.tr('trait.${trait.name}'),
+  ];
+  return c.tr(
+    'battle.activeTraits',
+    labels.isEmpty ? c.tr('battle.noTraits') : labels.join(c.tr('sep.keyword')),
+  );
+}
+
 Future<void> inspectCard(
   BuildContext context,
   KPack pack,
   String id, {
   Piece? piece,
+  int mountain = 0,
   Widget Function(BuildContext context)? actions,
 }) => showDialog<void>(
   context: context,
@@ -23,20 +42,9 @@ Future<void> inspectCard(
       width: narrow ? 178 : 210,
       child: AspectRatio(
         aspectRatio: BattleCardWidget.ratio,
-        child: BattleCardWidget(pack: pack, card: card),
+        child: BattleCardWidget(pack: pack, card: card, mountain: mountain),
       ),
     );
-    final liveTraits = piece == null
-        ? const <String>[]
-        : [
-            for (final trait in piece.traits)
-              if (trait == Trait.armor)
-                c.tr('desc.armor', piece.armor)
-              else if (trait == Trait.ambush && piece.ambushUsed)
-                c.tr('battle.spent', c.tr('trait.ambush'))
-              else
-                c.tr('trait.${trait.name}'),
-          ];
     final detail = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -60,12 +68,30 @@ Future<void> inspectCard(
             ),
           ),
         const SizedBox(height: 14),
+        if (mountain > 0)
+          Text(
+            c.tr(
+              'battle.mountainPreview',
+              mountain,
+              card.attack + mountain,
+              card.health + mountain,
+            ),
+            style: heading(15, color: Tone.mint),
+          ),
         if (piece != null)
           Text(
-            '${c.tr('battle.strength')} ${piece.attack}   /   ${c.tr('battle.defense')} ${piece.health} / ${piece.maxHealth}',
+            '${c.tr('battle.strength')} ${piece.attack}   /   ${c.tr('battle.defense')} ${piece.health}',
             style: const TextStyle(
               color: Tone.gold,
               fontWeight: FontWeight.bold,
+            ),
+          ),
+        if (piece != null && piece.pinned)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              c.tr('battle.pinned'),
+              style: heading(14, color: Tone.gold),
             ),
           ),
         if (piece != null && piece.suppressed)
@@ -85,16 +111,15 @@ Future<void> inspectCard(
               style: const TextStyle(height: 1.52, color: Tone.paper),
             ),
           ),
-        if (piece != null && (liveTraits.isNotEmpty || card.traits.isNotEmpty))
+        if (piece != null &&
+            (piece.immune ||
+                piece.links.isNotEmpty ||
+                piece.traits.isNotEmpty ||
+                card.traits.isNotEmpty))
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              c.tr(
-                'battle.activeTraits',
-                liveTraits.isEmpty
-                    ? c.tr('battle.noTraits')
-                    : liveTraits.join(c.tr('sep.keyword')),
-              ),
+              activeTraits(c, piece),
               style: const TextStyle(color: Tone.gold),
             ),
           ),

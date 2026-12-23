@@ -50,7 +50,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     null,
     game.restoredEvents,
   );
-  final _focus = ValueNotifier<String?>(null);
+  final _focus = ValueNotifier<({String id, int? uid})?>(null);
   PlayerView? _shown;
   bool _busy = false, _paused = false, _skip = false;
   PlaySession get game => widget.session;
@@ -79,10 +79,19 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     _shown = game.view;
     _startedAt = _shown?.revision ?? 0;
     _director = AnimationDirector(this);
-    _input = BattleInput(
-      _command,
-      (id, unit) => inspectCard(context, widget.pack, id, piece: unit),
-    );
+    _input = BattleInput(_command, (id, unit) {
+      final v = _shown;
+      final rules = widget.pack.rules;
+      inspectCard(
+        context,
+        widget.pack,
+        id,
+        piece: unit,
+        mountain: unit == null && v != null
+            ? mountainBonus(rules, v.pieces, v.side, rules[id])
+            : 0,
+      );
+    });
     _sound = TableAudio(widget.pack)..enable(ref.read(deskProvider).sound);
     if (game.botTurn) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -477,7 +486,11 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                             input: _input,
                             director: _director,
                             interactive: !locked,
-                            onFocus: rail ? (id) => _focus.value = id : null,
+                            onFocus: rail
+                                ? (p) => _focus.value = p == null
+                                      ? null
+                                      : (id: p.cardId, uid: p.uid)
+                                : null,
                           ),
                         ),
                       ),
@@ -492,7 +505,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                                 view: v,
                                 pack: widget.pack,
                                 logs: _logs,
-                                focus: hover ?? _selectedId(v),
+                                focus: hover?.id ?? _selectedId(v),
+                                uid: hover == null
+                                    ? _input.selection?.unit
+                                    : hover.uid,
                               ),
                             ),
                           ),
@@ -522,7 +538,9 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                                         input: _input,
                                         interactive: !locked,
                                         onFocus: rail
-                                            ? (id) => _focus.value = id
+                                            ? (id) => _focus.value = id == null
+                                                  ? null
+                                                  : (id: id, uid: null)
                                             : null,
                                       ),
                               ),
@@ -634,6 +652,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     final compact = narrow || short;
     final choice = _input.selection;
     final untargeted = choice?.untargeted(v) ?? false;
+    final optional =
+        choice?.slot != null && choice?.unselectedTarget(v) != null;
     final cp = v.legal.any((a) => a is CallReserve);
     final hint = switch (choice) {
       _ when locked => 'battle.wait',
@@ -677,7 +697,39 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
             Expanded(
               flex: 6,
               child: Center(
-                child: untargeted
+                child: optional
+                    ? FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              context.tr(
+                                compact
+                                    ? 'battle.linkShort'
+                                    : 'battle.linkPrompt',
+                              ),
+                              style: heading(
+                                compact ? 13 : 15,
+                                color: Tone.mint,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            OutlinedButton(
+                              key: const ValueKey('confirm-order'),
+                              onPressed: () => _input.confirm(v),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                ),
+                                minimumSize: const Size(64, 32),
+                              ),
+                              child: Text(context.tr('battle.solo')),
+                            ),
+                          ],
+                        ),
+                      )
+                    : untargeted
                     ? FilledButton.icon(
                         key: const ValueKey('confirm-order'),
                         onPressed: () => _input.confirm(v),
@@ -713,12 +765,12 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
               icon: const Icon(Icons.close),
             ),
           ],
-          if (cp && !locked && choice == null)
+          if (v.me.reserve && !locked && choice == null)
             Tooltip(
-              message: context.tr('battle.reserve'),
+              message: context.tr(cp ? 'battle.reserve' : 'battle.reserveFull'),
               child: TextButton(
                 key: const ValueKey('reserve'),
-                onPressed: () => _command(const CallReserve()),
+                onPressed: cp ? () => _command(const CallReserve()) : null,
                 style: TextButton.styleFrom(
                   minimumSize: const Size(40, 36),
                   padding: const EdgeInsets.symmetric(horizontal: 6),

@@ -357,5 +357,166 @@
         "front": true
       }
     ]
+  },
+  {
+    "id": "supply",
+    "cover": "dune.fuel",
+    "faction": "ember",
+    "enemy": "ridge",
+    "credits": 7,
+    "defense": 8,
+    "pieces": [
+      {
+        "card": "ember.formation",
+        "slot": 0
+      },
+      {
+        "card": "ridge.kite",
+        "slot": 0
+      }
+    ],
+    "hand": [
+      "ember.formation",
+      "dune.fuel"
+    ]
+  },
+  {
+    "id": "aid",
+    "cover": "dune.well",
+    "faction": "ridge",
+    "enemy": "tide",
+    "credits": 4,
+    "defense": 5,
+    "pieces": [
+      {
+        "card": "ridge.kite",
+        "slot": 0
+      },
+      {
+        "card": "tide.tow",
+        "slot": 0
+      }
+    ],
+    "hand": [
+      "dune.well",
+      "ridge.flank"
+    ],
+    "deck": [
+      "ridge.guard"
+    ]
+  },
+  {
+    "id": "fallback",
+    "cover": "tide.buoy",
+    "faction": "tide",
+    "enemy": "ridge",
+    "credits": 6,
+    "defense": 3,
+    "pieces": [
+      {
+        "card": "tide.eel",
+        "slot": 0
+      },
+      {
+        "card": "ridge.redoubt",
+        "slot": 0,
+        "front": true
+      }
+    ],
+    "hand": [
+      "tide.buoy",
+      "tide.buoy"
+    ]
+  },
+  {
+    "id": "pin",
+    "cover": "dusk.silence",
+    "faction": "ridge",
+    "enemy": "river",
+    "credits": 4,
+    "defense": 6,
+    "pieces": [
+      {
+        "card": "ridge.kite",
+        "slot": 0
+      },
+      {
+        "card": "ridge.howitzer",
+        "slot": 1
+      }
+    ],
+    "secrets": [
+      "dusk.silence"
+    ]
+  },
+  {
+    "id": "reinforce",
+    "cover": "ridge.drop",
+    "faction": "ridge",
+    "enemy": "ember",
+    "credits": 12,
+    "defense": 10,
+    "pieces": [
+      {
+        "card": "ridge.captain",
+        "slot": 0
+      },
+      {
+        "card": "ridge.relay",
+        "slot": 0,
+        "front": true
+      }
+    ],
+    "hand": [
+      "ridge.drop",
+      "ridge.howitzer",
+      "ember.dash"
+    ]
+  },
+  {
+    "id": "pair",
+    "cover": "river.rig",
+    "faction": "river",
+    "enemy": "ember",
+    "credits": 7,
+    "defense": 14,
+    "pieces": [
+      {
+        "card": "river.twins",
+        "slot": 0,
+        "front": true
+      },
+      {
+        "card": "river.mortar",
+        "slot": 0
+      }
+    ],
+    "hand": [
+      "river.rig"
+    ]
+  },
+  {
+    "id": "protect",
+    "cover": "dune.arch",
+    "faction": "river",
+    "enemy": "tide",
+    "credits": 4,
+    "defense": 3,
+    "pieces": [
+      {
+        "card": "river.yellow",
+        "slot": 0
+      },
+      {
+        "card": "tide.tow",
+        "slot": 0
+      }
+    ],
+    "hand": [
+      "dune.arch"
+    ],
+    "secrets": [
+      "tide.beam"
+    ]
   }
 ]

@@ -18,8 +18,12 @@ void main() {
       expect(e.view(s, Side.b).me.reserve, isTrue);
       expect(e.view(s, Side.a).afterReserve, isEmpty);
       expect(e.view(s, Side.b).afterReserve.whereType<CallReserve>(), isEmpty);
+      illegal(s, const CallReserve());
+      s = act(s, const Play(0, slot: 0)).state;
+      expect(s.b.credits, 0);
+      expect(e.view(s, Side.b).afterReserve.whereType<Play>(), isNotEmpty);
       s = act(s, const CallReserve()).state;
-      expect(s.b.credits, 2);
+      expect(s.b.credits, 1);
       expect(s.b.capacity, 1);
       illegal(s, const CallReserve());
       s = act(act(s, const EndTurn()).state, const EndTurn()).state;

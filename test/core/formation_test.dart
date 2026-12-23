@@ -237,7 +237,7 @@ void main() {
     }
   });
 
-  test('HQ defense can grow past its starting value, unit restoration stays capped', () {
+  test('HQ and unit defense both grow beyond their printed values', () {
     final g = engine([
       spell('aid', [
         const Effect(
@@ -259,9 +259,12 @@ void main() {
     var t = act(s, const Play(0), game: g).state;
     expect(t.piece(1)!.health, 13);
     expect(t.piece(1)!.maxHealth, 13);
-    expect(t.piece(3)!.health, 4);
+    expect(t.piece(3)!.health, 7);
+    expect(t.piece(3)!.maxHealth, 7);
     t = act(t, const Play(0), game: g).state;
     expect(t.piece(1)!.health, 17);
+    expect(t.piece(3)!.health, 11);
+    expect(t.piece(3)!.maxHealth, 11);
   });
 
   test('shock cancels one return shot, ambush comes back next round', () {

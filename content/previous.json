@@ -1,0 +1,186 @@
+{
+  "previous": "a534b32be15fd83f817ccfe39900d3422405b7ad435b5e09c33cbf1405a9e8c6",
+  "added": [
+    "tide.buoy",
+    "tide.light",
+    "ridge.cableway",
+    "ridge.barrage",
+    "river.lift",
+    "river.rescue",
+    "ember.kite",
+    "ember.column",
+    "pine.spotter",
+    "pine.airlift",
+    "dune.squall",
+    "reef.cutter",
+    "frost.storm",
+    "forge.hoist",
+    "dusk.silence",
+    "pine.sentry",
+    "tide.semaphore",
+    "ridge.guntractor",
+    "river.rig",
+    "ember.pincer",
+    "pine.rope",
+    "reef.haven",
+    "forge.plate",
+    "dusk.canopy",
+    "dune.arch",
+    "frost.hut"
+  ],
+  "restore": [
+    {
+      "abilities": [],
+      "armor": 0,
+      "attack": 2,
+      "cost": 1,
+      "faction": "ridge",
+      "health": 1,
+      "id": "ridge.reserve",
+      "kind": "infantry",
+      "operation": 1,
+      "token": true,
+      "traits": []
+    },
+    {
+      "abilities": [
+        {
+          "effects": [
+            {
+              "amount": 2,
+              "defense": 0,
+              "selector": {
+                "includeHq": false,
+                "side": "any",
+                "target": "randomEnemy"
+              },
+              "type": "damage"
+            }
+          ],
+          "trigger": "death"
+        }
+      ],
+      "armor": 0,
+      "attack": 3,
+      "cost": 4,
+      "faction": "ridge",
+      "health": 4,
+      "id": "ridge.howitzer",
+      "kind": "artillery",
+      "operation": 2,
+      "rarity": "limited",
+      "token": false,
+      "traits": []
+    },
+    {
+      "abilities": [
+        {
+          "condition": {
+            "children": [
+              {
+                "compare": "atLeast",
+                "side": "ally",
+                "test": "frontline",
+                "value": 1
+              },
+              {
+                "compare": "atMost",
+                "side": "ally",
+                "test": "hqHealth",
+                "value": 10
+              }
+            ],
+            "join": "any"
+          },
+          "effects": [
+            {
+              "amount": 1,
+              "defense": 0,
+              "selector": {
+                "includeHq": false,
+                "side": "any",
+                "target": "self"
+              },
+              "type": "draw"
+            }
+          ],
+          "trigger": "turnEnd"
+        }
+      ],
+      "armor": 0,
+      "attack": 3,
+      "cost": 4,
+      "faction": "ridge",
+      "health": 4,
+      "id": "ridge.captain",
+      "kind": "infantry",
+      "operation": 1,
+      "rarity": "standard",
+      "token": false,
+      "traits": []
+    },
+    {
+      "abilities": [],
+      "armor": 0,
+      "attack": 3,
+      "cost": 3,
+      "faction": "dusk",
+      "health": 3,
+      "id": "dusk.black",
+      "kind": "fighter",
+      "operation": 1,
+      "rarity": "limited",
+      "token": false,
+      "traits": [
+        "shock",
+        "smoke"
+      ]
+    }
+  ],
+  "descriptions": {
+    "text.dune.fuel": "获得 4 指挥点。",
+    "text.dune.radio": "部署 · 若我方控制前线，获得 2 指挥点。",
+    "text.dune.repair": "部署 · 相邻友军坦克恢复 4 点防御。",
+    "text.dune.sun": "闪击\n夺取前线时，获得 2 指挥点。",
+    "text.dune.trail": "闪击\n夺取前线时，获得 1 指挥点。",
+    "text.dune.well": "一个友军单位恢复 3 点防御，抽 1 张牌。",
+    "text.dusk.black": "烟幕 · 冲击",
+    "text.ember.drum": "获得 2 指挥点。若我方控制前线，抽 1 张牌。",
+    "text.ember.medic": "亡计 · 所有友军单位恢复 2 点防御。",
+    "text.ember.raid": "闪击\n夺取前线时，获得 2 指挥点，抽 1 张牌。",
+    "text.forge.casting": "一个友军单位获得重甲 1，恢复 2 点防御。",
+    "text.forge.cog": "敌方攻击时，取消攻击，所有友军坦克恢复 2 点防御。",
+    "text.frost.medic": "山地\n部署 · 所有友军单位恢复 2 点防御。",
+    "text.pine.call": "抽 1 张牌。若我方有至少 3 个单位，获得 1 指挥点。",
+    "text.pine.fire": "所有友军单位恢复 3 点防御。抽 1 张牌。",
+    "text.pine.surgery": "守护\n回合结束时，随机一个友军单位恢复 2 点防御。",
+    "text.ridge.captain": "回合结束时，若我方控制前线或总部防御不高于 10，抽 1 张牌。",
+    "text.ridge.flank": "一个友军单位 +2 攻击。若敌方控制前线，获得 1 指挥点。",
+    "text.ridge.howitzer": "亡计 · 对随机一个敌军单位造成 2 点伤害。",
+    "text.ridge.repair": "重甲 1\n部署 · 所有友军坦克恢复 2 点防御。",
+    "text.ridge.reserve": "",
+    "text.river.bridge": "所有友军单位获得闪击。获得 2 指挥点，抽 1 张牌。",
+    "text.river.duck": "冲击\n夺取前线时，获得 1 指挥点。",
+    "text.river.watch": "获得 2 指挥点。",
+    "text.tide.cable": "动员\n部署 · 获得 1 指挥点。",
+    "text.tide.cargo": "抽 2 张牌。若我方控制前线，获得 2 指挥点。",
+    "text.tide.corps": "部署 · 相邻友军单位恢复 3 点防御。",
+    "text.tide.medic": "部署 · 总部 +2 防御，所有友军单位恢复 1 点防御。",
+    "text.tide.tow": "守护\n部署 · 一个友军单位恢复 3 点防御。"
+  },
+  "training": [
+    "breakout",
+    "reach",
+    "breach",
+    "radar",
+    "ambush",
+    "signal",
+    "wings",
+    "iron",
+    "form",
+    "cover",
+    "smoke",
+    "chain",
+    "crossing"
+  ]
+}

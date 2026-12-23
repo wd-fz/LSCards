@@ -10,6 +10,8 @@ import 'linter.dart';
 export 'appearance.dart';
 export 'linter.dart';
 
+part 'previous.dart';
+
 const _cards = 'rules/cards.json';
 const _factions = 'rules/factions.json';
 const _appearance = 'assets/appearance.json';
@@ -46,6 +48,7 @@ final class KPack {
 
   final String id;
   final Map<String, Uint8List> files;
+  late final KPack? previousEdition = _readPredecessor(this);
 
   late final RuleBook rules = RuleBook(
     cards: readList(readJson(files[_cards]!), CardDef.fromJson),

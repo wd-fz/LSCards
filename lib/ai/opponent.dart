@@ -21,7 +21,7 @@ final class Opponent {
               exclude.contains(canonicalJson(action.toJson())))) {
         continue;
       }
-      final value = _score(v, action);
+      final value = _score(v, action, v.me.credits);
       if (value > high) {
         high = value;
         best = action;
@@ -30,7 +30,49 @@ final class Opponent {
     return best ?? (throw StateError('No eligible actions'));
   }
 
-  int _score(PlayerView v, GameAction action) {
+  // 只有当前能触发的收益全是补给时，才需要为这张牌预留空间。
+  // 不假设看得见敌方手牌或暗置反制的费用。
+  bool _wastesSupply(PlayerView v, CardDef card, int index, int budget) {
+    if (card.kind != CardKind.order) return false;
+    var gain = 0;
+    for (final a in card.abilities) {
+      if (a.trigger != Trigger.deploy) continue;
+      if (a.condition case Check(test: Predicate.frontline, :final side)) {
+        final expected = switch (side) {
+          Allegiance.ally => v.side,
+          Allegiance.enemy => v.side.other,
+          Allegiance.any => null,
+        };
+        if (v.front != expected) continue;
+      } else if (a.condition != null) {
+        // 交给通常的估分处理其他条件，避免把有额外效果的牌当作纯补给。
+        return false;
+      }
+      for (final effect in a.effects) {
+        if (effect.type != EffectType.credits) return false;
+        gain += effect.amount;
+      }
+    }
+    if (gain <= 0) return false;
+    final held = v.secrets.fold<int>(0, (sum, id) => sum + rules[id].cost);
+    final after = min(v.me.capacity - held, budget - card.cost + gain);
+    if (after <= budget) return true;
+    // 额度会在回合开始时重置。手中和场上均无需付费时，留下补给。
+    bool payable(int amount) => amount > 0 && amount <= after;
+    return !v.hand.indexed.any(
+          (item) => item.$1 != index && payable(rules[item.$2].cost),
+        ) &&
+        !v.pieces.any((u) {
+          final c = rules[u.cardId];
+          return u.owner == v.side &&
+              c.kind.isUnit &&
+              !u.pinned &&
+              (!u.fresh || u.has(Trait.blitz)) &&
+              payable(c.operation);
+        });
+  }
+
+  int _score(PlayerView v, GameAction action, int budget) {
     switch (action) {
       case Resign() || Disarm():
         return -100000;
@@ -39,7 +81,7 @@ final class Opponent {
         // Already affordable moves are also in the preview, so discount it.
         var best = 0;
         for (final move in v.afterReserve) {
-          final score = _score(v, move);
+          final score = _score(v, move, budget + 1);
           if (score >= 100000) return score - 1;
           if (score > best) best = score;
         }
@@ -88,6 +130,10 @@ final class Opponent {
         final attacker = rules[a.cardId];
         final defender = rules[d.cardId];
         final dealt = damageAfterArmor(d, a.attack);
+        if (d.immune &&
+            !attacker.abilities.any((a) => a.trigger == Trigger.beforeAttack)) {
+          return -1;
+        }
         if (defender.kind == CardKind.headquarters) {
           if (dealt >= d.health) return 100000;
           return 68 + dealt * 6 + (d.health < 9 ? 35 : 0);
@@ -115,7 +161,8 @@ final class Opponent {
       case Play(:final index, :final slot, :final target):
         final card = rules[v.hand[index]];
         var score = 26 + card.cost * 3;
-        if (card.cost == v.me.credits) score += 3;
+        if (_wastesSupply(v, card, index, budget)) return -1;
+        if (card.cost == budget) score += 3;
         if (card.kind.isUnit) {
           score += card.attack * 2 + card.health;
           if (card.traits.contains(Trait.blitz)) score += 8;
@@ -138,13 +185,7 @@ final class Opponent {
                 a.trigger == Trigger.deploy &&
                 a.effects.any((e) => e.selector.target == Target.adjacent),
           );
-          if (card.traits.contains(Trait.mountain)) {
-            score +=
-                5 *
-                v.pieces
-                    .where((u) => u.owner == v.side && u.has(Trait.mountain))
-                    .length;
-          }
+          score += 5 * mountainBonus(rules, v.pieces, v.side, card);
           score +=
               (adjacent ? 8 : 1) *
               v.pieces
@@ -159,6 +200,26 @@ final class Opponent {
         }
         if (card.kind == CardKind.counter) score -= 10;
         final victim = target == null ? null : v.piece(target);
+        if (card.kind == CardKind.order &&
+            card.abilities.expand((a) => a.effects).every((e) {
+              if (e.type != EffectType.damage &&
+                  e.type != EffectType.immunity) {
+                return false;
+              }
+              return switch (e.selector.target) {
+                Target.manual => victim?.immune ?? false,
+                Target.enemyHq || Target.ownHq => v.pieces.any(
+                  (u) =>
+                      u.immune &&
+                      rules[u.cardId].kind == CardKind.headquarters &&
+                      (u.owner == v.side) ==
+                          (e.selector.target == Target.ownHq),
+                ),
+                _ => false,
+              };
+            })) {
+          return -1;
+        }
         if (level != Difficulty.cadet) {
           for (final effect
               in card.abilities
@@ -173,6 +234,7 @@ final class Opponent {
               final targets = v.pieces.where(
                 (p) =>
                     p.owner != v.side &&
+                    !p.immune &&
                     (effect.selector.includeHq ||
                         rules[p.cardId].kind.isUnit) &&
                     Legality(rules).matches(effect.selector, v.side, p),
@@ -193,13 +255,38 @@ final class Opponent {
               score -= 50;
             }
             if (aim == Target.manual && victim != null) {
-              if (effect.type == EffectType.heal) {
+              if (effect.type == EffectType.link) {
                 score +=
-                    min(victim.maxHealth - victim.health, effect.amount) * 7;
+                    victim.health +
+                    (victim.lane == Lane.front ? 12 : 0) +
+                    (victim.has(Trait.doubleStrike) ? 15 : 0) +
+                    (victim.attacks == 0 && !victim.fresh && !victim.pinned
+                        ? 21
+                        : 0);
+              }
+              if (effect.type == EffectType.immunity) {
+                if (victim.owner != v.side || victim.immune) {
+                  score -= card.kind.isUnit ? 10 : 65;
+                } else {
+                  score +=
+                      victim.attack * 4 +
+                      (victim.lane == Lane.front ? 19 : 0) +
+                      (victim.has(Trait.guard) ? 15 : 0) +
+                      (victim.health <= 2 ? 8 : 0);
+                }
+              }
+              if (effect.type == EffectType.heal) {
+                // 增加防御对满防单位同样有效，优先保护前线和高价值单位。
+                final gain =
+                    effect.amount * 7 +
+                    victim.attack +
+                    (victim.lane == Lane.front ? 5 : 0);
+                score += victim.owner == v.side ? gain : -gain;
               }
               if (effect.type == EffectType.grant) {
                 final trait = effect.trait;
-                if ((trait == Trait.smoke && victim.lane == Lane.front) ||
+                if ((trait == Trait.smoke &&
+                        !victim.canReceiveSmoke(rules[victim.cardId].kind)) ||
                     (trait == Trait.armor && victim.armor >= 3) ||
                     (trait != Trait.armor && victim.traits.contains(trait))) {
                   score -= 24;
@@ -218,10 +305,14 @@ final class Opponent {
               );
               if ((effect.selector.target == Target.enemyHq ||
                       (manual && victim == hq)) &&
+                  !hq.immune &&
                   effect.amount >= hq.health) {
                 return 100000;
               }
-              if (manual && victim != null && victim.owner != v.side) {
+              if (manual &&
+                  victim != null &&
+                  !victim.immune &&
+                  victim.owner != v.side) {
                 score += victim.attack * 3 + rules[victim.cardId].cost;
                 if (effect.amount >= victim.health) score += 57;
               }
@@ -233,9 +324,27 @@ final class Opponent {
                 !victim.fresh) {
               score += victim.lane == Lane.front ? 61 : 11;
             }
+            if (effect.type == EffectType.pin && victim != null) {
+              if (victim.pinned ||
+                  victim.owner == v.side ||
+                  victim.attack == 0) {
+                score -= card.kind.isUnit ? 4 : 45;
+              } else {
+                score +=
+                    victim.attack * 6 + (victim.lane == Lane.front ? 12 : 0);
+              }
+            }
+            if (effect.type == EffectType.retreat && victim != null) {
+              score += victim.owner == v.side
+                  ? -35
+                  : victim.attack * 4 +
+                        (victim.lane == Lane.front ? 23 : 0) +
+                        (victim.has(Trait.guard) ? 12 : 0);
+            }
             if (effect.type == EffectType.suppress && victim != null) {
               score +=
                   victim.traits.length * (level == Difficulty.veteran ? 15 : 7);
+              score += victim.linkedAttack * 12 + (victim.immune ? 42 : 0);
               if (victim.suppressed && victim.traits.isEmpty) score -= 15;
             }
           }

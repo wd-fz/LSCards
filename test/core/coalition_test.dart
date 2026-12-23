@@ -120,7 +120,7 @@ void main() {
     for (final f in rules.factions.values) {
       expect(
         pool.where((c) => c.faction == f.id),
-        hasLength(f.allyOnly ? 12 : 39),
+        hasLength(f.allyOnly ? 14 : 42),
       );
       for (final (rarity, max) in [
         (Rarity.standard, 4),
@@ -180,7 +180,7 @@ void main() {
   });
 
   test(
-    'no duplicate illustrations or reminders on the 255 collectible faces',
+    'no duplicate illustrations or reminders on the 280 collectible faces',
     () {
       expect(pool.map((c) => pack.name(c.id)).toSet().length, pool.length);
       final tiles = <(String, int)>{};

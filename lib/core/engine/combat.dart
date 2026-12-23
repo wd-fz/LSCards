@@ -9,6 +9,7 @@ extension _Combat on _Resolution {
       traits: original.traits.difference({Trait.smoke}),
     );
     replace(declared);
+    if (original.has(Trait.smoke)) traitEvent(original, Trait.smoke, -1);
 
     // 宣告攻击即消耗行动次数并暴露烟幕。先反制，再结算攻击前能力。
     if (interrupt(
@@ -30,6 +31,7 @@ extension _Combat on _Resolution {
 
     if (a.has(Trait.shock)) {
       replace(a.copyWith(traits: a.traits.difference({Trait.shock})));
+      traitEvent(a, Trait.shock, -1);
     }
     // 伏击先打一次。攻击者若已离场，绝不能再用旧快照补伤害。
     if (reaction == ReturnFire.ambush) {
@@ -73,9 +75,13 @@ extension _Combat on _Resolution {
           target: target.uid,
           side: target.owner,
           value: min(amount, target.health),
+          code: target.immune && raw > 0 ? 'immune' : null,
         ),
       );
-      if (amount > 0) damaged.add((after, source));
+      if (amount > 0) {
+        if (target.has(Trait.mobilize)) traitEvent(target, Trait.mobilize, -1);
+        damaged.add((after, source));
+      }
     }
     settle(damaged, depth);
   }

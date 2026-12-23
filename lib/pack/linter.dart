@@ -64,6 +64,19 @@ final class CardLinter {
       error('hq.ally');
     }
     if (card.token && !unit) error('token.kind');
+    if (card.traits.contains(Trait.smoke) &&
+        (!unit ||
+            card.kind == CardKind.fighter ||
+            card.traits.contains(Trait.guard))) {
+      warn('smoke.invalid');
+    }
+    if (card.abilities
+            .expand((a) => a.effects)
+            .where((e) => e.type == EffectType.link)
+            .length >
+        1) {
+      error('link.duplicate');
+    }
     if (card.armor < 0 ||
         card.armor > 3 ||
         (card.armor > 0) != card.traits.contains(Trait.armor)) {
@@ -130,6 +143,16 @@ final class CardLinter {
         if (target == Target.manual &&
             (a.trigger != Trigger.deploy || isHq || card.token)) {
           error('manual.timing');
+        }
+        if (e.type == EffectType.link &&
+            (!unit ||
+                a.trigger != Trigger.deploy ||
+                target != Target.manual ||
+                e.selector.side != Allegiance.ally ||
+                e.selector.includeHq ||
+                e.amount < 1 ||
+                e.selector.kind == CardKind.headquarters)) {
+          error('link.target');
         }
         if (e.type == EffectType.summon) {
           final token = rules.cards[e.token];

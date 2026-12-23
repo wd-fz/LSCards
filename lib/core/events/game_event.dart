@@ -22,6 +22,10 @@ enum EventType {
   death,
   recall,
   suppress,
+  pin,
+  immunity,
+  link,
+  retreat,
   secretSet,
   reveal,
   cancel,
@@ -40,11 +44,12 @@ final class GameEvent {
     this.cardId,
     this.slot,
     this.value,
+    this.defense,
     this.code,
   });
   final EventType type;
   final Side? side;
-  final int? source, target, value, slot;
+  final int? source, target, value, defense, slot;
   final String? cardId, code;
 
   factory GameEvent.fromJson(Json j) => GameEvent(
@@ -53,6 +58,7 @@ final class GameEvent {
     source: j['source'] as int?,
     target: j['target'] as int?,
     value: j['value'] as int?,
+    defense: j['defense'] as int?,
     slot: j['slot'] as int?,
     cardId: j['cardId'] as String?,
     code: j['code'] as String?,
@@ -64,6 +70,7 @@ final class GameEvent {
     'source': ?source,
     'target': ?target,
     'value': ?value,
+    'defense': ?defense,
     'slot': ?slot,
     'cardId': ?cardId,
     'code': ?code,

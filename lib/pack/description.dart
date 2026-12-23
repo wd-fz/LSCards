@@ -107,7 +107,12 @@ final class RuleText {
             ? tr('desc.armor', e.amount)
             : tr('trait.${e.trait?.name}'),
       ),
-      EffectType.recall || EffectType.suppress => tr(key, target),
+      EffectType.link => tr(key, target, e.amount),
+      EffectType.immunity ||
+      EffectType.pin ||
+      EffectType.retreat ||
+      EffectType.recall ||
+      EffectType.suppress => tr(key, target),
       EffectType.cancel => tr(key),
     };
   }

@@ -209,8 +209,9 @@ void main() {
       expect(game.view, isNull);
       await click(t, 'accept-seat');
       expect(game.active, Side.b);
-      await click(t, 'reserve');
-      expect(game.view!.me.credits, 2);
+      expect(t.widget<TextButton>(by('reserve')).onPressed, isNull);
+      expect(game.view!.me.credits, 1);
+      expect(game.view!.me.capacity, 1);
     },
   );
 

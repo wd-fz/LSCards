@@ -3,11 +3,13 @@ import '../models/cards.dart';
 import '../models/match.dart';
 import '../models/types.dart';
 import '../tcte/nodes.dart';
+import 'credits.dart';
 
 /// The very same predicates validate submitted actions and enumerate UI/AI
 /// choices. No legal move depends on the contents of a hidden zone.
 final class Legality {
-  const Legality(this.rules);
+  const Legality(this.rules, {this.legacy = false});
+  final bool legacy;
   final RuleBook rules;
 
   bool matches(Selector filter, Side side, Piece piece) {
@@ -33,6 +35,14 @@ final class Legality {
       )) {
         yield p.uid;
       }
+    }
+    // 仅有可选钳击目标时允许单独部署，有其它必选目标时仍须指定。
+    if (card.abilities
+        .where((a) => a.trigger == Trigger.deploy)
+        .expand((a) => a.effects)
+        .where((e) => e.selector.target == Target.manual)
+        .every((e) => e.type == EffectType.link)) {
+      yield null;
     }
   }
 
@@ -98,10 +108,13 @@ final class Legality {
     for (var i = 0; i < p.secrets.length; i++) {
       yield Disarm(i);
     }
-    if (p.reserve && p.credits < creditLimit) yield const CallReserve();
+    final balance = CreditBalance(p, rules, legacy: legacy);
+    if (balance.canReserve) yield const CallReserve();
     for (final (i, id) in p.hand.indexed) {
       final card = rules[id];
-      if (p.credits < card.cost || card.kind == CardKind.headquarters) continue;
+      if (balance.available < card.cost || card.kind == CardKind.headquarters) {
+        continue;
+      }
       if (card.kind == CardKind.counter && p.secrets.length >= secretLimit) {
         continue;
       }
@@ -119,7 +132,8 @@ final class Legality {
       final card = rules[u.cardId];
       if (u.owner != actor ||
           !card.kind.isUnit ||
-          card.operation > p.credits ||
+          u.pinned ||
+          card.operation > balance.available ||
           (u.fresh && !u.has(Trait.blitz))) {
         continue;
       }

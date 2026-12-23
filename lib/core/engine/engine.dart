@@ -7,6 +7,7 @@ import '../models/match.dart';
 import '../models/types.dart';
 import '../tcte/budget.dart';
 import '../tcte/nodes.dart';
+import 'credits.dart';
 import 'exchange.dart';
 import 'legal.dart';
 import 'random.dart';
@@ -18,7 +19,15 @@ part '../tcte/interpreter.dart';
 typedef Loadout = ({String faction, List<String> cards});
 
 final class GameEngine {
-  const GameEngine(this.rules, {this.maxDepth = 24, this.maxSteps = 1024});
+  const GameEngine(this.rules, {this.maxDepth = 24, this.maxSteps = 1024})
+    : _legacy = false;
+
+  /// 旧规则只用于校验历史记录。新对局、沙盒和后续推演均走当前规则。
+  const GameEngine.replayV2(this.rules)
+    : _legacy = true,
+      maxDepth = 24,
+      maxSteps = 1024;
+  final bool _legacy;
   final RuleBook rules;
   final int maxDepth, maxSteps;
 
@@ -33,7 +42,16 @@ final class GameEngine {
 
     Commander deal(Loadout loadout, Side side, int count) {
       final hq = rules[rules.primary(loadout.faction).hq];
-      pieces.add(Piece.deploy(side.index + 1, side, hq, 0, fresh: false));
+      pieces.add(
+        Piece.deploy(
+          side.index + 1,
+          side,
+          hq,
+          0,
+          fresh: false,
+          legacy: _legacy,
+        ),
+      );
       final (shuffled, next) = rng.shuffle(loadout.cards);
       rng = next;
       return Commander(
@@ -56,14 +74,38 @@ final class GameEngine {
     );
   }
 
+  /// 旧回放仍逐帧保留原始数值。转成可操作的续局或推演时才清理旧版溢出。
+  MatchState resumeV2(MatchState state) {
+    Commander normalize(Commander p) =>
+        p.copyWith(credits: CreditBalance(p, rules).available);
+    return state.copyWith(
+      a: normalize(state.a),
+      b: normalize(state.b),
+      pieces: state.pieces.map(
+        (p) => p.has(Trait.smoke) && !p.canReceiveSmoke(rules[p.cardId].kind)
+            ? p.copyWith(traits: p.traits.difference({Trait.smoke}))
+            : p,
+      ),
+    );
+  }
+
   PlayerView view(MatchState state, Side side) {
-    final legality = Legality(rules);
+    final legality = Legality(rules, legacy: _legacy);
     final legal = legality.choices(state, side).toList();
     if (!legal.any((a) => a is CallReserve)) {
-      return PlayerView.project(state, side, legal, rules: rules);
+      return PlayerView.project(
+        state,
+        side,
+        legal,
+        rules: rules,
+        legacy: _legacy,
+      );
     }
     final p = state.player(side);
-    final boosted = p.copyWith(credits: p.credits + 1, reserve: false);
+    final boosted = p.copyWith(
+      credits: CreditBalance(p, rules, legacy: _legacy).change(1),
+      reserve: false,
+    );
     final projected = side == Side.a
         ? state.copyWith(a: boosted)
         : state.copyWith(b: boosted);
@@ -72,6 +114,7 @@ final class GameEngine {
       side,
       legal,
       rules: rules,
+      legacy: _legacy,
       projected: legality.choices(projected, side),
     );
   }
@@ -81,13 +124,14 @@ final class GameEngine {
       GameEvent(EventType.error, side: actor, code: code),
     ]);
 
-    if (!Legality(rules).accepts(state, actor, action)) {
+    if (!Legality(rules, legacy: _legacy).accepts(state, actor, action)) {
       return rejected('illegal');
     }
     final resolution = _Resolution(
       state,
       rules,
       ExecutionBudget(maxDepth: maxDepth, steps: maxSteps),
+      _legacy,
     );
     try {
       resolution.run(action);
@@ -105,7 +149,15 @@ final class GameEngine {
 /// This transient transaction is local to one apply(). All published states,
 /// including every value that can be retained by a replay, are immutable.
 final class _Resolution {
-  _Resolution(this.s, this.rules, this.budget);
+  _Resolution(this.s, this.rules, this.budget, this.legacy);
+  final bool legacy;
+  int _pendingCounter = 0;
+  CreditBalance balance(Side side) => CreditBalance(
+    s.player(side),
+    rules,
+    pending: side == s.active ? _pendingCounter : 0,
+    legacy: legacy,
+  );
   MatchState s;
   final RuleBook rules;
   final ExecutionBudget budget;
@@ -126,13 +178,48 @@ final class _Resolution {
     );
   }
 
+  void traitEvent(Piece p, Trait trait, int amount) {
+    if (amount == 0) return;
+    events.add(
+      GameEvent(
+        EventType.trait,
+        side: p.owner,
+        target: p.uid,
+        code: trait.name,
+        value: amount,
+      ),
+    );
+  }
+
   void discard(Side side, String id) {
     final p = s.player(side);
     player(side, p.copyWith(discard: [...p.discard, id]));
   }
 
+  void unlinkPartners(Set<int> leaving) {
+    for (final u in s.pieces) {
+      if (u.links.isEmpty || leaving.contains(u.uid)) continue;
+      var next = u;
+      for (final e in u.links.entries) {
+        if (!leaving.contains(e.key)) continue;
+        next = next.withLink(e.key, 0);
+        events.add(
+          GameEvent(
+            EventType.link,
+            side: u.owner,
+            source: e.key,
+            target: u.uid,
+            value: -e.value,
+          ),
+        );
+      }
+      if (next != u) replace(next);
+    }
+  }
+
   void remove(Set<int> ids) {
     final old = s.front;
+    unlinkPartners(ids);
     s = s.copyWith(pieces: s.pieces.where((p) => !ids.contains(p.uid)));
     if (old != s.front) events.add(GameEvent(EventType.capture, side: s.front));
   }
@@ -180,6 +267,7 @@ final class _Resolution {
         events.add(
           GameEvent(EventType.advance, side: side, source: unit, slot: slot),
         );
+        if (u.has(Trait.smoke)) traitEvent(u, Trait.smoke, -1);
         if (capture) {
           events.add(GameEvent(EventType.capture, side: side, source: unit));
           fire(moved, Trigger.capture, source: moved);
@@ -190,22 +278,39 @@ final class _Resolution {
         final p = s.player(side);
         final secrets = p.secrets.toList();
         final id = secrets.removeAt(index);
-        final credits = p.refunded(rules[id].cost);
+        final credits = CreditBalance(
+          p.copyWith(secrets: secrets),
+          rules,
+          legacy: legacy,
+        ).change(rules[id].cost);
         player(
           side,
           p.copyWith(hand: [...p.hand, id], secrets: secrets, credits: credits),
         );
         events.add(GameEvent(EventType.credits, side: side, code: 'disarm'));
       case CallReserve():
-        // 后手可在任一己方行动回合调用一次预备补给，不改变永久上限。
+        // 只补回已花费的一点，不改变上限，也不能占用反制的预留槽。
         final p = s.player(side);
-        player(side, p.copyWith(reserve: false, credits: p.credits + 1));
+        player(
+          side,
+          p.copyWith(reserve: false, credits: balance(side).change(1)),
+        );
         events.add(
           GameEvent(EventType.credits, side: side, value: 1, code: 'reserve'),
         );
       case EndTurn():
         turnTriggers(side, Trigger.turnEnd);
-        if (!finished) begin(side.other);
+        if (finished) return;
+        // 压制持续至该单位拥有者的下一个回合结束，期间仍可反击。
+        for (final u in s.pieces.where(
+          (p) => p.owner == side && p.pinned && p.pinnedUntil <= s.turn,
+        )) {
+          replace(u.copyWith(pinnedUntil: 0));
+          events.add(
+            GameEvent(EventType.pin, side: side, target: u.uid, value: 0),
+          );
+        }
+        begin(side.other);
       case Resign():
         win(side.other);
     }
@@ -253,23 +358,41 @@ final class _Resolution {
       ),
     );
     events.add(GameEvent(EventType.turn, side: side, value: s.turn));
+    // 免疫持续至该方下回合开始。先解除，再结算抽空伤害和回合开始能力。
+    for (final u in s.pieces.where((p) => p.owner == side && p.immune)) {
+      replace(u.copyWith(immune: false));
+      events.add(
+        GameEvent(EventType.immunity, side: side, target: u.uid, value: 0),
+      );
+    }
     if (s.turn > 2) draw(side, 1, 0);
     if (finished) return;
     for (final u in s.pieces.where(
       (p) => p.owner == side && p.has(Trait.mobilize),
     )) {
-      replace(
-        u.copyWith(
-          attack: u.attack + 1,
-          health: u.health + 1,
-          maxHealth: u.maxHealth + 1,
-        ),
-      );
-      events.add(
-        GameEvent(EventType.buff, side: side, target: u.uid, value: 1),
-      );
+      boost(u, 1, 1, code: Trait.mobilize.name);
     }
     turnTriggers(side, Trigger.turnStart);
+  }
+
+  Piece boost(Piece unit, int power, int defense, {String? code}) {
+    final changed = unit.boost(power, defense);
+    replace(changed);
+    final attackDelta = changed.attack - unit.attack;
+    final defenseDelta = changed.health - unit.health;
+    if (attackDelta != 0 || defenseDelta != 0) {
+      events.add(
+        GameEvent(
+          EventType.buff,
+          side: unit.owner,
+          target: unit.uid,
+          value: attackDelta,
+          defense: defenseDelta,
+          code: code,
+        ),
+      );
+    }
+    return changed;
   }
 
   void draw(Side side, int count, int depth) {
@@ -304,7 +427,7 @@ final class _Resolution {
 
   void pay(Side side, int amount, {bool concealed = false}) {
     final p = s.player(side);
-    player(side, p.copyWith(credits: p.credits - amount));
+    player(side, p.copyWith(credits: balance(side).available - amount));
     if (amount > 0 && !concealed) {
       events.add(GameEvent(EventType.credits, side: side, value: -amount));
     }
@@ -318,8 +441,12 @@ final class _Resolution {
     player(side, p.copyWith(hand: hand));
     // 反制的扣费与退款不写入公共事件。己方从自己的视角读取余额。
     pay(side, card.cost, concealed: card.kind == CardKind.counter);
+    // 反制还未入列时，反应窗口内的补给也不能挤占这笔预留费用。
+    if (card.kind == CardKind.counter) _pendingCounter = card.cost;
     // 先支付并离手，再进入反制窗口。被取消的卡直接进弃牌区。
-    if (interrupt(Trigger.enemyPlay, card: card) || finished) {
+    final cancelled = interrupt(Trigger.enemyPlay, card: card);
+    _pendingCounter = 0;
+    if (cancelled || finished) {
       discard(side, card.id);
       return;
     }
@@ -355,17 +482,11 @@ final class _Resolution {
       return;
     }
     slot = min(slot, count);
-    var unit = Piece.deploy(s.nextUid, side, card, slot);
-    if (unit.has(Trait.mountain)) {
-      final n = s.pieces
-          .where((p) => p.owner == side && p.has(Trait.mountain))
-          .length;
-      unit = unit.copyWith(
-        attack: unit.attack + n,
-        health: unit.health + n,
-        maxHealth: unit.maxHealth + n,
-      );
-    }
+    var unit = Piece.deploy(s.nextUid, side, card, slot, legacy: legacy);
+    // 召唤多个单位时依次入场。前一个已在队形中，后一个可以计入它。
+    final n = legacy && unit.has(Trait.mountain)
+        ? s.pieces.where((p) => p.owner == side && p.has(Trait.mountain)).length
+        : mountainBonus(rules, s.pieces, side, card);
     s = s.copyWith(
       nextUid: s.nextUid + 1,
       pieces: insertInLine(s.pieces, unit),
@@ -379,6 +500,7 @@ final class _Resolution {
         cardId: unit.cardId,
       ),
     );
+    if (n > 0) unit = boost(unit, n, n, code: Trait.mountain.name);
     fire(unit, Trigger.deploy, source: unit, chosen: chosen, depth: depth + 1);
   }
 }

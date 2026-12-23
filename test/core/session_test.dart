@@ -237,7 +237,8 @@ void main() {
         await resumed.stepBot();
       }
       expect(resumed.view!.turn, 2);
-      expect(resumed.view!.legal.whereType<CallReserve>(), hasLength(1));
+      expect(resumed.view!.me.reserve, isTrue);
+      expect(resumed.view!.legal.whereType<CallReserve>(), isEmpty);
       await resumed.submit(const Resign());
       final replay = (await vault.stats()).recent.single.replay(pack);
       expect(replay.view(0, Side.a).active, Side.b);
@@ -249,10 +250,10 @@ void main() {
     },
   );
 
-  test('AI spends supply for a useful opening or a lethal attack, never for a pass', () {
+  test('AI refills spent credit for a useful play or lethal attack, never for a pass', () {
     final bot = Opponent(e.rules);
     final s = arena(cp: 0, hand: ['foot']);
-    final ready = s.copyWith(a: s.a.copyWith(reserve: true));
+    final ready = s.copyWith(a: s.a.copyWith(reserve: true, capacity: 1));
     expect(bot.choose(e.view(ready, Side.a)), isA<CallReserve>());
     final waiting = ready.copyWith(a: ready.a.copyWith(hand: []));
     expect(bot.choose(e.view(waiting, Side.a)), isA<EndTurn>());

@@ -43,7 +43,17 @@ final class TrainingLesson {
         i + 1 < data.length,
       );
       try {
-        final value = int.tryParse(await store.get(lesson._key) ?? '');
+        var saved = await store.get(lesson._key);
+        final prior = base.previousEdition;
+        if (saved == null &&
+            prior != null &&
+            prior.rules.cards.containsKey(cover)) {
+          final old = _position(prior.rules, map);
+          saved = await store.get(
+            'training.v1.$id.${prior.rulesHash}.${old.hash}',
+          );
+        }
+        final value = int.tryParse(saved ?? '');
         if (value != null && value > 0) lesson._best = value;
       } catch (_) {
         // Read-only or unavailable storage should still permit practice.

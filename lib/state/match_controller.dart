@@ -95,6 +95,7 @@ final class MatchController {
     this._wire,
     List<ActionEnvelope> history, {
     this.restoredEvents = const [],
+    this.legacy,
   }) : _engine = GameEngine(_pack.rules),
        _history = history {
     _subscription = _wire.incoming.listen(
@@ -128,9 +129,10 @@ final class MatchController {
     return MatchController._(
       pack,
       log.setup,
-      replay._states.last,
+      replay._playable(replay.length - 1),
       transport ?? LocalLoopbackTransport(),
       log.actions.toList(),
+      legacy: log.prefix,
       // 复用已经完整校验过的回放，只保留公共事件，不把双方局面带进界面。
       restoredEvents: List.unmodifiable(replay._events.expand((step) => step)),
     );
@@ -147,6 +149,7 @@ final class MatchController {
         [],
       );
 
+  final ({String hash, int count})? legacy;
   final KPack _pack;
   final Lineup? _lineup;
   final GameEngine _engine;
@@ -188,6 +191,7 @@ final class MatchController {
       setup: lineup,
       rulesHash: _pack.rulesHash,
       actions: _history,
+      legacy: legacy,
       finalHash: stateHash,
     );
   }

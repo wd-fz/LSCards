@@ -1,0 +1,176 @@
+{
+  "actions": [
+    {
+      "action": {
+        "indices": [
+          0,
+          2,
+          3
+        ],
+        "type": "mulligan"
+      },
+      "beforeHash": "c5f4403c747d2f0c5a19bd935a4a280fc4cc57e4dfacd2be8fa22be75c141506",
+      "matchId": "2e507a0abee58485037eb54f",
+      "playerId": "a",
+      "protocol": 2,
+      "sequence": 1
+    },
+    {
+      "action": {
+        "indices": [
+          0,
+          3,
+          4
+        ],
+        "type": "mulligan"
+      },
+      "beforeHash": "741f0667ce9583704fab5c1fa5e088e48cd1d491c5cee4fddacb455989521731",
+      "matchId": "2e507a0abee58485037eb54f",
+      "playerId": "b",
+      "protocol": 2,
+      "sequence": 2
+    },
+    {
+      "action": {
+        "index": 1,
+        "slot": 0,
+        "type": "play"
+      },
+      "beforeHash": "1a0426a1eefcf3621ade1e038e681f3cfe22de3519eaa1286ac2a807bdad4e6f",
+      "matchId": "2e507a0abee58485037eb54f",
+      "playerId": "a",
+      "protocol": 2,
+      "sequence": 3
+    },
+    {
+      "action": {
+        "slot": 0,
+        "type": "advance",
+        "unit": 3
+      },
+      "beforeHash": "c5dce3e836a0bba5a3a675f8dd7e1972d9707b7e85dc656a919e27e542144612",
+      "matchId": "2e507a0abee58485037eb54f",
+      "playerId": "a",
+      "protocol": 2,
+      "sequence": 4
+    },
+    {
+      "action": {
+        "type": "end"
+      },
+      "beforeHash": "4c2d64320b351c6d2ee66fb254c536a184909c4fc58a676ded1d2b6db98283d6",
+      "matchId": "2e507a0abee58485037eb54f",
+      "playerId": "a",
+      "protocol": 2,
+      "sequence": 5
+    },
+    {
+      "action": {
+        "type": "reserve"
+      },
+      "beforeHash": "78cfa495187371faa66a90f1690d5cc1260d148d5b14119df995f14ea970e4d7",
+      "matchId": "2e507a0abee58485037eb54f",
+      "playerId": "b",
+      "protocol": 2,
+      "sequence": 6
+    }
+  ],
+  "finalHash": "033bd5efb4004a34a752c906436f1e6df6ea7c3a01759a4e64241ea8e932f217",
+  "protocol": 2,
+  "rulesHash": "a534b32be15fd83f817ccfe39900d3422405b7ad435b5e09c33cbf1405a9e8c6",
+  "setup": {
+    "a": {
+      "cards": [
+        "tide.beam",
+        "tide.flare",
+        "tide.return",
+        "tide.runner",
+        "tide.scout",
+        "tide.smoke",
+        "tide.corps",
+        "tide.decoy",
+        "tide.diver",
+        "tide.guard",
+        "tide.lookout",
+        "tide.medic",
+        "tide.mine",
+        "tide.otter",
+        "tide.radar",
+        "tide.radio",
+        "tide.salvo",
+        "tide.scope",
+        "tide.skimmer",
+        "tide.tern",
+        "tide.tube",
+        "tide.wall",
+        "tide.cable",
+        "tide.cargo",
+        "tide.coast",
+        "tide.eel",
+        "tide.flags",
+        "tide.fog",
+        "tide.surge",
+        "tide.flak",
+        "tide.marines",
+        "tide.tow",
+        "tide.admiral",
+        "tide.beach",
+        "tide.escort",
+        "tide.night",
+        "tide.barrage",
+        "tide.watch",
+        "tide.orca"
+      ],
+      "faction": "tide",
+      "name": "海岬卫队"
+    },
+    "b": {
+      "cards": [
+        "ridge.beacon",
+        "ridge.flank",
+        "ridge.relay",
+        "ridge.sniper",
+        "ridge.wire",
+        "ridge.convoy",
+        "ridge.ditch",
+        "ridge.engineer",
+        "ridge.fox",
+        "ridge.fuse",
+        "ridge.guard",
+        "ridge.hide",
+        "ridge.jam",
+        "ridge.logs",
+        "ridge.oath",
+        "ridge.puma",
+        "ridge.ski",
+        "ridge.tracks",
+        "ridge.blast",
+        "ridge.bridge",
+        "ridge.drop",
+        "ridge.kite",
+        "ridge.nurse",
+        "ridge.snow",
+        "ridge.train",
+        "ridge.captain",
+        "ridge.flame",
+        "ridge.hawk",
+        "ridge.howitzer",
+        "ridge.redoubt",
+        "ridge.repair",
+        "ridge.spg",
+        "ridge.crag",
+        "ridge.gorge",
+        "ridge.marshal",
+        "ridge.rockets",
+        "ridge.basalt",
+        "ridge.sundown",
+        "ridge.monolith"
+      ],
+      "faction": "ridge",
+      "name": "岩岭军团"
+    },
+    "difficulty": "officer",
+    "mode": "practice",
+    "seed": 12345
+  }
+}

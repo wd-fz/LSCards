@@ -151,6 +151,10 @@ enum EffectType {
   summon,
   recall,
   suppress,
+  pin,
+  immunity,
+  link,
+  retreat,
   cancel,
 }
 

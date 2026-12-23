@@ -54,20 +54,36 @@ typedef Statistics = ({
 
 /// A saved game never becomes publicly browsable history until it is over.
 final class BattleVault {
-  BattleVault(this.store, KPack pack) : _key = 'matches.v2.${pack.rulesHash}';
+  BattleVault(this.store, KPack pack)
+    : _key = 'matches.v2.${pack.rulesHash}',
+      _pack = pack;
+  final KPack _pack;
   final LocalStore store;
   final String _key;
 
-  Future<bool> hasPending() async => (await store.get('$_key.active')) != null;
-  Future<MatchLog?> pending() async {
-    final code = await store.get('$_key.active');
-    return code == null ? null : MatchLog.decode(code);
+  Future<String?> _read(String suffix) async {
+    final current = await store.get('$_key$suffix');
+    if (current != null) return current;
+    final prior = _pack.previousEdition;
+    return prior == null
+        ? null
+        : store.get('matches.v2.${prior.rulesHash}$suffix');
   }
 
-  Future<void> discardPending() => store.remove('$_key.active');
+  Future<bool> hasPending() async =>
+      (await _read('.active'))?.isNotEmpty ?? false;
+  Future<MatchLog?> pending() async {
+    final code = await _read('.active');
+    return code == null || code.isEmpty ? null : MatchLog.decode(code);
+  }
+
+  // 新版完成或放弃续局后，不再从旧版恢复同一份检查点。旧数据保留。
+  Future<void> discardPending() => _pack.previousEdition == null
+      ? store.remove('$_key.active')
+      : store.put('$_key.active', '');
 
   Future<Statistics> stats() async {
-    final data = await store.get(_key);
+    final data = await _read('');
     if (data == null) {
       return (wins: 0, losses: 0, hotseat: 0, recent: <BattleRecord>[]);
     }

@@ -2,12 +2,12 @@ import '../actions/action.dart';
 import '../models/cards.dart';
 import '../models/match.dart';
 import '../models/types.dart';
+import 'credits.dart';
 
 /// Only public zones and pile sizes cross the projection boundary.
 final class PublicCommander {
-  PublicCommander._(Commander p, {int reserved = 0})
+  PublicCommander._(Commander p, this.credits)
     : faction = p.faction,
-      credits = p.refunded(reserved),
       capacity = p.capacity,
       fatigue = p.fatigue,
       reserve = p.reserve,
@@ -28,15 +28,16 @@ final class PlayerView {
     this.side,
     Iterable<GameAction> actions, {
     required RuleBook rules,
+    bool legacy = false,
     Iterable<GameAction> projected = const [],
-  }) : me = PublicCommander._(state.player(side)),
+  }) : me = PublicCommander._(
+         state.player(side),
+         CreditBalance(state.player(side), rules, legacy: legacy).available,
+       ),
        // 对手可见反制区张数，但不能从余额变化反推出反制费用。
        opponent = PublicCommander._(
          state.player(side.other),
-         reserved: state
-             .player(side.other)
-             .secrets
-             .fold<int>(0, (total, id) => total + rules[id].cost),
+         CreditBalance(state.player(side.other), rules, legacy: legacy).visible,
        ),
        hand = state.player(side).hand,
        secrets = state.player(side).secrets,

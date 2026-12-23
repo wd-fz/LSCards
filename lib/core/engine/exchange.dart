@@ -26,7 +26,12 @@ ReturnFire returnFire(RuleBook rules, Piece attacker, Piece defender) {
 }
 
 int damageAfterArmor(Piece target, int raw, {bool ignoreArmor = false}) =>
-    max(0, raw - (ignoreArmor || !target.has(Trait.armor) ? 0 : target.armor));
+    target.immune
+    ? 0
+    : max(
+        0,
+        raw - (ignoreArmor || !target.has(Trait.armor) ? 0 : target.armor),
+      );
 
 typedef FireEstimate = ({int dealt, int taken, bool conditional});
 

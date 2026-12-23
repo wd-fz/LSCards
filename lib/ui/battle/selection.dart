@@ -36,15 +36,21 @@ final class Selection {
     },
   );
 
+  Play? unselectedTarget(PlayerView view) =>
+      options(view)
+          .whereType<Play>()
+          .where((a) => a.target == null && a.slot == slot)
+          .firstOrNull;
+  // 只有无目标的指令或反制能点整片战场确认。可选钳击需要保留友军点击区域。
   bool untargeted(PlayerView view) =>
-      options(view).any((a) => a is Play && a.target == null && a.slot == null);
+      slot == null && unselectedTarget(view) != null;
 
   GameAction? match(PlayerView view, Cell cell, Piece? piece) => options(view)
       .where(
         (a) => switch (a) {
           Play p when p.slot != null && slot == null =>
             piece == null && cell.row == 2 && cell.slot == p.slot,
-          Play p => p.target == null || p.target == piece?.uid,
+          Play p => p.target == null ? p.slot == null : p.target == piece?.uid,
           Advance m => piece == null && cell.row == 1 && cell.slot == m.slot,
           Attack a => a.target == piece?.uid,
           _ => false,
@@ -101,10 +107,10 @@ final class BattleInput extends ChangeNotifier {
   }
 
   void confirm(PlayerView view) {
-    final source = _selection;
-    if (source == null || !source.untargeted(view)) return;
+    final action = _selection?.unselectedTarget(view);
+    if (action == null) return;
     choose(null);
-    _submit(source.options(view).first);
+    _submit(action);
   }
 
   void inspect(String id, [Piece? unit]) => _inspect(id, unit);

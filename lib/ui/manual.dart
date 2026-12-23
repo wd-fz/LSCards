@@ -76,6 +76,20 @@ class FieldManual extends StatelessWidget {
                             : 'help.${trait.name}',
                       ),
                     ),
+                  for (final (id, icon) in [
+                    ('immunity', Icons.shield_outlined),
+                    ('link', Icons.link),
+                    ('pin', Icons.pause_circle_outline),
+                    ('suppress', Icons.block),
+                    ('retreat', Icons.undo),
+                    ('heal', Icons.health_and_safety_outlined),
+                  ])
+                    _entry(
+                      context,
+                      icon,
+                      context.tr('effect.$id'),
+                      context.tr('help.$id'),
+                    ),
                   _entry(
                     context,
                     Icons.local_fire_department_outlined,

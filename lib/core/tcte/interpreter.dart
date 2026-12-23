@@ -210,12 +210,15 @@ extension _Interpreter on _Resolution {
         draw(side, e.amount, depth);
       case EffectType.credits:
         final p = s.player(side);
-        final amount = (p.credits + e.amount)
-            .clamp(0, max(p.creditCeiling, p.credits))
-            .toInt();
+        final amount = balance(side).change(e.amount);
         player(side, p.copyWith(credits: amount));
         events.add(
-          GameEvent(EventType.credits, side: side, value: amount - p.credits),
+          GameEvent(
+            EventType.credits,
+            side: side,
+            value: amount - p.credits,
+            code: 'effect',
+          ),
         );
       case EffectType.summon:
         final token = rules[e.token!];
@@ -241,78 +244,134 @@ extension _Interpreter on _Resolution {
       case EffectType.damage:
         hits([(p, e.amount, source)], depth, ignoreArmor: true);
       case EffectType.heal:
-        final amount = base.kind == CardKind.headquarters
+        // 恢复防御与总部一致，溢出部分保留为新的防御记录。
+        final amount = !legacy || base.kind == CardKind.headquarters
             ? max(0, e.amount)
             : min(p.maxHealth - p.health, max(0, e.amount));
-        replace(
-          p.copyWith(
-            health: p.health + amount,
-            maxHealth: max(p.maxHealth, p.health + amount),
-          ),
-        );
+        replace(p.gainDefense(amount));
         events.add(
           GameEvent(EventType.heal, side: side, target: target, value: amount),
         );
       case EffectType.buff:
-        final changed = p.copyWith(
-          attack: max(0, p.attack + e.amount),
-          maxHealth: max(1, p.maxHealth + e.defense),
-          health: max(0, p.health + e.defense),
-        );
-        replace(changed);
-        events.add(
-          GameEvent(
-            EventType.buff,
-            side: side,
-            target: target,
-            value: e.amount,
-          ),
-        );
+        final changed = boost(p, e.amount, e.defense);
         if (changed.health <= 0) settle([(changed, source)], depth);
       case EffectType.grant || EffectType.remove:
         final trait = e.trait!;
         final grant = e.type == EffectType.grant;
-        if (grant && trait == Trait.smoke && p.lane == Lane.front) return;
-        replace(
-          p.copyWith(
-            traits: grant ? {...p.traits, trait} : p.traits.difference({trait}),
-            armor: trait != Trait.armor
-                ? p.armor
-                : grant
-                ? min(3, p.armor + max(1, e.amount))
-                : 0,
-          ),
+        if (grant &&
+            trait == Trait.smoke &&
+            (legacy ? p.lane == Lane.front : !p.canReceiveSmoke(base.kind))) {
+          return;
+        }
+        final next = grant
+            ? {...p.traits, trait}
+            : p.traits.difference({trait});
+        if (!legacy &&
+            grant &&
+            trait == Trait.guard &&
+            next.remove(Trait.smoke)) {
+          traitEvent(p, Trait.smoke, -1);
+        }
+        final int armor = trait != Trait.armor
+            ? p.armor
+            : grant
+            ? min(3, p.armor + max(1, e.amount))
+            : 0;
+        if (p.has(trait) == grant && armor == p.armor) return;
+        replace(p.copyWith(traits: next, armor: armor));
+        traitEvent(
+          p,
+          trait,
+          trait == Trait.armor
+              ? armor - p.armor
+              : grant
+              ? 1
+              : -1,
         );
+      case EffectType.immunity:
+        if (p.immune) return;
+        replace(p.copyWith(immune: true));
+        events.add(
+          GameEvent(EventType.immunity, side: side, target: target, value: 1),
+        );
+      case EffectType.link:
+        final origin = source == null ? null : s.piece(source.uid);
+        if (origin == null ||
+            origin.uid == target ||
+            origin.owner != side ||
+            !base.kind.isUnit ||
+            !rules[origin.cardId].kind.isUnit ||
+            origin.links.containsKey(target) ||
+            e.amount < 1) {
+          return;
+        }
+        replace(origin.withLink(target, e.amount));
+        replace(p.withLink(origin.uid, e.amount));
         events.add(
           GameEvent(
-            EventType.trait,
+            EventType.link,
             side: side,
+            source: origin.uid,
             target: target,
-            code: trait.name,
-            value: grant ? 1 : -1,
+            value: e.amount,
           ),
         );
-      case EffectType.recall:
+      case EffectType.pin:
         if (!base.kind.isUnit) return;
+        final until = s.turn + (s.active == side ? 2 : 1);
+        if (p.pinnedUntil >= until) return;
+        replace(p.copyWith(pinnedUntil: until));
+        events.add(
+          GameEvent(EventType.pin, side: side, target: target, value: until),
+        );
+      case EffectType.retreat || EffectType.recall:
+        if (!base.kind.isUnit) return;
+        // 撤退优先返回支援线，原单位保留状态，不再触发部署或山地。
+        if (e.type == EffectType.retreat && p.lane == Lane.front) {
+          final slot = s.pieces
+              .where((u) => u.owner == side && u.lane == Lane.support)
+              .length;
+          if (slot < laneSize) {
+            final moved = p.copyWith(lane: Lane.support, slot: slot);
+            s = s.copyWith(pieces: insertInLine(s.pieces, moved));
+            events.add(
+              GameEvent(
+                EventType.retreat,
+                side: side,
+                source: target,
+                slot: slot,
+              ),
+            );
+            if (s.front == null) events.add(const GameEvent(EventType.capture));
+            return;
+          }
+        }
         remove({target});
         final owner = s.player(side);
-        if (owner.handSize >= handLimit) {
-          discard(side, p.cardId);
-        } else {
-          player(side, owner.copyWith(hand: [...owner.hand, p.cardId]));
-        }
         events.add(
           GameEvent(
             EventType.recall,
             side: side,
             target: target,
             cardId: p.cardId,
+            code: e.type.name,
           ),
         );
+        if (owner.handSize >= handLimit) {
+          discard(side, p.cardId);
+          events.add(
+            GameEvent(EventType.overdraw, side: side, cardId: p.cardId),
+          );
+        } else {
+          player(side, owner.copyWith(hand: [...owner.hand, p.cardId]));
+        }
       case EffectType.suppress:
         if (!base.kind.isUnit) return;
+        unlinkPartners({target});
         replace(
           p.copyWith(
+            links: const {},
+            immune: false,
             traits: [],
             armor: 0,
             suppressed: true,

@@ -68,15 +68,24 @@ class _EffectDialogState extends State<_EffectDialog> {
       _target = switch (type) {
         EffectType.damage => Target.enemyHq,
         EffectType.heal => Target.ownHq,
+        EffectType.link ||
+        EffectType.immunity ||
         EffectType.buff ||
         EffectType.grant ||
         EffectType.remove ||
+        EffectType.pin ||
+        EffectType.retreat ||
         EffectType.suppress ||
         EffectType.recall => Target.manual,
         _ => Target.self,
       };
       _side = switch (type) {
-        EffectType.grant || EffectType.buff => Allegiance.ally,
+        EffectType.link ||
+        EffectType.immunity ||
+        EffectType.grant ||
+        EffectType.buff => Allegiance.ally,
+        EffectType.pin ||
+        EffectType.retreat ||
         EffectType.suppress ||
         EffectType.recall ||
         EffectType.remove => Allegiance.enemy,
@@ -118,6 +127,7 @@ class _EffectDialogState extends State<_EffectDialog> {
   Widget build(BuildContext context) {
     final amount =
         _sideAction ||
+        _type == EffectType.link ||
         _type == EffectType.damage ||
         _type == EffectType.heal ||
         _type == EffectType.grant && _trait == Trait.armor;
@@ -136,23 +146,27 @@ class _EffectDialogState extends State<_EffectDialog> {
           onChanged: _choose,
         ),
         if (_type != EffectType.cancel) ...[
-          PickField<Target>(
-            id: 'target-type',
-            label: context.tr('editor.target'),
-            options: Target.values,
-            value: _target,
-            name: (t) => t == Target.self && _sideAction
-                ? context.tr('side.ally')
-                : context.tr('target.${t.name}'),
-            onChanged: (v) => setState(() {
-              _target = v;
-              _side = Allegiance.any;
-              _filter = null;
-              _kind = null;
-              _hq = false;
-            }),
-          ),
-          if (_target == Target.manual) Note(context.tr('editor.manualHelp')),
+          if (_type == EffectType.link)
+            Note(context.tr('editor.linkHelp'))
+          else
+            PickField<Target>(
+              id: 'target-type',
+              label: context.tr('editor.target'),
+              options: Target.values,
+              value: _target,
+              name: (t) => t == Target.self && _sideAction
+                  ? context.tr('side.ally')
+                  : context.tr('target.${t.name}'),
+              onChanged: (v) => setState(() {
+                _target = v;
+                _side = Allegiance.any;
+                _filter = null;
+                _kind = null;
+                _hq = false;
+              }),
+            ),
+          if (_target == Target.manual && _type != EffectType.link)
+            Note(context.tr('editor.manualHelp')),
           if (_traitAction)
             PickField<Trait>(
               id: 'effect-trait',
@@ -178,6 +192,8 @@ class _EffectDialogState extends State<_EffectDialog> {
               label: context.tr(
                 _type == EffectType.credits
                     ? 'editor.delta'
+                    : _type == EffectType.link
+                    ? 'editor.attack'
                     : _type == EffectType.grant
                     ? 'editor.armor'
                     : 'editor.value',
@@ -203,11 +219,12 @@ class _EffectDialogState extends State<_EffectDialog> {
                 onChanged: (v) => setState(() => _defense = v),
               ),
             ),
-          if (_selectGroup ||
-              _target == Target.source ||
-              _filter != null ||
-              _kind != null ||
-              _side != Allegiance.any)
+          if (_type != EffectType.link &&
+              (_selectGroup ||
+                  _target == Target.source ||
+                  _filter != null ||
+                  _kind != null ||
+                  _side != Allegiance.any))
             ExpansionTile(
               key: ValueKey('target-filters-${_target.name}'),
               initiallyExpanded:

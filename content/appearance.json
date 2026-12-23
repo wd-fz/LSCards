@@ -1694,5 +1694,161 @@
     "columns": 5,
     "rows": 4,
     "index": 9
+  },
+  "tide.buoy": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 0
+  },
+  "tide.light": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 1
+  },
+  "ridge.cableway": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 2
+  },
+  "ridge.barrage": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 3
+  },
+  "river.lift": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 4
+  },
+  "river.rescue": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 5
+  },
+  "ember.kite": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 6
+  },
+  "ember.column": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 7
+  },
+  "pine.spotter": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 8
+  },
+  "pine.airlift": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 9
+  },
+  "dune.squall": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 10
+  },
+  "reef.cutter": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 11
+  },
+  "frost.storm": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 12
+  },
+  "forge.hoist": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 13
+  },
+  "dusk.silence": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 14
+  },
+  "pine.sentry": {
+    "art": "passes.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 15
+  },
+  "tide.semaphore": {
+    "art": "partners.webp",
+    "columns": 5,
+    "rows": 2,
+    "index": 0
+  },
+  "ridge.guntractor": {
+    "art": "partners.webp",
+    "columns": 5,
+    "rows": 2,
+    "index": 1
+  },
+  "river.rig": {
+    "art": "partners.webp",
+    "columns": 5,
+    "rows": 2,
+    "index": 2
+  },
+  "ember.pincer": {
+    "art": "partners.webp",
+    "columns": 5,
+    "rows": 2,
+    "index": 3
+  },
+  "pine.rope": {
+    "art": "partners.webp",
+    "columns": 5,
+    "rows": 2,
+    "index": 4
+  },
+  "reef.haven": {
+    "art": "partners.webp",
+    "columns": 5,
+    "rows": 2,
+    "index": 5
+  },
+  "forge.plate": {
+    "art": "partners.webp",
+    "columns": 5,
+    "rows": 2,
+    "index": 6
+  },
+  "dusk.canopy": {
+    "art": "partners.webp",
+    "columns": 5,
+    "rows": 2,
+    "index": 7
+  },
+  "dune.arch": {
+    "art": "partners.webp",
+    "columns": 5,
+    "rows": 2,
+    "index": 8
+  },
+  "frost.hut": {
+    "art": "partners.webp",
+    "columns": 5,
+    "rows": 2,
+    "index": 9
   }
 }

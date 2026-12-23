@@ -37,9 +37,11 @@ class _ReplayScreenState extends State<ReplayScreen>
   late final _director = AnimationDirector(this);
   late final _input = BattleInput((_) {}, (id, unit) {
     _stop();
-    inspectCard(context, widget.pack, id, piece: unit);
+    inspectCard(context, _displayPack, id, piece: unit);
   });
   late int _frame = widget.startAt;
+  KPack get _displayPack =>
+      widget.timeline.historicalPack(_frame) ?? widget.pack;
   Side _side = Side.a;
   Timer? _timer;
   int get _last => widget.timeline.length - 1;
@@ -85,7 +87,7 @@ class _ReplayScreenState extends State<ReplayScreen>
       widget.timeline.events(next),
       widget.timeline.view(next, _side),
       from: widget.timeline.view(_frame, _side),
-      rules: widget.pack.rules,
+      rules: _displayPack.rules,
     );
     if (!mounted || _timer != playback) return;
     setState(() => _frame = next);
@@ -123,7 +125,7 @@ class _ReplayScreenState extends State<ReplayScreen>
     _stop();
     final step = await showBattleReport(
       context,
-      widget.pack,
+      _displayPack,
       widget.timeline,
       _frame,
     );
@@ -142,7 +144,7 @@ class _ReplayScreenState extends State<ReplayScreen>
         ? [context.tr('history.first')]
         : describeEvents(
             context,
-            widget.pack,
+            _displayPack,
             widget.timeline.view(_frame - 1, _side),
             v,
             widget.timeline.events(_frame),
@@ -215,7 +217,7 @@ class _ReplayScreenState extends State<ReplayScreen>
                       flex: 4,
                       child: FieldStats(
                         view: v,
-                        pack: widget.pack,
+                        pack: _displayPack,
                         short: tight,
                         showPiles: _timer == null,
                       ),
@@ -230,7 +232,7 @@ class _ReplayScreenState extends State<ReplayScreen>
               ),
               Expanded(
                 child: BattleBoard(
-                  pack: widget.pack,
+                  pack: _displayPack,
                   view: v,
                   input: _input,
                   director: _director,
@@ -246,7 +248,7 @@ class _ReplayScreenState extends State<ReplayScreen>
                       flex: 3,
                       child: FieldStats(
                         view: v,
-                        pack: widget.pack,
+                        pack: _displayPack,
                         short: tight,
                         mine: true,
                         showPiles: _timer == null,
@@ -269,7 +271,7 @@ class _ReplayScreenState extends State<ReplayScreen>
               SizedBox(
                 height: math.min(160, c.maxHeight * (short ? .20 : .24)),
                 child: HandFan(
-                  pack: widget.pack,
+                  pack: _displayPack,
                   view: v,
                   input: _input,
                   interactive: false,

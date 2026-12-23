@@ -5,7 +5,7 @@ import '../core/models/types.dart';
 // Saved actions still use the same encoding. Live peers also have to
 // agree on the engine rules, even when the content pack is unchanged.
 const protocolVersion = 2;
-const battleRulesRevision = 2;
+const battleRulesRevision = 3;
 
 final class ActionEnvelope {
   const ActionEnvelope({

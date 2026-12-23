@@ -34,10 +34,14 @@ final class AnimationDirector extends ChangeNotifier {
     final actor = pieces.where((p) => p.uid == e.source).firstOrNull;
     switch (e.type) {
       case EventType.advance:
+      case EventType.retreat:
         if (actor == null || e.slot == null) return pieces;
         return insertInLine(
           pieces,
-          actor.copyWith(lane: Lane.front, slot: e.slot),
+          actor.copyWith(
+            lane: e.type == EventType.advance ? Lane.front : Lane.support,
+            slot: e.slot,
+          ),
         );
       case EventType.deploy:
         if (e.source == null ||
@@ -54,14 +58,36 @@ final class AnimationDirector extends ChangeNotifier {
       case EventType.recall:
         final uid = e.type == EventType.recall ? e.target : e.source;
         return compactLines(pieces.where((p) => p.uid != uid));
-      case EventType.damage:
-      case EventType.heal:
-        final sign = e.type == EventType.heal ? 1 : -1;
+      case EventType.immunity:
         return [
           for (final p in pieces)
-            p.uid != e.target
-                ? p
-                : p.copyWith(health: p.health + sign * (e.value ?? 0)),
+            p.uid == e.target ? p.copyWith(immune: e.value == 1) : p,
+        ];
+      case EventType.link:
+        if (e.source == null || e.target == null) return pieces;
+        return [
+          for (final p in pieces)
+            if (p.uid == e.source)
+              p.withLink(e.target!, e.value ?? 0)
+            else if (p.uid == e.target)
+              p.withLink(e.source!, e.value ?? 0)
+            else
+              p,
+        ];
+      case EventType.damage:
+      case EventType.heal:
+      case EventType.buff:
+        final value = e.value ?? 0;
+        return [
+          for (final p in pieces)
+            if (p.uid != e.target)
+              p
+            else if (e.type == EventType.buff)
+              p.boost(value, e.defense ?? 0)
+            else if (e.type == EventType.heal)
+              p.gainDefense(value)
+            else
+              p.copyWith(health: p.health - value),
         ];
       default:
         return pieces;
@@ -70,7 +96,7 @@ final class AnimationDirector extends ChangeNotifier {
 
   static int duration(GameEvent e) => switch (e.type) {
     EventType.deploy => 195,
-    EventType.advance => 275,
+    EventType.advance || EventType.retreat => 275,
     EventType.attack => 245,
     EventType.retaliate => 160,
     EventType.damage || EventType.heal => 290,
@@ -78,7 +104,10 @@ final class AnimationDirector extends ChangeNotifier {
     EventType.reveal || EventType.order => 480,
     EventType.recall || EventType.capture || EventType.cancel => 200,
     EventType.turn => 145,
-    EventType.buff || EventType.suppress => 170,
+    EventType.buff when e.code == 'mountain' || e.code == 'mobilize' => 470,
+    EventType.link || EventType.immunity => 370,
+    EventType.buff || EventType.suppress || EventType.pin => 240,
+    EventType.credits when (e.value ?? 0) > 0 => 360,
     EventType.secretSet => 220,
     _ => 0,
   };

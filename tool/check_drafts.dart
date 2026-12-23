@@ -35,6 +35,7 @@ Future<void> main(List<String> args) async {
 
   final events = <EventType, int>{};
   final cards = <String>{};
+  int mountainEntries = 0, mountainGains = 0, extraDefense = 0, prevented = 0;
   int steps = 0, wins = 0, forecasts = 0, maxTurn = 0, maxActions = 0;
   for (int i = 0; i < count; i++) {
     final lineup = Lineup(
@@ -79,9 +80,53 @@ Future<void> main(List<String> args) async {
             forecasts++;
           }
         }
+        // 独立按事件顺序重建两方山地数量。不能用最终阵型倒推多次召唤。
+        final mountains = {
+          for (final u in v.pieces)
+            if (u.has(Trait.mountain)) u.uid: u.owner,
+        };
+        final gains = <int, int>{};
         for (final event in transition.events) {
+          if (event.type == EventType.deploy &&
+              pack.rules[event.cardId!].traits.contains(Trait.mountain)) {
+            mountainEntries++;
+            final n = mountains.values
+                .where((side) => side == event.side)
+                .length;
+            if (n > 0) gains[event.source!] = n;
+            mountains[event.source!] = event.side!;
+          } else if (event.type == EventType.buff && event.code == 'mountain') {
+            final n = gains.remove(event.target);
+            if (n == null || event.value != n || event.defense != n) {
+              problem('mountain bonus');
+            }
+            mountainGains++;
+          } else if (event.type == EventType.trait &&
+              event.code == 'mountain') {
+            if (event.value! > 0) {
+              mountains[event.target!] = event.side!;
+            } else {
+              mountains.remove(event.target);
+            }
+          } else if (event.type == EventType.death) {
+            mountains.remove(event.source);
+          } else if (event.type == EventType.recall ||
+              event.type == EventType.suppress) {
+            mountains.remove(event.target);
+          } else if (event.type == EventType.heal) {
+            final u = after.piece(event.target!);
+            if (u != null &&
+                pack.rules[u.cardId].kind.isUnit &&
+                u.health > pack.rules[u.cardId].health) {
+              extraDefense++;
+            }
+          } else if (event.type == EventType.damage && event.code == 'immune') {
+            if (event.value != 0) problem('immunity damage');
+            prevented++;
+          }
           events.update(event.type, (x) => x + 1, ifAbsent: () => 1);
         }
+        if (gains.isNotEmpty) problem('missing mountain bonus');
         final occupied = <(Side?, Lane, int)>{};
         for (final u in after.pieces) {
           if (u.slot < 0 || u.slot >= laneSize) problem('slot index');
@@ -95,8 +140,24 @@ Future<void> main(List<String> args) async {
           if (u.lane == Lane.front && after.front != u.owner) {
             problem('front contested');
           }
-          if (u.lane == Lane.front && u.has(Trait.smoke)) {
-            problem('smoke on the front');
+          if (u.has(Trait.smoke) &&
+              (u.lane == Lane.front ||
+                  u.has(Trait.guard) ||
+                  pack.rules[u.cardId].kind == CardKind.fighter)) {
+            problem('invalid smoke');
+          }
+          if (mountains.containsKey(u.uid) != u.has(Trait.mountain)) {
+            problem('mountain trait');
+          }
+          for (final link in u.links.entries) {
+            final partner = after.piece(link.key);
+            if (partner == null ||
+                partner.uid == u.uid ||
+                partner.owner != u.owner ||
+                link.value <= 0 ||
+                partner.links[u.uid] != link.value) {
+              problem('broken link');
+            }
           }
           if (u.health > u.maxHealth ||
               (u.health < 1 && after.winner == null)) {
@@ -112,7 +173,8 @@ Future<void> main(List<String> args) async {
           if (p.handCount + p.secretCount > handLimit ||
               p.secretCount > secretLimit ||
               p.credits < 0 ||
-              p.credits > creditLimit) {
+              p.credits > p.capacity ||
+              p.capacity > creditLimit) {
             problem('resource overflow');
           }
         }
@@ -139,6 +201,10 @@ Future<void> main(List<String> args) async {
       );
     }
   }
+  stdout.writeln(
+    '$mountainEntries mountain entries, $mountainGains boosts, '
+    '$extraDefense defense gains above base, $prevented hits prevented',
+  );
   stdout.writeln(
     'PASS $count matches, $steps actions, $forecasts unconditional forecasts; first $wins, longest $maxTurn turns, most actions $maxActions, ${cards.length} distinct cards played',
   );

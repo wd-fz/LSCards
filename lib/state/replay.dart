@@ -7,13 +7,24 @@ final class MatchLog {
     required this.rulesHash,
     required Iterable<ActionEnvelope> actions,
     required this.finalHash,
+    this.rulesRevision = battleRulesRevision,
+    this.legacy,
   }) : actions = List.unmodifiable(actions);
+  final int rulesRevision;
+  final ({String hash, int count})? legacy;
   final Lineup setup;
   final String rulesHash, finalHash;
   final List<ActionEnvelope> actions;
 
+  // v2 全局回放在续局时转成只读前缀，后续操作一律按当前规则校验。
+  ({String hash, int count})? get prefix =>
+      rulesRevision == 2 ? (hash: rulesHash, count: actions.length) : legacy;
+
   Json toJson() => {
     'protocol': protocolVersion,
+    'rulesRevision': rulesRevision,
+    if (legacy != null)
+      'legacy': {'hash': legacy!.hash, 'count': legacy!.count},
     'setup': setup.toJson(),
     'rulesHash': rulesHash,
     'actions': actions.map((a) => a.toJson()).toList(),
@@ -24,7 +35,20 @@ final class MatchLog {
         (j['actions'] as List<Object?>).length > 4096) {
       throw const FormatException('Incompatible log');
     }
+    final edition = j['rulesRevision'] ?? 2;
+    final prior = j['legacy'] == null ? null : asJson(j['legacy']);
+    if (edition != battleRulesRevision && edition != 2 ||
+        prior != null &&
+            (edition == 2 ||
+                prior['hash'] is! String ||
+                prior['count'] is! int)) {
+      throw const FormatException('Unsupported battle rules');
+    }
     return MatchLog(
+      rulesRevision: edition as int,
+      legacy: prior == null
+          ? null
+          : (hash: prior['hash'] as String, count: prior['count'] as int),
       setup: Lineup.fromJson(asJson(j['setup'])),
       rulesHash: j['rulesHash'] as String,
       finalHash: j['finalHash'] as String,
@@ -56,16 +80,33 @@ final class MatchLog {
 /// Check every prefix before exposing even a single frame. Scrubbing uses
 /// immutable snapshots so playback never generates a new random choice.
 final class ReplayTimeline {
-  ReplayTimeline._(this._engine, this._states, this._events, this._rulesHash);
+  ReplayTimeline._(
+    this._engine,
+    this._states,
+    this._events,
+    this._rulesHash,
+    this._previous,
+    this._firstCurrentFrame,
+  );
   final String _rulesHash;
   final GameEngine _engine;
+  final KPack? _previous;
+  final int _firstCurrentFrame;
+  late final _oldEngine = GameEngine.replayV2(_previous!.rules);
+
+  bool historical(int frame) => frame < _firstCurrentFrame;
+  KPack? historicalPack(int frame) => historical(frame) ? _previous : null;
+  MatchState _playable(int frame) =>
+      historical(frame) ? _engine.resumeV2(_states[frame]) : _states[frame];
+
   final List<MatchState> _states;
   final List<List<GameEvent>> _events;
   int get length => _states.length;
   Side? get winner => _states.last.winner;
   int get turns => _states.last.turn;
   late final BattleReport report = BattleReport._from(this);
-  PlayerView view(int frame, Side side) => _engine.view(_states[frame], side);
+  PlayerView view(int frame, Side side) =>
+      (historical(frame) ? _oldEngine : _engine).view(_states[frame], side);
   List<GameEvent> events(int frame) => _events[frame];
 
   /// Only a verified and finished match may be forked. The immutable state
@@ -80,15 +121,35 @@ final class ReplayTimeline {
     if (pack.rulesHash != _rulesHash) {
       throw const FormatException('Wrong rehearsal rules');
     }
-    return MatchController.sandbox(pack, _states[frame]);
+    return MatchController.sandbox(pack, _playable(frame));
   }
 
   factory ReplayTimeline.verify(KPack pack, MatchLog log) {
-    if (log.rulesHash != pack.rulesHash) {
+    final oldOnly = log.rulesRevision == 2;
+    final prefix = log.prefix;
+    final count = prefix?.count ?? 0;
+    if ((!oldOnly &&
+            (log.rulesRevision != battleRulesRevision ||
+                log.rulesHash != pack.rulesHash)) ||
+        count < 0 ||
+        count > log.actions.length ||
+        oldOnly && log.legacy != null) {
       throw const FormatException('Wrong replay rules');
     }
     final engine = GameEngine(pack.rules);
-    var state = log.setup._initial(engine);
+    KPack? previous;
+    GameEngine? original;
+    if (prefix != null) {
+      previous = prefix.hash == pack.rulesHash ? pack : pack.previousEdition;
+      if (previous == null || previous.rulesHash != prefix.hash) {
+        throw const FormatException('Unknown legacy rules');
+      }
+      original = GameEngine.replayV2(previous.rules);
+    }
+    var state = log.setup._initial(original ?? engine);
+    if (!oldOnly && count == 0 && previous != null) {
+      state = engine.resumeV2(state);
+    }
     final states = [state];
     final events = <List<GameEvent>>[const []];
     for (final envelope in log.actions) {
@@ -96,17 +157,29 @@ final class ReplayTimeline {
       if (error != null) {
         throw FormatException('Replay ${envelope.sequence}: $error');
       }
-      final result = engine.apply(state, envelope.playerId, envelope.action);
+      final resolving = state.revision < count ? original! : engine;
+      final result = resolving.apply(state, envelope.playerId, envelope.action);
       if (!result.accepted) {
         throw FormatException('Illegal action ${envelope.sequence}');
       }
       state = result.state;
+      if (!oldOnly && state.revision == count) {
+        // 在唯一的切换边界归一化旧状态。下一条操作仍须验证 beforeHash。
+        state = engine.resumeV2(state);
+      }
       states.add(state);
       events.add(result.events);
     }
     if (state.hash != log.finalHash) {
       throw const FormatException('Replay final hash mismatch');
     }
-    return ReplayTimeline._(engine, states, events, log.rulesHash);
+    return ReplayTimeline._(
+      engine,
+      states,
+      events,
+      pack.rulesHash,
+      previous,
+      oldOnly ? states.length : count,
+    );
   }
 }

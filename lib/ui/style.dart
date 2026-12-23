@@ -33,6 +33,7 @@ TextStyle figures(
   double spacing = .6,
 }) => TextStyle(
   fontFamily: 'Barlow',
+  fontFamilyFallback: const ['HarborSans'],
   fontWeight: FontWeight.w700,
   fontSize: size,
   color: color,

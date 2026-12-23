@@ -62,12 +62,14 @@ class BattleCardWidget extends StatefulWidget {
     this.text,
     this.look,
     this.image,
+    this.mountain = 0,
     this.burn = 0,
     this.flash = 0,
   });
   final KPack pack;
   final CardDef card;
   final Piece? unit;
+  final int mountain;
   final bool selected, available, tilt, hoverTilt;
   final double burn, flash;
   final String? title, text;
@@ -138,6 +140,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
               height: 240,
               child: _PrintedFace(
                 card: card,
+                mountain: widget.mountain,
                 nation: pack.name(card.faction),
                 title: title,
                 description: widget.text ?? pack.description(card.id),
@@ -242,12 +245,14 @@ class _PrintedFace extends StatelessWidget {
     required this.title,
     required this.description,
     required this.nation,
+    required this.mountain,
     required this.art,
     required this.tint,
     required this.foil,
   });
   final CardDef card;
   final String title, description, nation;
+  final int mountain;
   final Widget art;
   final Color tint;
   final bool foil;
@@ -359,6 +364,41 @@ class _PrintedFace extends StatelessWidget {
               ),
             ),
           ),
+          if (mountain > 0)
+            Positioned(
+              top: 6,
+              left: 41,
+              right: 39,
+              child: Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xf00a3731),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: Tone.mint),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 2,
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.terrain, color: Tone.mint, size: 17),
+                          const SizedBox(width: 3),
+                          Text(
+                            '+$mountain/+$mountain',
+                            style: figures(16, color: Tone.mint),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           if (!hq)
             Positioned(
               top: 5,
@@ -492,6 +532,16 @@ class _TableFace extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            if (p.immune)
+                              Icon(Icons.shield, size: top, color: Tone.cyan),
+                            if (p.links.isNotEmpty)
+                              Icon(Icons.link, size: top, color: Tone.mint),
+                            if (p.pinned)
+                              Icon(
+                                Icons.pause_circle_filled,
+                                size: top,
+                                color: Tone.gold,
+                              ),
                             if (p.suppressed)
                               Icon(Icons.block, size: top, color: Tone.red),
                             for (final t in p.traits)
@@ -525,7 +575,9 @@ class _TableFace extends StatelessWidget {
                     child: StatBadge(
                       text: '${p.attack}',
                       size: size,
-                      color: const Color(0xffb44c2b),
+                      color: p.attack > card.attack
+                          ? const Color(0xff287140)
+                          : const Color(0xffb44c2b),
                     ),
                   ),
                 Positioned(
@@ -534,7 +586,9 @@ class _TableFace extends StatelessWidget {
                   child: StatBadge(
                     text: '${p.health}',
                     size: hq ? size * 1.13 : size,
-                    color: p.health < p.maxHealth
+                    color: p.health > card.health
+                        ? const Color(0xff287140)
+                        : p.health < p.maxHealth
                         ? const Color(0xff964433)
                         : const Color(0xff20675d),
                   ),

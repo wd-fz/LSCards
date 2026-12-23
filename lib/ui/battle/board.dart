@@ -9,6 +9,7 @@ import '../cards/battle_card.dart';
 import '../style.dart';
 import '../words.dart';
 import 'selection.dart';
+import 'status.dart' show signedStat, statChange;
 
 class BattleBoard extends StatelessWidget {
   const BattleBoard({
@@ -26,7 +27,7 @@ class BattleBoard extends StatelessWidget {
   final BattleInput input;
   final AnimationDirector director;
   final bool interactive;
-  final void Function(String? id)? onFocus;
+  final void Function(Piece? piece)? onFocus;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -90,6 +91,64 @@ class BattleBoard extends StatelessWidget {
             final closing =
                 event.type == EventType.death || event.type == EventType.recall;
             final focus = from[event.target]?.center;
+            final buff =
+                event.type == EventType.buff || event.type == EventType.link;
+            final notice = switch (event.type) {
+              EventType.buff when event.code != null =>
+                '${context.tr('trait.${event.code}')} ${statChange(event)}',
+              EventType.buff => statChange(event),
+              EventType.pin => context.tr(
+                event.value == 0 ? 'battle.unpin' : 'effect.pin',
+              ),
+              EventType.link => context.tr(
+                'battle.linkChange',
+                signedStat(event.value ?? 0),
+              ),
+              EventType.immunity => context.tr(
+                event.value == 0 ? 'battle.vulnerable' : 'effect.immunity',
+              ),
+              EventType.damage when event.code == 'immune' => context.tr(
+                'effect.immunity',
+              ),
+              EventType.suppress => context.tr('effect.suppress'),
+              EventType.heal => '+${event.value}',
+              EventType.damage => '−${event.value}',
+              _ => '',
+            };
+            final labelWidth = buff ? 134.0 : 88.0;
+            final label =
+                buff ||
+                event.type == EventType.pin ||
+                event.type == EventType.immunity ||
+                event.code == 'immune' ||
+                event.type == EventType.suppress;
+            final tint = switch (event.type) {
+              EventType.pin when event.value != 0 => Tone.gold,
+              EventType.suppress => Tone.gold,
+              EventType.link when (event.value ?? 0) < 0 => Tone.gold,
+              EventType.immunity when event.value == 0 => Tone.gold,
+              EventType.damage when hit => const Color(0xffffcc9e),
+              EventType.buff
+                  when (event.value ?? 0) < 0 || (event.defense ?? 0) < 0 =>
+                const Color(0xffffcc9e),
+              _ => Tone.mint,
+            };
+            final floating = Text(
+              notice,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: label
+                  ? heading(17, color: tint, spacing: .2)
+                  : figures(38, color: tint).copyWith(
+                      shadows: const [
+                        Shadow(
+                          color: Colors.black,
+                          blurRadius: 5,
+                          offset: Offset(1, 2),
+                        ),
+                      ],
+                    ),
+            );
             final origin = from[event.source]?.center;
             return AnimatedBuilder(
               animation: director.clock,
@@ -152,44 +211,47 @@ class BattleBoard extends StatelessWidget {
                             ),
                           ),
                         ),
-                      if (focus != null &&
-                          (hit ||
-                              event.type == EventType.heal ||
-                              (event.type == EventType.damage &&
-                                  event.value == 0)))
+                      if (focus != null && notice.isNotEmpty)
                         Positioned(
-                          left: focus.dx - 44,
+                          left: (focus.dx - labelWidth / 2)
+                              .clamp(
+                                0.0,
+                                math.max(0.0, c.maxWidth - labelWidth),
+                              )
+                              .toDouble(),
                           top: focus.dy - 26 - t * grid.cardHeight * .44,
-                          width: 88,
+                          width: labelWidth,
                           child: IgnorePointer(
                             child: Opacity(
                               opacity: (1 - t * t * t).clamp(0, 1).toDouble(),
-                              child: Text(
-                                '${event.type == EventType.heal ? '+' : '−'}${event.value}',
-                                textAlign: TextAlign.center,
-                                style:
-                                    figures(
-                                      38,
-                                      color: hit
-                                          ? const Color(0xffffcc9e)
-                                          : Tone.mint,
-                                    ).copyWith(
-                                      shadows: const [
-                                        Shadow(
-                                          color: Colors.black,
-                                          blurRadius: 5,
-                                          offset: Offset(1, 2),
+                              child: label
+                                  ? Center(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
                                         ),
-                                      ],
-                                    ),
-                              ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xf4102725),
+                                          borderRadius: corners,
+                                          border: Border.all(color: tint),
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: floating,
+                                        ),
+                                      ),
+                                    )
+                                  : floating,
                             ),
                           ),
                         ),
                       if ((event.type == EventType.order ||
                           event.type == EventType.reveal ||
                           event.type == EventType.cancel ||
-                          event.type == EventType.secretSet))
+                          event.type == EventType.secretSet ||
+                          (event.type == EventType.credits &&
+                              (event.value ?? 0) > 0)))
                         Center(
                           child: IgnorePointer(
                             child: Container(
@@ -203,7 +265,17 @@ class BattleBoard extends StatelessWidget {
                                 borderRadius: corners,
                               ),
                               child: Text(
-                                event.cardId == null
+                                event.type == EventType.credits
+                                    ? context.tr(
+                                        event.code == 'reserve'
+                                            ? 'event.reserve'
+                                            : 'event.supply',
+                                        context.tr(
+                                          'player.${event.side?.name}',
+                                        ),
+                                        '+${event.value}',
+                                      )
+                                    : event.cardId == null
                                     ? context.tr(
                                         event.type == EventType.cancel
                                             ? 'event.cancel'
@@ -329,7 +401,7 @@ class BattleBoard extends StatelessWidget {
           )
         : face(0);
     final body = MouseRegion(
-      onEnter: (_) => onFocus?.call(piece.cardId),
+      onEnter: (_) => onFocus?.call(piece),
       onExit: (_) => onFocus?.call(null),
       child: PickSource(
         input: input,

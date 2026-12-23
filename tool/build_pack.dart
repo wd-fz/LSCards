@@ -38,7 +38,7 @@ void main(List<String> args) {
       readJson(File('content/$name.json').readAsBytesSync());
   files['assets/training.json'] = jsonBytes(source('training'));
   files['assets/presets.json'] = jsonBytes(source('presets'));
-  final pack = KPack.create(
+  final current = KPack.create(
     id: 'harbor',
     rules: RuleBook.fromJson({
       'cards': source('cards'),
@@ -49,6 +49,17 @@ void main(List<String> args) {
         .map((k, v) => MapEntry(k, Appearance.fromJson(asJson(v)))),
     assets: files,
   );
+  final pack = current.change({
+    'assets/previous.json': jsonBytes({
+      ...asJson(source('previous')),
+      'current': current.rulesHash,
+    }),
+  });
+  if (pack.previousEdition == null) {
+    throw StateError(
+      'Cannot reconstruct the previous edition. Check content/previous.json.',
+    );
+  }
   presets(pack, strict: true);
   final bytes = pack.encode();
   final verified = KPack.decode(bytes);

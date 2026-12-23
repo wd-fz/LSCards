@@ -7,6 +7,15 @@ import '../cards/inspect.dart';
 import '../style.dart';
 import '../words.dart';
 
+String signedStat(int n) => n > 0
+    ? '+$n'
+    : n < 0
+    ? '−${-n}'
+    : '0';
+
+String statChange(GameEvent event) =>
+    '${signedStat(event.value ?? 0)}/${signedStat(event.defense ?? 0)}';
+
 List<String> describeEvents(
   BuildContext context,
   KPack pack,
@@ -34,19 +43,54 @@ List<String> describeEvents(
       EventType.capture =>
         event.side == null ? context.tr('event.neutral') : context.tr(key, who),
       EventType.attack => context.tr(key, source, target),
+      EventType.retreat ||
       EventType.advance ||
       EventType.death ||
       EventType.retaliate => context.tr(key, source),
+      EventType.damage when event.code == 'immune' => context.tr(
+        'event.protected',
+        target,
+      ),
+      EventType.immunity => context.tr(
+        event.value == 0 ? 'event.vulnerable' : key,
+        target,
+      ),
+      EventType.link when (event.value ?? 0) > 0 => context.tr(
+        key,
+        source,
+        target,
+        event.value,
+      ),
+      EventType.link => context.tr(
+        'event.unlink',
+        target,
+        signedStat(event.value!),
+      ),
       EventType.damage ||
       EventType.heal => context.tr(key, target, event.value),
       EventType.order ||
       EventType.deploy ||
       EventType.overdraw ||
       EventType.reveal => context.tr(key, who, card),
-      EventType.suppress ||
-      EventType.recall ||
-      EventType.trait ||
-      EventType.buff => context.tr(key, target),
+      EventType.suppress || EventType.recall => context.tr(key, target),
+      EventType.pin => context.tr(
+        event.value == 0 ? 'event.unpin' : key,
+        target,
+      ),
+      EventType.trait when event.code != null => context.tr(
+        (event.value ?? 0) > 0 ? 'event.gainTrait' : 'event.loseTrait',
+        target,
+        event.code == Trait.armor.name
+            ? context.tr('desc.armor', event.value!.abs())
+            : context.tr('trait.${event.code}'),
+      ),
+      EventType.buff when event.code != null => context.tr(
+        'event.keywordBoost',
+        target,
+        context.tr('trait.${event.code}'),
+        statChange(event),
+      ),
+      EventType.buff => context.tr('event.stats', target, statChange(event)),
       EventType.fatigue => context.tr(key, who, event.value),
       EventType.cancel => context.tr(key),
       EventType.credits when event.code == 'disarm' => context.tr(
@@ -56,6 +100,11 @@ List<String> describeEvents(
       EventType.credits when event.code == 'reserve' => context.tr(
         'event.reserve',
         who,
+      ),
+      EventType.credits when event.value != null => context.tr(
+        event.code == 'effect' ? 'event.supply' : 'event.payment',
+        who,
+        signedStat(event.value!),
       ),
       _ => '',
     };
@@ -74,15 +123,21 @@ class BattleRail extends StatelessWidget {
     required this.pack,
     required this.logs,
     required this.focus,
+    this.uid,
   });
   final PlayerView view;
   final KPack pack;
   final List<String> logs;
   final String? focus;
+  final int? uid;
 
   @override
   Widget build(BuildContext context) {
     final card = pack.rules.cards[focus];
+    final piece = uid == null ? null : view.piece(uid!);
+    final mountain = card == null || piece != null
+        ? 0
+        : mountainBonus(pack.rules, view.pieces, view.side, card);
     return Container(
       margin: const EdgeInsets.fromLTRB(6, 9, 12, 6),
       padding: const EdgeInsets.all(13),
@@ -105,18 +160,72 @@ class BattleRail extends StatelessWidget {
                       child: BattleCardWidget(
                         pack: pack,
                         card: card,
+                        mountain: mountain,
                         tilt: false,
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Text(
-                      pack.description(card.id),
-                      style: const TextStyle(
-                        color: Tone.secondary,
-                        height: 1.5,
-                        fontSize: 13,
+                    if (piece != null) ...[
+                      Text(
+                        context.tr(
+                          'battle.liveStats',
+                          piece.attack,
+                          piece.health,
+                        ),
+                        key: const ValueKey('live-stats'),
+                        style: heading(17, color: Tone.mint, spacing: .2),
                       ),
-                    ),
+                      if (piece.pinned)
+                        Text(
+                          context.tr('battle.pinned'),
+                          style: heading(14, color: Tone.gold),
+                        ),
+                      if (piece.suppressed)
+                        Text(
+                          context.tr('battle.suppressed'),
+                          style: heading(14, color: Tone.red),
+                        ),
+                      if (piece.immune ||
+                          piece.links.isNotEmpty ||
+                          piece.traits.isNotEmpty ||
+                          card.traits.isNotEmpty)
+                        Text(
+                          activeTraits(context, piece),
+                          style: const TextStyle(
+                            height: 1.55,
+                            fontSize: 13,
+                            color: Tone.secondary,
+                          ),
+                        ),
+                    ] else ...[
+                      if (mountain > 0)
+                        Text(
+                          context.tr(
+                            'battle.mountainPreview',
+                            mountain,
+                            card.attack + mountain,
+                            card.health + mountain,
+                          ),
+                          style: heading(14, color: Tone.mint, spacing: 0),
+                        ),
+                      if (card.cost > view.me.credits)
+                        Text(
+                          context.tr(
+                            'battle.shortfall',
+                            card.cost - view.me.credits,
+                          ),
+                          style: heading(14, color: Tone.gold),
+                        ),
+                      if (card.abilities.isNotEmpty)
+                        Text(
+                          pack.description(card.id),
+                          style: const TextStyle(
+                            color: Tone.secondary,
+                            height: 1.5,
+                            fontSize: 13,
+                          ),
+                        ),
+                    ],
                   ],
                 ),
               ),
