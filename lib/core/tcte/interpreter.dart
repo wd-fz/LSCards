@@ -1,0 +1,308 @@
+part of '../engine/engine.dart';
+
+final class _Context {
+  _Context(this.side, {this.self, this.source, this.chosen, this.played});
+  final Side side;
+  final Piece? self, source;
+  final int? chosen;
+  final CardDef? played;
+  bool cancelled = false;
+}
+
+extension _Interpreter on _Resolution {
+  void fire(
+    Piece unit,
+    Trigger trigger, {
+    Piece? source,
+    int? chosen,
+    int depth = 0,
+  }) {
+    if (unit.suppressed || finished) return;
+    execute(
+      rules[unit.cardId],
+      trigger,
+      _Context(unit.owner, self: unit, source: source, chosen: chosen),
+      depth,
+    );
+  }
+
+  void execute(CardDef card, Trigger trigger, _Context ctx, int depth) {
+    for (final a in card.abilities) {
+      budget.spend(depth);
+      if (finished) return;
+      if (a.trigger == trigger && passes(a.condition, ctx, depth + 1)) {
+        effects(a, ctx, depth + 1);
+      }
+    }
+  }
+
+  bool interrupt(
+    Trigger trigger, {
+    required CardDef card,
+    Piece? source,
+    int? target,
+  }) {
+    final side = s.active.other;
+    final ctx = _Context(side, source: source, played: card);
+    // 后盖先开。条件不符仍然保密，取消后不再消耗更早的反制。
+    for (var i = s.player(side).secrets.length - 1; i >= 0; i--) {
+      final playerNow = s.player(side);
+      final secret = rules[playerNow.secrets[i]];
+      final matches = <Ability>[];
+      for (final a in secret.abilities) {
+        budget.spend(0);
+        if (a.trigger == trigger && passes(a.condition, ctx, 1)) matches.add(a);
+      }
+      if (matches.isEmpty) continue;
+      player(
+        side,
+        playerNow.copyWith(secrets: playerNow.secrets.toList()..removeAt(i)),
+      );
+      discard(side, secret.id);
+      events.add(
+        GameEvent(
+          EventType.reveal,
+          side: side,
+          cardId: secret.id,
+          source: source?.uid,
+          target: target,
+        ),
+      );
+      for (final a in matches) {
+        effects(a, ctx, 1);
+      }
+      if (ctx.cancelled) {
+        events.add(
+          GameEvent(EventType.cancel, side: side, source: source?.uid),
+        );
+        return true;
+      }
+      if (finished || (source != null && s.piece(source.uid) == null)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool passes(Condition? condition, _Context ctx, int depth) {
+    budget.spend(depth);
+    if (condition == null) return true;
+    switch (condition) {
+      case Group(:final join, :final children):
+        bool ok(Condition c) => passes(c, ctx, depth + 1);
+        return switch (join) {
+          Junction.all => children.every(ok),
+          Junction.any => children.any(ok),
+          Junction.not => children.length == 1 && !ok(children.first),
+        };
+      case Check c:
+        final side = c.side == Allegiance.enemy ? ctx.side.other : ctx.side;
+        final subject = ctx.chosen != null
+            ? s.piece(ctx.chosen!)
+            : ctx.source ?? ctx.self;
+        final card = subject == null ? ctx.played : rules[subject.cardId];
+        return switch (c.test) {
+          Predicate.frontline =>
+            s.front == (c.side == Allegiance.any ? null : side),
+          Predicate.unitCount => c.compare.test(
+            s.pieces
+                .where(
+                  (p) =>
+                      (c.side == Allegiance.any || p.owner == side) &&
+                      rules[p.cardId].kind.isUnit,
+                )
+                .length,
+            c.value,
+          ),
+          Predicate.kind => card?.kind == c.kind && c.kind != null,
+          Predicate.trait =>
+            (subject?.traits ?? card?.traits)?.contains(c.trait) ?? false,
+          Predicate.hqHealth => c.compare.test(hq(side).health, c.value),
+          Predicate.health =>
+            subject != null && c.compare.test(subject.health, c.value),
+          Predicate.inFront => subject?.lane == Lane.front,
+        };
+    }
+  }
+
+  List<Piece> targets(Selector selector, _Context ctx) {
+    final side = ctx.side;
+    final target = selector.target;
+    final options = s.pieces.where((u) {
+      if (!Legality(rules).matches(selector, side, u)) return false;
+      final area = !selector.includeHq && !rules[u.cardId].kind.isUnit;
+      return switch (target) {
+        Target.manual =>
+          u.uid == ctx.chosen &&
+              !area &&
+              (u.owner == side || !u.has(Trait.smoke)),
+        Target.self => u.uid == ctx.self?.uid,
+        Target.source => u.uid == ctx.source?.uid,
+        Target.ownHq => u.uid == hq(side).uid,
+        Target.enemyHq => u.uid == hq(side.other).uid,
+        Target.allAllies || Target.randomAlly => !area && u.owner == side,
+        Target.allEnemies || Target.randomEnemy => !area && u.owner != side,
+        Target.adjacent => !area && (ctx.self?.adjacent(u) ?? false),
+      };
+    }).toList();
+    if (options.isNotEmpty &&
+        (target == Target.randomAlly || target == Target.randomEnemy)) {
+      final (index, rng) = XorShift32(s.rng).take(options.length);
+      s = s.copyWith(rng: rng.state);
+      return [options[index]];
+    }
+    return options;
+  }
+
+  void effects(Ability ability, _Context ctx, int depth) {
+    for (final e in ability.effects) {
+      if (finished) return;
+      budget.spend(depth);
+      if (e.type == EffectType.cancel) {
+        ctx.cancelled = true;
+        continue;
+      }
+      final selector = e.selector;
+      final options = targets(selector, ctx);
+      if (e.type == EffectType.draw ||
+          e.type == EffectType.credits ||
+          e.type == EffectType.summon) {
+        // 玩家效果对每方只结算一次。指令、亡语没有场上实体，self 仍指施放者。
+        final sides = selector.target == Target.self
+            ? {ctx.side}
+            : options.map((p) => p.owner).toSet();
+        for (final side in sides) {
+          if (!finished) affectSide(e, side, depth + 1);
+        }
+      } else {
+        for (final original in options) {
+          if (finished) return;
+          budget.spend(depth);
+          // 上一段连锁可能已移除此目标，绝不让选择器命中新占位者。
+          final current = s.piece(original.uid);
+          if (current != null) affectUnit(e, current, ctx, depth + 1);
+        }
+      }
+    }
+  }
+
+  void affectSide(Effect e, Side side, int depth) {
+    budget.spend(depth);
+    switch (e.type) {
+      case EffectType.draw:
+        draw(side, e.amount, depth);
+      case EffectType.credits:
+        final p = s.player(side);
+        final amount = (p.credits + e.amount)
+            .clamp(0, max(creditLimit, p.credits))
+            .toInt();
+        player(side, p.copyWith(credits: amount));
+        events.add(
+          GameEvent(EventType.credits, side: side, value: amount - p.credits),
+        );
+      case EffectType.summon:
+        final token = rules[e.token!];
+        for (var n = 0; n < e.amount && !finished; n++) {
+          final free = [
+            for (var i = 0; i < laneSize; i++)
+              if (!s.pieces.any(
+                (u) => u.owner == side && u.lane == Lane.support && u.slot == i,
+              ))
+                i,
+          ];
+          if (free.isEmpty) return;
+          deploy(side, token, free.first, depth);
+        }
+      default:
+        throw StateError('Expected player effect');
+    }
+  }
+
+  void affectUnit(Effect e, Piece p, _Context ctx, int depth) {
+    final base = rules[p.cardId];
+    final side = p.owner;
+    final source = ctx.self;
+    final target = p.uid;
+
+    switch (e.type) {
+      case EffectType.damage:
+        hits([(p, e.amount, source)], depth);
+      case EffectType.heal:
+        final amount = min(p.maxHealth - p.health, max(0, e.amount));
+        replace(p.copyWith(health: p.health + amount));
+        events.add(
+          GameEvent(EventType.heal, side: side, target: target, value: amount),
+        );
+      case EffectType.buff:
+        final changed = p.copyWith(
+          attack: max(0, p.attack + e.amount),
+          maxHealth: max(1, p.maxHealth + e.defense),
+          health: max(0, p.health + e.defense),
+        );
+        replace(changed);
+        events.add(
+          GameEvent(
+            EventType.buff,
+            side: side,
+            target: target,
+            value: e.amount,
+          ),
+        );
+        if (changed.health <= 0) settle([(changed, source)], depth);
+      case EffectType.grant || EffectType.remove:
+        final trait = e.trait!;
+        final grant = e.type == EffectType.grant;
+        replace(
+          p.copyWith(
+            traits: grant ? {...p.traits, trait} : p.traits.difference({trait}),
+            armor: trait != Trait.armor
+                ? p.armor
+                : grant
+                ? max(1, e.amount)
+                : 0,
+          ),
+        );
+        events.add(
+          GameEvent(
+            EventType.trait,
+            side: side,
+            target: target,
+            code: trait.name,
+            value: grant ? 1 : -1,
+          ),
+        );
+      case EffectType.recall:
+        if (!base.kind.isUnit) return;
+        remove({target});
+        final owner = s.player(side);
+        if (owner.hand.length >= handLimit) {
+          discard(side, p.cardId);
+        } else {
+          player(side, owner.copyWith(hand: [...owner.hand, p.cardId]));
+        }
+        events.add(
+          GameEvent(
+            EventType.recall,
+            side: side,
+            target: target,
+            cardId: p.cardId,
+          ),
+        );
+      case EffectType.suppress:
+        if (!base.kind.isUnit) return;
+        replace(
+          p.copyWith(
+            traits: [],
+            armor: 0,
+            suppressed: true,
+            attack: base.attack,
+            maxHealth: base.health,
+            health: min(base.health, p.health),
+          ),
+        );
+        events.add(GameEvent(EventType.suppress, side: side, target: target));
+      default:
+        throw StateError('Expected piece effect');
+    }
+  }
+}
