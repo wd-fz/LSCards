@@ -37,6 +37,8 @@ jobs:
         uses: actions/deploy-pages@v5
 
   android:
+    # A new runner signs with a new test key. Keep the working APK for web-only updates.
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip apk]')
     runs-on: ubuntu-latest
     permissions:
       contents: write

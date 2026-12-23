@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
@@ -30,6 +33,60 @@ class HandFan extends StatefulWidget {
 
 class _HandFanState extends State<HandFan> {
   int? _hover;
+  Timer? _timer;
+  ({int index, Offset origin})? _pending;
+
+  void _cancelPreview() {
+    _timer?.cancel();
+    _timer = null;
+    _pending = null;
+  }
+
+  void _focus(int i) {
+    if (widget.input.sight.value != null ||
+        widget.input.selection?.hand == i ||
+        i >= widget.view.hand.length) {
+      return;
+    }
+    setState(() => _hover = i);
+    widget.onFocus?.call(widget.view.hand[i]);
+  }
+
+  void _track(int i, PointerEvent event) {
+    if (_hover == i || widget.input.sight.value != null) return;
+    if (!kIsWeb || event.kind != PointerDeviceKind.mouse) {
+      _focus(i);
+      return;
+    }
+    // Only expand the card under a resting mouse. Ignore slight hand jitter
+    // and leave click, drag, touch and keyboard input on their usual path.
+    if (event.buttons != 0 || widget.input.selection?.hand == i) return;
+    if (_pending case (index: final j, origin: final anchor)
+        when j == i && (event.position - anchor).distanceSquared <= 36) {
+      return;
+    }
+    _cancelPreview();
+    _pending = (index: i, origin: event.position);
+    _timer = Timer(const Duration(milliseconds: 64), () {
+      _cancelPreview();
+      _focus(i);
+    });
+  }
+
+  @override
+  void didUpdateWidget(HandFan oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.view != widget.view || !widget.interactive) {
+      _cancelPreview();
+    }
+  }
+
+  @override
+  void dispose() {
+    _cancelPreview();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final hand = widget.view.hand;
@@ -58,7 +115,7 @@ class _HandFanState extends State<HandFan> {
           for (var i = 0; i < peak; i++) i,
           for (var i = hand.length - 1; i >= peak; i--) i,
         ];
-        return Stack(
+        final fan = Stack(
           clipBehavior: Clip.none,
           children: [
             for (final i in order)
@@ -73,12 +130,10 @@ class _HandFanState extends State<HandFan> {
                     : height * (.012 + .002 * math.pow(i - center, 2)),
                 left: c.maxWidth / 2 - w / 2 + step * (i - center),
                 child: MouseRegion(
-                  onEnter: (_) {
-                    if (widget.input.sight.value != null) return;
-                    setState(() => _hover = i);
-                    widget.onFocus?.call(hand[i]);
-                  },
+                  onEnter: (e) => _track(i, e),
+                  onHover: kIsWeb ? (e) => _track(i, e) : null,
                   onExit: (_) {
+                    if (_pending?.index == i) _cancelPreview();
                     if (_hover == i) {
                       setState(() => _hover = null);
                       widget.onFocus?.call(null);
@@ -92,6 +147,8 @@ class _HandFanState extends State<HandFan> {
               ),
           ],
         );
+        if (!kIsWeb) return fan;
+        return Listener(onPointerDown: (_) => _cancelPreview(), child: fan);
       },
     );
   }
@@ -114,6 +171,7 @@ class _HandFanState extends State<HandFan> {
         available: widget.interactive && source.options(v).isNotEmpty,
         selected: source.same(input.selection),
         tilt: widget.interactive,
+        hoverTilt: !kIsWeb || _hover == i,
       ),
     );
   }

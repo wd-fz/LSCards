@@ -57,6 +57,7 @@ class BattleCardWidget extends StatefulWidget {
     this.selected = false,
     this.available = false,
     this.tilt = true,
+    this.hoverTilt = true,
     this.title,
     this.text,
     this.look,
@@ -67,7 +68,7 @@ class BattleCardWidget extends StatefulWidget {
   final KPack pack;
   final CardDef card;
   final Piece? unit;
-  final bool selected, available, tilt;
+  final bool selected, available, tilt, hoverTilt;
   final double burn, flash;
   final String? title, text;
   final Appearance? look;
@@ -213,7 +214,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
     if (!widget.tilt) return painted;
     return MouseRegion(
       onExit: (_) => _reset(),
-      onHover: (e) => _point(e.localPosition),
+      onHover: widget.hoverTilt ? (e) => _point(e.localPosition) : null,
       child: Listener(
         onPointerMove: (e) => _point(e.localPosition),
         onPointerUp: (_) => _reset(),
