@@ -1,0 +1,280 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+
+import '../core/core.dart';
+import 'appearance.dart';
+import 'linter.dart';
+
+export 'appearance.dart';
+export 'linter.dart';
+
+const _cards = 'rules/cards.json';
+const _factions = 'rules/factions.json';
+const _appearance = 'assets/appearance.json';
+const _manifest = 'manifest.json';
+const int _mb = 1024 * 1024;
+
+Uint8List jsonBytes(Object? value) => utf8.encode(canonicalJson(value));
+
+Object? readJson(Uint8List bytes) {
+  if (bytes.length > 2 * _mb) throw const FormatException('JSON exceeds 2 MiB');
+  final root = jsonDecode(utf8.decode(bytes)) as Object?;
+  // Validate nesting before instantiating recursive condition nodes.
+  void visit(Object? node, int depth) {
+    if (depth > 48) throw const FormatException('JSON nesting');
+    if (node is Json) {
+      for (final value in node.values) {
+        visit(value, depth + 1);
+      }
+    } else if (node is List<Object?>) {
+      for (final value in node) {
+        visit(value, depth + 1);
+      }
+    }
+  }
+
+  visit(root, 0);
+  return root;
+}
+
+/// The ZIP is a transport. Only path + canonical rules JSON affect gameplay.
+/// The bytes are retained for lossless round trips, including custom locales.
+final class KPack {
+  KPack._(this.id, this.files);
+
+  final String id;
+  final Map<String, Uint8List> files;
+
+  late final RuleBook rules = RuleBook(
+    cards: readList(readJson(files[_cards]!), CardDef.fromJson),
+    factions: readList(readJson(files[_factions]!), Faction.fromJson),
+  );
+
+  late final Map<String, Map<String, String>> locales = Map.unmodifiable({
+    for (final f in files.entries.where((f) => f.key.startsWith('locale/')))
+      f.key.substring(7, f.key.length - 5): Map<String, String>.unmodifiable(
+        asJson(readJson(f.value)).cast<String, String>(),
+      ),
+  });
+
+  late final Map<String, Appearance> appearances = Map.unmodifiable({
+    if (files.containsKey(_appearance))
+      for (final e in asJson(readJson(files[_appearance]!)).entries)
+        e.key: Appearance.fromJson(asJson(e.value)),
+  });
+
+  late final String rulesHash = hashJson({
+    for (final e in files.entries.where((e) => e.key.startsWith('rules/')))
+      e.key: readJson(e.value),
+  });
+
+  late final String cosmeticHash = hashJson({
+    for (final e in files.entries.where((e) => !e.key.startsWith('rules/')))
+      e.key: hashBytes(e.value),
+  });
+
+  Json get manifest => {
+    'format': 1,
+    'engine': 1,
+    'id': id,
+    'rulesHash': rulesHash,
+    'cosmeticHash': cosmeticHash,
+  };
+
+  String? lookup(String key, [String locale = 'zh_CN']) =>
+      locales[locale]?[key] ?? locales.values.firstOrNull?[key];
+
+  String name(String id) => lookup('name.$id') ?? id;
+  String description(String id) => lookup('text.$id') ?? '';
+  Appearance style(String id) => appearances[id] ?? const Appearance();
+  Uint8List? artwork(String id) => files['assets/art/${style(id).art}'];
+  Uint8List? sound(String id) => files['assets/sfx/$id.wav'];
+
+  factory KPack.create({
+    required String id,
+    required RuleBook rules,
+    required Map<String, Map<String, String>> locales,
+    Map<String, Appearance> appearances = const {},
+    Map<String, Uint8List> assets = const {},
+  }) => KPack._checked(id, {
+    ...assets,
+    _cards: jsonBytes(rules.toJson()['cards']),
+    _factions: jsonBytes(rules.toJson()['factions']),
+    _appearance: jsonBytes(appearances.map((k, v) => MapEntry(k, v.toJson()))),
+    for (final e in locales.entries) 'locale/${e.key}.json': jsonBytes(e.value),
+  });
+
+  /// Copy on write; never alter the active pack or an atlas referenced by other cards.
+  KPack change(Map<String, Uint8List?> edits) {
+    final next = {...files};
+    for (final entry in edits.entries) {
+      if (entry.value == null) {
+        next.remove(entry.key);
+      } else {
+        next[entry.key] = Uint8List.fromList(entry.value!).asUnmodifiableView();
+      }
+    }
+    return KPack._checked(id, next, owned: true);
+  }
+
+  KPack withCard(
+    CardDef card, {
+    required String title,
+    required String text,
+    required Appearance appearance,
+    Uint8List? image,
+  }) {
+    final cards = {...rules.cards, card.id: card};
+    return change({
+      _cards: jsonBytes(cards.values.map((c) => c.toJson()).toList()),
+      'locale/zh_CN.json': jsonBytes({
+        ...?locales['zh_CN'],
+        'name.${card.id}': title,
+        'text.${card.id}': text,
+      }),
+      _appearance: jsonBytes(
+        {
+          ...appearances,
+          card.id: appearance,
+        }.map((key, value) => MapEntry(key, value.toJson())),
+      ),
+      'assets/art/${appearance.art}': ?image,
+    });
+  }
+
+  static KPack _checked(
+    String id,
+    Map<String, Uint8List> files, {
+    bool owned = false,
+  }) {
+    if (!CardLinter.identifier.hasMatch(id) ||
+        !files.containsKey(_cards) ||
+        !files.containsKey(_factions) ||
+        files.length > 256) {
+      throw const FormatException('Invalid pack structure');
+    }
+    var total = 0;
+    for (final entry in files.entries) {
+      _validatePath(entry.key);
+      total += entry.value.length;
+      if (entry.value.length > 8 * _mb || total > 48 * _mb) {
+        throw const FormatException('Pack size limit');
+      }
+    }
+    final pack = KPack._(
+      id,
+      Map.unmodifiable(
+        owned
+            ? files
+            : {
+                for (final e in files.entries)
+                  e.key: Uint8List.fromList(e.value).asUnmodifiableView(),
+              },
+      ),
+    );
+    if (pack.locales.isEmpty || pack.appearances.length > 1024) {
+      throw const FormatException('Invalid locale or appearance');
+    }
+    final issues = const CardLinter().check(pack.rules).where((i) => i.isError);
+    if (issues.isNotEmpty) throw FormatException(issues.first.toString());
+    return pack;
+  }
+
+  static void _validatePath(String name) {
+    if (name.length > 180 ||
+        name.contains('..') ||
+        !RegExp(
+          r'^(?:(?:rules|locale)/[a-zA-Z0-9_.-]+\.json|assets/(?:[a-zA-Z0-9_.-]+/)*[a-zA-Z0-9_.-]+)$',
+        ).hasMatch(name)) {
+      throw FormatException('Invalid pack entry: $name');
+    }
+  }
+
+  Uint8List encode() {
+    final archive = Archive();
+    final entries = {_manifest: jsonBytes(manifest), ...files};
+    for (final name in entries.keys.toList()..sort()) {
+      final file = ArchiveFile.bytes(name, entries[name]!);
+      if (name.startsWith('assets/art/')) {
+        file.compression = CompressionType.none;
+      }
+      archive.addFile(file);
+    }
+    return ZipEncoder().encodeBytes(archive, modified: DateTime.utc(2000));
+  }
+
+  factory KPack.decode(Uint8List bytes) {
+    if (bytes.isEmpty || bytes.length > 50 * _mb) {
+      throw const FormatException('Pack size limit');
+    }
+    try {
+      var total = 0;
+      final files = <String, Uint8List>{};
+      final seen = <String>{};
+      final archive = ZipDecoder().decodeBytes(
+        bytes,
+        verify: true,
+        callback: (f) {
+          total += f.size;
+          if (!seen.add(f.name) ||
+              seen.length > 300 ||
+              f.isSymbolicLink ||
+              f.size > 8 * _mb ||
+              total > 49 * _mb) {
+            throw const FormatException('Invalid ZIP entry or size');
+          }
+          if (f.isDirectory) {
+            if (f.name.startsWith('/') ||
+                f.name.contains('..') ||
+                f.name.contains('\\')) {
+              throw const FormatException('Invalid directory');
+            }
+            return;
+          }
+          if (f.name != _manifest) _validatePath(f.name);
+        },
+      );
+      for (final f in archive.files.where((f) => f.isFile)) {
+        final data = f.content;
+        if (data.length != f.size) {
+          throw const FormatException('Invalid ZIP length');
+        }
+        files[f.name] = Uint8List.fromList(data).asUnmodifiableView();
+      }
+      final manifest = asJson(readJson(files.remove(_manifest)!));
+      if (manifest['format'] != 1 || manifest['engine'] != 1) {
+        throw const FormatException('Incompatible engine version');
+      }
+      final pack = KPack._checked(manifest['id'] as String, files, owned: true);
+      if (pack.rulesHash != manifest['rulesHash']) {
+        throw const FormatException('rulesHash mismatch');
+      }
+      if (pack.cosmeticHash != manifest['cosmeticHash']) {
+        throw const FormatException('cosmeticHash mismatch');
+      }
+      return pack;
+    } on FormatException {
+      rethrow;
+    } catch (error) {
+      throw FormatException('Invalid .kpack (${error.runtimeType})');
+    }
+  }
+}
+
+/// Bounded in-memory cache on all targets, including browsers. Nothing is
+/// unpacked to a caller-supplied filesystem path.
+final class PackCache {
+  final _entries = <String, KPack>{};
+
+  KPack load(Uint8List bytes) {
+    final digest = hashBytes(bytes);
+    final pack = _entries.remove(digest) ?? KPack.decode(bytes);
+    _entries[digest] = pack;
+    while (_entries.length > 2) {
+      _entries.remove(_entries.keys.first);
+    }
+    return pack;
+  }
+}

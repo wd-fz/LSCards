@@ -1,0 +1,201 @@
+{
+  "tide": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 15
+  },
+  "tide.hq": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 0
+  },
+  "tide.sailor": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 1
+  },
+  "tide.scout": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 2
+  },
+  "tide.guard": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 3
+  },
+  "tide.fog": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 4
+  },
+  "tide.eel": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 5
+  },
+  "tide.coast": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 6
+  },
+  "tide.tern": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 7
+  },
+  "tide.night": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 8,
+    "foil": true
+  },
+  "tide.marines": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 9
+  },
+  "tide.medic": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 10
+  },
+  "tide.salvo": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 11
+  },
+  "tide.radio": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 12
+  },
+  "tide.smoke": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 13
+  },
+  "tide.radar": {
+    "art": "tide.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 14
+  },
+  "ridge": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 15
+  },
+  "ridge.hq": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 0
+  },
+  "ridge.reserve": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 1
+  },
+  "ridge.sniper": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 2
+  },
+  "ridge.guard": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 3
+  },
+  "ridge.engineer": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 4
+  },
+  "ridge.puma": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 5
+  },
+  "ridge.basalt": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 6,
+    "foil": true
+  },
+  "ridge.howitzer": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 7
+  },
+  "ridge.kite": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 8
+  },
+  "ridge.crag": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 9,
+    "foil": true
+  },
+  "ridge.captain": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 10
+  },
+  "ridge.bridge": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 11
+  },
+  "ridge.convoy": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 12
+  },
+  "ridge.flank": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 13
+  },
+  "ridge.jam": {
+    "art": "ridge.png",
+    "columns": 4,
+    "rows": 4,
+    "index": 14
+  },
+  "harbor": {
+    "art": "harbor.png",
+    "vignette": 0
+  }
+}
