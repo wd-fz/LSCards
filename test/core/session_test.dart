@@ -159,6 +159,41 @@ void main() {
     },
   );
 
+  test('resume retains only the verified public event sequence', () async {
+    final game = MatchController.start(pack, setup);
+    addTearDown(game.close);
+    final sent = <GameEvent>[];
+    for (final action in [
+      Mulligan(),
+      Mulligan(),
+      const EndTurn(),
+      const EndTurn(),
+    ]) {
+      final step = await game.dispatch(game.active, action);
+      expect(step.accepted, isTrue);
+      sent.addAll(step.events);
+    }
+    final resumed = MatchController.resume(
+      pack,
+      MatchLog.decode(game.log.code),
+    );
+    addTearDown(resumed.close);
+    expect(
+      resumed.restoredEvents.map((e) => e.toJson()),
+      sent.map((e) => e.toJson()),
+    );
+    expect(
+      resumed.restoredEvents
+          .where((e) => e.type == EventType.draw)
+          .single
+          .cardId,
+      isNull,
+    );
+    expect(() => resumed.restoredEvents.clear(), throwsUnsupportedError);
+    await resumed.dispatch(resumed.active, const EndTurn());
+    expect(resumed.restoredEvents, hasLength(sent.length));
+  });
+
   test('illegal local actions never enter the replay; handshake distinguishes cosmetic edits', () async {
     final m = MatchController.start(pack, setup);
     final next = MatchController.start(
@@ -252,7 +287,9 @@ void main() {
     final resumed = PlaySession.resume(pack, (await vault.pending())!, vault);
     await room.close();
     expect(resumed.view, isNull);
+    expect(resumed.restoredEvents, isEmpty);
     resumed.uncover();
+    expect(resumed.restoredEvents.single.type, EventType.mulligan);
     expect(resumed.view!.hand.length, 5);
     expect(resumed.view!.side, Side.b);
     await resumed.submit(Mulligan());

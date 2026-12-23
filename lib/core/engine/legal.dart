@@ -123,9 +123,10 @@ final class Legality {
           (u.fresh && !u.has(Trait.blitz))) {
         continue;
       }
+      // 坦克可以先射击清空前线，再付费推进。移动不会重置攻击次数。
       if (u.lane == Lane.support &&
           !u.moved &&
-          u.attacks == 0 &&
+          (u.attacks == 0 || card.kind == CardKind.tank) &&
           (s.front == null || s.front == actor)) {
         for (final slot in _slots(s, Lane.front)) {
           yield Advance(u.uid, slot);

@@ -404,7 +404,7 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
           ),
         ),
         const SizedBox(width: 12),
-        Text('V.1.1.0', style: figures(13, color: Tone.dim, spacing: 1.3)),
+        Text('V.1.1.1', style: figures(13, color: Tone.dim, spacing: 1.3)),
         const SizedBox(width: 15),
         if (!portable && desk.stats.wins + desk.stats.losses > 0) ...[
           const Icon(Icons.military_tech_outlined, color: Tone.gold, size: 19),

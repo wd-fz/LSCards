@@ -26,4 +26,5 @@ const solutions = <String, List<GameAction>>{
     Play(0, target: 6),
     Attack(6, 2),
   ],
+  'crossing': [Attack(3, 4), Advance(3, 0), Attack(3, 2)],
 };

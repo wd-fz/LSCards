@@ -228,6 +228,13 @@ void main() {
     expect(result({'matchId': 'x'}), Handshake.wrongMatch);
     expect(result({'cosmeticHash': 'x'}), Handshake.appearanceDiffers);
     expect(result({'rulesHash': 'x'}), Handshake.wrongRules);
+    expect(
+      result({'rulesRevision': battleRulesRevision + 1}),
+      Handshake.wrongRules,
+    );
+    final legacy = MatchHello.fromJson(hello.toJson()..remove('rulesRevision'));
+    expect(hello.compare(legacy), Handshake.wrongRules);
+    expect(legacy.compare(hello), Handshake.wrongRules);
     expect(result({'stateHash': 'x'}), Handshake.desynchronized);
   });
 }

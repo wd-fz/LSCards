@@ -206,6 +206,12 @@ final class Commander {
   // The workshop's 99-credit scenario can also refund activated counters.
   int get creditCeiling => capacity > creditLimit ? capacity : creditLimit;
 
+  // The displayed balance of an opponent equals the credits they would
+  // have if all their armed counters were released at once.
+  int refunded(int cost) => (credits + cost)
+      .clamp(credits, credits > creditCeiling ? credits : creditCeiling)
+      .toInt();
+
   Commander copyWith({
     int? credits,
     int? capacity,

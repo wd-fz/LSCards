@@ -42,7 +42,14 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   late final AnimationDirector _director;
   late final BattleInput _input;
   late final TableAudio _sound;
-  final _logs = <String>[];
+  // 延迟到首个可见视角，避免热座交接时显示记录。部署事件会补齐已离场单位的名称。
+  late final _logs = describeEvents(
+    context,
+    widget.pack,
+    _shown!,
+    null,
+    game.restoredEvents,
+  );
   final _focus = ValueNotifier<String?>(null);
   PlayerView? _shown;
   bool _busy = false, _paused = false, _skip = false;
@@ -104,6 +111,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
 
   Future<void> _run([GameAction? action]) async {
     if (_busy || _paused || game.covered) return;
+    // On narrow screens the log may not have been opened before a handoff.
+    final logs = _logs;
     setState(() => _busy = true);
     _skip = false;
     try {
@@ -135,7 +144,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           continue;
         }
         final after = game.view;
-        _logs.addAll(
+        logs.addAll(
           describeEvents(context, widget.pack, before, after, result.events),
         );
         if (game.saveFailed) {

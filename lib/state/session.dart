@@ -81,6 +81,10 @@ final class PlaySession {
   bool get botTurn =>
       !finished && mode != MatchMode.hotseat && active != _human;
   bool get canInput => !_covered && !_busy && !botTurn && !finished;
+
+  /// Verified events at the time of resume. New actions come via MatchUpdate.
+  List<GameEvent> get restoredEvents =>
+      _covered ? const [] : _game.restoredEvents;
   PlayerView? get view =>
       _covered ? null : _game.view(mode == MatchMode.hotseat ? active : _human);
 

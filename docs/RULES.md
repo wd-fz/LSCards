@@ -26,7 +26,7 @@
 - 开局可选先手、后手或随机。先手起手 4 张，后手 5 张，各有一次换牌机会。后手有一次预备补给，可在自己的战斗回合获得 1 点临时指挥点。
 - 双方各自的第一回合都不抽牌，此后每个己方回合开始时抽 1 张。手牌最多 9 张，超出的牌进入弃牌区。牌库空了仍需抽牌时，总部按抽空次数依次受到 1、2、3……点伤害。
 - 己方回合开始时，指挥点上限增加 1 并回满，通常最高 12。部署和每次行动分别付费。总部初始防御为 **20**，增加防御可以超过 20。防御归零即战败。
-- 反制在己方回合激活，最多同时激活 3 张，仍占手牌名额。点己方雷达图标可以撤回并取回费用。敌方下一回合满足条件时，后激活的先结算。未触发的牌在下次抽牌前返回手中。
+- 反制在己方回合激活，最多同时激活 3 张，仍占手牌名额。对方只能看到反制张数，激活和撤回时都看不到牌名与费用。点己方雷达图标可以撤回并取回费用。敌方下一回合满足条件时，后激活的先结算。未触发的牌在下次抽牌前返回手中。
 
 ## 队形与射程
 
@@ -35,7 +35,7 @@
 | 兵种 | 攻击和还击 |
 | --- | --- |
 | 步兵 | 在支援线只能攻击前线敌军。推进后当回合不能攻击 |
-| 坦克 | 地面射程，推进后仍可攻击，每次行动分别付费 |
+| 坦克 | 可先推进再攻击，也能先清空前线再推进。每次行动分别付费，推进不重置攻击次数 |
 | 火炮 | 可跨线攻击，绕过守护，开火不受反击 |
 | 战斗机 | 可以从己方支援线直接攻击敌方支援线和总部。仍受守护限制，可拦截同排遭遇的轰炸 |
 | 轰炸机 | 可以跨线，绕过守护。目标排有可攻击的战斗机时须先攻击战斗机。只有战斗机可还击。轰炸机被攻击时无法反击 |
@@ -53,14 +53,15 @@
 
 ## 参考资料与本作取舍
 
-本作的国家、牌库、插画、数值、预组和关卡均为原创内容。下列公开资料用于核对通用玩法。部分中文 Wiki 子页面无法访问，涉及的主要规则同时查阅了官方帮助中心。
+本作的国家、牌库、插画、数值、预组和关卡均为原创内容。下列公开资料用于核对通用玩法。核对范围包括中文 Wiki 的游戏知识、基本知识、卡片查询和九个国家的介绍页，以及官方帮助中心的规则条目。
 
 | 核对内容 | 公开资料 |
 | --- | --- |
+| 坦克的行动顺序、反制费用的可见性 | [游戏知识](https://wiki.biligame.com/kards/游戏知识) · [基本知识](https://wiki.biligame.com/kards/基本知识) |
 | 中文术语、烟幕、山地、冲击、动员 | [中文 Wiki 首页与关键词](https://wiki.biligame.com/kards/首页) · [官方术语表](https://www.kards.com/vocabulary) |
-| 主国与盟国、稀有度上限 | [Nations](https://support.kards.com/hc/en-us/articles/360026461872-Nations) · [Cards](https://support.kards.com/hc/en-us/articles/360026768151-Cards) |
+| 主国与盟国、稀有度上限 | [卡片查询](https://wiki.biligame.com/kards/卡片查询) · [Nations](https://support.kards.com/hc/en-us/articles/360026461872-Nations) · [Cards](https://support.kards.com/hc/en-us/articles/360026768151-Cards) |
 | 战线、兵种和射程 | [How to play](https://www.kards.com/how-to-play) · [Support Line](https://support.kards.com/hc/en-us/articles/360026757171-Battlefield-elements-The-Support-Line) · [Frontline](https://support.kards.com/hc/en-us/articles/360026464712-Battlefield-elements-The-Frontline) |
 | 起手、手牌、反制窗口 | [Hands](https://support.kards.com/hc/en-us/articles/360026500332-Battlefield-elements-Hands) · [Countermeasure](https://support.kards.com/hc/en-us/articles/360026404872-Countermeasure) |
 | 战斗词条与还击时机 | [Smokescreen](https://support.kards.com/hc/en-us/articles/360026341232-Unit-ability-Smokescreen) · [Guard](https://support.kards.com/hc/en-us/articles/360026238532-Unit-ability-Guard) · [Ambush](https://support.kards.com/hc/en-us/articles/360026413871-Unit-ability-Ambush) · [Heavy Armor](https://support.kards.com/hc/en-us/articles/360026532571-Unit-ability-Heavy-Armor) |
 
-资料有版本差异。重甲上限采用中文 Wiki 提到的 3，伏击采用官方条目中每回合发动一次的规则。本作另有预备补给、反制区及其容量、行动预览和本地训练等具体设计。正式对局可用 [队形与交火测试](../test/core/formation_test.dart) 及 [构筑测试](../test/core/coalition_test.dart) 核对。
+不同资料对烟幕的限制有差异。这里采用中文 Wiki 首页的战线限制，前线不保留烟幕。支援线上的战斗机或守护单位可以拥有烟幕，隐藏期间分别不能拦截或保护友军。重甲上限采用中文 Wiki 提到的 3，伏击采用官方条目中每回合发动一次的规则。本作另有预备补给、反制区及其容量、行动预览和本地训练等具体设计。正式对局可用 [队形与交火测试](../test/core/formation_test.dart) 及 [构筑测试](../test/core/coalition_test.dart) 核对。

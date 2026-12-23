@@ -6,6 +6,8 @@ import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/state/animation_director.dart';
 import 'package:lscards/state/match_controller.dart';
 import 'package:lscards/state/session.dart';
+import 'package:lscards/state/store.dart';
+import 'package:lscards/state/vault.dart';
 import 'package:lscards/ui/battle/screen.dart';
 import 'package:lscards/ui/cards/art.dart';
 import 'package:lscards/ui/cards/battle_card.dart';
@@ -52,7 +54,7 @@ PlaySession table() {
         faction: 'ridge',
         hand: ['ridge.guard', 'ridge.jam'],
         deck: ['ridge.sniper'],
-        credits: 4,
+        credits: 4 - rules['ridge.jam'].cost,
         capacity: 4,
         secrets: ['ridge.jam'],
       ),
@@ -212,6 +214,52 @@ void main() {
     },
   );
 
+  for (final width in [1280, 390]) {
+    testWidgets('resumed public log survives a covered handoff at $width', (
+      t,
+    ) async {
+      final vault = BattleVault(MemoryStore(), base);
+      final pending = await t.runAsync(() async {
+        final original = PlaySession.start(
+          base,
+          Lineup(
+            a: Deck.starter(base.rules, 'tide', 'A'),
+            b: Deck.starter(base.rules, 'ridge', 'B'),
+            seed: 71,
+            mode: MatchMode.hotseat,
+          ),
+          vault: vault,
+        );
+        await original.submit(Mulligan());
+        original.uncover();
+        await original.submit(Mulligan());
+        await original.close();
+        return vault.pending();
+      });
+      final game = PlaySession.resume(base, pending!, vault);
+      await mount(
+        t,
+        BattleScreen(session: game, pack: base),
+        viewport: Size(width.toDouble(), 800),
+      );
+      expect(find.text('甲方完成换牌'), findsNothing);
+      await click(t, 'accept-seat');
+      if (width > 600) {
+        expect(find.text('甲方完成换牌'), findsOneWidget);
+      }
+      // 手机首次点开日志前就换手，也应保留续局前的行动且不重复。
+      await click(t, 'end-turn');
+      expect(game.covered, isTrue);
+      expect(find.text('甲方完成换牌'), findsNothing);
+      await click(t, 'accept-seat');
+      if (width < 600) await click(t, 'battle-log');
+      for (final line in ['甲方完成换牌', '乙方完成换牌', '甲方开始回合', '乙方开始回合']) {
+        expect(find.text(line), findsOneWidget);
+      }
+      expect(t.takeException(), isNull);
+    });
+  }
+
   for (final dimensions in [
     const Size(1280, 800),
     const Size(390, 844),
@@ -229,6 +277,12 @@ void main() {
         );
         await capture(t, 'battle-${dimensions.width.round()}');
         expect(game.view!.pieces.length, 7);
+        // 敌手已激活反制。公开余额仍按激活前的费用显示。
+        expect(find.text('4/4'), findsOneWidget);
+        expect(
+          find.text('${4 - base.rules['ridge.jam'].cost}/4'),
+          findsNothing,
+        );
         double center(int id) => t.getCenter(by('unit-$id')).dx;
         final start = center(1);
         expect(center(6), closeTo(start, .1));

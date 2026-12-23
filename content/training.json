@@ -338,5 +338,24 @@
         "front": true
       }
     ]
+  },
+  {
+    "id": "crossing",
+    "cover": "river.twins",
+    "faction": "river",
+    "enemy": "ridge",
+    "credits": 6,
+    "defense": 5,
+    "pieces": [
+      {
+        "card": "river.twins",
+        "slot": 0
+      },
+      {
+        "card": "ridge.redoubt",
+        "slot": 0,
+        "front": true
+      }
+    ]
   }
 ]

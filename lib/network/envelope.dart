@@ -2,7 +2,10 @@ import '../core/actions/action.dart';
 import '../core/engine/codec.dart';
 import '../core/models/types.dart';
 
+// Saved actions still use the same encoding. Live peers also have to
+// agree on the engine rules, even when the content pack is unchanged.
 const protocolVersion = 2;
+const battleRulesRevision = 2;
 
 final class ActionEnvelope {
   const ActionEnvelope({
@@ -53,19 +56,22 @@ enum Handshake {
 final class MatchHello {
   const MatchHello({
     this.version = protocolVersion,
+    this.rulesRevision = battleRulesRevision,
     required this.matchId,
     required this.rulesHash,
     required this.cosmeticHash,
     required this.stateHash,
   });
 
-  final int version;
+  final int version, rulesRevision;
   final String matchId, rulesHash, cosmeticHash, stateHash;
 
   Handshake compare(MatchHello peer) {
     if (version != peer.version) return Handshake.wrongProtocol;
     if (matchId != peer.matchId) return Handshake.wrongMatch;
-    if (rulesHash != peer.rulesHash) return Handshake.wrongRules;
+    if (rulesRevision != peer.rulesRevision || rulesHash != peer.rulesHash) {
+      return Handshake.wrongRules;
+    }
     if (stateHash != peer.stateHash) return Handshake.desynchronized;
     return cosmeticHash == peer.cosmeticHash
         ? Handshake.compatible
@@ -74,6 +80,7 @@ final class MatchHello {
 
   factory MatchHello.fromJson(Json json) => MatchHello(
     version: json['protocol'] as int,
+    rulesRevision: json['rulesRevision'] as int? ?? 1,
     matchId: json['matchId'] as String,
     rulesHash: json['rulesHash'] as String,
     cosmeticHash: json['cosmeticHash'] as String,
@@ -82,6 +89,7 @@ final class MatchHello {
 
   Json toJson() => {
     'protocol': version,
+    'rulesRevision': rulesRevision,
     'matchId': matchId,
     'rulesHash': rulesHash,
     'cosmeticHash': cosmeticHash,

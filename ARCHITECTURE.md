@@ -20,7 +20,7 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 ## 状态与边界
 
 - [规则内核](lib/core/core.dart)只用 Dart。所有合法输入由 `Legality` 枚举，所有结算由 `GameEngine.apply` 完成。每个操作共享一个深度 24、步数 1024 的预算。超限返回原状态及一条 `budget.depth` 或 `budget.steps` 错误，支付、随机数和事件一并回滚。
-- [投影视图](lib/core/engine/view.dart)只暴露己方手牌及反制、公共战场、弃牌、各区数量和可用操作。热座交接期间 `PlaySession.view` 为空。AI 也只读座位视图。动画可以跳过，跳过后只同步已结算的视图。
+- [投影视图](lib/core/engine/view.dart)只暴露己方手牌及反制、公共战场、弃牌、各区数量和可用操作。投影给对方的指挥点余额按撤回全部反制计算，公共事件不包含激活或撤回的金额。热座交接期间 `PlaySession.view` 为空。AI 也只读座位视图。动画可以跳过，跳过后只同步已结算的视图。
 - [交火预览](lib/core/engine/exchange.dart)和结算共用反击与重甲判断。预览只使用公开视图，按直接交火估算双方损失。对方有盖牌或单位有可能影响结果的触发能力时显示问号。预览不执行效果树，也不推进随机状态。
 - [回放](lib/state/replay.dart)逐步验证信封和终局哈希。[战况图](lib/state/report.dart)从完赛回放提取每步公开的总部防御、前线归属与累计事件，定位直接使用原始步号。只有已完赛对局的非终局帧可发起推演。新会话复用该帧不可变状态，使用独立本地回环，不附带后续动作、历史或存档引用。所有临时模式都不能作为正式开局或回放导入。
 - [战术训练](lib/state/training.dart)只从应用自带卡包读取局面，校验后创建独立的临时会话。得分取决于本回合的实际胜负和操作数。最佳记录按任务 ID、规则哈希和初始状态哈希分别保存。
@@ -32,7 +32,7 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - [队形](lib/core/models/match.dart)按所属排与控制方分组。`Piece.uid` 表示永久身份，`slot` 只表示从左至右的顺序。向有 n 张牌的队列插入时，合法位置是 0 至 n。离场后压紧排序，保持其他单位的相对顺序以及触发顺序。
 - [结算](lib/core/engine/combat.dart)在同批单位离场前记录相邻关系，随后统一补位。亡计读取已记录的邻居，其余操作按新阵形判断守护。[动画](lib/state/animation_director.dart)按事件保存变化前后的队形，牌桌按 UID 插值。动画不回写规则状态。
 - [卡组](lib/deck/deck.dart)按主国、盟国、稀有度和卡牌编号校验。`assets/presets.json` 为可选的开局模板。进入对局后双方使用实际卡牌序列，无需共享模板。
-- 协议 2 与早期固定位置的回放不兼容。存储键包含协议代次和规则哈希，旧记录不会被新局覆盖。进行中每步写 JSON，终局与分享码再压缩。卡包 ZIP 的格式版本与对局协议版本各自独立。
+- 协议 2 与早期固定位置的回放不兼容。存储键包含协议代次和规则哈希，旧记录不会被新局覆盖。进行中每步写 JSON，终局与分享码再压缩。续局时复用逐步校验生成的公开事件，重建「最近行动」。热座交接前不提供这组事件。卡包 ZIP 的格式版本与对局协议版本各自独立。
 - 网页构建同时包含 WebAssembly 和 JavaScript。卡包与字体由站点分发，静态地形按尺寸缓存，牌面和命中效果分开重绘。原生端保留连续倾斜与柔和投影，网页端合并小幅指针移动并减少模糊绘制。
 
 ## 对接外部传输
@@ -41,7 +41,7 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 
 1. 双方约定两个座位及同一份 [Lineup](lib/state/match_controller.dart) JSON，包含双方卡组、名称与原始顺序、无符号 32 位种子、模式、难度和先手方 `first`（缺省为 `a`）。先手先换牌并先行，后手多一张起手牌并获得预备补给。使用不同于既有对局的新种子。控制器会校验卡组，`matchId` 取开局 JSON 哈希的前 24 个十六进制字符。沙盒不进入此流程。
 2. 建立本地控制器并传入适配器。适配器先阻止动作流量，握手使用独立的控制消息。双方交换 [MatchHello](lib/network/envelope.dart) 的 `toJson()`，用 `fromJson()` 解码，再用 `compare` 核对。
-3. 协议版本（当前为 2）、对局 ID、规则哈希和当前状态哈希必须一致。仅外观不同可提示后继续。两端确认通过后再解锁输入及 `incoming`。握手期间收到的游戏消息不得提前交给控制器。
+3. 协议版本（当前为 2）、对局 ID、引擎规则修订号 `rulesRevision`（当前为 2）、卡包规则哈希和当前状态哈希必须一致。未携带修订号的握手视为修订 1。仅外观不同可提示后继续。两端确认通过后再解锁输入及 `incoming`。握手期间收到的游戏消息不得提前交给控制器。
 
 ```dart
 // transport 在完成握手前暂停投递。peerHelloJson 由房间控制通道提供。
@@ -59,7 +59,7 @@ if (result != Handshake.compatible && result != Handshake.appearanceDiffers) {
 | `compatible` | 继续 |
 | `appearanceDiffers` | 可以继续。双方可能看到不同译文、插画或音效 |
 | `wrongProtocol`、`wrongMatch` | 拒绝，核对客户端版本和开局参数 |
-| `wrongRules` | 拒绝，换用同一份规则后重新建局 |
+| `wrongRules` | 拒绝，统一引擎规则版本和卡包后重新建局 |
 | `desynchronized` | 暂停，重放双方认可的记录，重新握手 |
 
 ### 操作与断线

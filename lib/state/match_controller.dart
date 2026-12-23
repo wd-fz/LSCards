@@ -93,9 +93,10 @@ final class MatchController {
     this._lineup,
     this._state,
     this._wire,
-    List<ActionEnvelope> history,
-  ) : _engine = GameEngine(_pack.rules),
-      _history = history {
+    List<ActionEnvelope> history, {
+    this.restoredEvents = const [],
+  }) : _engine = GameEngine(_pack.rules),
+       _history = history {
     _subscription = _wire.incoming.listen(
       _receive,
       onDone: () {
@@ -130,6 +131,8 @@ final class MatchController {
       replay._states.last,
       transport ?? LocalLoopbackTransport(),
       log.actions.toList(),
+      // 复用已经完整校验过的回放，只保留公共事件，不把双方局面带进界面。
+      restoredEvents: List.unmodifiable(replay._events.expand((step) => step)),
     );
   }
 
@@ -149,6 +152,7 @@ final class MatchController {
   final GameEngine _engine;
   final MatchTransport _wire;
   final List<ActionEnvelope> _history;
+  final List<GameEvent> restoredEvents;
   final _changes = StreamController<MatchUpdate>.broadcast();
   late final StreamSubscription<ActionEnvelope> _subscription;
   MatchState _state;

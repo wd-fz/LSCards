@@ -60,7 +60,7 @@ final class GameEngine {
     final legality = Legality(rules);
     final legal = legality.choices(state, side).toList();
     if (!legal.any((a) => a is CallReserve)) {
-      return PlayerView.project(state, side, legal);
+      return PlayerView.project(state, side, legal, rules: rules);
     }
     final p = state.player(side);
     final boosted = p.copyWith(credits: p.credits + 1, reserve: false);
@@ -71,6 +71,7 @@ final class GameEngine {
       state,
       side,
       legal,
+      rules: rules,
       projected: legality.choices(projected, side),
     );
   }
@@ -189,22 +190,12 @@ final class _Resolution {
         final p = s.player(side);
         final secrets = p.secrets.toList();
         final id = secrets.removeAt(index);
-        final credits = min(
-          max(p.creditCeiling, p.credits),
-          p.credits + rules[id].cost,
-        );
+        final credits = p.refunded(rules[id].cost);
         player(
           side,
           p.copyWith(hand: [...p.hand, id], secrets: secrets, credits: credits),
         );
-        events.add(
-          GameEvent(
-            EventType.credits,
-            side: side,
-            code: 'disarm',
-            value: credits - p.credits,
-          ),
-        );
+        events.add(GameEvent(EventType.credits, side: side, code: 'disarm'));
       case CallReserve():
         // 后手可在任一己方行动回合调用一次预备补给，不改变永久上限。
         final p = s.player(side);
@@ -311,10 +302,10 @@ final class _Resolution {
     }
   }
 
-  void pay(Side side, int amount) {
+  void pay(Side side, int amount, {bool concealed = false}) {
     final p = s.player(side);
     player(side, p.copyWith(credits: p.credits - amount));
-    if (amount > 0) {
+    if (amount > 0 && !concealed) {
       events.add(GameEvent(EventType.credits, side: side, value: -amount));
     }
   }
@@ -325,7 +316,8 @@ final class _Resolution {
     final hand = p.hand.toList();
     final card = rules[hand.removeAt(action.index)];
     player(side, p.copyWith(hand: hand));
-    pay(side, card.cost);
+    // 反制的扣费与退款不写入公共事件。己方从自己的视角读取余额。
+    pay(side, card.cost, concealed: card.kind == CardKind.counter);
     // 先支付并离手，再进入反制窗口。被取消的卡直接进弃牌区。
     if (interrupt(Trigger.enemyPlay, card: card) || finished) {
       discard(side, card.id);

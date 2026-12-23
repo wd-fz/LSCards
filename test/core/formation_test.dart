@@ -12,6 +12,87 @@ List<int> line(MatchState s, Side side, [Lane lane = Lane.support]) {
 }
 
 void main() {
+  test('a tank can clear the line and advance without refreshing its shot', () {
+    MatchState clear(String kind, int cp, {bool another = false}) {
+      final before = arena(
+        cp: cp,
+        pieces: [
+          unit(3, Side.a, kind, 0),
+          unit(4, Side.b, 'foot', 0, front: true).copyWith(health: 1),
+          if (another) unit(5, Side.b, 'foot', 1, front: true),
+        ],
+      );
+      illegal(before, const Advance(3, 0));
+      return act(before, const Attack(3, 4)).state;
+    }
+
+    final ready = clear('tank', 3);
+    expect(ready.front, isNull);
+    expect(ready.a.credits, 2);
+    final pushed = act(ready, const Advance(3, 0)).state;
+    expect(pushed.a.credits, 1);
+    expect(pushed.front, Side.a);
+    expect(pushed.piece(3)!.attacks, 1);
+    illegal(pushed, const Attack(3, 2));
+    illegal(pushed, const Advance(3, 0));
+    illegal(clear('foot', 3), const Advance(3, 0));
+    illegal(clear('tank', 1), const Advance(3, 0));
+    illegal(clear('tank', 2, another: true), const Advance(3, 0));
+  });
+
+  test('arming and refunding counters hide their cost in views and events', () {
+    final g = engine([
+      card(
+        'expensive',
+        CardKind.counter,
+        cost: 3,
+        abilities: [
+          Ability(Trigger.enemyAttack, [cancel]),
+        ],
+      ),
+    ]);
+    MatchState start(String first) => arena(
+      hand: [first, 'counter', 'foot'],
+      pieces: [unit(3, Side.b, 'plane', 0)],
+      cp: 6,
+    );
+
+    final cheap = act(start('counter'), const Play(0), game: g);
+    final dear = act(start('expensive'), const Play(0), game: g);
+    expect(g.view(cheap.state, Side.a).me.credits, 5);
+    expect(g.view(dear.state, Side.a).me.credits, 3);
+    expect(g.view(cheap.state, Side.b).opponent.credits, 6);
+    expect(g.view(dear.state, Side.b).opponent.credits, 6);
+    expect(
+      cheap.events.map((e) => e.toJson()),
+      dear.events.map((e) => e.toJson()),
+    );
+    expect(dear.events.single.type, EventType.secretSet);
+
+    final both = act(dear.state, const Play(0), game: g).state;
+    final visible = act(both, const Play(0, slot: 0), game: g);
+    expect(g.view(visible.state, Side.a).me.credits, 1);
+    expect(g.view(visible.state, Side.b).opponent.credits, 5);
+    expect(visible.events.first.value, -1);
+
+    final undo = act(visible.state, const Disarm(0), game: g);
+    expect(g.view(undo.state, Side.a).me.credits, 4);
+    expect(g.view(undo.state, Side.b).opponent.credits, 5);
+    expect(undo.events.single.code, 'disarm');
+    expect(undo.events.single.value, isNull);
+    final next = act(undo.state, const EndTurn(), game: g).state;
+    expect(g.view(next, Side.b).opponent.credits, 5);
+    final fire = act(next, const Attack(3, 1), game: g);
+    expect(g.view(fire.state, Side.b).opponent.credits, 4);
+    expect(
+      fire.events.any(
+        (e) => e.type == EventType.reveal && e.cardId == 'counter',
+      ),
+      isTrue,
+    );
+    expect(g.view(fire.state, Side.b).opponent.secretCount, 0);
+  });
+
   test(
     'insert on both sides of HQ and in the middle until the row is full',
     () {
