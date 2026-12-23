@@ -44,6 +44,7 @@ dart run tool/verify.dart assets/harbor.kpack
 | `rules/factions.json`、`rules/cards.json` | 阵营指向所属总部。卡牌包括基础属性、词条与能力数组 |
 | `locale/zh_CN.json` | `name.<id>`、`text.<id>`、`auto.<id>` 及界面文案 |
 | `assets/appearance.json`、`assets/art/` | 构图、图集网格、缩放、焦点、双色印刷、暗角、扫光和原始图片 |
+| `assets/training.json` | 内置训练的初始布局，独立于正式对局规则。工坊导入的包中这项可省略 |
 | `assets/sfx/` | 部署、开火、阵亡、推进、回合、反制与胜利提示音 |
 
 `rulesHash` 对 `rules/` 各相对路径和解析后的 JSON 一起规范化并计算 SHA-256，数组顺序有意义。`cosmeticHash` 对 `locale/` 和 `assets/` 各文件的路径与字节摘要组成的对象计算 SHA-256。ZIP 时间戳与清单自身不参与这两项计算。改动插画不会让对局失效。改动规则后，切回原规则包即可找回对应的存档和历史。
@@ -73,3 +74,11 @@ dart run tool/verify.dart assets/harbor.kpack
 - 伤害、治疗、抽牌、召唤使用正数。召唤引用必须指向已标记为衍生物的单位。反制的取消效果只在敌方出牌或攻击时有效。每张卡最多 16 个能力，每个能力最多 32 个效果，条件深度最多 10 层。
 - 体检错误会阻止试牌、保存和导出。警告允许继续。运行时另有独立的连锁预算，详见[架构说明](../ARCHITECTURE.md)。
 - 图片支持 PNG、JPEG、WebP。单张最多 8 MiB，任一边不超过 8192 像素，总面积不超过 16,777,216 像素。卡包文件上限 50 MiB，内容合计最多 48 MiB、256 个文件，最多 32 个阵营、512 张卡。
+
+## 添加本地训练关卡
+
+在 [training.json](../content/training.json) 中添加一个局面，再到 [zh_CN.json](../content/zh_CN.json) 中填写 `training.<id>.title`、`.topic` 和 `.hint`。关卡的 `cover` 引用一张已有卡牌，`faction` 与 `enemy` 分别是双方阵营，`credits` 是本回合可支配指挥点，`defense` 是敌方总部剩余防御。
+
+双方总部固定在各自支援线的 2 号位。其余 `pieces` 按卡牌阵营归属，`slot` 从 0 到 4，`front: true` 表示共享前线。手牌 `hand` 和己方抽牌堆 `deck` 按数组顺序排列。敌方盖牌写在 `secrets`，反制效果需要抽牌时可用 `enemyDeck` 指定。
+
+运行上方的打包脚本，并在 [测试用例](../test/training_solutions.dart) 中增加一条可行路线。战场上的总部编号分别是 1 和 2，单位从 3 开始按数组顺序编号。运行 `dart test test/core/training_test.dart` 核验。游戏接受任何能在本回合取胜的路线。

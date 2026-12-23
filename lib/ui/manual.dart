@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/core.dart';
 import 'cards/battle_card.dart';
 import 'style.dart';
+import 'training.dart';
 import 'words.dart';
 
 class FieldManual extends StatelessWidget {
@@ -12,6 +13,7 @@ class FieldManual extends StatelessWidget {
   Widget build(BuildContext context) => FieldPage(
     title: context.tr('manual'),
     subtitle: 'FIELD MANUAL',
+    actions: const [TrainingLink()],
     body: DefaultTabController(
       length: 3,
       child: Column(

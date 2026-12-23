@@ -2,7 +2,10 @@ import '../ai/opponent.dart';
 import '../core/core.dart';
 import '../pack/kpack.dart';
 import 'match_controller.dart';
+import 'store.dart';
 import 'vault.dart';
+
+part 'training.dart';
 
 /// Sole live-game facade for widgets. A seat handoff exposes no snapshot until
 /// the receiving player explicitly opens it. The bot also sees just one view.
@@ -12,9 +15,11 @@ final class PlaySession {
     this.mode,
     this._bot,
     this._vault,
-    this._covered, [
+    this._covered, {
     this._human = Side.a,
-  ]);
+    this.lesson,
+  });
+  final TrainingLesson? lesson;
   final Side _human;
   final MatchController _game;
   final MatchMode mode;
@@ -62,14 +67,17 @@ final class PlaySession {
       Opponent(pack.rules),
       null,
       false,
-      game.active,
+      human: game.active,
     );
   }
 
   Side get active => _game.active;
   bool get covered => _covered;
   bool get saveFailed => _saveFailed;
-  bool get finished => _game.phase == Phase.finished;
+  bool get finished =>
+      _game.phase == Phase.finished || (lesson != null && active != _human);
+  bool get solved =>
+      lesson != null && active == _human && _game.winner == _human;
   bool get botTurn =>
       !finished && mode != MatchMode.hotseat && active != _human;
   bool get canInput => !_covered && !_busy && !botTurn && !finished;
@@ -82,6 +90,7 @@ final class PlaySession {
 
   Future<void> checkpoint() async {
     try {
+      if (solved) await lesson!._record(_game.revision);
       await _vault?.save(_game);
       _saveFailed = false;
     } catch (_) {

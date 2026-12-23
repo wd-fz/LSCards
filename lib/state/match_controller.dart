@@ -15,9 +15,11 @@ enum MatchMode {
   practice,
   hotseat,
   sandbox,
-  rehearsal;
+  rehearsal,
+  training;
 
-  bool get temporary => this == sandbox || this == rehearsal;
+  bool get temporary =>
+      this == sandbox || this == rehearsal || this == training;
 }
 
 final class Lineup {

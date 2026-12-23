@@ -27,6 +27,7 @@ void main(List<String> args) {
   files.addAll(soundBank());
   Object? source(String name) =>
       readJson(File('content/$name.json').readAsBytesSync());
+  files['assets/training.json'] = jsonBytes(source('training'));
   final pack = KPack.create(
     id: 'harbor',
     rules: RuleBook.fromJson({

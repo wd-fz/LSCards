@@ -8,6 +8,7 @@ import '../state/match_controller.dart';
 import 'cards/art.dart';
 import 'cards/battle_card.dart';
 import 'style.dart';
+import 'training.dart';
 import 'words.dart';
 
 /// Seeds are sampled once outside the rules engine and retained in each replay.
@@ -81,6 +82,7 @@ class _SortieSetupState extends State<SortieSetup> {
     return FieldPage(
       title: context.tr('start'),
       subtitle: 'DEPLOYMENT',
+      actions: const [TrainingLink()],
       body: Center(
         child: SingleChildScrollView(
           padding: EdgeInsets.symmetric(

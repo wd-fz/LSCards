@@ -41,13 +41,23 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   bool _busy = false, _paused = false, _skip = false;
   PlaySession get game => widget.session;
   bool get _sandbox => game.mode == MatchMode.sandbox;
+  bool get _training => game.lesson != null;
+  String get _lesson => 'training.${game.lesson!.id}';
   bool get _rehearsal => game.mode == MatchMode.rehearsal;
   late final int _startedAt;
-  String get _returnLabel => _rehearsal
-      ? 'history.back'
-      : _sandbox
-      ? 'battle.restore'
-      : 'exit';
+  String get _returnLabel => switch (game.mode) {
+    MatchMode.training => 'training.back',
+    MatchMode.rehearsal => 'history.back',
+    MatchMode.sandbox => 'battle.restore',
+    _ => 'exit',
+  };
+  String get _nextLabel => switch (game.mode) {
+    MatchMode.training when game.solved && game.lesson!.hasNext =>
+      'training.next',
+    MatchMode.training => 'training.again',
+    MatchMode.rehearsal => 'history.retry',
+    _ => 'playAgain',
+  };
 
   @override
   void initState() {
@@ -121,7 +131,12 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         _logs.addAll(
           describeEvents(context, widget.pack, before, after, result.events),
         );
-        if (game.saveFailed) notice(context, context.tr('battle.savingFailed'));
+        if (game.saveFailed) {
+          notice(
+            context,
+            context.tr(_training ? 'training.error' : 'battle.savingFailed'),
+          );
+        }
         if (after == null) {
           // 热座直接替换整棵牌桌，交接确认前不绘制任何一方手牌。
           setState(() => _shown = null);
@@ -158,7 +173,13 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(ctx.tr(_rehearsal ? 'history.training' : 'paused')),
+        title: Text(
+          ctx.tr(switch (game.mode) {
+            MatchMode.training => '$_lesson.title',
+            MatchMode.rehearsal => 'history.training',
+            _ => 'paused',
+          }),
+        ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -223,6 +244,66 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     if (mounted && game.botTurn && !_busy) unawaited(_run());
   }
 
+  Future<void> _showHint() => showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(ctx.tr('$_lesson.title')),
+      content: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(ctx.tr('training.goal'), style: heading(16, color: Tone.gold)),
+            const SizedBox(height: 12),
+            Text(ctx.tr('$_lesson.hint'), style: const TextStyle(height: 1.6)),
+          ],
+        ),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: Text(ctx.tr('training.close')),
+        ),
+      ],
+    ),
+  );
+
+  Widget _lessonTitle(bool narrow, bool locked) => Tooltip(
+    message: context.tr('training.hint'),
+    child: TextButton(
+      key: const ValueKey('training-hint'),
+      onPressed: locked ? null : _showHint,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.lightbulb_outline_rounded,
+              size: 19,
+              color: Tone.gold,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              context.tr('$_lesson.title'),
+              style: heading(15, color: Tone.gold),
+            ),
+            if (!narrow) ...[
+              const SizedBox(width: 9),
+              Text(
+                context.tr('training.hint'),
+                style: const TextStyle(color: Tone.secondary, fontSize: 12),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+
   Future<void> _showLog() => showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -263,7 +344,11 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
               )
             : MapSurface(
                 child: SafeArea(
-                  child: v.phase == Phase.finished ? _result(v) : _table(v),
+                  child:
+                      v.phase == Phase.finished ||
+                          (_training && v.active != v.side)
+                      ? _result(v)
+                      : _table(v),
                 ),
               ),
       ),
@@ -308,11 +393,13 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                     const SizedBox(width: 6),
                     Expanded(
                       flex: 4,
-                      child: TurnBanner(
-                        view: v,
-                        short: narrow,
-                        bot: game.botTurn,
-                      ),
+                      child: _training
+                          ? _lessonTitle(narrow, locked)
+                          : TurnBanner(
+                              view: v,
+                              short: narrow,
+                              bot: game.botTurn,
+                            ),
                     ),
                     if (!narrow) const Spacer(flex: 2),
                     if (_rehearsal && !narrow)
@@ -409,15 +496,17 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                             Expanded(
                               child: AbsorbPointer(
                                 absorbing: locked,
-                                child: HandFan(
-                                  pack: widget.pack,
-                                  view: v,
-                                  input: _input,
-                                  interactive: !locked,
-                                  onFocus: rail
-                                      ? (id) => _focus.value = id
-                                      : null,
-                                ),
+                                child: _training && v.hand.isEmpty
+                                    ? _emptyBrief(v)
+                                    : HandFan(
+                                        pack: widget.pack,
+                                        view: v,
+                                        input: _input,
+                                        interactive: !locked,
+                                        onFocus: rail
+                                            ? (id) => _focus.value = id
+                                            : null,
+                                      ),
                               ),
                             ),
                             if (!narrow && !short)
@@ -447,6 +536,32 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       );
     },
   );
+
+  bool _hasAction(PlayerView v) =>
+      v.legal.any((a) => a is! EndTurn && a is! Resign);
+
+  Widget _emptyBrief(PlayerView v) {
+    final stuck = !_hasAction(v);
+    return Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              context.tr(stuck ? 'training.stuck' : 'training.goal'),
+              style: heading(16, color: Tone.paper),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              context.tr('$_lesson.topic'),
+              style: const TextStyle(color: Tone.secondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   String? _selectedId(PlayerView v) {
     final s = _input.selection;
@@ -502,19 +617,17 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     final choice = _input.selection;
     final untargeted = choice?.untargeted(v) ?? false;
     final cp = v.legal.any((a) => a is CallReserve);
-    final hint = locked
-        ? 'battle.wait'
-        : choice == null
-        ? (v.legal.any((a) => a is Play || a is Advance || a is Attack)
-              ? 'battle.hint'
-              : 'battle.noLegal')
-        : choice.unit != null
-        ? 'battle.move'
-        : choice.slot != null
-        ? 'battle.aim'
-        : choice.options(v).whereType<Play>().firstOrNull?.slot != null
-        ? 'battle.deploy'
-        : 'battle.aim';
+    final hint = switch (choice) {
+      _ when locked => 'battle.wait',
+      null when _training && v.hand.isEmpty => 'training.units',
+      null when _training => _hasAction(v) ? 'training.goal' : 'training.stuck',
+      null => _hasAction(v) ? 'battle.hint' : 'battle.noLegal',
+      _ when choice.unit != null => 'battle.move',
+      _ when choice.slot != null => 'battle.aim',
+      _ when choice.options(v).whereType<Play>().firstOrNull?.slot != null =>
+        'battle.deploy',
+      _ => 'battle.aim',
+    };
     return Container(
       height: short ? 39 : 50,
       padding: EdgeInsets.symmetric(horizontal: narrow ? 6 : 14),
@@ -536,7 +649,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                 showPiles: !locked,
               ),
             ),
-          if (!compact || choice != null)
+          if (!compact ||
+              choice != null ||
+              (_training && !narrow) ||
+              hint == 'training.stuck')
             Expanded(
               flex: 6,
               child: Center(
@@ -596,24 +712,34 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   }
 
   Widget _endButton(PlayerView v, bool locked, bool compact) {
-    final eligible = v.legal.any((a) => a is EndTurn);
+    final (key, label, VoidCallback? action) = switch ((locked, _training)) {
+      (true, _) => ('skip', 'skip', _skipQueue),
+      (_, true) => (
+        'training-reset',
+        'training.again',
+        () => Navigator.pop(context, true),
+      ),
+      _ => (
+        'end-turn',
+        'endTurn',
+        v.legal.any((a) => a is EndTurn)
+            ? () => _command(const EndTurn())
+            : null,
+      ),
+    };
     return Padding(
       padding: EdgeInsets.only(left: compact ? 4 : 0),
       child: FilledButton(
-        key: ValueKey(locked ? 'skip' : 'end-turn'),
+        key: ValueKey(key),
         style: FilledButton.styleFrom(
           minimumSize: Size(compact ? 74 : 120, compact ? 32 : 54),
           padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 13),
           backgroundColor: locked ? Tone.high : Tone.gold,
           foregroundColor: locked ? Tone.paper : Tone.deep,
         ),
-        onPressed: locked
-            ? _skipQueue
-            : eligible
-            ? () => _command(const EndTurn())
-            : null,
+        onPressed: action,
         child: Text(
-          context.tr(locked ? 'skip' : 'endTurn'),
+          context.tr(label),
           style: TextStyle(fontSize: compact ? 13 : 16),
         ),
       ),
@@ -622,7 +748,9 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
 
   Widget _result(PlayerView v) {
     final won = v.winner == (_rehearsal ? v.side : Side.a);
-    final label = game.mode == MatchMode.hotseat
+    final label = _training
+        ? context.tr(game.solved ? 'training.clear' : 'training.failed')
+        : game.mode == MatchMode.hotseat
         ? context.tr('battle.winner', context.tr('player.${v.winner!.name}'))
         : context.tr(won ? 'battle.victory' : 'battle.defeat');
     return Center(
@@ -640,7 +768,9 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
             ),
             const SizedBox(height: 8),
             Text(
-              _rehearsal
+              _training
+                  ? '${context.tr('$_lesson.title')} · ${context.tr('training.moves', v.revision)}'
+                  : _rehearsal
                   ? context.tr(
                       'history.branchResult',
                       v.turn,
@@ -667,9 +797,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                 if (!_sandbox)
                   FilledButton(
                     onPressed: () => Navigator.pop(context, true),
-                    child: Text(
-                      context.tr(_rehearsal ? 'history.retry' : 'playAgain'),
-                    ),
+                    child: Text(context.tr(_nextLabel)),
                   ),
               ],
             ),
