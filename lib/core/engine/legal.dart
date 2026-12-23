@@ -90,6 +90,7 @@ final class Legality {
       return;
     }
     yield const EndTurn();
+    if (p.reserve && p.credits < creditLimit) yield const CallReserve();
     for (final (i, id) in p.hand.indexed) {
       final card = rules[id];
       if (p.credits < card.cost || card.kind == CardKind.headquarters) continue;
@@ -146,7 +147,9 @@ final class Legality {
             a.index == b.index && a.slot == b.slot && a.target == b.target,
           (Advance a, Advance b) => a.unit == b.unit && a.slot == b.slot,
           (Attack a, Attack b) => a.unit == b.unit && a.target == b.target,
-          (EndTurn(), EndTurn()) || (Resign(), Resign()) => true,
+          (CallReserve(), CallReserve()) ||
+          (EndTurn(), EndTurn()) ||
+          (Resign(), Resign()) => true,
           _ => false,
         },
       );

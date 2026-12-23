@@ -1,0 +1,231 @@
+import 'dart:async';
+
+import '../ai/opponent.dart';
+import '../core/core.dart';
+import '../deck/deck.dart';
+import '../network/envelope.dart';
+import '../network/transport.dart';
+import '../pack/kpack.dart';
+import '../pack/share_code.dart';
+
+part 'replay.dart';
+
+enum MatchMode { practice, hotseat, sandbox }
+
+final class Lineup {
+  Lineup({
+    required this.a,
+    required this.b,
+    required this.seed,
+    this.mode = MatchMode.practice,
+    this.difficulty = Difficulty.officer,
+  });
+
+  final Deck a, b;
+  final int seed;
+  final MatchMode mode;
+  final Difficulty difficulty;
+
+  factory Lineup.fromJson(Json j) => Lineup(
+    a: Deck.fromJson(asJson(j['a'])),
+    b: Deck.fromJson(asJson(j['b'])),
+    seed: j['seed'] as int,
+    mode: MatchMode.values.byName(j['mode'] as String),
+    difficulty: Difficulty.values.byName(j['difficulty'] as String),
+  );
+  Json toJson() => {
+    'a': a.toJson(),
+    'b': b.toJson(),
+    'seed': seed,
+    'mode': mode.name,
+    'difficulty': difficulty.name,
+  };
+
+  late final String matchId = hashJson(toJson()).substring(0, 24);
+
+  MatchState _initial(GameEngine engine) {
+    a.validate(engine.rules);
+    b.validate(engine.rules);
+    if (seed < 0 || seed > XorShift32.mask || mode == MatchMode.sandbox) {
+      throw const FormatException('Invalid setup');
+    }
+    return engine.start(a.loadout, b.loadout, seed: seed);
+  }
+}
+
+/// Presentation receives public events and a revision, never a Transition.
+final class MatchUpdate {
+  MatchUpdate(this.revision, Iterable<GameEvent> events)
+    : events = List.unmodifiable(events);
+  final int revision;
+  final List<GameEvent> events;
+  String? get error =>
+      events.where((e) => e.type == EventType.error).firstOrNull?.code;
+  bool get accepted => error == null;
+}
+
+String? _envelopeError(ActionEnvelope e, String matchId, MatchState state) {
+  if (e.matchId != matchId) return 'match';
+  if (e.sequence != state.revision + 1) return 'sequence';
+  if (e.playerId != state.active) return 'actor';
+  if (e.beforeHash != state.hash) return 'hash';
+  return null;
+}
+
+final class MatchController {
+  MatchController._(
+    this._pack,
+    this._lineup,
+    this._state,
+    this._wire,
+    List<ActionEnvelope> history,
+  ) : _engine = GameEngine(_pack.rules),
+      _history = history {
+    _subscription = _wire.incoming.listen(
+      _receive,
+      onDone: () => _abort('closed'),
+      onError: (Object _) => _abort('transport'),
+    );
+  }
+
+  factory MatchController.start(
+    KPack pack,
+    Lineup lineup, {
+    MatchTransport? transport,
+  }) => MatchController._(
+    pack,
+    lineup,
+    lineup._initial(GameEngine(pack.rules)),
+    transport ?? LocalLoopbackTransport(),
+    [],
+  );
+
+  factory MatchController.resume(
+    KPack pack,
+    MatchLog log, {
+    MatchTransport? transport,
+  }) {
+    final replay = ReplayTimeline.verify(pack, log);
+    return MatchController._(
+      pack,
+      log.setup,
+      replay._states.last,
+      transport ?? LocalLoopbackTransport(),
+      log.actions.toList(),
+    );
+  }
+
+  /// The workshop builds a temporary position in the state layer. It still
+  /// dispatches every move through precisely the same wire and validators.
+  factory MatchController.sandbox(KPack pack, MatchState startingPosition) =>
+      MatchController._(
+        pack,
+        null,
+        startingPosition,
+        LocalLoopbackTransport(),
+        [],
+      );
+
+  final KPack _pack;
+  final Lineup? _lineup;
+  final GameEngine _engine;
+  final MatchTransport _wire;
+  final List<ActionEnvelope> _history;
+  final _changes = StreamController<MatchUpdate>.broadcast();
+  late final StreamSubscription<ActionEnvelope> _subscription;
+  MatchState _state;
+  ({String payload, Completer<MatchUpdate> result})? _waiting;
+  bool _closed = false;
+
+  String get matchId => _lineup?.matchId ?? 'sandbox';
+  Stream<MatchUpdate> get changes => _changes.stream;
+  Phase get phase => _state.phase;
+  Side get active => _state.active;
+  Side? get winner => _state.winner;
+  int get revision => _state.revision;
+  String get stateHash => _state.hash;
+  PlayerView view(Side seat) => _engine.view(_state, seat);
+  MatchHello get hello => MatchHello(
+    matchId: matchId,
+    rulesHash: _pack.rulesHash,
+    cosmeticHash: _pack.cosmeticHash,
+    stateHash: stateHash,
+  );
+
+  MatchLog get log {
+    final lineup = _lineup;
+    if (lineup == null) throw StateError('Sandbox has no persistent history');
+    return MatchLog(
+      setup: lineup,
+      rulesHash: _pack.rulesHash,
+      actions: _history,
+      finalHash: stateHash,
+    );
+  }
+
+  MatchUpdate _reject(String code) =>
+      MatchUpdate(revision, [GameEvent(EventType.error, code: code)]);
+
+  Future<MatchUpdate> dispatch(Side player, GameAction action) async {
+    if (_closed) return _reject('closed');
+    if (_waiting != null) return _reject('busy');
+    final envelope = ActionEnvelope(
+      matchId: matchId,
+      sequence: revision + 1,
+      playerId: player,
+      beforeHash: stateHash,
+      action: action,
+    );
+    final result = Completer<MatchUpdate>();
+    _waiting = (payload: canonicalJson(envelope.toJson()), result: result);
+    try {
+      await _wire.send(envelope);
+      return await result.future;
+    } catch (_) {
+      return result.isCompleted ? await result.future : _reject('transport');
+    } finally {
+      if (_waiting?.result == result) _waiting = null;
+    }
+  }
+
+  void _abort(String code) {
+    final pending = _waiting?.result;
+    if (pending != null && !pending.isCompleted) {
+      pending.complete(_reject(code));
+    }
+  }
+
+  void _receive(ActionEnvelope envelope) {
+    if (_closed) return;
+    final error = _envelopeError(envelope, matchId, _state);
+    final MatchUpdate update;
+    if (error != null) {
+      update = _reject(error);
+    } else {
+      final result = _engine.apply(_state, envelope.playerId, envelope.action);
+      if (result.accepted) {
+        _state = result.state;
+        _history.add(envelope);
+      }
+      update = MatchUpdate(revision, result.events);
+    }
+    _changes.add(update);
+    final waiting = _waiting;
+    if (waiting == null || waiting.result.isCompleted) return;
+    if (waiting.payload == canonicalJson(envelope.toJson())) {
+      waiting.result.complete(update);
+    } else if (update.accepted) {
+      // A remote authoritative command consumed the pending local sequence.
+      _abort('superseded');
+    }
+  }
+
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    _abort('closed');
+    await _subscription.cancel();
+    await _wire.close();
+    await _changes.close();
+  }
+}

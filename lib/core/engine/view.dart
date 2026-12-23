@@ -9,30 +9,37 @@ final class PublicCommander {
       credits = p.credits,
       capacity = p.capacity,
       fatigue = p.fatigue,
+      reserve = p.reserve,
       deckCount = p.deck.length,
       handCount = p.hand.length,
       secretCount = p.secrets.length,
       discard = p.discard;
 
   final String faction;
+  final bool reserve;
   final int credits, capacity, fatigue, deckCount, handCount, secretCount;
   final List<String> discard;
 }
 
 final class PlayerView {
-  PlayerView.project(MatchState state, this.side, Iterable<GameAction> actions)
-    : me = PublicCommander._(state.player(side)),
-      opponent = PublicCommander._(state.player(side.other)),
-      hand = state.player(side).hand,
-      secrets = state.player(side).secrets,
-      pieces = state.pieces,
-      phase = state.phase,
-      active = state.active,
-      turn = state.turn,
-      winner = state.winner,
-      front = state.front,
-      revision = state.revision,
-      legal = List.unmodifiable(actions);
+  PlayerView.project(
+    MatchState state,
+    this.side,
+    Iterable<GameAction> actions, {
+    Iterable<GameAction> projected = const [],
+  }) : me = PublicCommander._(state.player(side)),
+       opponent = PublicCommander._(state.player(side.other)),
+       hand = state.player(side).hand,
+       secrets = state.player(side).secrets,
+       pieces = state.pieces,
+       phase = state.phase,
+       active = state.active,
+       turn = state.turn,
+       winner = state.winner,
+       front = state.front,
+       revision = state.revision,
+       legal = List.unmodifiable(actions),
+       afterReserve = List.unmodifiable(projected);
 
   final Side side, active;
   final Side? front, winner;
@@ -41,7 +48,7 @@ final class PlayerView {
   final PublicCommander me, opponent;
   final List<String> hand, secrets;
   final List<Piece> pieces;
-  final List<GameAction> legal;
+  final List<GameAction> legal, afterReserve;
 
   bool get canAct => active == side && phase != Phase.finished;
   Piece? piece(int uid) => pieces.where((u) => u.uid == uid).firstOrNull;

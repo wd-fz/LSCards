@@ -34,6 +34,7 @@ final class GameEngine {
       rng = next;
       return Commander(
         faction: loadout.faction,
+        reserve: side == Side.b,
         hand: shuffled.take(count),
         deck: shuffled.skip(count),
       );
@@ -45,8 +46,24 @@ final class GameEngine {
     return MatchState(a: first, b: second, rng: rng.state, pieces: pieces);
   }
 
-  PlayerView view(MatchState state, Side side) =>
-      PlayerView.project(state, side, Legality(rules).choices(state, side));
+  PlayerView view(MatchState state, Side side) {
+    final legality = Legality(rules);
+    final legal = legality.choices(state, side).toList();
+    if (!legal.any((a) => a is CallReserve)) {
+      return PlayerView.project(state, side, legal);
+    }
+    final p = state.player(side);
+    final boosted = p.copyWith(credits: p.credits + 1, reserve: false);
+    final projected = side == Side.a
+        ? state.copyWith(a: boosted)
+        : state.copyWith(b: boosted);
+    return PlayerView.project(
+      state,
+      side,
+      legal,
+      projected: legality.choices(projected, side),
+    );
+  }
 
   Transition apply(MatchState state, Side actor, GameAction action) {
     Transition rejected(String code) => Transition(state, [
@@ -157,6 +174,13 @@ final class _Resolution {
         }
       case Attack():
         fight(action);
+      case CallReserve():
+        // 后手可在任一己方行动回合调用一次预备补给，不改变永久上限。
+        final p = s.player(side);
+        player(side, p.copyWith(reserve: false, credits: p.credits + 1));
+        events.add(
+          GameEvent(EventType.credits, side: side, value: 1, code: 'reserve'),
+        );
       case EndTurn():
         turnTriggers(side, Trigger.turnEnd);
         if (!finished) begin(side.other);

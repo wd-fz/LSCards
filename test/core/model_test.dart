@@ -173,6 +173,7 @@ void main() {
         const Advance(3, 4),
         const Attack(3, 1),
         const EndTurn(),
+        const CallReserve(),
         const Resign(),
       ];
       final transport = LocalLoopbackTransport();

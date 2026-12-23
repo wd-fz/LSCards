@@ -6,6 +6,28 @@ import 'package:test/test.dart';
 import 'fixture.dart';
 
 void main() {
+  test(
+    'second player reserve is optional, temporary and can only be spent once',
+    () {
+      final army = (faction: 'n', cards: List.filled(24, 'foot'));
+      var s = e.start(army, army, seed: 135);
+      illegal(s, const CallReserve());
+      s = act(act(s, Mulligan()).state, Mulligan()).state;
+      illegal(s, const CallReserve());
+      s = act(s, const EndTurn()).state;
+      expect(e.view(s, Side.b).me.reserve, isTrue);
+      expect(e.view(s, Side.a).afterReserve, isEmpty);
+      expect(e.view(s, Side.b).afterReserve.whereType<CallReserve>(), isEmpty);
+      s = act(s, const CallReserve()).state;
+      expect(s.b.credits, 2);
+      expect(s.b.capacity, 1);
+      illegal(s, const CallReserve());
+      s = act(act(s, const EndTurn()).state, const EndTurn()).state;
+      expect(s.b.credits, 2);
+      expect(s.b.capacity, 2);
+      illegal(s, const CallReserve());
+    },
+  );
   test('complete game: mulligan, deployment, movement, repeated attacks, HQ victory', () {
     final army = (faction: 'n', cards: List.filled(24, 'tank'));
     List<String> run() {

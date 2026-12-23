@@ -12,6 +12,7 @@ sealed class GameAction {
     ),
     'advance' => Advance(j['unit'] as int, j['slot'] as int),
     'attack' => Attack(j['unit'] as int, j['target'] as int),
+    'reserve' => const CallReserve(),
     'end' => const EndTurn(),
     'resign' => const Resign(),
     _ => throw const FormatException('Unknown action'),
@@ -53,6 +54,12 @@ final class Attack extends GameAction {
   final int unit, target;
   @override
   Json toJson() => {'type': 'attack', 'unit': unit, 'target': target};
+}
+
+final class CallReserve extends GameAction {
+  const CallReserve();
+  @override
+  Json toJson() => {'type': 'reserve'};
 }
 
 final class EndTurn extends GameAction {

@@ -1,0 +1,78 @@
+part of 'match_controller.dart';
+
+/// Contains private information. Only persistence and a finished replay use it.
+final class MatchLog {
+  MatchLog({
+    required this.setup,
+    required this.rulesHash,
+    required Iterable<ActionEnvelope> actions,
+    required this.finalHash,
+  }) : actions = List.unmodifiable(actions);
+  final Lineup setup;
+  final String rulesHash, finalHash;
+  final List<ActionEnvelope> actions;
+
+  Json toJson() => {
+    'protocol': protocolVersion,
+    'setup': setup.toJson(),
+    'rulesHash': rulesHash,
+    'actions': actions.map((a) => a.toJson()).toList(),
+    'finalHash': finalHash,
+  };
+  factory MatchLog.fromJson(Json j) {
+    if (j['protocol'] != protocolVersion ||
+        (j['actions'] as List<Object?>).length > 4096) {
+      throw const FormatException('Incompatible log');
+    }
+    return MatchLog(
+      setup: Lineup.fromJson(asJson(j['setup'])),
+      rulesHash: j['rulesHash'] as String,
+      finalHash: j['finalHash'] as String,
+      actions: readList(j['actions'], ActionEnvelope.fromJson),
+    );
+  }
+  String get code => compressCode('LSR1', toJson());
+  factory MatchLog.decode(String code) =>
+      MatchLog.fromJson(expandCode('LSR1', code, limit: 1536 * 1024));
+}
+
+/// Check every prefix before exposing even a single frame. Scrubbing uses
+/// immutable snapshots so playback never generates a new random choice.
+final class ReplayTimeline {
+  ReplayTimeline._(this._engine, this._states, this._events);
+  final GameEngine _engine;
+  final List<MatchState> _states;
+  final List<List<GameEvent>> _events;
+  int get length => _states.length;
+  Side? get winner => _states.last.winner;
+  int get turns => _states.last.turn;
+  PlayerView view(int frame, Side side) => _engine.view(_states[frame], side);
+  List<GameEvent> events(int frame) => _events[frame];
+
+  factory ReplayTimeline.verify(KPack pack, MatchLog log) {
+    if (log.rulesHash != pack.rulesHash) {
+      throw const FormatException('Wrong replay rules');
+    }
+    final engine = GameEngine(pack.rules);
+    var state = log.setup._initial(engine);
+    final states = [state];
+    final events = <List<GameEvent>>[const []];
+    for (final envelope in log.actions) {
+      final error = _envelopeError(envelope, log.setup.matchId, state);
+      if (error != null) {
+        throw FormatException('Replay ${envelope.sequence}: $error');
+      }
+      final result = engine.apply(state, envelope.playerId, envelope.action);
+      if (!result.accepted) {
+        throw FormatException('Illegal action ${envelope.sequence}');
+      }
+      state = result.state;
+      states.add(state);
+      events.add(result.events);
+    }
+    if (state.hash != log.finalHash) {
+      throw const FormatException('Replay final hash mismatch');
+    }
+    return ReplayTimeline._(engine, states, events);
+  }
+}

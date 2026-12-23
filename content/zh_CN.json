@@ -23,7 +23,7 @@
   "name.tide.medic": "灯船医疗队",
   "text.tide.medic": "部署时为己方总部恢复 2 点防御，并治疗所有友军单位 1 点。",
   "name.tide.salvo": "近海齐射",
-  "text.tide.salvo": "对一个敌军单位造成 3 点伤害。若己方占领前线，再对敌方总部造成 1 点伤害。",
+  "text.tide.salvo": "对一个敌军单位造成 4 点伤害。若己方占领前线，再对敌方总部造成 1 点伤害。",
   "name.tide.radio": "潮讯电报",
   "text.tide.radio": "抽 2 张牌。",
   "name.tide.smoke": "海上烟幕",

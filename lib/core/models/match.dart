@@ -131,6 +131,7 @@ final class Commander {
     this.credits = 0,
     this.capacity = 0,
     this.fatigue = 0,
+    this.reserve = false,
     Iterable<String> deck = const [],
     Iterable<String> hand = const [],
     Iterable<String> secrets = const [],
@@ -142,12 +143,14 @@ final class Commander {
 
   final String faction;
   final int credits, capacity, fatigue;
+  final bool reserve;
   final List<String> deck, hand, secrets, discard;
 
   Commander copyWith({
     int? credits,
     int? capacity,
     int? fatigue,
+    bool? reserve,
     Iterable<String>? deck,
     Iterable<String>? hand,
     Iterable<String>? secrets,
@@ -157,6 +160,7 @@ final class Commander {
     credits: credits ?? this.credits,
     capacity: capacity ?? this.capacity,
     fatigue: fatigue ?? this.fatigue,
+    reserve: reserve ?? this.reserve,
     deck: deck ?? this.deck,
     hand: hand ?? this.hand,
     secrets: secrets ?? this.secrets,
@@ -168,6 +172,7 @@ final class Commander {
     credits: j['credits'] as int,
     capacity: j['capacity'] as int,
     fatigue: j['fatigue'] as int,
+    reserve: j['reserve'] as bool? ?? false,
     deck: strings(j['deck']),
     hand: strings(j['hand']),
     secrets: strings(j['secrets']),
@@ -179,6 +184,7 @@ final class Commander {
     'credits': credits,
     'capacity': capacity,
     'fatigue': fatigue,
+    'reserve': reserve,
     'deck': deck,
     'hand': hand,
     'secrets': secrets,
