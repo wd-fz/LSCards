@@ -1,0 +1,68 @@
+import '../engine/codec.dart';
+
+sealed class GameAction {
+  const GameAction();
+
+  factory GameAction.fromJson(Json j) => switch (j['type']) {
+    'mulligan' => Mulligan((j['indices'] as List<Object?>).cast<int>()),
+    'play' => Play(
+      j['index'] as int,
+      slot: j['slot'] as int?,
+      target: j['target'] as int?,
+    ),
+    'advance' => Advance(j['unit'] as int, j['slot'] as int),
+    'attack' => Attack(j['unit'] as int, j['target'] as int),
+    'end' => const EndTurn(),
+    'resign' => const Resign(),
+    _ => throw const FormatException('Unknown action'),
+  };
+
+  Json toJson();
+}
+
+final class Mulligan extends GameAction {
+  Mulligan([Iterable<int> indices = const []])
+    : indices = List.unmodifiable(indices);
+  final List<int> indices;
+  @override
+  Json toJson() => {'type': 'mulligan', 'indices': indices};
+}
+
+final class Play extends GameAction {
+  const Play(this.index, {this.slot, this.target});
+  final int index;
+  final int? slot, target;
+  @override
+  Json toJson() => {
+    'type': 'play',
+    'index': index,
+    'slot': ?slot,
+    'target': ?target,
+  };
+}
+
+final class Advance extends GameAction {
+  const Advance(this.unit, this.slot);
+  final int unit, slot;
+  @override
+  Json toJson() => {'type': 'advance', 'unit': unit, 'slot': slot};
+}
+
+final class Attack extends GameAction {
+  const Attack(this.unit, this.target);
+  final int unit, target;
+  @override
+  Json toJson() => {'type': 'attack', 'unit': unit, 'target': target};
+}
+
+final class EndTurn extends GameAction {
+  const EndTurn();
+  @override
+  Json toJson() => {'type': 'end'};
+}
+
+final class Resign extends GameAction {
+  const Resign();
+  @override
+  Json toJson() => {'type': 'resign'};
+}

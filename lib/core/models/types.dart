@@ -1,0 +1,32 @@
+enum Side {
+  a,
+  b;
+
+  Side get other => this == a ? b : a;
+}
+
+enum Lane { support, front }
+
+enum Phase { mulligan, battle, finished }
+
+enum CardKind {
+  headquarters,
+  infantry,
+  tank,
+  artillery,
+  fighter,
+  bomber,
+  order,
+  counter;
+
+  bool get isUnit => switch (this) {
+    headquarters || order || counter => false,
+    _ => true,
+  };
+  bool get isAir => this == fighter || this == bomber;
+  bool get isGround => this == infantry || this == tank;
+}
+
+enum Trait { blitz, guard, ambush, smoke, armor, doubleStrike }
+
+enum Allegiance { ally, enemy, any }
