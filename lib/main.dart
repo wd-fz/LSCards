@@ -1,5 +1,63 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
-void main() => runApp(
-  const Center(child: Text('LSCards', textDirection: TextDirection.ltr)),
-);
+import 'pack/kpack.dart';
+import 'state/desk.dart';
+import 'state/preferences.dart';
+import 'state/store.dart';
+import 'ui/cards/art.dart';
+import 'ui/home.dart';
+import 'ui/style.dart';
+import 'ui/words.dart';
+
+Future<GameResources> loadGame() async {
+  final asset = await rootBundle.load('assets/harbor.kpack');
+  final base = await compute(KPack.decode, Uint8List.sublistView(asset));
+  await Shaders.load();
+  LocalStore store = Preferences();
+  try {
+    await store.get('sound');
+  } catch (_) {
+    store = MemoryStore();
+  }
+  return GameResources.load(base, store);
+}
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  for (final family in ['Noto', 'Barlow']) {
+    LicenseRegistry.addLicense(() async* {
+      yield LicenseEntryWithLineBreaks([
+        family,
+      ], await rootBundle.loadString('assets/fonts/OFL-$family.txt'));
+    });
+  }
+  runApp(
+    ProviderScope(
+      overrides: [resourcesProvider.overrideWithValue(await loadGame())],
+      child: const LSCards(),
+    ),
+  );
+}
+
+class LSCards extends ConsumerWidget {
+  const LSCards({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final base = ref.watch(resourcesProvider).base;
+    final pack = ref.watch(deskProvider.select((d) => d.pack));
+    return MaterialApp(
+      title: 'LSCards · ${base.name(base.id)}',
+      theme: fieldTheme(),
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('zh', 'CN'),
+      supportedLocales: const [Locale('zh', 'CN')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (context, child) => Words(pack: pack, base: base, child: child!),
+      home: const CommandHome(),
+    );
+  }
+}

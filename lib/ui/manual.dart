@@ -1,0 +1,135 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/core.dart';
+import 'cards/battle_card.dart';
+import 'style.dart';
+import 'words.dart';
+
+class FieldManual extends StatelessWidget {
+  const FieldManual({super.key});
+
+  @override
+  Widget build(BuildContext context) => FieldPage(
+    title: context.tr('manual'),
+    subtitle: 'FIELD MANUAL',
+    body: DefaultTabController(
+      length: 3,
+      child: Column(
+        children: [
+          TabBar(
+            tabs: [
+              for (final key in ['general', 'types', 'traits'])
+                Tab(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(context.tr('help.$key')),
+                  ),
+                ),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                _chapter([
+                  _entry(
+                    context,
+                    Icons.flag_outlined,
+                    context.tr('name.harbor'),
+                    context.tr('help.intro'),
+                  ),
+                  for (final (id, icon) in [
+                    ('first', Icons.style_outlined),
+                    ('turn', Icons.hexagon_outlined),
+                    ('front', Icons.double_arrow_rounded),
+                    ('battle', Icons.gps_fixed),
+                    ('draw', Icons.layers_outlined),
+                    ('privacy', Icons.lock_outline),
+                  ])
+                    _entry(
+                      context,
+                      icon,
+                      context.tr('help.$id'),
+                      context.tr('help.${id}Body'),
+                    ),
+                ]),
+                _chapter([
+                  for (final kind in CardKind.values)
+                    _entry(
+                      context,
+                      kindIcon(kind),
+                      context.tr('kind.${kind.name}'),
+                      context.tr('help.${kind.name}'),
+                    ),
+                ]),
+                _chapter([
+                  for (final trait in Trait.values)
+                    _entry(
+                      context,
+                      traitIcon(trait),
+                      context.tr('trait.${trait.name}'),
+                      context.tr(
+                        trait == Trait.armor
+                            ? 'help.armorGeneral'
+                            : 'help.${trait.name}',
+                      ),
+                    ),
+                  _entry(
+                    context,
+                    Icons.local_fire_department_outlined,
+                    context.tr('help.death'),
+                    context.tr('help.deathBody'),
+                  ),
+                ]),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _chapter(List<Widget> entries) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 810),
+      child: ListView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        children: entries,
+      ),
+    ),
+  );
+
+  Widget _entry(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String body,
+  ) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 8),
+    decoration: const BoxDecoration(border: Border(bottom: thin)),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: Tone.gold, size: 23),
+        const SizedBox(width: 15),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: heading(17)),
+              const SizedBox(height: 7),
+              Text(
+                body,
+                style: const TextStyle(
+                  height: 1.6,
+                  color: Tone.secondary,
+                  fontSize: 15,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}

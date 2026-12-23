@@ -1,0 +1,246 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/core.dart';
+import '../../pack/kpack.dart';
+import '../cards/battle_card.dart';
+import '../cards/inspect.dart';
+import '../style.dart';
+import '../words.dart';
+import 'selection.dart';
+
+class HandFan extends StatefulWidget {
+  const HandFan({
+    super.key,
+    required this.pack,
+    required this.view,
+    required this.input,
+    this.onFocus,
+    this.interactive = true,
+  });
+  final KPack pack;
+  final PlayerView view;
+  final BattleInput input;
+  final void Function(String?)? onFocus;
+  final bool interactive;
+  @override
+  State<HandFan> createState() => _HandFanState();
+}
+
+class _HandFanState extends State<HandFan> {
+  int? _hover;
+  @override
+  Widget build(BuildContext context) {
+    final hand = widget.view.hand;
+    if (hand.isEmpty) {
+      return Center(
+        child: Text(
+          context.tr('battle.pile', 0),
+          style: const TextStyle(color: Tone.dim),
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, c) {
+        final height = math.min(204.0, c.maxHeight * .914);
+        final w = math.min(height * BattleCardWidget.ratio, c.maxWidth * .54);
+        final step = math.min(
+          w + 5.0,
+          math.max(0.0, c.maxWidth - w - 22) / math.max(1, hand.length - 1),
+        );
+        final center = (hand.length - 1) / 2;
+        final focus = widget.input.selection?.hand ?? _hover;
+        // Paint from both edges toward the raised card. Even a full hand
+        // keeps a tappable edge on each neighbor on narrow screens.
+        final peak = (focus ?? hand.length - 1).clamp(0, hand.length - 1);
+        final order = [
+          for (var i = 0; i < peak; i++) i,
+          for (var i = hand.length - 1; i >= peak; i--) i,
+        ];
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            for (final i in order)
+              AnimatedPositioned(
+                key: ValueKey('hand-$i'),
+                duration: const Duration(milliseconds: 135),
+                curve: Curves.easeOut,
+                width: w,
+                height: w / BattleCardWidget.ratio,
+                top: i == focus
+                    ? -height * .09
+                    : height * (.012 + .002 * math.pow(i - center, 2)),
+                left: c.maxWidth / 2 - w / 2 + step * (i - center),
+                child: MouseRegion(
+                  onEnter: (_) {
+                    if (widget.input.sight.value != null) return;
+                    setState(() => _hover = i);
+                    widget.onFocus?.call(hand[i]);
+                  },
+                  onExit: (_) {
+                    if (_hover == i) {
+                      setState(() => _hover = null);
+                      widget.onFocus?.call(null);
+                    }
+                  },
+                  child: Transform.rotate(
+                    angle: i == focus ? 0 : (i - center) * .028,
+                    child: _card(i),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _card(int i) {
+    final source = Selection.hand(i);
+    final v = widget.view, pack = widget.pack, input = widget.input;
+    final id = v.hand[i];
+    return PickSource(
+      source: source,
+      input: input,
+      view: v,
+      id: id,
+      enabled: widget.interactive,
+      onTap: () =>
+          widget.interactive ? input.select(v, source) : input.inspect(id),
+      child: BattleCardWidget(
+        pack: pack,
+        card: pack.rules[id],
+        available: widget.interactive && source.options(v).isNotEmpty,
+        selected: source.same(input.selection),
+        tilt: widget.interactive,
+      ),
+    );
+  }
+}
+
+class OpeningHand extends StatefulWidget {
+  const OpeningHand({
+    super.key,
+    required this.pack,
+    required this.view,
+    required this.submit,
+    required this.busy,
+  });
+  final KPack pack;
+  final PlayerView view;
+  final void Function(Mulligan) submit;
+  final bool busy;
+  @override
+  State<OpeningHand> createState() => _OpeningHandState();
+}
+
+class _OpeningHandState extends State<OpeningHand> {
+  final _replaced = <int>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final v = widget.view;
+    final count = v.hand.length;
+    return LayoutBuilder(
+      builder: (context, c) {
+        final compact = c.maxHeight < 420;
+        final columns = c.maxWidth < 550 && c.maxHeight > 450 ? 3 : count;
+        final rows = (count / columns).ceil();
+        final height = math
+            .min(
+              294.0,
+              math.min(
+                (c.maxHeight - (compact ? 83 : 153) - 12 * rows) / rows,
+                (c.maxWidth - 26 - 10 * columns) /
+                    columns /
+                    BattleCardWidget.ratio,
+              ),
+            )
+            .clamp(50.0, 294.0)
+            .toDouble();
+        final allowed = v.legal.whereType<Mulligan>().any(
+          (action) =>
+              action.indices.length == _replaced.length &&
+              action.indices.every(_replaced.contains),
+        );
+        return Center(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!compact) ...[
+                  Text(context.tr('phase.mulligan'), style: heading(26)),
+                  const SizedBox(height: 6),
+                ],
+                Text(
+                  context.tr('mulligan.help'),
+                  style: const TextStyle(color: Tone.secondary),
+                ),
+                SizedBox(height: compact ? 9 : 20),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 12,
+                  children: [
+                    for (final (i, id) in v.hand.indexed)
+                      GestureDetector(
+                        key: ValueKey('mulligan-$i'),
+                        onLongPress: () =>
+                            inspectCard(context, widget.pack, id),
+                        onTap: widget.busy
+                            ? null
+                            : () => setState(() {
+                                if (!_replaced.add(i)) _replaced.remove(i);
+                              }),
+                        child: MouseRegion(
+                          cursor: SystemMouseCursors.click,
+                          child: SizedBox(
+                            width: height * BattleCardWidget.ratio,
+                            height: height,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                BattleCardWidget(
+                                  pack: widget.pack,
+                                  card: widget.pack.rules[id],
+                                  selected: _replaced.contains(i),
+                                ),
+                                if (_replaced.contains(i))
+                                  const ColoredBox(
+                                    color: Colors.black54,
+                                    child: Icon(
+                                      Icons.sync,
+                                      size: 46,
+                                      color: Tone.gold,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                SizedBox(height: compact ? 9 : 22),
+                FilledButton.icon(
+                  key: const ValueKey('mulligan-go'),
+                  onPressed: widget.busy || !allowed
+                      ? null
+                      : () => widget.submit(Mulligan(_replaced)),
+                  icon: Icon(_replaced.isEmpty ? Icons.done_all : Icons.sync),
+                  label: Text(
+                    context.tr(
+                      _replaced.isEmpty ? 'keep' : 'swap',
+                      _replaced.length,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

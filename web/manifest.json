@@ -1,12 +1,11 @@
 {
-    "name": "lscards",
-    "short_name": "lscards",
+    "name": "岬湾战线 · LSCards",
+    "short_name": "岬湾战线",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
+    "background_color": "#0d1b1d",
+    "theme_color": "#0d1b1d",
     "description": "LSCards · 岬湾战线 | Local tactical card game and workshop",
-    "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
         {

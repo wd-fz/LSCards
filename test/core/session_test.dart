@@ -286,4 +286,46 @@ void main() {
       );
     }
   }, timeout: const Timeout(Duration(minutes: 2)));
+  test(
+    'a bot trapped by a custom end-turn loop exits through the action stream',
+    () async {
+      final card = pack.rules['ridge.guard'].copyWith(
+        abilities: [
+          Ability(Trigger.turnEnd, [const Effect(EffectType.damage)]),
+          Ability(Trigger.hurt, [
+            const Effect(EffectType.heal),
+            const Effect(EffectType.damage),
+          ]),
+        ],
+      );
+      final custom = pack.withCard(
+        card,
+        title: 'Loop',
+        text: '',
+        appearance: pack.style(card.id),
+      );
+      final trapped = PlaySession.sandbox(
+        custom,
+        MatchState(
+          active: Side.b,
+          phase: Phase.battle,
+          rng: 6,
+          turn: 2,
+          nextUid: 4,
+          a: Commander(faction: 'tide'),
+          b: Commander(faction: 'ridge'),
+          pieces: [
+            Piece.deploy(1, Side.a, pack.rules['tide.hq'], 2, fresh: false),
+            Piece.deploy(2, Side.b, pack.rules['ridge.hq'], 2, fresh: false),
+            Piece.deploy(3, Side.b, card, 1, fresh: false),
+          ],
+        ),
+      );
+      addTearDown(trapped.close);
+      expect((await trapped.stepBot()).error, startsWith('budget'));
+      expect(trapped.view!.revision, 0);
+      expect((await trapped.stepBot()).accepted, isTrue);
+      expect(trapped.view!.winner, Side.a);
+    },
+  );
 }

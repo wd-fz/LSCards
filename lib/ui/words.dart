@@ -1,0 +1,33 @@
+import 'package:flutter/widgets.dart';
+
+import '../pack/kpack.dart';
+
+/// The built-in pack provides missing interface strings when a creator only
+/// supplies their own card and faction names.
+final class Words extends InheritedWidget {
+  const Words({
+    super.key,
+    required this.pack,
+    required this.base,
+    required super.child,
+  });
+  final KPack pack, base;
+
+  static Words of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<Words>()!;
+
+  @override
+  bool updateShouldNotify(Words oldWidget) =>
+      oldWidget.pack != pack || oldWidget.base != base;
+}
+
+extension Translate on BuildContext {
+  String tr(String key, [Object? a, Object? b, Object? c]) {
+    final words = Words.of(this);
+    final text = words.pack.lookup(key) ?? words.base.lookup(key) ?? key;
+    return text.replaceAllMapped(
+      RegExp(r'\{([012])\}'),
+      (m) => [a, b, c][int.parse(m[1]!)].toString(),
+    );
+  }
+}

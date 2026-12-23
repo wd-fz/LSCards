@@ -30,6 +30,20 @@ flutter:
   uses-material-design: true
   assets:
     - assets/harbor.kpack
+    - assets/fonts/OFL-Noto.txt
+    - assets/fonts/OFL-Barlow.txt
+  fonts:
+    - family: HarborSans
+      fonts:
+        - asset: assets/fonts/HarborSans.otf
+    - family: HarborTitle
+      fonts:
+        - asset: assets/fonts/HarborTitle.otf
+          weight: 700
+    - family: Barlow
+      fonts:
+        - asset: assets/fonts/BarlowCondensed-Bold.ttf
+          weight: 700
   shaders:
     - shaders/poster.frag
     - shaders/foil.frag

@@ -1,0 +1,274 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/core.dart';
+import '../../pack/kpack.dart';
+import '../style.dart';
+
+abstract final class Shaders {
+  static ui.FragmentProgram? poster, foil, dissolve;
+
+  static Future<void> load() async {
+    Future<ui.FragmentProgram?> read(String name) async {
+      try {
+        return await ui.FragmentProgram.fromAsset('shaders/$name.frag');
+      } on Exception {
+        return null;
+      }
+    }
+
+    final programs = await Future.wait(
+      ['poster', 'foil', 'dissolve'].map(read),
+    );
+    poster = programs[0];
+    foil = programs[1];
+    dissolve = programs[2];
+  }
+}
+
+/// The source window is clipped to its own atlas cell. Keeping this computation
+/// shared with the workshop prevents panning into a neighboring illustration.
+Rect artWindow(Size image, Size output, Appearance look) {
+  final w = image.width / look.columns, h = image.height / look.rows;
+  final cell = Rect.fromLTWH(
+    (look.index % look.columns) * w,
+    (look.index ~/ look.columns) * h,
+    w,
+    h,
+  );
+  final safe = (look.columns > 1 || look.rows > 1) && w > 12 && h > 12
+      ? cell.deflate(3)
+      : cell;
+  final source =
+      applyBoxFit(BoxFit.cover, safe.size, output).source / look.zoom;
+  return Alignment(look.x, look.y).inscribe(source, safe);
+}
+
+class CardArt extends StatefulWidget {
+  const CardArt({
+    super.key,
+    required this.bytes,
+    required this.look,
+    required this.kind,
+    this.tint = Tone.cyan,
+    this.burn = 0,
+  });
+  final Uint8List? bytes;
+  final Appearance look;
+  final CardKind kind;
+  final Color tint;
+  final double burn;
+
+  @override
+  State<CardArt> createState() => _CardArtState();
+}
+
+class _CardArtState extends State<CardArt> {
+  ImageStream? _stream;
+  ImageInfo? _image;
+  late final _listener = ImageStreamListener(
+    (info, sync) {
+      if (!mounted) {
+        info.dispose();
+        return;
+      }
+      _image?.dispose();
+      if (sync) {
+        _image = info;
+      } else {
+        setState(() => _image = info);
+      }
+    },
+    onError: (Object error, StackTrace? stack) {
+      if (mounted && _image != null) setState(_clear);
+    },
+  );
+
+  void _clear() {
+    _image?.dispose();
+    _image = null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve();
+  }
+
+  void _resolve() {
+    _stream?.removeListener(_listener);
+    _clear();
+    final bytes = widget.bytes;
+    if (bytes == null || bytes.isEmpty) return;
+    _stream = MemoryImage(bytes).resolve(ImageConfiguration.empty)
+      ..addListener(_listener);
+  }
+
+  @override
+  void didUpdateWidget(CardArt oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.bytes != widget.bytes) _resolve();
+  }
+
+  @override
+  void dispose() {
+    _stream?.removeListener(_listener);
+    _clear();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final image = _image?.image;
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: image == null
+            ? MilitarySymbol(widget.kind, widget.tint)
+            : _Illustration(image, widget.look, widget.burn),
+        size: Size.infinite,
+      ),
+    );
+  }
+}
+
+class _Illustration extends CustomPainter {
+  const _Illustration(this.image, this.look, this.burn);
+  final ui.Image image;
+  final Appearance look;
+  final double burn;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final bounds = Offset.zero & size;
+    final input = Size(image.width.toDouble(), image.height.toDouble());
+    final rect = artWindow(input, size, look);
+    final program = burn > 0 ? Shaders.dissolve : Shaders.poster;
+    if (program == null) {
+      canvas.drawImageRect(
+        image,
+        rect,
+        bounds,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..color = Colors.white.withValues(alpha: 1 - burn),
+      );
+      return;
+    }
+    final shader = program.fragmentShader()
+      ..setFloat(0, size.width)
+      ..setFloat(1, size.height)
+      ..setFloat(2, rect.left / input.width)
+      ..setFloat(3, rect.top / input.height)
+      ..setFloat(4, rect.width / input.width)
+      ..setFloat(5, rect.height / input.height)
+      ..setFloat(6, burn > 0 ? burn : look.ink)
+      ..setImageSampler(0, image);
+    if (burn == 0) shader.setFloat(7, look.vignette);
+    canvas.drawRect(bounds, Paint()..shader = shader);
+    shader.dispose();
+  }
+
+  @override
+  bool shouldRepaint(_Illustration old) =>
+      image != old.image || look != old.look || burn != old.burn;
+}
+
+class FoilPainter extends CustomPainter {
+  const FoilPainter(this.progress);
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (Shaders.foil == null ||
+        progress <= 0 ||
+        progress >= 1 ||
+        size.isEmpty) {
+      return;
+    }
+    final shader = Shaders.foil!.fragmentShader()
+      ..setFloat(0, size.width)
+      ..setFloat(1, size.height)
+      ..setFloat(2, progress);
+    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+    shader.dispose();
+  }
+
+  @override
+  bool shouldRepaint(FoilPainter old) => old.progress != progress;
+}
+
+class MilitarySymbol extends CustomPainter {
+  const MilitarySymbol(this.kind, this.tint);
+  final CardKind kind;
+  final Color tint;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..color = Color.lerp(Tone.deep, tint, .2)!);
+    canvas.save();
+    canvas.clipRect(rect);
+    final line = Paint()
+      ..strokeWidth = 1
+      ..color = tint.withValues(alpha: .11);
+    for (var i = -size.height; i < size.width; i += 9) {
+      canvas.drawLine(Offset(i, 0), Offset(i + size.height, size.height), line);
+    }
+    final frame = Alignment.center.inscribe(
+      applyBoxFit(BoxFit.contain, const Size(120, 80), size * .54).destination,
+      rect,
+    );
+    final p = Paint()
+      ..color = tint
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = frame.width * .05;
+    canvas.drawRect(frame, p);
+    switch (kind) {
+      case CardKind.infantry:
+        canvas.drawLine(frame.topLeft, frame.bottomRight, p);
+        canvas.drawLine(frame.topRight, frame.bottomLeft, p);
+      case CardKind.tank:
+        canvas.drawOval(frame.deflate(frame.height * .21), p);
+      case CardKind.artillery:
+        canvas.drawCircle(
+          frame.center,
+          frame.height * .17,
+          p..style = PaintingStyle.fill,
+        );
+      case CardKind.fighter || CardKind.bomber:
+        canvas.drawPath(
+          Path()
+            ..moveTo(frame.left, frame.center.dy)
+            ..lineTo(frame.center.dx, frame.top)
+            ..lineTo(frame.right, frame.center.dy),
+          p,
+        );
+        if (kind == CardKind.bomber) {
+          canvas.drawCircle(
+            frame.center,
+            frame.height * .11,
+            p..style = PaintingStyle.fill,
+          );
+        }
+      case CardKind.headquarters:
+        canvas.drawLine(frame.centerLeft, frame.centerRight, p);
+        canvas.drawLine(
+          frame.topLeft,
+          frame.bottomLeft + Offset(0, frame.height * .35),
+          p,
+        );
+      case CardKind.order:
+        canvas.drawLine(frame.bottomLeft, frame.topRight, p);
+      case CardKind.counter:
+        canvas.drawLine(frame.topCenter, frame.bottomCenter, p);
+        canvas.drawCircle(frame.center, frame.height * .22, p);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(MilitarySymbol old) =>
+      old.kind != kind || old.tint != tint;
+}

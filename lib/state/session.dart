@@ -75,12 +75,27 @@ final class PlaySession {
 
   Future<MatchUpdate> stepBot() async {
     if (!botTurn || _busy) throw StateError('Bot inactive');
-    final action = _botActions >= 96
-        ? const EndTurn()
-        : _bot.choose(_game.view(active), exclude: _failed);
+    final seat = _game.view(active);
+    bool available(GameAction a) =>
+        a is! Resign && !_failed.contains(canonicalJson(a.toJson()));
+    final canEnd = seat.legal.whereType<EndTurn>().any(available);
+    // 自定义连锁可能让合法动作在执行时熔断。换招仍无解时先尝试结束回合。
+    // 若连结束回合也无法结算，使用标准认输操作，让日志仍可重放。
+    final GameAction action;
+    if (_botActions >= 96 || _failed.length >= 8) {
+      action = canEnd ? const EndTurn() : const Resign();
+    } else if (!seat.legal.any(available)) {
+      action = const Resign();
+    } else {
+      action = _bot.choose(seat, exclude: _failed);
+    }
     _botActions++;
     final result = await _send(action);
-    if (!result.accepted) _failed.add(canonicalJson(action.toJson()));
+    if (result.accepted) {
+      _failed.clear();
+    } else {
+      _failed.add(canonicalJson(action.toJson()));
+    }
     return result;
   }
 
@@ -100,6 +115,24 @@ final class PlaySession {
     } finally {
       _busy = false;
     }
+  }
+
+  Future<PlaySession> rematch(KPack pack, int seed) async {
+    if (!finished || mode == MatchMode.sandbox) throw StateError('No rematch');
+    final previous = _game.log.setup;
+    final next = PlaySession.start(
+      pack,
+      Lineup(
+        a: previous.a,
+        b: previous.b,
+        seed: seed,
+        mode: mode,
+        difficulty: previous.difficulty,
+      ),
+      vault: _vault,
+    );
+    await next.checkpoint();
+    return next;
   }
 
   Future<void> close() => _game.close();

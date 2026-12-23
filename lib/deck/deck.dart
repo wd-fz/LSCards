@@ -107,7 +107,7 @@ final class Deck {
     }
     // A smaller primary faction may still form a legal coalition.
     if (result.length < deckSize) {
-      final ally = rules.factions.keys.where((id) => id != faction).firstOrNull;
+      final ally = preferredAlly(rules, faction, result);
       final extras = rules.cards.values.where(
         (c) => c.collectible && c.faction == ally,
       );
@@ -121,4 +121,21 @@ final class Deck {
     }
     return Deck(name, faction, result);
   }
+}
+
+/// Respect an existing coalition or prefer the faction with the largest
+/// remaining card pool when automatically completing an undersized deck.
+String? preferredAlly(RuleBook rules, String faction, Iterable<String> cards) {
+  for (final id in cards) {
+    final c = rules.cards[id];
+    if (c != null && c.faction != faction) return c.faction;
+  }
+  final counts = <String, int>{};
+  for (final c in rules.cards.values) {
+    if (c.faction != faction && c.collectible) {
+      counts[c.faction] = (counts[c.faction] ?? 0) + 1;
+    }
+  }
+  if (counts.isEmpty) return null;
+  return counts.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
 }
