@@ -41,11 +41,19 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   bool _busy = false, _paused = false, _skip = false;
   PlaySession get game => widget.session;
   bool get _sandbox => game.mode == MatchMode.sandbox;
+  bool get _rehearsal => game.mode == MatchMode.rehearsal;
+  late final int _startedAt;
+  String get _returnLabel => _rehearsal
+      ? 'history.back'
+      : _sandbox
+      ? 'battle.restore'
+      : 'exit';
 
   @override
   void initState() {
     super.initState();
     _shown = game.view;
+    _startedAt = _shown?.revision ?? 0;
     _director = AnimationDirector(this);
     _input = BattleInput(
       _command,
@@ -150,7 +158,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(ctx.tr('paused')),
+        title: Text(ctx.tr(_rehearsal ? 'history.training' : 'paused')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -158,7 +166,14 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
             children: [
               PlayOptions(onSound: _sound.enable),
               const Divider(),
-              if (!_sandbox && game.canInput)
+              if (_rehearsal)
+                TextButton.icon(
+                  key: const ValueKey('rehearsal-retry'),
+                  onPressed: () => Navigator.pop(ctx, 'retry'),
+                  icon: const Icon(Icons.replay_rounded),
+                  label: Text(ctx.tr('history.retry')),
+                ),
+              if (!game.mode.temporary && game.canInput)
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, 'resign'),
                   child: Text(
@@ -170,8 +185,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                 onPressed: () => Navigator.pop(ctx, 'leave'),
                 child: Text(
                   ctx.tr(
-                    _sandbox
-                        ? 'battle.restore'
+                    game.mode.temporary
+                        ? _returnLabel
                         : game.saveFailed
                         ? 'leave.noSave'
                         : 'leave',
@@ -189,8 +204,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       ),
     );
     if (!mounted) return;
-    if (result == 'leave') {
-      Navigator.pop(context);
+    if (result == 'leave' || result == 'retry') {
+      Navigator.pop(context, result == 'retry' ? true : null);
       return;
     }
     if (result == 'resign' &&
@@ -300,6 +315,14 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                       ),
                     ),
                     if (!narrow) const Spacer(flex: 2),
+                    if (_rehearsal && !narrow)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: Text(
+                          context.tr('history.training'),
+                          style: heading(14, color: Tone.mint),
+                        ),
+                      ),
                     IconButton(
                       key: const ValueKey('battle-log'),
                       tooltip: context.tr('battle.log'),
@@ -598,7 +621,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   }
 
   Widget _result(PlayerView v) {
-    final won = v.winner == Side.a;
+    final won = v.winner == (_rehearsal ? v.side : Side.a);
     final label = game.mode == MatchMode.hotseat
         ? context.tr('battle.winner', context.tr('player.${v.winner!.name}'))
         : context.tr(won ? 'battle.victory' : 'battle.defeat');
@@ -617,7 +640,13 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
             ),
             const SizedBox(height: 8),
             Text(
-              context.tr('battle.final', v.turn, v.revision),
+              _rehearsal
+                  ? context.tr(
+                      'history.branchResult',
+                      v.turn,
+                      v.revision - _startedAt,
+                    )
+                  : context.tr('battle.final', v.turn, v.revision),
               style: const TextStyle(color: Tone.secondary),
             ),
             const SizedBox(height: 26),
@@ -633,12 +662,14 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                 OutlinedButton(
                   key: const ValueKey('return-home'),
                   onPressed: () => Navigator.pop(context, false),
-                  child: Text(context.tr(_sandbox ? 'battle.restore' : 'exit')),
+                  child: Text(context.tr(_returnLabel)),
                 ),
                 if (!_sandbox)
                   FilledButton(
                     onPressed: () => Navigator.pop(context, true),
-                    child: Text(context.tr('playAgain')),
+                    child: Text(
+                      context.tr(_rehearsal ? 'history.retry' : 'playAgain'),
+                    ),
                   ),
               ],
             ),

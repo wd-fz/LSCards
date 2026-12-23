@@ -7,11 +7,13 @@ import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../../state/animation_director.dart';
 import '../../state/match_controller.dart';
+import '../../state/session.dart';
 import '../cards/inspect.dart';
 import '../style.dart';
 import '../words.dart';
 import 'board.dart';
 import 'hand.dart';
+import 'screen.dart';
 import 'selection.dart';
 import 'status.dart';
 
@@ -70,14 +72,47 @@ class _ReplayScreenState extends State<ReplayScreen>
 
   Future<void> _advance() async {
     if (_director.locked || _frame >= _last) return;
+    final playback = _timer;
     final next = _frame + 1;
     await _director.play(
       widget.timeline.events(next),
       widget.timeline.view(next, _side),
     );
-    if (!mounted || _timer == null) return;
+    if (!mounted || _timer != playback) return;
     setState(() => _frame = next);
     if (_frame == _last) _stop();
+  }
+
+  Future<void> _rehearse() async {
+    _stop();
+    final step = _frame;
+    final seat = widget.timeline.view(step, _side).active;
+    final mine = context.tr('player.${seat.name}');
+    final go = await ask(
+      context,
+      context.tr('history.branchTitle', step),
+      context.tr(
+        'history.branchHint',
+        mine,
+        context.tr('player.${seat.other.name}'),
+      ),
+      confirm: context.tr('history.take', mine),
+    );
+    if (!go) return;
+    while (true) {
+      if (!mounted) return;
+      final game = PlaySession.rehearse(widget.pack, widget.timeline, step);
+      final retry = await push<bool>(
+        context,
+        BattleScreen(pack: widget.pack, session: game),
+      );
+      if (retry != true) return;
+    }
+  }
+
+  void _switchSide() {
+    _stop();
+    setState(() => _side = _side.other);
   }
 
   @override
@@ -97,14 +132,35 @@ class _ReplayScreenState extends State<ReplayScreen>
       title: context.tr('replays'),
       subtitle: 'REPLAY',
       actions: [
-        TextButton.icon(
-          key: const ValueKey('replay-switch'),
-          onPressed: () {
-            _stop();
-            setState(() => _side = _side.other);
-          },
-          icon: const Icon(Icons.swap_vert),
-          label: Text(context.tr('history.perspective')),
+        if (small)
+          IconButton(
+            key: const ValueKey('replay-switch'),
+            onPressed: _switchSide,
+            tooltip: context.tr('history.perspective'),
+            icon: const Icon(Icons.swap_vert),
+          )
+        else
+          TextButton.icon(
+            key: const ValueKey('replay-switch'),
+            onPressed: _switchSide,
+            icon: const Icon(Icons.swap_vert),
+            label: Text(context.tr('history.perspective')),
+          ),
+        const SizedBox(width: 6),
+        Tooltip(
+          message: context.tr(
+            _frame < _last ? 'history.training' : 'history.closed',
+          ),
+          child: FilledButton.icon(
+            key: const ValueKey('replay-branch'),
+            onPressed: _frame < _last ? _rehearse : null,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(54, 36),
+              padding: EdgeInsets.symmetric(horizontal: small ? 9 : 15),
+            ),
+            icon: const Icon(Icons.alt_route_rounded, size: 18),
+            label: Text(context.tr('history.branch')),
+          ),
         ),
       ],
       body: LayoutBuilder(

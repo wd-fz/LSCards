@@ -7,7 +7,15 @@ import 'vault.dart';
 /// Sole live-game facade for widgets. A seat handoff exposes no snapshot until
 /// the receiving player explicitly opens it. The bot also sees just one view.
 final class PlaySession {
-  PlaySession._(this._game, this.mode, this._bot, this._vault, this._covered);
+  PlaySession._(
+    this._game,
+    this.mode,
+    this._bot,
+    this._vault,
+    this._covered, [
+    this._human = Side.a,
+  ]);
+  final Side _human;
   final MatchController _game;
   final MatchMode mode;
   final Opponent _bot;
@@ -44,15 +52,29 @@ final class PlaySession {
     false,
   );
 
+  /// The human takes the acting seat even when viewing a replay from the
+  /// other perspective. Nothing in the subsequent history is reused.
+  factory PlaySession.rehearse(KPack pack, ReplayTimeline timeline, int frame) {
+    final game = timeline.rehearse(pack, frame);
+    return PlaySession._(
+      game,
+      MatchMode.rehearsal,
+      Opponent(pack.rules),
+      null,
+      false,
+      game.active,
+    );
+  }
+
   Side get active => _game.active;
   bool get covered => _covered;
   bool get saveFailed => _saveFailed;
   bool get finished => _game.phase == Phase.finished;
   bool get botTurn =>
-      !finished && mode != MatchMode.hotseat && active == Side.b;
+      !finished && mode != MatchMode.hotseat && active != _human;
   bool get canInput => !_covered && !_busy && !botTurn && !finished;
   PlayerView? get view =>
-      _covered ? null : _game.view(mode == MatchMode.hotseat ? active : Side.a);
+      _covered ? null : _game.view(mode == MatchMode.hotseat ? active : _human);
 
   void uncover() {
     _covered = false;
@@ -118,7 +140,7 @@ final class PlaySession {
   }
 
   Future<PlaySession> rematch(KPack pack, int seed) async {
-    if (!finished || mode == MatchMode.sandbox) throw StateError('No rematch');
+    if (!finished || mode.temporary) throw StateError('No rematch');
     final previous = _game.log.setup;
     final next = PlaySession.start(
       pack,

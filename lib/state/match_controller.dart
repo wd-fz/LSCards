@@ -11,7 +11,14 @@ import '../pack/share_code.dart';
 
 part 'replay.dart';
 
-enum MatchMode { practice, hotseat, sandbox }
+enum MatchMode {
+  practice,
+  hotseat,
+  sandbox,
+  rehearsal;
+
+  bool get temporary => this == sandbox || this == rehearsal;
+}
 
 final class Lineup {
   Lineup({
@@ -47,7 +54,7 @@ final class Lineup {
   MatchState _initial(GameEngine engine) {
     a.validate(engine.rules);
     b.validate(engine.rules);
-    if (seed < 0 || seed > XorShift32.mask || mode == MatchMode.sandbox) {
+    if (seed < 0 || seed > XorShift32.mask || mode.temporary) {
       throw const FormatException('Invalid setup');
     }
     return engine.start(a.loadout, b.loadout, seed: seed);

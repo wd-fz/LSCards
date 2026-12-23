@@ -56,7 +56,8 @@ final class MatchLog {
 /// Check every prefix before exposing even a single frame. Scrubbing uses
 /// immutable snapshots so playback never generates a new random choice.
 final class ReplayTimeline {
-  ReplayTimeline._(this._engine, this._states, this._events);
+  ReplayTimeline._(this._engine, this._states, this._events, this._rulesHash);
+  final String _rulesHash;
   final GameEngine _engine;
   final List<MatchState> _states;
   final List<List<GameEvent>> _events;
@@ -65,6 +66,21 @@ final class ReplayTimeline {
   int get turns => _states.last.turn;
   PlayerView view(int frame, Side side) => _engine.view(_states[frame], side);
   List<GameEvent> events(int frame) => _events[frame];
+
+  /// Only a verified and finished match may be forked. The immutable state
+  /// contains the exact hands and RNG position. Keep it out of the UI, and
+  /// give the rehearsal its own transport with no link back to the vault.
+  MatchController rehearse(KPack pack, int frame) {
+    if (winner == null || frame < 0 || frame >= length - 1) {
+      throw StateError(
+        'Only non-terminal frames of completed matches can be played',
+      );
+    }
+    if (pack.rulesHash != _rulesHash) {
+      throw const FormatException('Wrong rehearsal rules');
+    }
+    return MatchController.sandbox(pack, _states[frame]);
+  }
 
   factory ReplayTimeline.verify(KPack pack, MatchLog log) {
     if (log.rulesHash != pack.rulesHash) {
@@ -90,6 +106,6 @@ final class ReplayTimeline {
     if (state.hash != log.finalHash) {
       throw const FormatException('Replay final hash mismatch');
     }
-    return ReplayTimeline._(engine, states, events);
+    return ReplayTimeline._(engine, states, events, log.rulesHash);
   }
 }
