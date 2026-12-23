@@ -76,11 +76,11 @@ dart test
 flutter test
 flutter analyze
 flutter test integration_test/workshop_test.dart -d linux
-ALSA_CONFIG_PATH="$PWD/test/support/alsa-null.conf" flutter test integration_test/audio_test.dart -d linux
+dart run tool/test_audio.dart
 flutter test --platform chrome test/widgets/image_input_test.dart
 ```
 
-`dart test` 通过 [dart_test.yaml](dart_test.yaml) 单独运行纯 Dart 测试。Flutter 测试覆盖内核与界面，Linux 集成测试使用真实渲染和文件存储，仅用测试适配器代替系统文件对话框。音效测试通过进程内指定的 ALSA 虚拟输出，检查重试切换牌桌时的资源释放和播放句柄，不会改变系统音频设置。需要在无显示器的 Linux 环境下运行时，可在命令前加 `xvfb-run -a -s "-screen 0 1600x960x24"`。
+`dart test` 通过 [dart_test.yaml](dart_test.yaml) 单独运行纯 Dart 测试。Flutter 测试覆盖内核与界面，Linux 集成测试使用真实渲染和文件存储，仅用测试适配器代替系统文件对话框。音效测试使用进程内指定的 ALSA 虚拟输出，检查重试切换牌桌时的资源释放，并从混音器读取 PCM 数据验证静音和重新播放，不会改变系统音频设置。需要在无显示器的 Linux 环境下运行时，可在命令前加 `xvfb-run -a -s "-screen 0 1600x960x24"`。
 
 ```sh
 # 离线模拟 20 场，并逐步校验生成的 JSON 对局

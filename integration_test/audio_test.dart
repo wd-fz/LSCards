@@ -1,3 +1,5 @@
+import 'dart:typed_data' show Endian;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,31 @@ import 'package:integration_test/integration_test.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/ui/battle/audio.dart';
+
+// ALSA's null sink can finish a short voice before play() returns. Check the
+// actual PCM output instead of polling the set of still-playing handles.
+Future<void> _checkOutput(
+  TableAudio table,
+  EventType type, {
+  bool muted = false,
+}) async {
+  final engine = SoLoud.instance;
+  final output = engine.startMixerOutputStream(chunkPCMFrames: 4096);
+  try {
+    table.cue(GameEvent(type));
+    final frames = muted ? output.take(4) : output;
+    final signal = frames.any((bytes) {
+      final pcm = ByteData.sublistView(bytes);
+      for (var i = 0; i < pcm.lengthInBytes; i += 4) {
+        if (pcm.getFloat32(i, Endian.little).abs() > .001) return true;
+      }
+      return false;
+    });
+    expect(await signal.timeout(const Duration(seconds: 3)), !muted);
+  } finally {
+    engine.stopMixerOutputStream();
+  }
+}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -39,11 +66,9 @@ void main() {
         reason: 'The next route must retain its own sounds.',
       );
       await second.enable(false);
-      second.cue(const GameEvent(EventType.attack));
-      expect(engine.activeSounds.any((s) => s.handles.isNotEmpty), isFalse);
+      await _checkOutput(second, EventType.attack, muted: true);
       await second.enable(true);
-      second.cue(const GameEvent(EventType.attack));
-      expect(engine.activeSounds.any((s) => s.handles.isNotEmpty), isTrue);
+      await _checkOutput(second, EventType.attack);
       await second.close();
       expect(engine.activeSounds, isEmpty);
 
@@ -55,8 +80,7 @@ void main() {
         third.close(),
       ]);
       expect(engine.activeSounds.length, count);
-      fourth.cue(const GameEvent(EventType.advance));
-      expect(engine.activeSounds.any((s) => s.handles.isNotEmpty), isTrue);
+      await _checkOutput(fourth, EventType.advance);
       await fourth.close();
       expect(engine.activeSounds, isEmpty);
     },
