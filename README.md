@@ -86,6 +86,9 @@ flutter test --platform chrome test/widgets/image_input_test.dart
 dart run tool/simulate.dart build/duels 20
 dart run tool/verify.dart assets/harbor.kpack build/duels/*.json
 
+# 用固定种子随机征召，按步检查公开预览、阵地、数值与回放
+dart run tool/check_drafts.dart 1000
+
 # 将 UI 测试的截图写入 build/review
 flutter test --dart-define=CAPTURE=true test/widgets
 ```
