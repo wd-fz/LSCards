@@ -1,7 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum WorkshopFile {
@@ -28,9 +29,17 @@ final class DeviceFiles implements WorkshopFiles {
 
   @override
   Future<Uint8List?> pick(WorkshopFile kind) async {
+    // Android drops unknown extensions from mixed filters, leaving only
+    // ZIP or plain text. Let mobile pickers show unregistered game files.
+    // Size checks here and the pack/card decoders still validate the bytes.
+    final openDocument =
+        !kIsWeb &&
+        kind != WorkshopFile.artwork &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
     final selected = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: kind.extensions,
+      type: openDocument ? FileType.any : FileType.custom,
+      allowedExtensions: openDocument ? null : kind.extensions,
     );
     if (selected == null) return null;
     final limit = kind.maxMiB * 1024 * 1024;

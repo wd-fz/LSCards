@@ -54,6 +54,8 @@ jobs:
         with:
           flutter-version: '3.50.4'
       - run: flutter pub get --enforce-lockfile
+      - name: Check mobile file filters and the example coalition
+        run: flutter test --no-pub test/widgets/workshop_files_test.dart test/core/example_mod_test.dart
       - run: flutter build apk --release
       - name: Verify and publish test APK
         env:
@@ -67,6 +69,8 @@ jobs:
           cat > test-notes.md <<'NOTES'
           [直接在浏览器中游玩](https://wd-fz.github.io/LSCards/) · [作战手册](https://github.com/wd-fz/LSCards/blob/main/docs/RULES.md)
 
+          - 修复 Android 系统文件选择器隐藏 `.kpack` 和 `.lscard` 的问题，可直接选择原扩展名的文件。图片仍按类型筛选。
+          - [下载「海角防线」示例模组](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/cape-defense.kpack) · [复制配套卡组码](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/cape-defense.txt)。从模组工坊导入并启用后，再到卡组构筑中导入卡组码。
           - 模组工坊支持新建模组、自建主国和专属盟国、设置总部和阵营色、编辑卡牌。按模组启用、备份和分享，卡组、对局与战报独立保存。[模组指南](https://github.com/wd-fz/LSCards/blob/main/docs/CONTENT.md)
           - 点牌查看详情。部署、打牌、推进和攻击都要拖动。起手用「换掉」，构筑用加号，征召用「选择」。
           - 精英只限主国。主国作为盟国时也不能提供精英。专属盟国的 6 张旧精英现为特殊，保留数值和效果。

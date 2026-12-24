@@ -40,6 +40,8 @@
 
 ## 创建模组
 
+[下载示例模组「海角防线」](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/cape-defense.kpack) · [配套卡组码「海崖驰援」](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/cape-defense.txt) · [导入步骤](docs/CONTENT.md#先试玩一副联合卡组)
+
 1. 进入 **模组工坊 → 新建模组**，填写名称。选择「自建主国」可从一支部队开始，默认附带 10 种起始牌，能直接组满 39 张。选择「扩展内置」可从现有 10 个阵营开始。
 2. 点 **添加阵营**，选主国或专属盟国，填写名称和阵营色。主国自动创建总部。点阵营名称进入该阵营的卡表，选择「新建卡牌」。编辑属性、插画和效果后，可用 99 点沙盒试牌。
 3. **启用**后回到主界面组牌或开局。编辑未启用的模组不切换当前对局。可以把单个模组导出为 `.kpack`，导入时会创建独立副本。[详细操作与模组格式](docs/CONTENT.md)
