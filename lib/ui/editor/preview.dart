@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../pack/card_draft.dart';
 import '../../pack/image_limits.dart';
 import '../../pack/kpack.dart';
+import '../cards/artwork_image.dart';
 import '../cards/battle_card.dart';
 import '../style.dart';
 import '../words.dart';
@@ -19,7 +20,7 @@ Future<void> validateArtwork(Uint8List bytes) async {
   // ImageDescriptor.width/height are unsupported on the web. This API
   // reports the intrinsic size on both engines and owns the input buffer.
   final codec = await ui.instantiateImageCodecWithSize(
-    await ui.ImmutableBuffer.fromUint8List(bytes),
+    await artworkBuffer(bytes),
     getTargetSize: (w, h) {
       if (w * h > 16 * 1024 * 1024 || w > 8192 || h > 8192) {
         throw const FormatException('Image dimensions');

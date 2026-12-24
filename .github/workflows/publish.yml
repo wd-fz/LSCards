@@ -24,6 +24,8 @@ jobs:
         with:
           flutter-version: '3.50.4'
       - run: flutter pub get --enforce-lockfile
+      - name: Test artwork decoding and cache reuse in Chrome
+        run: flutter test --no-pub --platform chrome test/widgets/image_input_test.dart
       - run: flutter build web --wasm --release --base-href /LSCards/ --no-web-resources-cdn
       - name: Check web renderers and bundled game data
         run: |

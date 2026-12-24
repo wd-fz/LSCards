@@ -10,6 +10,7 @@ import '../state/match_controller.dart';
 import '../state/session.dart';
 import 'battle/replay.dart';
 import 'battle/screen.dart';
+import 'cards/artwork_image.dart';
 import 'deck_builder/builder.dart';
 import 'editor/mod_workshop.dart';
 import 'history.dart';
@@ -128,8 +129,8 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
                   right: 0,
                   top: 0,
                   height: portable ? c.maxHeight * .68 : c.maxHeight,
-                  child: Image.memory(
-                    art,
+                  child: Image(
+                    image: artworkImage(art),
                     fit: BoxFit.cover,
                     alignment: portable
                         ? const Alignment(.72, -.23)

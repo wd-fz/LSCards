@@ -7,6 +7,7 @@ import '../../core/core.dart';
 import '../../pack/image_limits.dart';
 import '../../pack/kpack.dart';
 import '../style.dart';
+import 'artwork_image.dart';
 
 abstract final class Shaders {
   static ui.FragmentProgram? poster, foil, dissolve;
@@ -116,7 +117,7 @@ class _CardArtState extends State<CardArt> {
     _clear();
     final bytes = widget.bytes;
     if (bytes == null || !allowsArtwork(bytes)) return;
-    _stream = MemoryImage(bytes).resolve(ImageConfiguration.empty)
+    _stream = artworkImage(bytes).resolve(ImageConfiguration.empty)
       ..addListener(_listener);
   }
 
