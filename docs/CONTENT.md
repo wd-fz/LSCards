@@ -5,10 +5,25 @@
 [下载示例模组「海角防线」](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/cape-defense.kpack) · [配套卡组码「海崖驰援」](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/cape-defense.txt)
 
 1. 保存 `cape-defense.kpack`，无需解压。进入 **模组工坊 → 导入模组**，选择文件，点「导入副本」再点「启用」。这份模组有主国灯塔卫队、总部晨光港和专属盟国岛屿巡逻队。
-2. 复制[卡组码](examples/cape-defense.txt)里的整行文字。返回主界面，进入 **卡组构筑 → 导入卡组 → 粘贴 → 确认**。核对 39 张可抽牌中有 12 张盟国牌，点「保存卡组」。从「开始对战」选用「海崖驰援」。
+2. 复制[卡组码](examples/cape-defense.txt)里的整行文字。返回主界面，进入 **卡组构筑 → 导入卡组 → 粘贴 → 确认**。窄屏请先点右上角的「•••」，再选「导入卡组」。核对 39 张可抽牌中有 12 张盟国牌，点「保存」。从「开始对战」选用「海崖驰援」。
 3. 己方场上没有其他山地单位时，先部署高地通信兵，再部署海崖救援队。共消耗 3 点，救援队从 2/3 变为 3/4。部署效果给总部增加 2 点防御，满血时能升到 22。救援队属于专属盟国，稀有度为特殊，最多带 2 张。
 
+<p>
+  <a href="images/android-active.png"><img src="images/android-active.png" width="240" alt="安卓手机启用海角防线，可见专属盟国与主国"></a>
+  <a href="images/android-mod-deck.png"><img src="images/android-mod-deck.png" width="240" alt="海崖驰援有 12 张盟国牌，含总部共 40 张"></a>
+  <a href="images/android-mod-setup.png"><img src="images/android-mod-setup.png" width="240" alt="在开始对战中选择海崖驰援"></a>
+</p>
+
 ![导入联合卡组后查看海崖救援队，卡面标有山地和部署效果](images/mod-rescue.png)
+
+### 只导入一张牌
+
+在自己的模组中进入目标阵营的卡表，点上方的「•••」打开 **卡牌操作与分享**。
+
+- 如果已经下载[「海崖救援队」单卡文件](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/cliff-rescue.lscard)，选「打开单卡文件」。
+- 如果浏览器显示一行以 `LSC1.` 开头的文字，复制整行，选「导入单卡码」粘贴。
+
+导入后先查看草稿。若模组中有原阵营编号，草稿会沿用它，否则归入当前阵营。卡牌编号冲突时会分配新编号。核对阵营、插图和效果后点「保存」。
 
 ## 从一个主国开始
 
