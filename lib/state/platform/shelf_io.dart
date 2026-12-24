@@ -11,14 +11,20 @@ final class NativeShelf implements PackShelf {
   NativeShelf(this.directory);
   final Future<Directory> Function() directory;
 
-  Future<File> _file() async {
+  Future<File> _file(String key) async {
+    if (!validShelfKey(key)) throw const FormatException('Unknown slot');
     final folder = await directory();
-    return File.fromUri(folder.uri.resolve('active.kpack'));
+    final path = key == 'active'
+        ? 'active.kpack'
+        : key == catalogKey
+        ? 'mods/catalog.json'
+        : 'mods/$key.kpack';
+    return File.fromUri(folder.uri.resolve(path));
   }
 
   @override
-  Future<Uint8List?> read() async {
-    final file = await _file();
+  Future<Uint8List?> read([String key = 'active']) async {
+    final file = await _file(key);
     if (!await file.exists()) return null;
     if (await file.length() > 50 * 1024 * 1024) {
       throw const FormatException('Pack too large');
@@ -27,8 +33,8 @@ final class NativeShelf implements PackShelf {
   }
 
   @override
-  Future<void> write(Uint8List? bytes) async {
-    final file = await _file();
+  Future<void> write(Uint8List? bytes, [String key = 'active']) async {
+    final file = await _file(key);
     if (bytes == null) {
       if (await file.exists()) await file.delete();
       return;

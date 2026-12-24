@@ -30,6 +30,8 @@ jobs:
           test -s build/web/main.dart.wasm
           test -s build/web/main.dart.js
           cmp assets/harbor.kpack build/web/assets/assets/harbor.kpack
+          cmp web/pack_storage.js build/web/pack_storage.js
+          grep -Fq 'pack_storage.js?v=3' build/web/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: build/web
@@ -65,13 +67,12 @@ jobs:
           cat > test-notes.md <<'NOTES'
           [直接在浏览器中游玩](https://wd-fz.github.io/LSCards/) · [作战手册](https://github.com/wd-fz/LSCards/blob/main/docs/RULES.md)
 
-          - 修复人机首回合可以超额出牌的问题。双方补给均受本回合上限约束，激活反制会预留相应点数。
-          - 总部和单位可反复增加防御。山地按入场顺序获得加成，手牌可预览，逐次变化写入战斗记录。
-          - 新增压制、撤退、钳击和免疫。前线、战斗机和守护单位无法获得烟幕。
-          - 10 个原创国家、280 张可构筑牌、10 副预组与 20 关训练。第 18 关「山口驰援」可直接检验山地加成。
-          - 支持 1.1.x 内置包战报和存档。旧步骤按当时的规则回放，接手时校正溢出指挥点和烟幕。
+          - 模组工坊支持新建模组、自建主国和专属盟国、设置总部和阵营色、编辑卡牌。按模组启用、备份和分享，卡组、对局与战报独立保存。[模组指南](https://github.com/wd-fz/LSCards/blob/main/docs/CONTENT.md)
+          - 点牌查看详情。部署、打牌、推进和攻击都要拖动。起手用「换掉」，构筑用加号，征召用「选择」。
+          - 精英只限主国。主国作为盟国时也不能提供精英。专属盟国的 6 张旧精英现为特殊，保留数值和效果。
+          - 旧卡组保留原选牌。请在新开局前移除违规的盟国精英。支持回放 1.1.x 和 1.2.0 内置包战报。
 
-          下载 `LSCards-test.apk`，可用 `SHA256SUMS.txt` 核对文件。此包使用临时测试签名。如无法覆盖安装，请先导出自制卡包、卡组和回放，再卸载旧测试版。卸载会清除本机存档和训练进度。
+          下载 `LSCards-test.apk`，可用 `SHA256SUMS.txt` 核对文件。此包使用临时测试签名。更新前请先[备份模组、卡组和战报](https://github.com/wd-fz/LSCards/blob/main/README.md#存档与备份)。若无法覆盖安装，再卸载旧测试版。卸载会清除本机存档和训练进度。
           NOTES
           gh release create "test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             --target "$GITHUB_SHA" --prerelease \

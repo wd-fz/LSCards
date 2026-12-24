@@ -118,6 +118,45 @@ Future<void> click(WidgetTester t, String key) async {
   await t.pumpAndSettle();
 }
 
+Future<TestGesture> beginDrag(
+  WidgetTester t,
+  String key, {
+  ui.PointerDeviceKind kind = ui.PointerDeviceKind.touch,
+}) async {
+  final gesture = await t.startGesture(t.getCenter(by(key)), kind: kind);
+  await gesture.moveBy(const Offset(0, -25));
+  await t.pump();
+  await t.pump(const Duration(milliseconds: 160));
+  return gesture;
+}
+
+Future<void> releaseOn(
+  WidgetTester t,
+  TestGesture gesture,
+  String target, {
+  bool settle = true,
+}) async {
+  await gesture.moveTo(t.getCenter(by(target)));
+  await t.pump();
+  await gesture.up();
+  if (settle) await t.pumpAndSettle();
+}
+
+Future<void> dragTo(
+  WidgetTester t,
+  String source,
+  String target, {
+  ui.PointerDeviceKind kind = ui.PointerDeviceKind.touch,
+  bool settle = true,
+}) async {
+  await releaseOn(
+    t,
+    await beginDrag(t, source, kind: kind),
+    target,
+    settle: settle,
+  );
+}
+
 Future<GameResources> boot(
   WidgetTester t, {
   Size viewport = const Size(1280, 800),

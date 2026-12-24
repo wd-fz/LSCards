@@ -163,8 +163,7 @@ class _HandFanState extends State<HandFan> {
       view: v,
       id: id,
       enabled: widget.interactive,
-      onTap: () =>
-          widget.interactive ? input.select(v, source) : input.inspect(id),
+      onTap: () => input.inspect(id),
       child: BattleCardWidget(
         pack: pack,
         card: pack.rules[id],
@@ -197,6 +196,84 @@ class OpeningHand extends StatefulWidget {
 class _OpeningHandState extends State<OpeningHand> {
   final _replaced = <int>{};
 
+  void _toggle(int i) {
+    if (!mounted || widget.busy) return;
+    setState(() {
+      if (!_replaced.add(i)) _replaced.remove(i);
+    });
+  }
+
+  Widget _startingCard(int i, String id, double height) {
+    final marked = _replaced.contains(i);
+    final label = context.tr(marked ? 'mulligan.keep' : 'mulligan.swap');
+    final width = height * BattleCardWidget.ratio;
+    void details() => inspectCard(
+      context,
+      widget.pack,
+      id,
+      actions: (c) => FilledButton(
+        key: ValueKey('inspect-toggle-$i'),
+        onPressed: widget.busy
+            ? null
+            : () {
+                Navigator.pop(c);
+                _toggle(i);
+              },
+        child: Text(label),
+      ),
+    );
+    return SizedBox(
+      width: width,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            key: ValueKey('mulligan-$i'),
+            onTap: details,
+            onLongPress: details,
+            child: SizedBox(
+              height: height,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  BattleCardWidget(
+                    pack: widget.pack,
+                    card: widget.pack.rules[id],
+                    selected: marked,
+                  ),
+                  if (marked)
+                    ColoredBox(
+                      color: Colors.black54,
+                      child: Icon(
+                        Icons.sync,
+                        size: math.min(46, width * .5),
+                        color: Tone.gold,
+                        semanticLabel: context.tr('mulligan.flag'),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 36,
+            child: OutlinedButton(
+              key: ValueKey('mulligan-toggle-$i'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: marked ? Tone.gold : Tone.paper,
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                minimumSize: const Size(70, 36),
+              ),
+              onPressed: widget.busy ? null : () => _toggle(i),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final v = widget.view;
@@ -210,7 +287,7 @@ class _OpeningHandState extends State<OpeningHand> {
             .min(
               294.0,
               math.min(
-                (c.maxHeight - (compact ? 83 : 153) - 12 * rows) / rows,
+                (c.maxHeight - (compact ? 83 : 153) - 52 * rows) / rows,
                 (c.maxWidth - 26 - 10 * columns) /
                     columns /
                     BattleCardWidget.ratio,
@@ -243,42 +320,7 @@ class _OpeningHandState extends State<OpeningHand> {
                   runSpacing: 12,
                   children: [
                     for (final (i, id) in v.hand.indexed)
-                      GestureDetector(
-                        key: ValueKey('mulligan-$i'),
-                        onLongPress: () =>
-                            inspectCard(context, widget.pack, id),
-                        onTap: widget.busy
-                            ? null
-                            : () => setState(() {
-                                if (!_replaced.add(i)) _replaced.remove(i);
-                              }),
-                        child: MouseRegion(
-                          cursor: SystemMouseCursors.click,
-                          child: SizedBox(
-                            width: height * BattleCardWidget.ratio,
-                            height: height,
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                BattleCardWidget(
-                                  pack: widget.pack,
-                                  card: widget.pack.rules[id],
-                                  selected: _replaced.contains(i),
-                                ),
-                                if (_replaced.contains(i))
-                                  const ColoredBox(
-                                    color: Colors.black54,
-                                    child: Icon(
-                                      Icons.sync,
-                                      size: 46,
-                                      color: Tone.gold,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+                      _startingCard(i, id, height),
                   ],
                 ),
                 SizedBox(height: compact ? 9 : 22),

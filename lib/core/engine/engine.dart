@@ -20,14 +20,22 @@ typedef Loadout = ({String faction, List<String> cards});
 
 final class GameEngine {
   const GameEngine(this.rules, {this.maxDepth = 24, this.maxSteps = 1024})
-    : _legacy = false;
+    : _legacy = false,
+      _historicalDeck = false;
 
   /// 旧规则只用于校验历史记录。新对局、沙盒和后续推演均走当前规则。
   const GameEngine.replayV2(this.rules)
     : _legacy = true,
+      _historicalDeck = true,
       maxDepth = 24,
       maxSteps = 1024;
-  final bool _legacy;
+  // 仅用于恢复 1.2.0 或更早的已记录初始手牌。沿用当前交火规则。
+  const GameEngine.replayV3(this.rules)
+    : _legacy = false,
+      _historicalDeck = true,
+      maxDepth = 24,
+      maxSteps = 1024;
+  final bool _legacy, _historicalDeck;
   final RuleBook rules;
   final int maxDepth, maxSteps;
 
@@ -42,6 +50,12 @@ final class GameEngine {
 
     Commander deal(Loadout loadout, Side side, int count) {
       final hq = rules[rules.primary(loadout.faction).hq];
+      if (!_historicalDeck &&
+          loadout.cards.any((id) => rules[id].eliteOutside(loadout.faction))) {
+        throw const FormatException(
+          'Elite cards must belong to the main nation',
+        );
+      }
       pieces.add(
         Piece.deploy(
           side.index + 1,

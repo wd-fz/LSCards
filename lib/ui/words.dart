@@ -23,10 +23,56 @@ final class Words extends InheritedWidget {
 
 final _parameter = RegExp(r'\{([012])\}');
 
+// These instructions describe the controls and rules of the running app.
+// Older .kpack files still contain labels for the former click-to-play UI.
+const _hostLabels = {
+  'editor',
+  'noDeck',
+  'mulligan.help',
+  'mulligan.swap',
+  'mulligan.keep',
+  'mulligan.flag',
+  'battle.hint',
+  'battle.inspect',
+  'battle.deploy',
+  'battle.dropOrder',
+  'battle.move',
+  'deck.invalid',
+  'battle.dragTarget',
+  'deck.importAllyElite',
+  'deck.empty',
+  'deck.rules',
+  'deck.issue.allyElite',
+  'deck.noAllyElites',
+  'lint.rarity.allyElite',
+  'help.battleBody',
+  'help.deckBody',
+  'help.link',
+  'draft.note',
+  'editor.saved',
+  'editor.discardInfo',
+  'editor.exportPack',
+  'editor.packBad',
+  'editor.packFail',
+  'editor.restoreFailed',
+  'editor.menu',
+  'editor.deleteCard',
+  'editor.importedBase',
+  'training.intro',
+  'training.units',
+  'training.breakout.hint',
+  'training.pair.hint',
+};
+
 extension Translate on BuildContext {
   String tr(String key, [Object? a, Object? b, Object? c]) {
     final words = Words.of(this);
-    final text = words.pack.lookup(key) ?? words.base.lookup(key) ?? key;
+    final host = key.startsWith('mod.') || _hostLabels.contains(key);
+    final text =
+        (host ? words.base.lookup(key) : null) ??
+        words.pack.lookup(key) ??
+        words.base.lookup(key) ??
+        key;
     if (!text.contains('{')) return text;
     return text.replaceAllMapped(
       _parameter,

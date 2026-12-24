@@ -10,6 +10,7 @@ extension DeckEdit on Deck {
     final card = rules.cards[id];
     if (card == null) return DeckIssue.unknown;
     if (!card.collectible) return DeckIssue.forbidden;
+    if (card.eliteOutside(faction)) return DeckIssue.allyElite;
     if ((counts[id] ?? 0) >= card.copyLimit) return DeckIssue.copies;
     if (card.faction != faction) {
       final current = partner(rules);

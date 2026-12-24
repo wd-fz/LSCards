@@ -63,6 +63,10 @@ final class CardLinter {
     if (isHq && rules.factions[card.faction]?.allyOnly == true) {
       error('hq.ally');
     }
+    if (card.rarity == Rarity.elite &&
+        rules.factions[card.faction]?.allyOnly == true) {
+      error('rarity.allyElite');
+    }
     if (card.token && !unit) error('token.kind');
     if (card.traits.contains(Trait.smoke) &&
         (!unit ||

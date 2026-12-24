@@ -11,25 +11,32 @@ import 'battle_test.dart' show newGame, table;
 import 'harness.dart';
 
 /// The acting seat uses precisely the same visible controls as a player.
-/// An opponent here only decides *which* control to tap.
+/// An opponent here only decides *which* control to use.
 Future<void> issue(WidgetTester t, GameAction move) async {
   switch (move) {
     case Mulligan(:final indices):
       for (final i in indices) {
-        await click(t, 'mulligan-$i');
+        await click(t, 'mulligan-toggle-$i');
       }
       await click(t, 'mulligan-go');
     case Play(:final index, :final slot, :final target):
-      await click(t, 'hand-$index');
-      if (slot != null) await click(t, 'cell-2-$slot');
-      if (target != null) await click(t, 'unit-$target');
-      if (target == null && slot == null) await click(t, 'confirm-order');
+      await dragTo(
+        t,
+        'hand-$index',
+        slot != null
+            ? 'cell-2-$slot'
+            : target != null
+            ? 'unit-$target'
+            : 'play-field',
+      );
+      if (slot != null && target != null) await click(t, 'unit-$target');
+      if (target == null && by('confirm-solo').evaluate().isNotEmpty) {
+        await click(t, 'confirm-solo');
+      }
     case Advance(:final unit, :final slot):
-      await click(t, 'unit-$unit');
-      await click(t, 'cell-1-$slot');
+      await dragTo(t, 'unit-$unit', 'cell-1-$slot');
     case Attack(:final unit, :final target):
-      await click(t, 'unit-$unit');
-      await click(t, 'unit-$target');
+      await dragTo(t, 'unit-$unit', 'unit-$target');
     case Disarm(:final index):
       await click(t, 'my-counters');
       await click(t, 'disarm-$index');
@@ -94,8 +101,7 @@ void main() {
       BattleScreen(session: game, pack: base),
       data: data,
     );
-    await click(t, 'hand-0');
-    await t.tap(by('cell-2-1'));
+    await dragTo(t, 'hand-0', 'cell-2-1', settle: false);
     await t.pump();
     await t.pump(const Duration(milliseconds: 32));
     expect(by('skip'), findsOneWidget);

@@ -179,7 +179,7 @@ class _DraftScreenState extends State<DraftScreen> {
                                                 inspectCard(context, pack, id),
                                             onSecondaryTap: () =>
                                                 inspectCard(context, pack, id),
-                                            onTap: () => _choose(i),
+                                            onTap: () => _details(i, id),
                                             child: AspectRatio(
                                               aspectRatio:
                                                   BattleCardWidget.ratio,
@@ -205,6 +205,7 @@ class _DraftScreenState extends State<DraftScreen> {
                                           ),
                                           const SizedBox(height: 6),
                                           OutlinedButton(
+                                            key: ValueKey('offer-pick-$i'),
                                             onPressed: () => _choose(i),
                                             child: Text(
                                               context.tr('draft.try'),
@@ -229,6 +230,20 @@ class _DraftScreenState extends State<DraftScreen> {
     );
   }
 
+  void _details(int i, String id) => inspectCard(
+    context,
+    pack,
+    id,
+    actions: (c) => FilledButton(
+      key: ValueKey('inspect-pick-$i'),
+      onPressed: () {
+        Navigator.pop(c);
+        _choose(i);
+      },
+      child: Text(c.tr('draft.try')),
+    ),
+  );
+
   Widget _tile(int i, String id) {
     final card = pack.rules[id];
     return Padding(
@@ -239,7 +254,7 @@ class _DraftScreenState extends State<DraftScreen> {
         child: InkWell(
           key: ValueKey('offer-$i'),
           onLongPress: () => inspectCard(context, pack, id),
-          onTap: () => _choose(i),
+          onTap: () => _details(i, id),
           child: Padding(
             padding: const EdgeInsets.all(10),
             child: Row(
@@ -281,6 +296,12 @@ class _DraftScreenState extends State<DraftScreen> {
                       ),
                     ],
                   ),
+                ),
+                IconButton(
+                  key: ValueKey('offer-pick-$i'),
+                  tooltip: context.tr('draft.try'),
+                  icon: const Icon(Icons.add_circle_outline),
+                  onPressed: () => _choose(i),
                 ),
               ],
             ),

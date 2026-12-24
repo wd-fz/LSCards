@@ -35,24 +35,26 @@ final class CardDraft {
     for (var i = 1; ; i++) {
       final id = 'custom.$i';
       if (!pack.rules.cards.containsKey(id) &&
-          !pack.rules.factions.containsKey(id)) {
+          !pack.rules.factions.containsKey(id) &&
+          id != pack.id) {
         return id;
       }
     }
   }
 
-  factory CardDraft.newUnit(KPack pack, String title) => CardDraft(
-    card: CardDef(
-      id: freeId(pack),
-      faction: pack.rules.factions.keys.first,
-      kind: CardKind.infantry,
-      cost: 2,
-      operation: 1,
-      attack: 2,
-      health: 3,
-    ),
-    title: title,
-  );
+  factory CardDraft.newUnit(KPack pack, String title, {String? faction}) =>
+      CardDraft(
+        card: CardDef(
+          id: freeId(pack),
+          faction: faction ?? pack.rules.factions.keys.first,
+          kind: CardKind.infantry,
+          cost: 2,
+          operation: 1,
+          attack: 2,
+          health: 3,
+        ),
+        title: title,
+      );
 
   CardDraft copyWith({
     CardDef? card,
@@ -70,6 +72,24 @@ final class CardDraft {
     look: look ?? this.look,
     image: clearImage ? null : image ?? this.image,
   );
+
+  /// A card imported from another mod can be reassigned in the same way
+  /// as a local draft. HQs are bound to a faction's headquarters slot.
+  CardDraft forFaction(KPack pack, String faction) {
+    if (card.kind == CardKind.headquarters ||
+        !pack.rules.factions.containsKey(faction)) {
+      throw const FormatException('Invalid reassignment');
+    }
+    final ally = pack.rules.factions[faction]!.allyOnly;
+    return copyWith(
+      card: card.copyWith(
+        faction: faction,
+        rarity: ally && card.rarity == Rarity.elite
+            ? Rarity.special
+            : card.rarity,
+      ),
+    );
+  }
 
   CardDraft useImage(Uint8List bytes) {
     if (bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
@@ -161,12 +181,12 @@ final class CardDraft {
     });
   }
 
-  factory CardDraft.fromCode(String input, {KPack? pack}) {
+  factory CardDraft.fromCode(String input, {KPack? pack, KPack? base}) {
     try {
       final json = expandCode('LSC1', input, limit: 12 * 1024 * 1024);
       var look = Appearance.fromJson(asJson(json['look']));
       final raw = json['image'] as String?;
-      final bytes = raw == null ? null : base64.decode(raw);
+      Uint8List? bytes = raw == null ? null : base64.decode(raw);
       // A reference-only code can predate the built-in atlas conversion.
       // Keep an exact match (including custom packs and embedded pictures).
       if (bytes == null &&
@@ -174,16 +194,37 @@ final class CardDraft {
           look.art.endsWith('.png') &&
           !pack.files.containsKey('assets/art/${look.art}')) {
         final alternate = '${look.art.substring(0, look.art.length - 4)}.webp';
-        if (pack.files.containsKey('assets/art/$alternate')) {
+        if (pack.files.containsKey('assets/art/$alternate') ||
+            base?.files.containsKey('assets/art/$alternate') == true) {
           look = look.copyWith(art: alternate);
+        }
+      }
+      // A standalone mod carries only the atlases it uses. A reference-only
+      // share code can still point to another atlas in the installed game.
+      // Stage it inside the draft so cancel never modifies the target pack.
+      if (bytes == null &&
+          base != null &&
+          pack != null &&
+          look.art.isNotEmpty) {
+        final path = 'assets/art/${look.art}';
+        final builtIn = base.files[path];
+        final local = pack.files[path];
+        if (builtIn != null &&
+            (local == null ||
+                !identical(local, builtIn) &&
+                    hashBytes(local) != hashBytes(builtIn))) {
+          bytes = builtIn;
         }
       }
       if (bytes != null) {
         if (bytes.isEmpty || bytes.length > 8 * 1024 * 1024) {
           throw const FormatException('Image size');
         }
-        // Do not allow an embedded image to replace the shared atlas.
-        look = look.copyWith(art: 'custom-${hashBytes(bytes)}.img');
+        // Do not allow any image to replace a local atlas of the same name.
+        if (raw != null ||
+            pack?.files.containsKey('assets/art/${look.art}') == true) {
+          look = look.copyWith(art: 'custom-${hashBytes(bytes)}.img');
+        }
       }
       if (look.art.contains('..') || look.art.length > 150) {
         throw const FormatException('Invalid art reference');

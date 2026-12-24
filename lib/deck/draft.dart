@@ -17,7 +17,9 @@ final class Draft {
   Iterable<String> _eligible() sync* {
     if (deck.cards.length >= deckSize) return;
     final slots = <String, int>{};
-    final available = rules.cards.values.where((c) => c.collectible);
+    final available = rules.cards.values.where(
+      (c) => c.collectible && !c.eliteOutside(deck.faction),
+    );
     for (final c in available) {
       slots[c.faction] = (slots[c.faction] ?? 0) + c.copyLimit;
     }

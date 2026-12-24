@@ -1,32 +1,131 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 
+import '../core/core.dart';
 import '../pack/kpack.dart';
 
-/// The storage adapter only sees an opaque ZIP, never a platform File or a
-/// caller-supplied path. A null write restores the packaged edition.
+/// Keys are generated locally. Neither a file name nor a mod ID from an
+/// import is ever used as a path. "active" is the original 1.2.0 slot.
 abstract interface class PackShelf {
-  Future<Uint8List?> read();
-  Future<void> write(Uint8List? bytes);
+  Future<Uint8List?> read([String key = 'active']);
+  Future<void> write(Uint8List? bytes, [String key = 'active']);
+}
+
+/// IndexedDB can test the expected index and write all three records in
+/// one transaction. Two tabs must not both "win" a read/modify/write race.
+abstract interface class AtomicPackShelf implements PackShelf {
+  Future<bool> commitLibrary(
+    Uint8List? expected,
+    Uint8List index, {
+    String? file,
+    Uint8List? bytes,
+    String? obsolete,
+  });
 }
 
 final class MemoryShelf implements PackShelf {
-  Uint8List? _bytes;
+  final _values = <String, Uint8List>{};
   @override
-  Future<Uint8List?> read() async => _bytes;
+  Future<Uint8List?> read([String key = 'active']) async => _values[key];
   @override
-  Future<void> write(Uint8List? bytes) async {
-    _bytes = bytes?.asUnmodifiableView();
+  Future<void> write(Uint8List? bytes, [String key = 'active']) async {
+    if (bytes == null) {
+      _values.remove(key);
+    } else {
+      _values[key] = bytes.asUnmodifiableView();
+    }
   }
 }
 
 Uint8List _zip(KPack pack) => pack.encode();
 
-/// Use a worker isolate for native disk operations. Flutter's compute stays on
-/// the main event loop on the web, where all files are already in memory.
+final _keyPattern = RegExp(r'^[0-9a-f]{24}$');
+String _key() {
+  final random = Random.secure();
+  return List.generate(
+    12,
+    (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
+}
+
+const _legacy = 'legacy';
+const catalogKey = 'mods-v1';
+bool validShelfKey(String key) =>
+    key == 'active' || key == catalogKey || _keyPattern.hasMatch(key);
+
+/// The local slot identifies saves; the portable pack ID belongs to the
+/// author. Two imports of the same .kpack must never share a storage slot.
+final class ModEntry {
+  const ModEntry._(
+    this.slot,
+    this.blob,
+    this.profile,
+    this.cards,
+    this.factions,
+  );
+  factory ModEntry.of(String slot, String blob, KPack pack) => ModEntry._(
+    slot,
+    blob,
+    ModProfile.read(pack),
+    pack.rules.cards.length,
+    pack.rules.factions.length,
+  );
+  final String slot, blob;
+  final ModProfile profile;
+  final int cards, factions;
+  bool get legacy => slot == _legacy;
+
+  Json toJson() => {
+    'slot': slot,
+    'blob': blob,
+    'id': profile.id,
+    'title': profile.title,
+    'author': profile.author,
+    'version': profile.version,
+    'summary': profile.summary,
+    'cards': cards,
+    'factions': factions,
+  };
+
+  factory ModEntry.fromJson(Json j) {
+    final slot = j['slot'] as String;
+    final blob = j['blob'] as String;
+    if (!(slot == _legacy || _keyPattern.hasMatch(slot)) ||
+        !(blob == 'active' && slot == _legacy || _keyPattern.hasMatch(blob))) {
+      throw const FormatException('Invalid mod slot');
+    }
+    return ModEntry._(
+      slot,
+      blob,
+      ModProfile(
+        id: j['id'] as String,
+        title: j['title'] as String,
+        author: j['author'] as String,
+        version: j['version'] as String,
+        summary: j['summary'] as String,
+      ),
+      j['cards'] as int,
+      j['factions'] as int,
+    );
+  }
+}
+
+/// The small index is written last. Until that succeeds, all old files and
+/// the selected mod remain usable, even if disk space or quota runs out.
 final class PackRepository {
   PackRepository(this.shelf, {this.worker = false});
   final PackShelf shelf;
   final bool worker;
+  bool _loaded = false, _writing = false;
+  Uint8List? _index;
+  List<ModEntry> _mods = const [];
+  String? _active;
+  List<ModEntry> get mods => _mods;
+  String? get activeSlot => _active;
+  ModEntry entry(String slot) =>
+      _mods.where((m) => m.slot == slot).firstOrNull ??
+      (throw ModIssue.missing);
 
   Future<KPack> decode(Uint8List bytes) async =>
       worker ? compute(KPack.decode, bytes) : KPack.decode(bytes);
@@ -34,10 +133,133 @@ final class PackRepository {
       worker ? compute(_zip, pack) : pack.encode();
 
   Future<KPack?> read() async {
-    final bytes = await shelf.read();
-    return bytes == null ? null : await decode(bytes);
+    if (!_loaded) {
+      final index = await shelf.read(catalogKey);
+      if (index == null) {
+        final old = await shelf.read();
+        _loaded = true;
+        if (old == null) return null;
+        final pack = await decode(old);
+        _mods = [ModEntry.of(_legacy, 'active', pack)];
+        _active = _legacy;
+        return pack;
+      }
+      final json = asJson(readJson(index));
+      final items = readList(json['mods'], ModEntry.fromJson).toList();
+      final active = json['active'] as String?;
+      if (json['version'] != 1 ||
+          items.map((e) => e.slot).toSet().length != items.length ||
+          items.map((e) => e.blob).toSet().length != items.length ||
+          active != null && !items.any((e) => e.slot == active)) {
+        throw const FormatException('Invalid mod catalog');
+      }
+      _index = index;
+      _mods = List.unmodifiable(items);
+      _active = active;
+      _loaded = true;
+    }
+    return _active == null ? null : await open(_active!);
   }
 
-  Future<void> save(KPack? pack) async =>
-      shelf.write(pack == null ? null : await encode(pack));
+  Future<Uint8List> archive(String slot) async =>
+      await shelf.read(entry(slot).blob) ??
+      (throw const FormatException('Missing mod file'));
+
+  Future<KPack> open(String slot) async => decode(await archive(slot));
+
+  Future<void> _commit(
+    List<ModEntry> mods,
+    String? active, {
+    String? file,
+    Uint8List? bytes,
+    String? obsolete,
+  }) async {
+    if (!_loaded || _writing) throw ModIssue.stale;
+    _writing = true;
+    try {
+      final next = jsonBytes({
+        'version': 1,
+        'active': active,
+        'mods': mods.map((m) => m.toJson()).toList(),
+      });
+      if (next.length > 2 * 1024 * 1024) {
+        throw const FormatException('Mod catalog too large');
+      }
+      if (shelf case final AtomicPackShelf atomic) {
+        final written = await atomic.commitLibrary(
+          _index,
+          next,
+          file: file,
+          bytes: bytes,
+          obsolete: obsolete,
+        );
+        if (!written) throw ModIssue.stale;
+      } else {
+        if (file != null) await shelf.write(bytes!, file);
+        try {
+          if (!listEquals(_index, await shelf.read(catalogKey))) {
+            throw ModIssue.stale;
+          }
+          await shelf.write(next, catalogKey);
+        } catch (_) {
+          if (file != null) await _cleanup(file);
+          rethrow;
+        }
+      }
+      _index = next;
+      _mods = List.unmodifiable(mods);
+      _active = active;
+      if (shelf is! AtomicPackShelf && obsolete != null) {
+        await _cleanup(obsolete);
+      }
+    } finally {
+      _writing = false;
+    }
+  }
+
+  Future<void> _cleanup(String key) async {
+    try {
+      await shelf.write(null, key);
+    } on Exception {
+      // An unreferenced file is harmless. A committed edit must not be retried.
+    }
+  }
+
+  Future<ModEntry> add(KPack pack) async {
+    final entry = ModEntry.of(_key(), _key(), pack);
+    final bytes = await encode(pack);
+    await _commit([entry, ..._mods], _active, file: entry.blob, bytes: bytes);
+    return entry;
+  }
+
+  Future<void> update(ModEntry old, KPack pack) async {
+    final bytes = await encode(pack);
+    if (entry(old.slot).blob != old.blob) throw ModIssue.stale;
+    final fresh = ModEntry.of(old.slot, _key(), pack);
+    await _commit(
+      [
+        for (final m in _mods)
+          if (m.slot == old.slot) fresh else m,
+      ],
+      _active,
+      file: fresh.blob,
+      bytes: bytes,
+      obsolete: old.blob,
+    );
+  }
+
+  Future<KPack?> select(String? slot) async {
+    final pack = slot == null ? null : await open(slot);
+    if (slot != _active) await _commit(_mods, slot);
+    return pack;
+  }
+
+  Future<void> remove(String slot) async {
+    final old = entry(slot);
+    await _commit(
+      _mods.where((m) => m.slot != slot).toList(),
+      slot == _active ? null : _active,
+      obsolete: old.blob,
+    );
+  }
 }

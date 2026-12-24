@@ -241,7 +241,10 @@ class Roster extends StatelessWidget {
 
   Widget _row(BuildContext context, String id, int count) {
     final card = pack.rules.cards[id];
-    final tint = card != null ? factionColor(pack, card.faction) : Tone.red;
+    final forbidden = card?.eliteOutside(deck.faction) ?? false;
+    final tint = card != null && !forbidden
+        ? factionColor(pack, card.faction)
+        : Tone.red;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Material(
@@ -265,12 +268,25 @@ class Roster extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (forbidden)
+                      Tooltip(
+                        message: context.tr('deck.issue.allyElite'),
+                        child: const Icon(
+                          Icons.error_outline,
+                          color: Tone.red,
+                          size: 16,
+                        ),
+                      ),
                     Expanded(
                       child: Text(
                         pack.name(id),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: heading(13, spacing: .2),
+                        style: heading(
+                          13,
+                          spacing: .2,
+                          color: forbidden ? Tone.red : Tone.paper,
+                        ),
                       ),
                     ),
                   ],

@@ -11,6 +11,8 @@ export 'appearance.dart';
 export 'linter.dart';
 
 part 'previous.dart';
+part 'rarity_upgrade.dart';
+part 'mod.dart';
 
 const _cards = 'rules/cards.json';
 const _factions = 'rules/factions.json';
@@ -49,6 +51,11 @@ final class KPack {
   final String id;
   final Map<String, Uint8List> files;
   late final KPack? previousEdition = _readPredecessor(this);
+  late final KPack? beforeAllyRule = _historicalRarity(this);
+  Iterable<KPack> get historicPacks sync* {
+    if (beforeAllyRule case final old?) yield old;
+    if (previousEdition case final old?) yield old;
+  }
 
   late final RuleBook rules = RuleBook(
     cards: readList(readJson(files[_cards]!), CardDef.fromJson),
@@ -116,7 +123,7 @@ final class KPack {
   });
 
   /// Copy on write; never alter the active pack or an atlas referenced by other cards.
-  KPack change(Map<String, Uint8List?> edits) {
+  KPack change(Map<String, Uint8List?> edits, {String? newId}) {
     final next = {...files};
     for (final entry in edits.entries) {
       if (entry.value == null) {
@@ -125,7 +132,7 @@ final class KPack {
         next[entry.key] = Uint8List.fromList(entry.value!).asUnmodifiableView();
       }
     }
-    return KPack._checked(id, next, owned: true);
+    return KPack._checked(newId ?? id, next, owned: true);
   }
 
   KPack withCard(
@@ -201,6 +208,7 @@ final class KPack {
     String id,
     Map<String, Uint8List> files, {
     bool owned = false,
+    bool historical = false,
   }) {
     if (!CardLinter.identifier.hasMatch(id) ||
         !files.containsKey(_cards) ||
@@ -230,7 +238,11 @@ final class KPack {
     if (pack.locales.isEmpty || pack.appearances.length > 1024) {
       throw const FormatException('Invalid locale or appearance');
     }
-    final issues = const CardLinter().check(pack.rules).where((i) => i.isError);
+    final issues = const CardLinter()
+        .check(pack.rules)
+        .where(
+          (i) => i.isError && !(historical && i.code == 'rarity.allyElite'),
+        );
     if (issues.isNotEmpty) throw FormatException(issues.first.toString());
     return pack;
   }
@@ -300,14 +312,19 @@ final class KPack {
       if (manifest['format'] != 1 || manifest['engine'] != 1) {
         throw const FormatException('Incompatible engine version');
       }
-      final pack = KPack._checked(manifest['id'] as String, files, owned: true);
+      final pack = KPack._checked(
+        manifest['id'] as String,
+        files,
+        owned: true,
+        historical: true,
+      );
       if (pack.rulesHash != manifest['rulesHash']) {
         throw const FormatException('rulesHash mismatch');
       }
       if (pack.cosmeticHash != manifest['cosmeticHash']) {
         throw const FormatException('cosmeticHash mismatch');
       }
-      return pack;
+      return _upgradeAllyElites(pack);
     } on FormatException {
       rethrow;
     } catch (error) {

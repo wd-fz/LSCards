@@ -10,6 +10,25 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(prepareUi);
 
+  testWidgets(
+    'importing a borrowed elite identifies the rule and leaves the old list untouched',
+    (t) async {
+      await boot(t);
+      await click(t, 'home-decks');
+      final starter = Deck.starter(base.rules, 'tide', '联队');
+      final borrowed = Deck('外军', 'tide', [
+        'ember.titan',
+        ...starter.cards.skip(1),
+      ], ally: 'ember');
+      await click(t, 'deck-import');
+      await t.enterText(by('import-text'), borrowed.code);
+      await click(t, 'import-ok');
+      expect(find.text(base.lookup('deck.importAllyElite')!), findsOneWidget);
+      expect(find.text('0 / 39'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+
   for (final viewport in [
     const Size(1280, 800),
     const Size(390, 844),
@@ -32,6 +51,11 @@ void main() {
       await t.enterText(by('find-card'), '迂回路线');
       await t.pumpAndSettle();
       await click(t, 'add-ridge.flank');
+      expect(by('inspect-dialog-ridge.flank'), findsOneWidget);
+      await back(t);
+      await t.ensureVisible(by('more-ridge.flank'));
+      await t.pumpAndSettle();
+      await click(t, 'more-ridge.flank');
       if (w < 855) await click(t, 'choice-true');
       expect(find.text('还差 38 张，总部自动加入'), findsOneWidget);
       await capture(t, 'list-$w');
@@ -73,7 +97,7 @@ void main() {
       expect(by('add-ember.scout'), findsNothing);
       expect(by('add-tide.admiral'), findsNothing);
       expect(find.text('主国与盟国'), findsOneWidget);
-      await click(t, 'add-ember.titan');
+      await click(t, 'more-ember.titan');
       expect(t.widget<IconButton>(by('more-ember.titan')).onPressed, isNull);
       expect(
         t.widget<IconButton>(by('deck.add-ember.titan')).onPressed,
@@ -81,12 +105,14 @@ void main() {
       );
       await click(t, 'filter-faction');
       await tapText(t, base.name('tide'));
-      expect(by('add-tide.admiral'), findsOneWidget);
-      expect(t.widget<IconButton>(by('more-tide.admiral')).onPressed, isNull);
+      expect(by('add-tide.admiral'), findsNothing);
+      expect(find.text('盟国不能携带精英牌'), findsOneWidget);
       await click(t, 'filter-faction');
       await tapText(t, '主国与盟国');
       expect(by('add-tide.admiral'), findsNothing);
       await click(t, 'add-ember.titan');
+      expect(by('inspect-dialog-ember.titan'), findsOneWidget);
+      await back(t);
       await click(t, 'fill-list');
       await click(t, 'save-deck');
       final choice = (await library.load()).single;
@@ -137,7 +163,7 @@ void main() {
     expect(by('add-tide.scout'), findsOneWidget);
     await click(t, 'filter-kind');
     await tapText(t, '步兵');
-    await click(t, 'add-tide.scout');
+    await click(t, 'more-tide.scout');
     await click(t, 'fill-list');
     await t.enterText(by('deck-name'), '第一舰队');
     await click(t, 'save-deck');
@@ -221,9 +247,10 @@ void main() {
     await click(t, 'deck-draft');
     await capture(t, 'draft');
     await click(t, 'offer-0');
+    await click(t, 'inspect-pick-0');
     await click(t, 'draft-undo');
     for (var i = 0; i < deckSize; i++) {
-      await click(t, 'offer-0');
+      await click(t, 'offer-pick-0');
     }
     await click(t, 'draft-use');
     await click(t, 'save-deck');

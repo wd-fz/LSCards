@@ -90,7 +90,13 @@ class CardProperties extends StatelessWidget {
               value: card.faction,
               options: pack.rules.factions.keys.toList(),
               name: (v) => pack.name(v),
-              onChanged: (v) => change(card.copyWith(faction: v)),
+              onChanged: (v) {
+                final next = draft.forFaction(pack, v);
+                onChanged(next);
+                if (next.card.rarity != card.rarity) {
+                  notice(context, context.tr('mod.demote'));
+                }
+              },
             ),
             PickField<CardKind>(
               id: 'edit-kind',
@@ -109,7 +115,12 @@ class CardProperties extends StatelessWidget {
               id: 'edit-rarity',
               label: context.tr('filter.rarity'),
               value: card.rarity,
-              options: Rarity.values,
+              options: [
+                for (final rarity in Rarity.values)
+                  if (rarity != Rarity.elite ||
+                      pack.rules.factions[card.faction]?.allyOnly != true)
+                    rarity,
+              ],
               name: (r) => context.tr(
                 'rarity.copies',
                 context.tr('rarity.${r.name}'),

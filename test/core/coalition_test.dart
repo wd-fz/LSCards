@@ -128,6 +128,13 @@ void main() {
         (Rarity.special, 2),
         (Rarity.elite, 1),
       ]) {
+        if (rarity == Rarity.elite && f.allyOnly) {
+          expect(
+            pool.where((c) => c.faction == f.id && c.rarity == rarity),
+            isEmpty,
+          );
+          continue;
+        }
         final c = pool.firstWhere(
           (c) => c.faction == f.id && c.rarity == rarity,
         );

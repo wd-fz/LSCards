@@ -27,7 +27,7 @@ void main() {
   ]) {
     testWidgets('editor tabs and state survive sandbox at $dims', (t) async {
       await boot(t, viewport: dims);
-      await press(t, 'home-editor');
+      await editCopy(t);
       final wide = dims.width >= 995;
       await press(t, 'new-card');
       await enter(t, 'edit-title', '岸防小队');
@@ -62,7 +62,7 @@ void main() {
     'change atlas, wheel zoom, drag, two-finger zoom, filter and save',
     (t) async {
       final data = await boot(t);
-      await press(t, 'home-editor');
+      await editCopy(t);
       final id = t.widget<CardPreview>(find.byType(CardPreview)).draft.card.id;
       await press(t, 'choice-design');
       await press(t, 'reuse-art');
@@ -114,7 +114,7 @@ void main() {
     (t) async {
       final disk = Exchange();
       await mount(t, null, files: disk);
-      await press(t, 'home-editor');
+      await editCopy(t);
       await press(t, 'new-card');
       await enter(t, 'edit-title', '看守队');
       await press(t, 'edit-auto');
@@ -141,10 +141,11 @@ void main() {
       addTearDown(() => dir.delete(recursive: true));
       final repo = PackRepository(NativeShelf(() async => dir));
       expect(await repo.read(), isNull);
-      await repo.save(base);
+      final saved = await repo.add(base);
+      await repo.select(saved.slot);
       expect((await repo.read())!.rulesHash, base.rulesHash);
       expect(dir.listSync().length, 1);
-      await repo.save(null);
+      await repo.remove(saved.slot);
       expect(await repo.read(), isNull);
     },
   );
@@ -168,7 +169,7 @@ void main() {
       final files = Exchange()..artwork = png;
       final data = await GameResources.load(base, MemoryStore());
       await mount(t, null, data: data, files: files);
-      await press(t, 'home-editor');
+      await editCopy(t);
       await press(t, 'new-card');
       await press(t, 'choice-design');
       await t.runAsync(() async {
@@ -211,7 +212,9 @@ void main() {
       final data = await GameResources.load(base, MemoryStore());
       await mount(t, null, data: data, files: files);
       await press(t, 'home-editor');
-      await menu(t, 'openPack');
+      await press(t, 'import-mod');
+      expect(data.repository.mods, isEmpty);
+      await editCopy(t, activate: false, libraryOpen: true);
       expect(currentPack(t), same(base));
       await menu(t, 'openCardFile');
       expect(currentPack(t), same(base));

@@ -66,7 +66,8 @@ class _CollectionState extends State<Collection> {
   }
 
   bool _visible(CardDef card) {
-    if (_faction != null && _faction != card.faction ||
+    if (card.eliteOutside(widget.deck.faction) ||
+        _faction != null && _faction != card.faction ||
         _kind != null && _kind != card.kind ||
         _rarity != null && _rarity != card.rarity ||
         _cost != null && _cost != math.min(card.cost, 6)) {
@@ -183,7 +184,13 @@ class _CollectionState extends State<Collection> {
             child: cards.isEmpty
                 ? Center(
                     child: Text(
-                      context.tr('deck.emptySearch'),
+                      context.tr(
+                        _rarity == Rarity.elite &&
+                                _faction != null &&
+                                _faction != widget.deck.faction
+                            ? 'deck.noAllyElites'
+                            : 'deck.emptySearch',
+                      ),
                       style: const TextStyle(color: Tone.secondary),
                     ),
                   )
@@ -218,9 +225,9 @@ class _CollectionState extends State<Collection> {
                               cursor: SystemMouseCursors.click,
                               child: GestureDetector(
                                 key: ValueKey('add-${card.id}'),
-                                onTap: () => widget.add(card.id),
+                                onTap: () => widget.inspect(card.id),
                                 onLongPress: () => widget.inspect(card.id),
-                                onSecondaryTap: () => widget.remove(card.id),
+                                onSecondaryTap: () => widget.inspect(card.id),
                                 child: BattleCardWidget(
                                   pack: widget.pack,
                                   card: card,

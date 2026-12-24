@@ -38,6 +38,7 @@ void main(List<String> args) {
       readJson(File('content/$name.json').readAsBytesSync());
   files['assets/training.json'] = jsonBytes(source('training'));
   files['assets/presets.json'] = jsonBytes(source('presets'));
+  files['assets/rarity.json'] = jsonBytes(source('rarity'));
   final current = KPack.create(
     id: 'harbor',
     rules: RuleBook.fromJson({

@@ -19,6 +19,8 @@ void main() {
     final data = await GameResources.load(base, store);
     await mount(t, null, data: data, files: disk);
     await workshopFlow(t, disk, screenshot: capture);
+    await back(t);
+    expect(find.textContaining('副本 2'), findsOneWidget);
     final recovered = await GameResources.load(
       base,
       store,

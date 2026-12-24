@@ -9,14 +9,29 @@ extension _WorkspaceActions on _WorkshopState {
 
   KPack _candidate() => _bench.dirty ? _bench.apply(description) : pack;
 
+  Future<bool> _persist(KPack next) async {
+    if (!await allowRuleChange(
+          context,
+          ref.read(deskProvider.notifier),
+          _entry,
+          pack,
+          next,
+        ) ||
+        !mounted) {
+      return false;
+    }
+    _entry = await ref.read(deskProvider.notifier).saveMod(_entry, next);
+    if (mounted) widget.onSaved(_entry, next);
+    return mounted;
+  }
+
   Future<void> _save() async {
     if (!_valid()) return;
     await _run('editor.packFail', () async {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
       final next = _candidate();
-      await ref.read(deskProvider.notifier).activate(next);
-      if (!mounted) return;
+      if (!await _persist(next) || !mounted) return;
       _replace(Workbench.open(next, _bench.id), reset: false);
       notice(context, context.tr('editor.saved'));
     });
@@ -50,50 +65,6 @@ extension _WorkspaceActions on _WorkshopState {
       final saved = await target.save(file, bytes);
       if (saved && mounted) {
         notice(context, context.tr('editor.exported', file));
-      }
-    });
-  }
-
-  Future<void> _importPack() async {
-    if (!await _allowDiscard() || !mounted) return;
-    await _run('editor.packBad', () async {
-      final bytes = await files.pick(WorkshopFile.pack);
-      if (bytes == null || !mounted) return;
-      final next = await data.repository.decode(bytes);
-      if (!mounted) return;
-      final yes = await ask(
-        context,
-        context.tr('editor.openPack'),
-        context.tr(
-          'editor.openBody',
-          next.name(next.id),
-          next.rules.cards.length,
-        ),
-        confirm: context.tr('editor.replace'),
-      );
-      if (!mounted || !yes) return;
-      await ref.read(deskProvider.notifier).activate(next);
-      if (!mounted) return;
-      _replace(_initial(next));
-      notice(context, context.tr('editor.saved'));
-    });
-  }
-
-  Future<void> _reset() async {
-    if (!await _allowDiscard() || !mounted) return;
-    if (!await ask(
-          context,
-          context.tr('editor.useBuiltIn'),
-          context.tr('editor.resetBody'),
-        ) ||
-        !mounted) {
-      return;
-    }
-    await _run('editor.packFail', () async {
-      await ref.read(deskProvider.notifier).activate(null);
-      if (mounted) {
-        _replace(_initial(data.base));
-        notice(context, context.tr('editor.importedBase'));
       }
     });
   }
@@ -134,11 +105,11 @@ extension _WorkspaceActions on _WorkshopState {
         );
       }
       if (code == null || !mounted) return;
-      var next = CardDraft.fromCode(code, pack: pack);
+      var next = CardDraft.fromCode(code, pack: pack, base: data.base);
       if (next.image != null) await validateArtwork(next.image!);
       if (!mounted) return;
       final existing = pack.rules.cards[next.card.id];
-      final conflict = existing != null;
+      final conflict = pack.occupiedIds.contains(next.card.id);
       // Headquarters are named by factions and cannot silently be redirected.
       if (next.card.kind == CardKind.headquarters) {
         if (existing?.kind != CardKind.headquarters ||
@@ -150,15 +121,26 @@ extension _WorkspaceActions on _WorkshopState {
         notice(context, context.tr('editor.imported'));
         return;
       }
+      final missing = !pack.rules.factions.containsKey(next.card.faction);
+      final faction = missing
+          ? _faction ?? pack.rules.mainFactions.first.id
+          : next.card.faction;
+      final originalRarity = next.card.rarity;
+      next = next.forFaction(pack, faction);
       if (conflict) {
         next = next.copyWith(
           card: next.card.copyWith(id: CardDraft.freeId(pack)),
         );
       }
       _replace(Workbench.newCard(pack, next));
+      final changes = [
+        if (missing) context.tr('mod.assigned', pack.name(faction)),
+        if (originalRarity != next.card.rarity) context.tr('mod.demote'),
+        if (conflict) context.tr('editor.sameId'),
+      ];
       notice(
         context,
-        context.tr(conflict ? 'editor.sameId' : 'editor.imported'),
+        changes.isEmpty ? context.tr('editor.imported') : changes.join(' '),
       );
     });
   }
@@ -177,8 +159,7 @@ extension _WorkspaceActions on _WorkshopState {
     }
     await _run('editor.inUse', () async {
       final next = pack.withoutCard(id);
-      await ref.read(deskProvider.notifier).activate(next);
-      if (!mounted) return;
+      if (!await _persist(next) || !mounted) return;
       _replace(_initial(next));
       notice(context, context.tr('editor.saved'));
     });

@@ -58,9 +58,16 @@ final class Lineup {
 
   late final String matchId = hashJson(toJson()).substring(0, 24);
 
-  MatchState _initial(GameEngine engine) {
-    a.validate(engine.rules);
-    b.validate(engine.rules);
+  MatchState _initial(GameEngine engine, {bool archived = false}) {
+    for (final deck in [a, b]) {
+      if (archived) {
+        // Only the pre-1.3 lineup may retain an elite from another nation.
+        final issues = deck.inspect(engine.rules)..remove(DeckIssue.allyElite);
+        if (issues.isNotEmpty) throw const FormatException('Invalid old deck');
+      } else {
+        deck.validate(engine.rules);
+      }
+    }
     if (seed < 0 || seed > XorShift32.mask || mode.temporary) {
       throw const FormatException('Invalid setup');
     }
@@ -96,6 +103,7 @@ final class MatchController {
     List<ActionEnvelope> history, {
     this.restoredEvents = const [],
     this.legacy,
+    this._oldLineupHash,
   }) : _engine = GameEngine(_pack.rules),
        _history = history {
     _subscription = _wire.incoming.listen(
@@ -133,6 +141,7 @@ final class MatchController {
       transport ?? LocalLoopbackTransport(),
       log.actions.toList(),
       legacy: log.prefix,
+      oldLineupHash: log.rulesRevision == 3 ? log.rulesHash : null,
       // 复用已经完整校验过的回放，只保留公共事件，不把双方局面带进界面。
       restoredEvents: List.unmodifiable(replay._events.expand((step) => step)),
     );
@@ -151,6 +160,7 @@ final class MatchController {
 
   final ({String hash, int count})? legacy;
   final KPack _pack;
+  final String? _oldLineupHash;
   final Lineup? _lineup;
   final GameEngine _engine;
   final MatchTransport _wire;
@@ -189,7 +199,8 @@ final class MatchController {
     if (lineup == null) throw StateError('Sandbox has no persistent history');
     return MatchLog(
       setup: lineup,
-      rulesHash: _pack.rulesHash,
+      rulesHash: _oldLineupHash ?? _pack.rulesHash,
+      rulesRevision: _oldLineupHash == null ? battleRulesRevision : 3,
       actions: _history,
       legacy: legacy,
       finalHash: stateHash,

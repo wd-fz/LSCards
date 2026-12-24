@@ -64,10 +64,11 @@ final class BattleVault {
   Future<String?> _read(String suffix) async {
     final current = await store.get('$_key$suffix');
     if (current != null) return current;
-    final prior = _pack.previousEdition;
-    return prior == null
-        ? null
-        : store.get('matches.v2.${prior.rulesHash}$suffix');
+    for (final prior in _pack.historicPacks) {
+      final data = await store.get('matches.v2.${prior.rulesHash}$suffix');
+      if (data != null) return data;
+    }
+    return null;
   }
 
   Future<bool> hasPending() async =>
@@ -78,7 +79,7 @@ final class BattleVault {
   }
 
   // 新版完成或放弃续局后，不再从旧版恢复同一份检查点。旧数据保留。
-  Future<void> discardPending() => _pack.previousEdition == null
+  Future<void> discardPending() => _pack.historicPacks.isEmpty
       ? store.remove('$_key.active')
       : store.put('$_key.active', '');
 

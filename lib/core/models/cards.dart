@@ -24,6 +24,9 @@ final class CardDef {
   final CardKind kind;
   final Rarity rarity;
   int get copyLimit => collectible ? rarity.copies : 0;
+  // 主国可以担任别国的盟国，但只有自己的主国可以提供精英。
+  bool eliteOutside(String main) =>
+      collectible && rarity == Rarity.elite && faction != main;
   final int cost, operation, attack, health, armor;
   final bool token;
   final Set<Trait> traits;

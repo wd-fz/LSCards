@@ -48,10 +48,12 @@ void main() {
     rules: pack.rules,
   );
   late BattleInput input;
+  String? inspected;
   late List<String?> previews;
   Future<TestGesture> showHand(WidgetTester t) async {
     previews = [];
-    input = BattleInput((_) {}, (_, _) {});
+    inspected = null;
+    input = BattleInput((_) {}, (id, _) => inspected = id);
     addTearDown(input.dispose);
     await t.pumpWidget(
       MaterialApp(
@@ -106,7 +108,7 @@ void main() {
     },
   );
 
-  testWidgets('pressing a card selects immediately and cancels pending focus', (
+  testWidgets('pressing a card shows details and cancels pending focus', (
     t,
   ) async {
     final mouse = await showHand(t);
@@ -116,7 +118,8 @@ void main() {
     await t.pump(const Duration(milliseconds: 96));
     await mouse.up();
     await t.pump();
-    expect(input.selection?.hand, 0);
+    expect(input.selection, isNull);
+    expect(inspected, 'first');
     if (kIsWeb) expect(previews, isEmpty);
   });
 

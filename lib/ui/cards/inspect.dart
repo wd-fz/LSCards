@@ -126,6 +126,7 @@ Future<void> inspectCard(
       ],
     );
     return Dialog(
+      key: ValueKey('inspect-dialog-$id'),
       insetPadding: const EdgeInsets.all(14),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 600),

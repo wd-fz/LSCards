@@ -33,7 +33,7 @@ class BattleBoard extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
       final grid = _Grid(c.biggest);
-      return RepaintBoundary(
+      final layers = RepaintBoundary(
         child: ListenableBuilder(
           listenable: Listenable.merge([director, input]),
           builder: (context, _) {
@@ -295,6 +295,33 @@ class BattleBoard extends StatelessWidget {
           },
         ),
       );
+      if (!interactive) return layers;
+      // Keep the target mounted before the first pointer move. Even a fast
+      // one-frame drag uses the same geometry as a slow, highlighted drop.
+      // The view and grid are immutable until the next layout. Reuse hit
+      // rectangles throughout a drag, including every pointer move on Web.
+      late final hitRects = grid.positions(view.pieces, view.side);
+      ({Cell cell, GameAction action})? locate(DragTargetDetails<Selection> d) {
+        if (!input.accepts(d.data)) return null;
+        final box = context.findRenderObject() as RenderBox;
+        return grid.locate(view, d.data, box.globalToLocal(d.offset), hitRects);
+      }
+
+      return DragTarget<Selection>(
+        key: const ValueKey('play-field'),
+        hitTestBehavior: HitTestBehavior.opaque,
+        // Flutter probes a unit's initial target before onDragStarted.
+        // At drop, locate() also checks the live drag identity and the
+        // destination against this seat's actual legal actions.
+        onWillAcceptWithDetails: (d) => d.data.options(view).isNotEmpty,
+        onMove: (d) => input.hot.value = locate(d)?.cell,
+        onLeave: (_) => input.hot.value = null,
+        onAcceptWithDetails: (d) {
+          final hit = locate(d);
+          if (hit != null) input.drop(d.data, hit.action);
+        },
+        builder: (_, _, _) => layers,
+      );
     },
   );
 
@@ -303,20 +330,16 @@ class BattleBoard extends StatelessWidget {
   List<Widget> _destinations(BuildContext context, _Grid grid) {
     final choice = input.selection;
     if (!interactive || choice == null) return const [];
-    final untargeted = choice.untargeted(view);
-    if (untargeted) {
+    if (choice.untargeted(view)) {
       return [
         Positioned.fill(
-          child: DragTarget<Selection>(
-            onWillAcceptWithDetails: (d) => d.data.untargeted(view),
-            onAcceptWithDetails: (_) => input.confirm(view),
-            builder: (_, incoming, _) => GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => input.confirm(view),
-              child: ColoredBox(
-                color: incoming.isEmpty
+          child: IgnorePointer(
+            child: ValueListenableBuilder(
+              valueListenable: input.hot,
+              builder: (_, hit, _) => ColoredBox(
+                color: hit == null
                     ? Colors.transparent
-                    : Tone.mint.withValues(alpha: .09),
+                    : Tone.mint.withValues(alpha: .1),
               ),
             ),
           ),
@@ -340,26 +363,15 @@ class BattleBoard extends StatelessWidget {
         Positioned.fromRect(
           key: ValueKey('cell-$row-$gap'),
           rect: area,
-          child: marked
-              ? IgnorePointer(child: indicator(true))
-              : Semantics(
-                  button: true,
-                  label: context.tr('battle.insert', gap + 1),
-                  child: DragTarget<Selection>(
-                    onWillAcceptWithDetails: (d) =>
-                        d.data.match(view, at, null) != null,
-                    onAcceptWithDetails: (d) =>
-                        input.activate(view, at, null, dragged: d.data),
-                    builder: (_, incoming, _) => MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => input.activate(view, at, null),
-                        child: indicator(incoming.isNotEmpty),
-                      ),
-                    ),
-                  ),
-                ),
+          child: IgnorePointer(
+            child: Semantics(
+              label: context.tr('battle.insert', gap + 1),
+              child: ValueListenableBuilder(
+                valueListenable: input.hot,
+                builder: (_, hit, _) => indicator(marked || hit == at),
+              ),
+            ),
+          ),
         ),
       );
     }
@@ -411,7 +423,7 @@ class BattleBoard extends StatelessWidget {
         unit: piece,
         enabled: interactive,
         onTap: () => interactive
-            ? input.activate(view, at, piece)
+            ? input.tapPiece(view, piece)
             : input.inspect(piece.cardId, piece),
         child: Stack(
           fit: StackFit.expand,
@@ -439,17 +451,16 @@ class BattleBoard extends StatelessWidget {
         ),
       ),
     );
-    return DragTarget<Selection>(
-      onWillAcceptWithDetails: (d) =>
-          interactive && d.data.match(view, at, piece) != null,
-      onAcceptWithDetails: (d) =>
-          input.activate(view, at, piece, dragged: d.data),
-      builder: (context, incoming, _) => Stack(
+    if (!highlight) return body;
+    return ValueListenableBuilder(
+      valueListenable: input.hot,
+      child: body,
+      builder: (_, hot, child) => Stack(
         fit: StackFit.expand,
         clipBehavior: Clip.none,
         children: [
-          body,
-          if (incoming.isNotEmpty)
+          child!,
+          if (hot == at)
             IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -580,6 +591,40 @@ class _Grid {
       right,
       (row + 1) * rowHeight,
     );
+  }
+
+  ({Cell cell, GameAction action})? locate(
+    PlayerView view,
+    Selection choice,
+    Offset point,
+    Map<int, Rect> frames,
+  ) {
+    if (!(Offset.zero & size).contains(point)) return null;
+    if (choice.untargeted(view)) {
+      return (
+        cell: (row: -1, slot: -1),
+        action: choice.unselectedTarget(view)!,
+      );
+    }
+    final row = choice.unit == null ? 2 : 1;
+    if (lane(row).contains(point)) {
+      final n = view.pieces
+          .where((p) => cellOf(p, view.side).row == row)
+          .length;
+      for (var i = 0; i <= n; i++) {
+        final cell = (row: row, slot: i);
+        if (!dropZone(cell, n).contains(point)) continue;
+        final action = choice.match(view, cell, null);
+        if (action != null) return (cell: cell, action: action);
+      }
+    }
+    for (final unit in view.pieces) {
+      if (!frames[unit.uid]!.contains(point)) continue;
+      final cell = cellOf(unit, view.side);
+      final action = choice.match(view, cell, unit);
+      if (action != null) return (cell: cell, action: action);
+    }
+    return null;
   }
 
   Map<int, Rect> positions(List<Piece> pieces, Side viewer) {

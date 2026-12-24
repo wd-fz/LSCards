@@ -14,6 +14,15 @@ enum DeckIssue {
   copies,
   allies,
   allyLimit,
+  allyElite,
+}
+
+final class InvalidDeck extends FormatException {
+  InvalidDeck(Set<DeckIssue> problems)
+    : issues = Set.unmodifiable(problems),
+      super('Invalid deck: ${problems.map((i) => i.name).join(', ')}');
+
+  final Set<DeckIssue> issues;
 }
 
 final class Deck {
@@ -54,6 +63,10 @@ final class Deck {
     if (rules.factions[faction]?.allyOnly != false) {
       issues.add(DeckIssue.faction);
     }
+    // Surface a borrowed elite even while a user is repairing an old list.
+    if (cards.any((id) => rules.cards[id]?.eliteOutside(faction) == true)) {
+      issues.add(DeckIssue.allyElite);
+    }
     if (cards.length != deckSize) issues.add(DeckIssue.size);
     final allies = <String>{?ally};
     var allied = 0;
@@ -84,11 +97,7 @@ final class Deck {
 
   void validate(RuleBook rules) {
     final errors = inspect(rules);
-    if (errors.isNotEmpty) {
-      throw FormatException(
-        'Invalid deck: ${errors.map((i) => i.name).join(', ')}',
-      );
-    }
+    if (errors.isNotEmpty) throw InvalidDeck(errors);
   }
 
   Deck copyWith({String? name, String? faction, Iterable<String>? cards}) =>
@@ -149,11 +158,15 @@ final class Deck {
         rules.factions[faction]?.allyOnly != false) {
       return this;
     }
-    final pool = rules.cards.values.where((c) => c.collectible).toList()
-      ..sort(
-        (a, b) =>
-            a.cost != b.cost ? a.cost.compareTo(b.cost) : a.id.compareTo(b.id),
-      );
+    final pool =
+        rules.cards.values
+            .where((c) => c.collectible && !c.eliteOutside(faction))
+            .toList()
+          ..sort(
+            (a, b) => a.cost != b.cost
+                ? a.cost.compareTo(b.cost)
+                : a.id.compareTo(b.id),
+          );
     final chosen = partner(rules);
     final maxByNation = <String, int>{};
     for (final card in pool) {

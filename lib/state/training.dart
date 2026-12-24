@@ -44,10 +44,9 @@ final class TrainingLesson {
       );
       try {
         var saved = await store.get(lesson._key);
-        final prior = base.previousEdition;
-        if (saved == null &&
-            prior != null &&
-            prior.rules.cards.containsKey(cover)) {
+        for (final prior in base.historicPacks) {
+          if (saved != null) break;
+          if (!prior.rules.cards.containsKey(cover)) continue;
           final old = _position(prior.rules, map);
           saved = await store.get(
             'training.v1.$id.${prior.rulesHash}.${old.hash}',

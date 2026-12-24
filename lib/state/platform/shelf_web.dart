@@ -4,17 +4,56 @@ import 'dart:typed_data';
 import '../pack_shelf.dart';
 
 @JS('LSCardsStorage.read')
-external JSPromise<JSUint8Array?> _read();
+external JSPromise<JSUint8Array?> _read(JSString key);
 @JS('LSCardsStorage.write')
-external JSPromise<JSAny?> _write(JSUint8Array? bytes);
+external JSPromise<JSAny?> _write(JSUint8Array? bytes, JSString key);
+@JS('LSCardsStorage.commit')
+external JSPromise<JSBoolean> _commit(
+  JSString catalog,
+  JSUint8Array? expected,
+  JSUint8Array index,
+  JSString? file,
+  JSUint8Array? bytes,
+  JSString? obsolete,
+);
 
 PackShelf deviceShelf() => _BrowserShelf();
 
-final class _BrowserShelf implements PackShelf {
-  @override
-  Future<Uint8List?> read() async => (await _read().toDart)?.toDart;
-  @override
-  Future<void> write(Uint8List? bytes) async {
-    await _write(bytes?.toJS).toDart;
+/// Convert browser quota and IndexedDB failures to an ordinary storage error
+/// so the workshop can offer to export the still-live draft.
+Future<T> _storage<T>(Future<T> Function() action) async {
+  try {
+    return await action();
+  } catch (_) {
+    throw const FormatException('Browser storage unavailable');
   }
+}
+
+final class _BrowserShelf implements AtomicPackShelf {
+  @override
+  Future<Uint8List?> read([String key = 'active']) =>
+      _storage(() async => (await _read(key.toJS).toDart)?.toDart);
+  @override
+  Future<void> write(Uint8List? bytes, [String key = 'active']) =>
+      _storage(() async {
+        await _write(bytes?.toJS, key.toJS).toDart;
+      });
+
+  @override
+  Future<bool> commitLibrary(
+    Uint8List? expected,
+    Uint8List index, {
+    String? file,
+    Uint8List? bytes,
+    String? obsolete,
+  }) => _storage(
+    () async => (await _commit(
+      catalogKey.toJS,
+      expected?.toJS,
+      index.toJS,
+      file?.toJS,
+      bytes?.toJS,
+      obsolete?.toJS,
+    ).toDart).toDart,
+  );
 }

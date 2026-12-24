@@ -289,8 +289,11 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
         _list = true;
       });
       notice(context, context.tr('deck.imported'));
-    } on FormatException {
-      if (mounted) notice(context, context.tr('deck.invalid'));
+    } on FormatException catch (e) {
+      final key = e is InvalidDeck && e.issues.contains(DeckIssue.allyElite)
+          ? 'deck.importAllyElite'
+          : 'deck.invalid';
+      if (mounted) notice(context, context.tr(key));
     }
   }
 

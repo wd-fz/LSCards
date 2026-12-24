@@ -5,6 +5,7 @@ import '../cards/art.dart';
 import '../cards/battle_card.dart';
 import '../style.dart';
 import '../words.dart';
+import 'controls.dart';
 
 class CardLibrary extends StatefulWidget {
   const CardLibrary({
@@ -13,9 +14,12 @@ class CardLibrary extends StatefulWidget {
     required this.id,
     required this.select,
     required this.create,
+    required this.faction,
+    required this.filter,
   });
   final KPack pack;
-  final String? id;
+  final String? id, faction;
+  final ValueChanged<String?> filter;
   final ValueChanged<String> select;
   final VoidCallback create;
   @override
@@ -28,6 +32,7 @@ class _CardLibraryState extends State<CardLibrary> {
   Widget build(BuildContext context) {
     final p = widget.pack;
     final pool = p.rules.cards.values
+        .where((c) => widget.faction == null || c.faction == widget.faction)
         .where(
           (c) => [
             p.name(c.id),
@@ -51,6 +56,16 @@ class _CardLibraryState extends State<CardLibrary> {
                   onPressed: widget.create,
                   icon: const Icon(Icons.add),
                   label: Text(context.tr('editor.new')),
+                ),
+                const SizedBox(height: 10),
+                PickField<String>(
+                  id: 'card-filter',
+                  label: context.tr('editor.faction'),
+                  value: widget.faction ?? '',
+                  name: (id) =>
+                      id.isEmpty ? context.tr('mod.allFactions') : p.name(id),
+                  options: ['', ...p.rules.factions.keys],
+                  onChanged: (id) => widget.filter(id.isEmpty ? null : id),
                 ),
                 const SizedBox(height: 10),
                 TextField(

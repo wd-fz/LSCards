@@ -7,7 +7,6 @@ import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/state/desk.dart';
 import 'package:lscards/state/workshop_files.dart';
 import 'package:lscards/ui/battle/screen.dart';
-import 'package:lscards/ui/editor/workshop.dart';
 import 'package:material_ui/material_ui.dart';
 
 class Exchange implements WorkshopFiles {
@@ -54,9 +53,21 @@ Future<void> menu(WidgetTester t, String id) async {
 }
 
 KPack currentPack(WidgetTester t) => ProviderScope.containerOf(
-  t.element(find.byType(Workshop)),
+  t.element(find.byType(Scaffold).first),
   listen: false,
 ).read(deskProvider).pack;
+
+Future<void> editCopy(
+  WidgetTester t, {
+  bool activate = true,
+  bool libraryOpen = false,
+}) async {
+  if (!libraryOpen) await press(t, 'home-editor');
+  await press(t, 'copy-base');
+  await press(t, 'mod-submit');
+  if (activate) await press(t, 'enable-mod');
+  await press(t, 'edit-cards');
+}
 
 /// Runs from the real home screen. Only OS file dialogs are replaced so the
 /// same assertions work in a Flutter widget test and on a Linux desktop.
@@ -65,7 +76,7 @@ Future<void> workshopFlow(
   Exchange disk, {
   Future<void> Function(WidgetTester, String)? screenshot,
 }) async {
-  await press(t, 'home-editor');
+  await editCopy(t);
   final original = currentPack(t);
   await screenshot?.call(t, 'editor');
   await press(t, 'new-card');
@@ -107,8 +118,13 @@ Future<void> workshopFlow(
   expect(id, 'custom.1');
   expect(original.rules.cards.containsKey(id), isFalse);
   await screenshot?.call(t, 'sandbox');
-  await press(t, 'hand-0');
-  await press(t, 'cell-2-0');
+  final dragCard = await t.startGesture(t.getCenter(control('hand-0')));
+  await dragCard.moveBy(const Offset(0, -25));
+  await t.pump();
+  await dragCard.moveTo(t.getCenter(control('cell-2-0')));
+  await t.pump();
+  await dragCard.up();
+  await t.pumpAndSettle();
   final v = game.view!;
   expect(v.me.credits, 97);
   expect(v.piece(2)!.health, start.piece(2)!.health - 3);
@@ -129,15 +145,19 @@ Future<void> workshopFlow(
   ]);
 
   await menu(t, 'exportPack');
-  final bytes = disk.files['harbor.kpack']!;
+  final bytes = disk.files['${saved.id}.kpack']!;
   expect(KPack.decode(bytes).rulesHash, saved.rulesHash);
-  await menu(t, 'useBuiltIn');
-  await t.tap(find.text('确认').last);
+  for (var i = 0; i < 2; i++) {
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+  }
+  await press(t, 'use-base');
+  expect(currentPack(t).rulesHash, original.rulesHash);
+  await press(t, 'import-mod');
+  await t.tap(find.text('导入副本').last);
   await t.pumpAndSettle();
   expect(currentPack(t).rulesHash, original.rulesHash);
-  await menu(t, 'openPack');
-  await t.tap(find.text('使用导入的卡包').last);
-  await t.pumpAndSettle();
+  await press(t, 'enable-mod');
   expect(currentPack(t).rulesHash, saved.rulesHash);
   expect(currentPack(t).cosmeticHash, saved.cosmeticHash);
   expect(t.takeException(), isNull);

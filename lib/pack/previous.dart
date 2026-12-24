@@ -11,7 +11,10 @@ KPack? _readPredecessor(KPack pack) {
   }
   try {
     final patch = asJson(readJson(bytes, limit: 128 * 1024));
-    if (patch['current'] != pack.rulesHash || patch['previous'] != prior) {
+    final source = pack.beforeAllyRule ?? pack;
+    if ((patch['current'] != pack.rulesHash &&
+            patch['current'] != source.rulesHash) ||
+        patch['previous'] != prior) {
       return null;
     }
     final added = strings(patch['added']).toSet();
@@ -20,9 +23,10 @@ KPack? _readPredecessor(KPack pack) {
     };
     final lessons = strings(patch['training']).toSet();
     final training = pack.files['assets/training.json'];
-    final old = pack.change({
+    final old = _archiveVersion(pack, {
+      _oldRarity: null,
       _cards: jsonBytes([
-        for (final c in pack.rules.cards.values)
+        for (final c in source.rules.cards.values)
           if (!added.contains(c.id)) (replacements[c.id] ?? c).toJson(),
       ]),
       'locale/zh_CN.json': jsonBytes({

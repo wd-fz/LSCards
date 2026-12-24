@@ -39,18 +39,47 @@ final class GameResources {
     final repo = repository ?? PackRepository(MemoryShelf());
     var failed = false;
     try {
-      active ??= await repo.read();
+      final selected = await repo.read();
+      active ??= selected;
+      if (selected != null && repo.entry(repo.activeSlot!).legacy) {
+        await _migrateLegacy(store, repo.activeSlot!, selected);
+      }
     } catch (_) {
       failed = true;
     }
     return GameResources(
       base,
       store,
-      await Desk.read(active ?? base, store),
+      await Desk.read(
+        active ?? base,
+        store,
+        mods: repo.mods,
+        slot: active == null ? null : repo.activeSlot,
+      ),
       repo,
       failed,
     );
   }
+}
+
+/// The old editor shared keys with the built-in pack. Copy existing data
+/// exactly once and leave the originals alone for users returning to stock.
+Future<void> _migrateLegacy(LocalStore store, String slot, KPack pack) async {
+  final destination = ModStore(store, slot);
+  if (await destination.get('migrated') == '1') return;
+  for (final key in {
+    'decks.v1.${pack.id}',
+    for (final edition in [pack, ...pack.historicPacks]) ...{
+      'matches.v2.${edition.rulesHash}',
+      'matches.v2.${edition.rulesHash}.active',
+    },
+  }) {
+    final old = await store.get(key);
+    if (old != null && await destination.get(key) == null) {
+      await destination.put(key, old);
+    }
+  }
+  await destination.put('migrated', '1');
 }
 
 final class Desk {
@@ -61,7 +90,12 @@ final class Desk {
     this.pending,
     this.sound,
     this.fast,
+    this.mods,
+    this.slot,
   );
+
+  final List<ModEntry> mods;
+  final String? slot;
 
   final KPack pack;
   final List<Deck> saved;
@@ -79,8 +113,14 @@ final class Desk {
       if (d.inspect(pack.rules).isEmpty) d,
   ];
 
-  static Future<Desk> read(KPack pack, LocalStore store) async {
-    final vault = BattleVault(store, pack);
+  static Future<Desk> read(
+    KPack pack,
+    LocalStore store, {
+    List<ModEntry> mods = const [],
+    String? slot,
+  }) async {
+    final local = ModStore.scope(store, slot);
+    final vault = BattleVault(local, pack);
     Future<T> or<T>(Future<T> Function() read, T fallback) async {
       try {
         return await read();
@@ -90,7 +130,7 @@ final class Desk {
     }
 
     final decks = await or<List<Deck>>(
-      DeckLibrary(store, pack.id, pack.rules).load,
+      DeckLibrary(local, pack.id, pack.rules).load,
       [],
     );
     final stats = await or<Statistics>(vault.stats, (
@@ -105,7 +145,16 @@ final class Desk {
       true,
     );
     final fast = await or(() async => (await store.get('fast')) == 'on', false);
-    return Desk._(pack, List.unmodifiable(decks), stats, pending, sound, fast);
+    return Desk._(
+      pack,
+      List.unmodifiable(decks),
+      stats,
+      pending,
+      sound,
+      fast,
+      List.unmodifiable(mods),
+      slot,
+    );
   }
 }
 
@@ -114,19 +163,52 @@ final class DeskController extends Notifier<Desk> {
   Desk build() => ref.watch(resourcesProvider).initial;
 
   LocalStore get _store => ref.read(resourcesProvider).store;
+  PackRepository get _repo => ref.read(resourcesProvider).repository;
+  LocalStore get _local => ModStore.scope(_store, state.slot);
   DeckLibrary get _decks =>
-      DeckLibrary(_store, state.pack.id, state.pack.rules);
-  BattleVault get _vault => BattleVault(_store, state.pack);
+      DeckLibrary(_local, state.pack.id, state.pack.rules);
+  BattleVault get _vault => BattleVault(_local, state.pack);
 
   Future<void> refresh({KPack? pack}) async {
-    final next = await Desk.read(pack ?? state.pack, _store);
+    final next = await Desk.read(
+      pack ?? state.pack,
+      _store,
+      mods: _repo.mods,
+      slot: pack == null ? state.slot : _repo.activeSlot,
+    );
     if (ref.mounted) state = next;
   }
 
-  Future<void> activate(KPack? pack) async {
-    final resources = ref.read(resourcesProvider);
-    await resources.repository.save(pack);
-    if (ref.mounted) await refresh(pack: pack ?? resources.base);
+  Future<ModEntry> addMod(KPack pack) async {
+    final entry = await _repo.add(pack);
+    if (ref.mounted) await refresh();
+    return entry;
+  }
+
+  /// Inactive mods can still have their own live games. Check the original
+  /// rules in the correct local slot before editing either kind of mod.
+  Future<bool> hasModCheckpoint(ModEntry entry, KPack original) =>
+      BattleVault(ModStore(_store, entry.slot), original).hasPending();
+
+  Future<ModEntry> saveMod(ModEntry old, KPack pack) async {
+    final repo = _repo;
+    await repo.update(old, pack);
+    if (ref.mounted) await refresh(pack: old.slot == state.slot ? pack : null);
+    return repo.entry(old.slot);
+  }
+
+  Future<void> selectMod(String? slot) async {
+    final base = ref.read(resourcesProvider).base;
+    final pack = await _repo.select(slot);
+    if (ref.mounted) await refresh(pack: pack ?? base);
+  }
+
+  Future<void> deleteMod(String slot) async {
+    final base = ref.read(resourcesProvider).base;
+    final local = ModStore(_store, slot);
+    await _repo.remove(slot);
+    if (ref.mounted) await refresh(pack: state.slot == slot ? base : null);
+    await local.purge();
   }
 
   Future<void> settings({bool? sound, bool? fast}) async {

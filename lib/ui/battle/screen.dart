@@ -651,7 +651,6 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   Widget _toolbar(PlayerView v, bool narrow, bool short, bool locked) {
     final compact = narrow || short;
     final choice = _input.selection;
-    final untargeted = choice?.untargeted(v) ?? false;
     final optional =
         choice?.slot != null && choice?.unselectedTarget(v) != null;
     final cp = v.legal.any((a) => a is CallReserve);
@@ -660,13 +659,14 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       null when _training && v.hand.isEmpty => 'training.units',
       null when _training => _hasAction(v) ? 'training.goal' : 'training.stuck',
       null => _hasAction(v) ? 'battle.hint' : 'battle.noLegal',
+      _ when choice.untargeted(v) => 'battle.dropOrder',
       _ when choice.unit != null && choice.options(v).any((a) => a is Attack) =>
         compact ? 'battle.shortExchange' : 'battle.exchangeHint',
       _ when choice.unit != null => 'battle.move',
       _ when choice.slot != null => 'battle.aim',
       _ when choice.options(v).whereType<Play>().firstOrNull?.slot != null =>
         'battle.deploy',
-      _ => 'battle.aim',
+      _ => 'battle.dragTarget',
     };
     return Container(
       height: short ? 39 : 50,
@@ -716,8 +716,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                             ),
                             const SizedBox(width: 8),
                             OutlinedButton(
-                              key: const ValueKey('confirm-order'),
-                              onPressed: () => _input.confirm(v),
+                              key: const ValueKey('confirm-solo'),
+                              onPressed: () => _input.confirmSolo(v),
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 9,
@@ -728,13 +728,6 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                             ),
                           ],
                         ),
-                      )
-                    : untargeted
-                    ? FilledButton.icon(
-                        key: const ValueKey('confirm-order'),
-                        onPressed: () => _input.confirm(v),
-                        icon: const Icon(Icons.check, size: 17),
-                        label: Text(context.tr('battle.play')),
                       )
                     : Text(
                         context.tr(hint),
@@ -748,14 +741,11 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                       ),
               ),
             ),
-          if (choice != null) ...[
+          if (choice?.slot != null) ...[
             IconButton(
               tooltip: context.tr('battle.inspectCard'),
               padding: EdgeInsets.zero,
-              onPressed: () => _input.inspect(
-                _selectedId(v)!,
-                choice.unit == null ? null : v.piece(choice.unit!),
-              ),
+              onPressed: () => _input.inspect(_selectedId(v)!, null),
               icon: const Icon(Icons.zoom_in),
             ),
             IconButton(

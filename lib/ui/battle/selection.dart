@@ -41,7 +41,7 @@ final class Selection {
           .whereType<Play>()
           .where((a) => a.target == null && a.slot == slot)
           .firstOrNull;
-  // 只有无目标的指令或反制能点整片战场确认。可选钳击需要保留友军点击区域。
+  // 只有无目标的指令和反制可拖到战场任意位置。
   bool untargeted(PlayerView view) =>
       slot == null && unselectedTarget(view) != null;
 
@@ -73,63 +73,89 @@ final class BattleInput extends ChangeNotifier {
     notifyListeners();
   }
 
-  void select(PlayerView view, Selection source, {bool drag = false}) {
-    if (!drag && source.same(_selection)) {
-      choose(null);
-      return;
-    }
-    if (source.options(view).isEmpty) {
-      if (!drag) {
-        final unit = source.unit == null ? null : view.piece(source.unit!);
-        _inspect(unit?.cardId ?? view.hand[source.hand!], unit);
-      }
-      return;
-    }
+  final hot = ValueNotifier<Cell?>(null);
+  Selection? _drag;
+  bool _disposed = false;
+  bool get dragging => _drag != null;
+  bool accepts(Selection source) =>
+      !_disposed && identical(_drag, source) && identical(_selection, source);
+
+  void begin(PlayerView view, Selection source, Offset from) {
+    if (dragging || _disposed || source.options(view).isEmpty) return;
+    _drag = source;
+    sight.value = (from: _local(from), to: _local(from));
     choose(source);
   }
 
-  void activate(PlayerView view, Cell at, Piece? target, {Selection? dragged}) {
-    final source = dragged ?? _selection;
-    final action = source?.match(view, at, target);
-    if (action is Play &&
-        action.slot != null &&
-        action.target != null &&
-        source?.slot == null) {
+  /// Only a drop may initiate an order, deployment, attack or advance.
+  /// A targeted deployment reserves its gap locally until the target is
+  /// chosen. Nothing has been charged or sent to the engine at this point.
+  void drop(Selection source, GameAction action) {
+    if (!accepts(source)) return;
+    stop();
+    if (action is Play && action.slot != null && action.target != null) {
       choose(Selection.hand(action.index, slot: action.slot));
-    } else if (action != null) {
-      choose(null);
-      _submit(action);
-    } else if (target != null) {
-      select(view, Selection.unit(target.uid));
-    } else {
-      choose(null);
+      return;
     }
+    choose(null);
+    _submit(action);
   }
 
-  void confirm(PlayerView view) {
+  void tapPiece(PlayerView view, Piece piece) {
+    if (dragging) return;
+    final source = _selection;
+    if (source != null && source.slot != null) {
+      final action = source.match(view, cellOf(piece, view.side), piece);
+      if (action is Play && action.target == piece.uid) {
+        choose(null);
+        _submit(action);
+        return;
+      }
+    }
+    inspect(piece.cardId, piece);
+  }
+
+  void confirmSolo(PlayerView view) {
+    if (dragging || _selection?.slot == null) return;
     final action = _selection?.unselectedTarget(view);
     if (action == null) return;
     choose(null);
     _submit(action);
   }
 
-  void inspect(String id, [Piece? unit]) => _inspect(id, unit);
+  void inspect(String id, [Piece? unit]) {
+    if (!dragging && !_disposed) _inspect(id, unit);
+  }
 
   Offset _local(Offset point) {
     final box = overlay.currentContext?.findRenderObject() as RenderBox?;
     return box?.globalToLocal(point) ?? point;
   }
 
-  void start(Offset from) =>
-      sight.value = (from: _local(from), to: _local(from));
   void aim(Offset to) {
+    if (_disposed) return;
     final current = sight.value;
     if (current != null) sight.value = (from: current.from, to: _local(to));
   }
 
-  void stop() => sight.value = null;
+  void stop() {
+    _drag = null;
+    if (_disposed) return;
+    hot.value = null;
+    sight.value = null;
+  }
+
+  void end(Selection source) {
+    if (_disposed || !source.same(_drag)) return;
+    stop();
+    // A cancelled or illegal drag must never leave a tappable selection.
+    if (_selection?.slot == null) choose(null);
+  }
+
   @override
   void dispose() {
+    _disposed = true;
+    hot.dispose();
     sight.dispose();
     super.dispose();
   }
@@ -170,7 +196,7 @@ class PickSource extends StatelessWidget {
       cursor: SystemMouseCursors.grab,
       child: Draggable<Selection>(
         data: source,
-        maxSimultaneousDrags: 1,
+        maxSimultaneousDrags: input.dragging ? 0 : 1,
         dragAnchorStrategy: pointerDragAnchorStrategy,
         feedback: const FractionalTranslation(
           translation: Offset(-.5, -.5),
@@ -183,11 +209,14 @@ class PickSource extends StatelessWidget {
         ),
         onDragStarted: () {
           final box = context.findRenderObject() as RenderBox;
-          input.start(box.localToGlobal(box.size.center(Offset.zero)));
-          input.select(view, source, drag: true);
+          input.begin(
+            view,
+            source,
+            box.localToGlobal(box.size.center(Offset.zero)),
+          );
         },
         onDragUpdate: (e) => input.aim(e.globalPosition),
-        onDragEnd: (_) => input.stop(),
+        onDragEnd: (_) => input.end(source),
         child: gesture,
       ),
     );

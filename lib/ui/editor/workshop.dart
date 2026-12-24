@@ -10,6 +10,7 @@ import '../../pack/description.dart';
 import '../../pack/kpack.dart';
 import '../../state/desk.dart';
 import '../../state/sandbox.dart';
+import '../../state/pack_shelf.dart';
 import '../../state/workbench.dart';
 import '../../state/workshop_files.dart';
 import '../battle/screen.dart';
@@ -25,14 +26,46 @@ import 'properties.dart';
 
 part 'workspace_actions.dart';
 
+Future<bool> allowRuleChange(
+  BuildContext context,
+  DeskController desk,
+  ModEntry entry,
+  KPack original,
+  KPack next,
+) async {
+  if (original.rulesHash == next.rulesHash ||
+      !await desk.hasModCheckpoint(entry, original)) {
+    return true;
+  }
+  if (!context.mounted) return false;
+  return ask(
+    context,
+    context.tr('mod.rulesChange'),
+    context.tr('mod.rulesBody'),
+    confirm: context.tr('save'),
+  );
+}
+
 class Workshop extends ConsumerStatefulWidget {
-  const Workshop({super.key});
+  const Workshop({
+    super.key,
+    required this.entry,
+    required this.initial,
+    required this.onSaved,
+    this.faction,
+  });
+  final ModEntry entry;
+  final KPack initial;
+  final String? faction;
+  final void Function(ModEntry, KPack) onSaved;
   @override
   ConsumerState<Workshop> createState() => _WorkshopState();
 }
 
 class _WorkshopState extends ConsumerState<Workshop> {
   late Workbench _bench;
+  late ModEntry _entry;
+  String? _faction;
   bool _busy = false;
   String _pane = 'list', _tab = 'basic';
   KPack get pack => _bench.pack;
@@ -47,13 +80,28 @@ class _WorkshopState extends ConsumerState<Workshop> {
   @override
   void initState() {
     super.initState();
-    _bench = _initial(ref.read(deskProvider).pack);
+    _entry = widget.entry;
+    _faction = widget.faction;
+    _bench = _initial(widget.initial);
   }
 
   Workbench _initial(KPack active) {
+    final cards = active.rules.cards.values.where(
+      (c) => _faction == null || c.faction == _faction,
+    );
     final first =
-        active.rules.cards.values.where((c) => c.collectible).firstOrNull ??
-        active.rules.cards.values.first;
+        cards.where((c) => c.collectible).firstOrNull ?? cards.firstOrNull;
+    if (first == null) {
+      _pane = 'edit';
+      return Workbench.newCard(
+        active,
+        CardDraft.newUnit(
+          active,
+          data.base.lookup('editor.blank')!,
+          faction: _faction,
+        ),
+      );
+    }
     return Workbench.open(active, first.id);
   }
 
@@ -63,6 +111,8 @@ class _WorkshopState extends ConsumerState<Workshop> {
     setState(() => _busy = true);
     try {
       await action();
+    } on ModIssue catch (e) {
+      if (mounted) notice(context, context.tr('mod.issue.${e.name}'));
     } on Exception catch (_) {
       if (mounted) notice(context, context.tr(error));
     } finally {
@@ -75,6 +125,7 @@ class _WorkshopState extends ConsumerState<Workshop> {
   void _replace(Workbench bench, {bool reset = true}) {
     setState(() {
       _bench = bench;
+      if (_faction != null) _faction = draft.card.faction;
       if (reset) {
         _tab = 'basic';
         _pane = 'edit';
@@ -90,12 +141,25 @@ class _WorkshopState extends ConsumerState<Workshop> {
         context.tr('editor.discardInfo'),
       );
 
+  Future<void> _filter(String? faction) async {
+    if (_faction == faction) return;
+    final changeCard = faction != null && faction != draft.card.faction;
+    if (changeCard && (!await _allowDiscard() || !mounted)) return;
+    setState(() {
+      _faction = faction;
+      if (changeCard) {
+        _bench = _initial(pack);
+        _tab = 'basic';
+      }
+    });
+  }
+
   Future<void> _create() async {
     if (!await _allowDiscard() || !mounted) return;
     _replace(
       Workbench.newCard(
         pack,
-        CardDraft.newUnit(pack, context.tr('editor.blank')),
+        CardDraft.newUnit(pack, context.tr('editor.blank'), faction: _faction),
       ),
     );
   }
@@ -137,8 +201,6 @@ class _WorkshopState extends ConsumerState<Workshop> {
       'importCard': (Icons.content_paste_rounded, () => _importCard(false)),
       'openCardFile': (Icons.file_open_outlined, () => _importCard(true)),
       'exportPack': (Icons.archive_outlined, _exportPack),
-      'openPack': (Icons.folder_open_rounded, _importPack),
-      'useBuiltIn': (Icons.settings_backup_restore, _reset),
       if (_bench.source != null && draft.card.kind != CardKind.headquarters)
         'deleteCard': (Icons.delete_outline, _delete),
     };
@@ -154,8 +216,12 @@ class _WorkshopState extends ConsumerState<Workshop> {
         fit: StackFit.expand,
         children: [
           FieldPage(
-            title: context.tr('editor') + (_bench.dirty ? ' *' : ''),
-            subtitle: wide ? 'WORKSHOP' : null,
+            title:
+                (small
+                    ? context.tr('mod.cards')
+                    : '${pack.name(pack.id)}  ·  ${context.tr('mod.cards')}') +
+                (_bench.dirty ? ' *' : ''),
+            subtitle: wide ? 'CARDS' : null,
             actions: [
               if (!small) ...[
                 IconButton(
@@ -232,6 +298,8 @@ class _WorkshopState extends ConsumerState<Workshop> {
                   id: _bench.source,
                   select: _select,
                   create: _create,
+                  faction: _faction,
+                  filter: _filter,
                 );
                 if (wide) {
                   return Row(

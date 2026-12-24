@@ -196,6 +196,8 @@ void main() {
       await mount(t, BattleScreen(session: game, pack: base));
       await capture(t, 'mulligan');
       await click(t, 'mulligan-0');
+      expect(by('inspect-toggle-0'), findsOneWidget);
+      await click(t, 'inspect-toggle-0');
       await click(t, 'mulligan-go');
       expect(find.byType(BattleCardWidget), findsNothing);
       expect(game.view, isNull);
@@ -268,7 +270,7 @@ void main() {
     const Size(320, 568),
   ]) {
     testWidgets(
-      'board, tap move, attack and secret interactions at $dimensions',
+      'board, inspect, drag, attack and secret interactions at $dimensions',
       (t) async {
         final game = table();
         await mount(
@@ -289,25 +291,28 @@ void main() {
         expect(center(6), closeTo(start, .1));
         expect(by('cell-2-1'), findsNothing);
         await click(t, 'hand-0');
+        expect(by('inspect-dialog-${game.view!.hand.first}'), findsOneWidget);
+        expect(game.view!.revision, 0);
+        expect(by('cell-2-1'), findsNothing);
+        await back(t);
+        final deploy = await beginDrag(t, 'hand-0');
         for (var i = 0; i < 4; i++) {
           expect(by('cell-2-$i'), findsOneWidget);
         }
         expect(by('cell-2-4'), findsNothing);
-        await click(t, 'cell-2-1');
+        await releaseOn(t, deploy, 'cell-2-1');
         expect(game.view!.piece(8)!.slot, 1);
         expect(center(8), lessThan(start));
         expect(center(1), greaterThan(start));
         expect((center(8) + center(1)) / 2, closeTo(start, .1));
-        await click(t, 'unit-8');
-        await click(t, 'cell-1-0');
+        await dragTo(t, 'unit-8', 'cell-1-0');
         expect(game.view!.piece(8)!.lane, Lane.front);
         expect(center(1), closeTo(start, .1));
         expect((center(8) + center(6)) / 2, closeTo(start, .1));
-        await t.longPress(by('unit-8'));
-        await t.pumpAndSettle();
+        await click(t, 'unit-8');
         expect(find.text('当前词条 · 闪击'), findsOneWidget);
         await back(t);
-        await click(t, 'unit-8');
+        final attack = await beginDrag(t, 'unit-8');
         expect(
           by('estimate-2'),
           findsNothing,
@@ -330,11 +335,10 @@ void main() {
           findsOneWidget,
         );
         await capture(t, 'exchange-${dimensions.width.round()}');
-        await click(t, 'unit-3');
+        await releaseOn(t, attack, 'unit-3');
         expect(by('estimate-4'), findsNothing);
         expect(game.view!.piece(3), isNull);
-        await click(t, 'hand-0');
-        await click(t, 'unit-4');
+        await dragTo(t, 'hand-0', 'unit-4');
         expect(game.view!.piece(4)!.health, 4);
         expect(game.view!.opponent.secretCount, 0);
         expect(t.takeException(), isNull);
@@ -368,7 +372,10 @@ void main() {
     );
     await mount(t, BattleScreen(session: game, pack: base));
     await click(t, 'hand-0');
-    await click(t, 'confirm-order');
+    expect(game.view!.secrets, isEmpty);
+    expect(by('inspect-dialog-tide.radar'), findsOneWidget);
+    await back(t);
+    await dragTo(t, 'hand-0', 'play-field');
     expect(game.view!.secrets, ['tide.radar']);
     expect(game.view!.me.credits, 1);
     await click(t, 'my-counters');

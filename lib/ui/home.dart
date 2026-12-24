@@ -11,7 +11,7 @@ import '../state/session.dart';
 import 'battle/replay.dart';
 import 'battle/screen.dart';
 import 'deck_builder/builder.dart';
-import 'editor/workshop.dart';
+import 'editor/mod_workshop.dart';
 import 'history.dart';
 import 'manual.dart';
 import 'settings.dart';
@@ -374,9 +374,9 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
         SizedBox(height: gap),
         _MenuButton(
           id: 'editor',
-          icon: Icons.design_services_outlined,
+          icon: Icons.inventory_2_outlined,
           height: button,
-          onTap: () => push<void>(context, const Workshop()),
+          onTap: () => push<void>(context, const ModWorkshop()),
         ),
         SizedBox(height: gap),
         _MenuButton(
@@ -404,7 +404,7 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
           ),
         ),
         const SizedBox(width: 12),
-        Text('V.1.2.0', style: figures(13, color: Tone.dim, spacing: 1.3)),
+        Text('V.1.3.0', style: figures(13, color: Tone.dim, spacing: 1.3)),
         const SizedBox(width: 15),
         if (!portable && desk.stats.wins + desk.stats.losses > 0) ...[
           const Icon(Icons.military_tech_outlined, color: Tone.gold, size: 19),

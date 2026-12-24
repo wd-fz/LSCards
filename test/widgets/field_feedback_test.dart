@@ -85,15 +85,13 @@ void main() {
   for (final phone in [false, true]) {
     testWidgets('钳击选择搭档前不扣费，也可以单独部署 phone=$phone', (t) async {
       final game = await open(t, 'pair', phone: phone);
-      await click(t, 'hand-0');
-      expect(by('confirm-order'), findsNothing);
-      await click(t, 'cell-2-1');
+      await dragTo(t, 'hand-0', 'cell-2-1');
       expect(game.view!.me.credits, 7);
       expect(game.view!.revision, 0);
       expect(find.text('单独部署'), findsOneWidget);
       await capture(t, 'link-select-$phone');
       if (phone) {
-        await click(t, 'confirm-order');
+        await click(t, 'confirm-solo');
         expect(game.view!.piece(3)!.attack, 5);
         expect(game.view!.piece(5)!.links, isEmpty);
       } else {

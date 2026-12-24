@@ -33,9 +33,10 @@ final class Appearance {
     double? ink,
     double? vignette,
     bool? foil,
+    int? color,
   }) => Appearance(
     art: art ?? this.art,
-    color: color,
+    color: color ?? this.color,
     columns: columns ?? this.columns,
     rows: rows ?? this.rows,
     index: index ?? this.index,

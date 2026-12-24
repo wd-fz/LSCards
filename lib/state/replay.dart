@@ -37,7 +37,7 @@ final class MatchLog {
     }
     final edition = j['rulesRevision'] ?? 2;
     final prior = j['legacy'] == null ? null : asJson(j['legacy']);
-    if (edition != battleRulesRevision && edition != 2 ||
+    if (edition != battleRulesRevision && edition != 2 && edition != 3 ||
         prior != null &&
             (edition == 2 ||
                 prior['hash'] is! String ||
@@ -126,11 +126,15 @@ final class ReplayTimeline {
 
   factory ReplayTimeline.verify(KPack pack, MatchLog log) {
     final oldOnly = log.rulesRevision == 2;
+    final preAlly = log.rulesRevision == 3;
+    final recorded = preAlly && log.rulesHash != pack.rulesHash
+        ? pack.beforeAllyRule
+        : pack;
     final prefix = log.prefix;
     final count = prefix?.count ?? 0;
     if ((!oldOnly &&
-            (log.rulesRevision != battleRulesRevision ||
-                log.rulesHash != pack.rulesHash)) ||
+            ((log.rulesRevision != battleRulesRevision && !preAlly) ||
+                log.rulesHash != recorded?.rulesHash)) ||
         count < 0 ||
         count > log.actions.length ||
         oldOnly && log.legacy != null) {
@@ -140,13 +144,20 @@ final class ReplayTimeline {
     KPack? previous;
     GameEngine? original;
     if (prefix != null) {
-      previous = prefix.hash == pack.rulesHash ? pack : pack.previousEdition;
+      previous = prefix.hash == pack.rulesHash
+          ? pack
+          : pack.historicPacks
+                .where((p) => p.rulesHash == prefix.hash)
+                .firstOrNull;
       if (previous == null || previous.rulesHash != prefix.hash) {
         throw const FormatException('Unknown legacy rules');
       }
       original = GameEngine.replayV2(previous.rules);
     }
-    var state = log.setup._initial(original ?? engine);
+    var state = log.setup._initial(
+      original ?? (preAlly ? GameEngine.replayV3(recorded!.rules) : engine),
+      archived: original != null || preAlly,
+    );
     if (!oldOnly && count == 0 && previous != null) {
       state = engine.resumeV2(state);
     }
