@@ -1,0 +1,75 @@
+name: Android and Pages cross-play
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Published Android test tag, e.g. test-51899852277-1'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  android-pages:
+    name: Released APK and live Pages over public WSS
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ANDROID_SERIAL: emulator-5580
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Download and verify the public release
+        env:
+          TAG: ${{ inputs.release }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^test-[0-9]+-[0-9]+$ ]]
+          gh release download "$TAG" -p LSCards-test.apk -p SHA256SUMS.txt -D "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          grep -Ex '[0-9a-f]{64}  LSCards-test\.apk' SHA256SUMS.txt | sha256sum -c -
+          tools="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          "$tools" verify LSCards-test.apk
+          "$(dirname "$tools")/aapt" dump badging LSCards-test.apk > apk.txt
+          grep -F "package: name='org.wdfz.lscards'" apk.txt
+          curl -fsS --max-time 15 https://cards.wd-fz.org/version.json -o web.json
+          grep -F "versionName='$(jq -r .version web.json)'" apk.txt
+          grep -F "versionCode='$(jq -r .build_number web.json)'" apk.txt
+      - name: Prepare a disposable Android emulator and Chromium driver
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          python3 -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install -q playwright==1.62.0
+          image='system-images;android-30;google_apis;x86_64'
+          bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$bin/sdkmanager" --install 'platform-tools' 'emulator' "$image" > "$RUNNER_TEMP/sdk.log"
+          echo no | "$bin/avdmanager" create avd -n lscards -k "$image" --device pixel_2
+      - name: Play two games and check the recovered state and isolated results
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -avd lscards -port 5580 \
+            -no-window -no-boot-anim -no-audio -no-snapshot -no-metrics \
+            -gpu swiftshader -feature -Vulkan -accel on -camera-back none -camera-front none \
+            > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator=$!
+          trap 'adb emu kill >/dev/null 2>&1 || kill "$emulator" 2>/dev/null || true' EXIT
+          timeout 180 adb wait-for-device
+          for attempt in {1..120}; do
+            kill -0 "$emulator"
+            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            sleep 2
+          done
+          adb shell getprop sys.boot_completed | grep -q 1
+          adb shell wm size 720x1440
+          adb shell wm density 240
+          adb shell input keyevent 82
+          adb install "$RUNNER_TEMP/LSCards-test.apk"
+          "$RUNNER_TEMP/qa/bin/python" -B -u test/browser/android_release.py
