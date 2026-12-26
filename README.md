@@ -2,7 +2,7 @@
 
 一款本地可玩的原创战术卡牌游戏。选择主国和盟国，编组部队争夺前线。可以与电脑交手、双人热座或邀请好友联机，也可以自建阵营、设计卡牌，把整个模组分享给朋友。
 
-[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.5.1 测试包](https://github.com/wd-fz/LSCards/releases/download/test-51920926966-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-51920926966-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-51920926966-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
+[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.5.1 测试包](https://github.com/wd-fz/LSCards/releases/download/test-51928738328-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-51928738328-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-51928738328-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
 
 **更新 Android 测试包前，请先[导出本机数据](#存档与备份)。** 不同运行器构建的 APK 使用独立测试签名，可能无法覆盖安装。请先在旧应用中导出模组、卡组码和回放码，再卸载旧版。卸载会清除本机对局、模组和训练进度。
 

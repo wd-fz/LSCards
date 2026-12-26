@@ -2,6 +2,15 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 战场兵种标签
+
+[本次发布](https://github.com/wd-fz/LSCards/actions/runs/51928738328)对应提交 [f23b72f](https://github.com/wd-fz/LSCards/commit/f23b72ffef066327cd83b59c3dadaa3214cc0884dc35c49e50f16ebd419e08fd)，版本沿用 `1.5.1+10`。8 个发布任务全部通过，包括 210 个核心测试、147 个界面测试和 13 个 Chrome 测试。
+
+- [卡面测试](../test/widgets/combat_fx_test.dart)覆盖 320×568、390×844、844×390、1280×800 及双倍字号的 360×640。双方单位保留兵种标签，单位和总部隐藏卡名。点开详情后可见卡名。另验证了[隐蔽单位揭示前后的变化](../test/widgets/signals_test.dart)和[瞄准时兵种与伤害预估的位置](../test/widgets/battle_test.dart)。
+- 在正式网页的「破浪出击」中部署鳗式轻型坦克，对照手机横竖屏和桌面画面。确认敌军显示步兵、我方显示坦克，场上没有单位名和总部名。WebAssembly 和 JavaScript 客户端均通过公网重连与再战验证。
+- [Android 测试包 test-51928738328-1](https://github.com/wd-fz/LSCards/releases/tag/test-51928738328-1) 的 SHA-256 为 `c11e0ef5e8ba077355f243b4bf15a25a67980eb9cfce79241a39ad66a321a919`。已从公开地址重新下载并校验。APK 内的 `assets/harbor.kpack` 与正式网页及该提交中的文件逐字节一致。
+- [跨端验收](https://github.com/wd-fz/LSCards/actions/runs/51929894997/job/160556292910)使用上述 APK 与正式网页完成两局对战。网页刷新重连后，对局状态与刷新前一致。再战结束后，Android 端记录为 1 胜 1 负。
+
 ## 界面与交互回归
 
 本次界面更新沿用 `1.5.1+10`，对应提交 [35737b0](https://github.com/wd-fz/LSCards/commit/35737b0e744582c7d581ac98837cf804a557341bed690dad059e2f51e699a49f)。[发布流程](https://github.com/wd-fz/LSCards/actions/runs/51920926966) 的 8 个任务全部通过。正式站点的 WebAssembly 和 JavaScript 客户端均通过公网重连、再战和独立战绩检查。
