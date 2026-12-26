@@ -20,6 +20,7 @@ import '../style.dart';
 import '../words.dart';
 import 'abilities.dart';
 import 'art_controls.dart';
+import 'art_templates.dart';
 import 'library.dart';
 import 'preview.dart';
 import 'properties.dart';
@@ -412,8 +413,16 @@ class _WorkshopState extends ConsumerState<Workshop> {
     },
   );
 
-  Widget _art() =>
-      ArtControls(draft: draft, pack: pack, onChanged: _update, pick: _pickArt);
+  Widget _art() => ArtControls(
+    draft: draft,
+    pack: pack,
+    onChanged: _update,
+    pick: _pickArt,
+    templates: () => _run(
+      'editor.fileFail',
+      () => showArtTemplates(context, pack, draft, files),
+    ),
+  );
 
   Widget _properties(List<Diagnostic> issues) {
     final tab = !wide && _tab == 'design' ? 'basic' : _tab;

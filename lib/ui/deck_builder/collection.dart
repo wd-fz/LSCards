@@ -166,6 +166,10 @@ class _CollectionState extends State<Collection> {
         ],
       );
       final pad = c.maxWidth < 500 ? 12.0 : 21.0;
+      const spacing = 14.0, controls = 35.0;
+      final span = c.maxWidth - pad * 2 + spacing;
+      final columns = math.max(2, (span / 182).round());
+      final cardWidth = span / columns - spacing;
       return Column(
         children: [
           Padding(
@@ -200,13 +204,11 @@ class _CollectionState extends State<Collection> {
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: EdgeInsets.fromLTRB(pad, 8, pad, 25),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: math.max(
-                        2,
-                        ((c.maxWidth - pad * 2 + 14) / 182).round(),
-                      ),
-                      mainAxisSpacing: 14,
-                      crossAxisSpacing: 14,
-                      childAspectRatio: .602,
+                      crossAxisCount: columns,
+                      mainAxisSpacing: spacing,
+                      crossAxisSpacing: spacing,
+                      mainAxisExtent:
+                          cardWidth / BattleCardWidget.ratio + controls,
                     ),
                     itemCount: cards.length,
                     itemBuilder: (context, i) {
@@ -237,7 +239,7 @@ class _CollectionState extends State<Collection> {
                             ),
                           ),
                           SizedBox(
-                            height: 35,
+                            height: controls,
                             child: Row(
                               children: [
                                 _pill(

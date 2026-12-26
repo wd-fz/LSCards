@@ -260,7 +260,7 @@ class _DraftScreenState extends State<DraftScreen> {
             child: Row(
               children: [
                 SizedBox(
-                  width: 91,
+                  width: 126 * BattleCardWidget.ratio,
                   height: 126,
                   child: BattleCardWidget(
                     key: ValueKey((round.deck.cards.length, i)),

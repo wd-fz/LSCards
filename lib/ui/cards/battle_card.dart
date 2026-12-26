@@ -9,6 +9,7 @@ import '../../pack/kpack.dart';
 import '../style.dart';
 import '../words.dart';
 import 'art.dart';
+import 'card_frame.dart';
 
 Color factionColor(KPack pack, String faction) {
   final color = pack.style(faction).color;
@@ -76,7 +77,7 @@ class BattleCardWidget extends StatefulWidget {
   final Appearance? look;
   final Uint8List? image;
 
-  static const ratio = 174 / 240;
+  static const ratio = CardFrame.ratio;
 
   @override
   State<BattleCardWidget> createState() => _BattleCardWidgetState();
@@ -130,14 +131,13 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
         : look.foil
         ? Tone.brass
         : unit == null
-        ? const Color(0xffafa88d)
+        ? Tone.deep
         : tint;
     final cardFace = unit == null
         ? FittedBox(
-            fit: BoxFit.fill,
-            child: SizedBox(
-              width: 174,
-              height: 240,
+            fit: BoxFit.contain,
+            child: SizedBox.fromSize(
+              size: CardFrame.face,
               child: _PrintedFace(
                 card: card,
                 mountain: widget.mountain,
@@ -259,197 +259,154 @@ class _PrintedFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isUnit = card.kind.isUnit;
+    final frame = CardFrame(isUnit: card.kind.isUnit, tint: tint);
+    final kind = context.tr('kind.${card.kind.name}');
+    final rarity = context.tr('rarity.${card.rarity.name}');
     final hq = card.kind == CardKind.headquarters;
-    return ColoredBox(
-      color: const Color(0xffe8dfc5),
-      child: Stack(
-        children: [
-          Positioned(top: 0, left: 0, right: 0, height: 114, child: art),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 86,
-            height: 28,
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0xce0a191b)],
+    Widget number(
+      Rect rect,
+      int value,
+      double size, {
+      Color color = Colors.white,
+    }) => Positioned.fromRect(
+      rect: rect.deflate(3),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text('$value', style: figures(size, color: color, spacing: 0)),
+      ),
+    );
+    return Stack(
+      children: [
+        Positioned.fromRect(rect: frame.art, child: art),
+        Positioned.fill(child: CustomPaint(painter: frame)),
+        Positioned.fromRect(
+          rect: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 2,
+          ).deflateRect(frame.name),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(title, maxLines: 1, style: heading(17, spacing: .4)),
+          ),
+        ),
+        Positioned.fromRect(
+          rect: frame.description,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: frame.description.width,
+              child: Text(
+                hq && description.isEmpty
+                    ? context.tr('battle.hqDefense', card.health)
+                    : description,
+                textAlign: TextAlign.center,
+                maxLines: frame.isUnit ? 4 : 5,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: const Color(0xff22312c),
+                  fontSize: frame.isUnit && description.length > 16 ? 12 : 13,
+                  height: 1.1,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              child: Row(
-                children: [
-                  const SizedBox(width: 8),
-                  Icon(kindIcon(card.kind), size: 13, color: Tone.paper),
+            ),
+          ),
+        ),
+        if (hq)
+          Positioned.fromRect(
+            rect: CardFrame.cost,
+            child: const Icon(Icons.remove, size: 20, color: Tone.deep),
+          )
+        else
+          number(CardFrame.cost, card.cost, 26, color: Tone.deep),
+        if (frame.isUnit) ...[
+          number(CardFrame.action, card.operation, 18, color: Tone.gold),
+          number(CardFrame.attack, card.attack, 22),
+          number(CardFrame.defense, card.health, 22),
+        ],
+        Positioned.fromRect(
+          rect: CardFrame.type,
+          child: Icon(kindIcon(card.kind), size: 15, color: Tone.paper),
+        ),
+        Positioned(
+          left: 36,
+          right: 115,
+          bottom: 6,
+          height: 15,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              nation,
+              style: heading(
+                11,
+                color: Color.lerp(tint, Tone.paper, .45)!,
+                spacing: 0,
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 115,
+          right: 36,
+          bottom: 6,
+          height: 15,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              children: [
+                Text(kind, style: heading(11, spacing: 0)),
+                if (card.collectible) ...[
                   const SizedBox(width: 4),
                   Text(
-                    context.tr('kind.${card.kind.name}'),
-                    style: heading(11, spacing: .3),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        nation,
-                        style: heading(10, color: tint, spacing: 0),
-                      ),
+                    rarity,
+                    style: heading(
+                      11,
+                      color: rarityColor(card.rarity),
+                      spacing: 0,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  if (card.collectible)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: Text(
-                        context.tr('rarity.${card.rarity.name}'),
-                        style: heading(
-                          11,
-                          color: rarityColor(card.rarity),
-                          spacing: .2,
+                ] else if (foil)
+                  const Icon(Icons.star, color: Tone.gold, size: 13),
+              ],
+            ),
+          ),
+        ),
+        if (mountain > 0)
+          Positioned(
+            top: 6,
+            left: 41,
+            right: 39,
+            child: Center(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0xf00a3731),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: Tone.mint),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 2,
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.terrain, color: Tone.mint, size: 17),
+                        const SizedBox(width: 3),
+                        Text(
+                          '+$mountain/+$mountain',
+                          style: figures(16, color: Tone.mint),
                         ),
-                      ),
-                    )
-                  else if (foil)
-                    const Padding(
-                      padding: EdgeInsets.only(right: 6),
-                      child: Icon(Icons.star, color: Tone.gold, size: 15),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          Positioned(
-            top: 114,
-            right: 0,
-            left: 0,
-            height: 3,
-            child: ColoredBox(color: tint),
-          ),
-          Positioned(
-            left: 9,
-            right: 9,
-            top: 119,
-            height: 28,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                title,
-                style: heading(17, color: Tone.deep, spacing: .3),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 148,
-            left: 10,
-            right: 10,
-            child: Container(height: 1, color: const Color(0x4034413b)),
-          ),
-          Positioned(
-            left: 10,
-            right: 10,
-            top: 154,
-            bottom: isUnit || hq ? 32 : 9,
-            child: Text(
-              description,
-              textAlign: TextAlign.center,
-              maxLines: isUnit || hq ? 4 : 5,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Color(0xff2e3a35),
-                fontSize: 12,
-                height: 1.12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          if (mountain > 0)
-            Positioned(
-              top: 6,
-              left: 41,
-              right: 39,
-              child: Center(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xf00a3731),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: Tone.mint),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 2,
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.terrain, color: Tone.mint, size: 17),
-                          const SizedBox(width: 3),
-                          Text(
-                            '+$mountain/+$mountain',
-                            style: figures(16, color: Tone.mint),
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
                   ),
                 ),
               ),
             ),
-          if (!hq)
-            Positioned(
-              top: 5,
-              left: 5,
-              child: StatBadge(
-                text: '${card.cost}',
-                color: Tone.gold,
-                size: 33,
-              ),
-            ),
-          if (isUnit)
-            Positioned(
-              top: 6,
-              right: 6,
-              child: OperationBadge(card.operation, scale: 1),
-            ),
-          if (isUnit)
-            Positioned(
-              bottom: 4,
-              left: 6,
-              child: StatBadge(
-                text: '${card.attack}',
-                color: const Color(0xffb44c2b),
-                size: 28,
-              ),
-            ),
-          if (isUnit || hq)
-            Positioned(
-              bottom: 4,
-              right: 6,
-              child: StatBadge(
-                text: '${card.health}',
-                color: const Color(0xff19625d),
-                size: 28,
-              ),
-            ),
-          if (isUnit || hq)
-            Positioned(
-              left: 37,
-              right: 37,
-              bottom: 9,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final t in card.traits.take(5))
-                    Icon(traitIcon(t), color: Tone.ground, size: 15),
-                ],
-              ),
-            ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }

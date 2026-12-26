@@ -224,7 +224,9 @@ extension ModEditing on KPack {
           'assets/art/${style(key).art}': null,
     };
     for (final locale in locales.entries) {
-      final words = {...locale.value}..remove('theme.$factionId');
+      final words = {...locale.value}
+        ..remove('theme.$factionId')
+        ..remove('artTheme.$factionId');
       for (final key in removed) {
         words.remove('name.$key');
         words.remove('auto.$key');
