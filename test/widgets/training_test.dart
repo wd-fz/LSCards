@@ -52,8 +52,9 @@ void main() {
           expect(find.text('训练完成'), findsOneWidget);
           if ((w == 320 && entry.key == 'breakout') ||
               (w < 1000 && entry.key == 'radar') ||
-              entry.key == solutions.keys.last)
+              entry.key == solutions.keys.last) {
             break;
+          }
           await tapText(t, '下一关');
           if (entry.key == 'breakout') await capture(t, 'training-reach');
           if (entry.key == 'wings') await capture(t, 'training-iron');
