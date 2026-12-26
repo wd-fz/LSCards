@@ -203,56 +203,83 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   final _miss = ValueNotifier<String>('');
   Timer? _dismiss;
   late int _coach = widget.tutorial ? 0 : 3;
-  Widget _guide(bool short, double height) => Positioned(
-    left: short ? null : 8,
-    right: 8,
-    width: short ? 192 : null,
-    bottom: short ? 102 : (_coach == 0 ? height + 68 : height + 6),
-    child: ListenableBuilder(
-      listenable: _input,
-      builder: (_, child) =>
-          IgnorePointer(ignoring: _input.dragging, child: child),
-      child: Material(
-        color: Tone.high,
-        borderRadius: corners,
-        child: Padding(
-          padding: const EdgeInsets.only(left: 8),
-          child: Row(
-            children: [
-              Icon(
-                _coach == 2 ? Icons.arrow_upward : Icons.arrow_downward,
-                size: 18,
-                color: Tone.gold,
+  Widget _guide(bool short, double height) {
+    final message = Row(
+      children: [
+        Icon(
+          _coach == 2 ? Icons.arrow_upward : Icons.arrow_downward,
+          size: 18,
+          color: Tone.gold,
+        ),
+        const SizedBox(width: 5),
+        Expanded(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 86),
+            child: SingleChildScrollView(
+              child: Text(
+                context.tr('ui.coach$_coach'),
+                style: const TextStyle(fontSize: 14),
               ),
-              Expanded(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 86),
-                  child: SingleChildScrollView(
-                    child: Text(
-                      context.tr('ui.coach$_coach'),
-                      style: const TextStyle(fontSize: 14),
-                    ),
+            ),
+          ),
+        ),
+      ],
+    );
+    final actions = [
+      if (_coach == 0)
+        TextButton(
+          key: const ValueKey('coach-next'),
+          onPressed: () => setState(() => _coach = 1),
+          child: Text(context.tr('ui.understand')),
+        ),
+      IconButton(
+        key: const ValueKey('coach-skip'),
+        tooltip: context.tr('skip'),
+        onPressed: () => setState(() => _coach = 3),
+        icon: const Icon(Icons.close),
+      ),
+    ];
+    return Positioned(
+      left: short ? null : 8,
+      right: 8,
+      width: short ? 192 : null,
+      bottom: short ? 102 : (_coach == 0 ? height + 68 : height + 6),
+      child: ListenableBuilder(
+        listenable: _input,
+        builder: (_, child) =>
+            IgnorePointer(ignoring: _input.dragging, child: child),
+        child: Material(
+          color: Tone.high,
+          borderRadius: corners,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 8,
+              top: short ? 8 : 0,
+              right: short ? 6 : 0,
+            ),
+            child: short
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      message,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: actions,
+                      ),
+                    ],
+                  )
+                : Row(
+                    children: [
+                      Expanded(child: message),
+                      ...actions,
+                    ],
                   ),
-                ),
-              ),
-              if (_coach == 0)
-                TextButton(
-                  key: const ValueKey('coach-next'),
-                  onPressed: () => setState(() => _coach = 1),
-                  child: Text(context.tr('ui.understand')),
-                ),
-              IconButton(
-                key: const ValueKey('coach-skip'),
-                tooltip: context.tr('skip'),
-                onPressed: () => setState(() => _coach = 3),
-                icon: const Icon(Icons.close),
-              ),
-            ],
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
+
   void _trackLesson() {
     if (_coach < 2 &&
         _input.dragging &&
