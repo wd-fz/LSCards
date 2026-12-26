@@ -874,7 +874,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
               return _dock(v, _input.reading!, false, true);
             }
             return _training && v.hand.isEmpty
-                ? _emptyBrief(v)
+                ? _emptyBrief()
                 : HandFan(
                     pack: widget.pack,
                     view: v,
@@ -1073,26 +1073,6 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                 ),
               ),
 
-              if (_training && v.hand.isNotEmpty && actionCount(v) == 0)
-                Positioned(
-                  left: 12,
-                  right: short ? 220 : 12,
-                  bottom: height,
-                  child: IgnorePointer(
-                    child: Center(
-                      child: ColoredBox(
-                        color: Tone.panel,
-                        child: Text(
-                          context.tr('training.stuck'),
-                          style: const TextStyle(
-                            color: Tone.gold,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
               IgnorePointer(
                 child: RepaintBoundary(
                   child: CustomPaint(painter: AimPainter(_input.sight)),
@@ -1381,8 +1361,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           );
   }
 
-  Widget _emptyBrief(PlayerView v) {
-    final stuck = actionCount(v) == 0;
+  Widget _emptyBrief() {
     return Center(
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -1390,7 +1369,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              context.tr(stuck ? 'training.stuck' : 'training.goal'),
+              context.tr('training.goal'),
               style: heading(16, color: Tone.paper),
             ),
             const SizedBox(height: 5),

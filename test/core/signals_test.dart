@@ -101,6 +101,34 @@ void main() {
       expect(last.state.rng, next.state.rng);
       expect(last.events.where((e) => e.type == EventType.intel), isEmpty);
     });
+    test('多张明牌转入反制区后，仅触发的牌离开公开手牌，其他位置保持顺序', () {
+      const ids = ['a', 'b', 'c', 'd', 'e'];
+      for (final first in ids) {
+        for (final second in ids.where((id) => id != first)) {
+          var p = Commander(
+            faction: 'tide',
+            hand: ids,
+            revealed: [0, 1, 2, 3, 4],
+          );
+          for (final name in [first, second]) {
+            final index = p.hand.indexOf(name);
+            p = p.withoutCard(index).armFrom(p, index);
+            expect(p.publicIntel, ids.asMap());
+            p = p.copyWith(hand: [...p.hand, 'draw']);
+            expect(p.publicIntel, ids.asMap());
+          }
+          p = p.disarm(0, 5);
+          expect(p.publicIntel, ids.asMap());
+          p = p.revealCounter(0);
+          expect(
+            p.publicIntel,
+            ids.where((id) => id != second).toList().asMap(),
+          );
+          expect(p.handSize, 6);
+        }
+      }
+    });
+
     test('同名牌分别标记。激活和撤回不移动公开位置，抽牌不继承标记', () {
       final start = arena(
         hqSlot: 0,
