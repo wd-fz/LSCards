@@ -245,7 +245,9 @@ jobs:
             exit 1
           fi
           export GRADLE_OPTS="-Dorg.gradle.daemon=false"
-          flutter build apk --release --no-pub
+          # Refresh the Android registrant in release mode after Flutter tests.
+          # --no-pub would leave references to dev-only plugins in the Java source.
+          flutter build apk --release
           unset ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD
           cp build/app/outputs/flutter-apk/app-release.apk LSCards-test.apk
           tools="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
