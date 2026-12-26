@@ -98,15 +98,24 @@ Future<void> workshopFlow(
   await press(t, 'effect-type-5');
   await press(t, 'apply-block');
   await reveal(t, 'drag-effect-0-1');
-  final from = t.getCenter(control('drag-effect-0-0'));
-  final to = t.getCenter(control('drag-effect-0-1'));
+  final first = control('drag-effect-0-0');
+  final second = control('drag-effect-0-1');
+  expect(first.hitTestable(), findsOneWidget);
+  expect(second.hitTestable(), findsOneWidget);
+  final from = t.getCenter(first);
+  final to = t.getCenter(second);
   final drag = await t.startGesture(from);
+  // Cross the drag threshold before a slow frame can trigger the handle's
+  // long-press tooltip. Wait for the second row to move into the open gap.
+  await drag.moveBy(const Offset(0, 24));
   await t.pump();
-  for (var i = 1; i <= 8; i++) {
-    await drag.moveTo(Offset.lerp(from, to + const Offset(0, 20), i / 8)!);
+  // Cross the next row's midpoint without skipping over its drop zone.
+  for (final fraction in [.55, .7, .85, 1.0]) {
+    await drag.moveTo(Offset.lerp(from, to, fraction)!);
     await t.pump(const Duration(milliseconds: 55));
   }
-  await t.pump(const Duration(milliseconds: 300));
+  await t.pumpAndSettle();
+  expect(t.getCenter(second).dy, lessThan((from.dy + to.dy) / 2));
   await drag.up();
   await t.pumpAndSettle();
   await screenshot?.call(t, 'effects');
