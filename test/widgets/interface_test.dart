@@ -7,6 +7,7 @@ import 'package:lscards/ai/opponent.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/deck/deck.dart';
 import 'package:lscards/deck/drafts.dart';
+import 'package:lscards/state/desk.dart';
 import 'package:lscards/state/session.dart';
 import 'package:lscards/state/store.dart';
 import 'package:lscards/ui/battle/screen.dart';
@@ -162,6 +163,50 @@ void main() {
     expect(seen, containsAll([Mulligan, Play, EndTurn, Attack]));
     expect(by('final-result'), findsOneWidget);
   }, timeout: const Timeout(Duration(minutes: 6)));
+
+  testWidgets('skip at 100 ms intervals cannot end the returning turn', (
+    t,
+  ) async {
+    final game = newGame();
+    final store = MemoryStore();
+    await store.put('sound', 'off');
+    final data = await GameResources.load(base, store);
+    await game.submit(Mulligan());
+    while (game.botTurn) {
+      await game.stepBot();
+    }
+    await mount(
+      t,
+      BattleScreen(pack: base, session: game),
+      data: data,
+      viewport: const Size(390, 844),
+    );
+    final initial = game.view!.turn;
+    final end = t.getRect(by('end-turn'));
+    await t.tap(by('end-turn'));
+    await t.pump();
+    final skip = t.getCenter(by('skip'));
+    expect(end.contains(skip), isFalse);
+    const tick = Duration(milliseconds: 100);
+    for (var i = 0; i < 40 && by('end-turn').evaluate().isEmpty; i++) {
+      await t.tapAt(skip);
+      await t.pump(tick);
+    }
+    expect(by('end-turn'), findsOneWidget);
+    final start = game.view!;
+    expect(start.active, start.side);
+    expect(start.turn, initial + 2);
+    expect(t.widget<ButtonStyleButton>(by('end-turn')).onPressed, isNull);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await t.tapAt(end.center);
+    for (var i = 0; i < 7; i++) {
+      await t.pump(tick);
+      await t.tapAt(skip);
+    }
+    await t.pumpAndSettle();
+    expect(game.view!.revision, start.revision);
+    expect(t.widget<ButtonStyleButton>(by('end-turn')).onPressed, isNotNull);
+  });
 
   testWidgets('disconnected table can inspect and read log but cannot submit', (
     t,
