@@ -50,14 +50,27 @@ jobs:
           image='system-images;android-30;google_apis;x86_64'
           bin="$ANDROID_HOME/cmdline-tools/latest/bin"
           "$bin/sdkmanager" --install 'platform-tools' 'emulator' "$image" > "$RUNNER_TEMP/sdk.log"
-          echo no | "$bin/avdmanager" create avd -n lscards -k "$image" --device pixel_2
+          # Android tools on Linux can choose different default config roots.
+          # Both the Java AVD manager and emulator use the same explicit home.
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          for key in ANDROID_USER_HOME ANDROID_EMULATOR_HOME ANDROID_AVD_HOME; do
+            echo "$key=${!key}" >> "$GITHUB_ENV"
+          done
+          profile="$ANDROID_AVD_HOME/lscards.avd"
+          echo no | "$bin/avdmanager" create avd -n lscards -p "$profile" -k "$image" --device pixel_2
+          test -s "$profile/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-30\n' "$profile" > "$ANDROID_AVD_HOME/lscards.ini"
       - name: Play two games and check the recovered state and isolated results
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           emulator_bin="$ANDROID_HOME/emulator/emulator"
           "$emulator_bin" -accel-check
-          "$emulator_bin" -list-avds | grep -Fx lscards
+          "$emulator_bin" -list-avds | tr -d '\r' | tee "$RUNNER_TEMP/avds.txt"
+          grep -Fw lscards "$RUNNER_TEMP/avds.txt"
           df -h "$HOME"
           adb start-server
           "$emulator_bin" -avd lscards -port 5554 \
