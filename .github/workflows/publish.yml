@@ -248,13 +248,22 @@ jobs:
           # Refresh the Android registrant in release mode after Flutter tests.
           # --no-pub would leave references to dev-only plugins in the Java source.
           flutter build apk --release
+          tools="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          test -x "$tools"
+          # Bind the distributable to the selected key. Keep the Flutter build
+          # separate and leave all signing material inside this step.
+          if ! "$tools" sign --ks "$ANDROID_KEYSTORE_PATH" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --out LSCards-test.apk build/app/outputs/flutter-apk/app-release.apk > "$dir/sign.log" 2>&1; then
+            echo '::error::Android release signing failed. Check the key password and alias.'
+            exit 1
+          fi
           unset ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD
-          cp build/app/outputs/flutter-apk/app-release.apk LSCards-test.apk
-          tools="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
-          "$tools" verify --print-certs LSCards-test.apk > "$dir/verify.txt"
-          expected="$(sha256sum "$dir/release.der" | cut -d' ' -f1)"
-          actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$dir/verify.txt")"
-          [[ "$actual" == "$expected" ]] || { echo '::error::Incorrect signing certificate'; exit 1; }
+          # Compare X.509 certificates byte for byte, independently of the
+          # build tools' human-readable digest labels and locale.
+          "$tools" verify --print-certs-pem LSCards-test.apk > "$dir/signer.pem"
+          openssl x509 -in "$dir/signer.pem" -outform DER -out "$dir/actual.der"
+          cmp -s "$dir/release.der" "$dir/actual.der" || { echo '::error::Incorrect signing certificate'; exit 1; }
           "${tools%/*}/aapt2" dump badging LSCards-test.apk > "$dir/package.txt"
           grep -Fq "package: name='org.wd_fz.lscards'" "$dir/package.txt"
           echo 'Verified release certificate and package org.wd_fz.lscards.'
