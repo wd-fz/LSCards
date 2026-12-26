@@ -183,6 +183,32 @@ void main() {
     expect(s.piece(3)!.maxHealth, 14);
   });
 
+  test('抑制保留已有伤势，连续断桥不能反复补回防御', () {
+    final start = battle(
+      ['ridge.bridge', 'ridge.bridge'],
+      [troop(3, 'tide.guard', 1, side: Side.b)],
+    );
+    final first = go(start, const Play(0, target: 3));
+    expect(first.state.piece(3)!.health, 1);
+    final second = go(first.state, const Play(0, target: 3));
+    expect(second.events.where((e) => e.type == EventType.heal), isEmpty);
+    expect(
+      second.events.firstWhere((e) => e.type == EventType.damage).value,
+      1,
+    );
+    expect(second.state.piece(3), isNull);
+    final wounded = battle(
+      ['frost.break'],
+      [troop(3, 'tide.guard', 1, side: Side.b).copyWith(health: 1)],
+    );
+    final survivor = go(wounded, const Play(0, target: 3)).state.piece(3)!;
+    expect(
+      (survivor.health, survivor.maxHealth, survivor.suppressed),
+      (1, 4, true),
+    );
+    expect(survivor.has(Trait.guard), isFalse);
+  });
+
   test('抑制移除加成和亡计，不阻止移动，也不阻止后续增防', () {
     final unit = troop(3, 'pine.guide', 1).boost(4, 4);
     var s = battle(

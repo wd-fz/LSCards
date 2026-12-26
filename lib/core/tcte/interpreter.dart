@@ -377,6 +377,7 @@ extension _Interpreter on _Resolution {
             suppressed: true,
             attack: base.attack,
             maxHealth: base.health,
+            // 抑制清掉超出基础值的增防，不得用基础防御补回伤势。
             health: min(base.health, p.health),
           ),
         );
