@@ -316,10 +316,14 @@ class BattleBoard extends StatelessWidget {
       // The view and grid are immutable until the next layout. Reuse hit
       // rectangles throughout a drag, including every pointer move on Web.
       late final hitRects = grid.positions(view.pieces, view.side);
-      ({Cell cell, GameAction action})? locate(DragTargetDetails<Selection> d) {
-        if (!input.accepts(d.data)) return null;
+      DropHit? locate(Selection source, Offset global) {
+        if (!input.accepts(source)) return null;
         final box = context.findRenderObject() as RenderBox;
-        return grid.locate(view, d.data, box.globalToLocal(d.offset), hitRects);
+        return grid.locate(view, source, box.globalToLocal(global), hitRects);
+      }
+
+      if (input.guide != null) {
+        return DropSurface(input: input, locate: locate, child: layers);
       }
 
       return DragTarget<Selection>(
@@ -329,10 +333,10 @@ class BattleBoard extends StatelessWidget {
         // At drop, locate() also checks the live drag identity and the
         // destination against this seat's actual legal actions.
         onWillAcceptWithDetails: (d) => d.data.options(view).isNotEmpty,
-        onMove: (d) => input.hot.value = locate(d)?.cell,
+        onMove: (d) => input.hot.value = locate(d.data, d.offset)?.cell,
         onLeave: (_) => input.hot.value = null,
         onAcceptWithDetails: (d) {
-          final hit = locate(d);
+          final hit = locate(d.data, d.offset);
           if (hit != null) input.drop(d.data, hit.action);
         },
         builder: (_, _, _) => layers,

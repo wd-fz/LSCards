@@ -14,6 +14,7 @@ import '../cards/inspect.dart';
 import '../settings.dart';
 import '../style.dart';
 import '../words.dart';
+import 'aim_fallback.dart' if (dart.library.js_interop) 'aim_web.dart';
 import 'audio.dart';
 import 'board.dart';
 import 'hand.dart';
@@ -95,7 +96,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
             ? mountainBonus(rules, v.pieces, v.side, rules[id])
             : 0,
       );
-    });
+    }, guide: browserAim);
     _sound = TableAudio(widget.pack)..enable(ref.read(deskProvider).sound);
     if (game.botTurn) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

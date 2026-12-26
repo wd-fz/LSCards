@@ -232,7 +232,9 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
       onExit: (_) => _reset(),
       onHover: widget.hoverTilt ? (e) => _point(e.localPosition) : null,
       child: Listener(
-        onPointerMove: (e) => _point(e.localPosition),
+        onPointerMove: (e) {
+          if (!kIsWeb || !widget.selected) _point(e.localPosition);
+        },
         onPointerUp: (_) => _reset(),
         onPointerCancel: (_) => _reset(),
         child: ValueListenableBuilder(

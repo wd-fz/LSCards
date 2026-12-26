@@ -26,8 +26,8 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Check combat, hidden cards, training and saved games
         run: dart test -r expanded test/core/{field_effects,signals,training,upgrade,elite}_test.dart
-      - name: Test artwork decoding and cache reuse in Chrome
-        run: flutter test --no-pub --platform chrome test/widgets/image_input_test.dart
+      - name: Check card gestures, drop targets and image decoding in Chrome
+        run: flutter test --no-pub --platform chrome test/widgets/{aim_guide,hand,image_input}_test.dart
       - run: flutter build web --wasm --release --base-href /LSCards/ --no-web-resources-cdn
       - name: Check web renderers and bundled game data
         run: |
@@ -35,9 +35,11 @@ jobs:
           test -s build/web/main.dart.js
           cmp assets/harbor.kpack build/web/assets/assets/harbor.kpack
           cmp web/pack_storage.js build/web/pack_storage.js
+          cmp web/aim.js build/web/aim.js
           version="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
           grep -Fq "V.${version%+*}" build/web/main.dart.js
           grep -Fq 'pack_storage.js?v=3' build/web/index.html
+          grep -Fq 'aim.js?v=1' build/web/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: build/web

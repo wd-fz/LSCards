@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart'
+    show Drag, ImmediateMultiDragGestureRecognizer;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
@@ -60,7 +62,9 @@ final class Selection {
 }
 
 final class BattleInput extends ChangeNotifier {
-  BattleInput(this._submit, this._inspect);
+  BattleInput(this._submit, this._inspect, {this.guide});
+  final ValueChanged<Sight?>? guide;
+  final surface = GlobalKey();
   final void Function(GameAction action) _submit;
   final void Function(String id, Piece? piece) _inspect;
   final ValueNotifier<Sight?> sight = ValueNotifier(null);
@@ -83,7 +87,8 @@ final class BattleInput extends ChangeNotifier {
   void begin(PlayerView view, Selection source, Offset from) {
     if (dragging || _disposed || source.options(view).isEmpty) return;
     _drag = source;
-    sight.value = (from: _local(from), to: _local(from));
+    final start = guide == null ? _local(from) : from;
+    sight.value = (from: start, to: start);
     choose(source);
   }
 
@@ -135,10 +140,16 @@ final class BattleInput extends ChangeNotifier {
   void aim(Offset to) {
     if (_disposed) return;
     final current = sight.value;
-    if (current != null) sight.value = (from: current.from, to: _local(to));
+    if (current == null) return;
+    if (guide != null) {
+      guide!((from: current.from, to: to));
+    } else {
+      sight.value = (from: current.from, to: _local(to));
+    }
   }
 
   void stop() {
+    if (dragging) guide?.call(null);
     _drag = null;
     if (_disposed) return;
     hot.value = null;
@@ -154,10 +165,64 @@ final class BattleInput extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (dragging) guide?.call(null);
     _disposed = true;
     hot.dispose();
     sight.dispose();
     super.dispose();
+  }
+}
+
+typedef DropHit = ({Cell cell, GameAction action});
+
+/// Points to the *current* board and layout even if they changed mid-drag.
+/// Both the browser guide and Flutter's DragTarget use the same locator.
+class DropSurface extends StatelessWidget {
+  DropSurface({
+    required BattleInput input,
+    required this.locate,
+    required this.child,
+  }) : super(key: input.surface);
+
+  final DropHit? Function(Selection, Offset) locate;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) =>
+      KeyedSubtree(key: const ValueKey('play-field'), child: child);
+}
+
+/// A Flutter drag avatar rebuilds its overlay on every move. When a separate
+/// cursor is available, only changes of target should invalidate the table.
+class _GuidedDrag implements Drag {
+  _GuidedDrag(this.input, this.source, this.position);
+  final BattleInput input;
+  final Selection source;
+  Offset position;
+
+  DropHit? get _hit {
+    final board = input.surface.currentWidget;
+    return board is DropSurface ? board.locate(source, position) : null;
+  }
+
+  @override
+  void update(DragUpdateDetails details) {
+    if (!input.accepts(source)) return;
+    position += details.delta;
+    input.aim(position);
+    input.hot.value = _hit?.cell;
+  }
+
+  @override
+  void end(DragEndDetails details) {
+    if (!input.accepts(source)) return;
+    final hit = _hit;
+    if (hit != null) input.drop(source, hit.action);
+    input.end(source);
+  }
+
+  @override
+  void cancel() {
+    if (input.accepts(source)) input.end(source);
   }
 }
 
@@ -192,6 +257,37 @@ class PickSource extends StatelessWidget {
       child: child,
     );
     if (!enabled || source.options(view).isEmpty) return gesture;
+    void begin() {
+      final box = context.findRenderObject() as RenderBox;
+      input.begin(
+        view,
+        source,
+        box.localToGlobal(box.size.center(Offset.zero)),
+      );
+    }
+
+    if (input.guide != null) {
+      return MouseRegion(
+        cursor: SystemMouseCursors.grab,
+        child: RawGestureDetector(
+          gestures: {
+            ImmediateMultiDragGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  ImmediateMultiDragGestureRecognizer
+                >(ImmediateMultiDragGestureRecognizer.new, (recognizer) {
+                  recognizer.onStart = (point) {
+                    if (input.dragging || !context.mounted) return null;
+                    begin();
+                    return input.accepts(source)
+                        ? _GuidedDrag(input, source, point)
+                        : null;
+                  };
+                }),
+          },
+          child: gesture,
+        ),
+      );
+    }
     return MouseRegion(
       cursor: SystemMouseCursors.grab,
       child: Draggable<Selection>(
@@ -207,14 +303,7 @@ class PickSource extends StatelessWidget {
             shadows: [Shadow(color: Colors.black, blurRadius: 6)],
           ),
         ),
-        onDragStarted: () {
-          final box = context.findRenderObject() as RenderBox;
-          input.begin(
-            view,
-            source,
-            box.localToGlobal(box.size.center(Offset.zero)),
-          );
-        },
+        onDragStarted: begin,
         onDragUpdate: (e) => input.aim(e.globalPosition),
         onDragEnd: (_) => input.end(source),
         child: gesture,

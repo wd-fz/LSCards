@@ -1,0 +1,61 @@
+// A single pointer-transparent layer above the board. Coordinates are Flutter
+// logical pixels in the full-page view, which match CSS pixels.
+(() => {
+  "use strict";
+  if (typeof SVGSVGElement === "undefined") return;
+  const ns = "http://www.w3.org/2000/svg";
+  const make = (tag, attributes) => {
+    const el = document.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attributes)) {
+      el.setAttribute(key, value);
+    }
+    return el;
+  };
+  const gold = "#edb664";
+  const ink = "#121e1d";
+  const root = make("svg", {
+    "aria-hidden": "true", focusable: "false", fill: "none",
+    "stroke-linecap": "round", "stroke-linejoin": "round"
+  });
+  root.id = "lscards-aim";
+  Object.assign(root.style, {
+    position: "fixed", inset: "0", width: "100%", height: "100%",
+    pointerEvents: "none", zIndex: "2147483646", overflow: "hidden"
+  });
+  const arc = make("g", {});
+  const edge = make("path", {stroke: ink, "stroke-width": 7, opacity: 0.72});
+  const line = make("path", {stroke: gold, "stroke-width": 3});
+  const origin = make("circle", {r: 5, fill: gold, stroke: ink, "stroke-width": 2});
+  const head = make("path", {
+    d: "M 5 0 L -12 -8 L -8 0 L -12 8 Z",
+    fill: gold, stroke: ink, "stroke-width": 1.5
+  });
+  const reticle = make("g", {stroke: gold, "stroke-width": 2.5});
+  const corners = "M-15 -7 V-15 H-7 M7 -15 H15 V-7 M15 7 V15 H7 M-7 15 H-15 V7";
+  reticle.append(make("path", {d: corners, stroke: ink, "stroke-width": 5}),
+                 make("path", {d: corners}));
+  arc.append(edge, line, origin, head);
+  root.append(arc, reticle);
+  const place = (x, y) => "translate(" + x + " " + y + ")";
+  window.LSCardsAim = Object.freeze({
+    draw(x, y, u, v) {
+      if (!root.isConnected) document.body.appendChild(root);
+      const distance = Math.hypot(u - x, v - y);
+      const bend = Math.min(100, distance * 0.24);
+      const back = (u - x) * 0.23;
+      reticle.setAttribute("transform", place(u, v));
+      arc.setAttribute("visibility", distance < 14 ? "hidden" : "visible");
+      if (distance < 14) return;
+      const path = ["M", x, y, "C", x, y - bend, u - back, v - bend, u, v].join(" ");
+      line.setAttribute("d", path);
+      edge.setAttribute("d", path);
+      origin.setAttribute("cx", x);
+      origin.setAttribute("cy", y);
+      const angle = Math.atan2(bend, back) * 180 / Math.PI;
+      head.setAttribute("transform", place(u, v) + " rotate(" + angle + ")");
+    },
+    clear() {
+      root.remove();
+    }
+  });
+})();
