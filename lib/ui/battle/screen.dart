@@ -108,7 +108,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
             : 0,
       );
     }, guide: browserAim);
-    _sound = TableAudio(widget.pack)..enable(ref.read(deskProvider).sound);
+    final options = ref.read(deskProvider);
+    _sound = TableAudio(widget.pack)
+      ..volume = options.volume
+      ..enable(options.sound);
     if (game.online) _updates = game.changes.listen(_enqueue);
     if (game.botTurn) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -191,8 +194,9 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
               _skip ||
               _paused ||
               _frames.length > 2 ||
+              MediaQuery.disableAnimationsOf(context) ||
               ref.read(deskProvider).fast,
-          onCue: _sound.cue,
+          onEffect: _skip || _paused || _frames.length > 2 ? null : _sound.play,
         );
         if (mounted) setState(() => _shown = after);
       }
@@ -255,8 +259,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           after,
           from: before,
           rules: widget.pack.rules,
-          instant: fast || _skip,
-          onCue: _sound.cue,
+          instant: fast || _skip || MediaQuery.disableAnimationsOf(context),
+          onEffect: _skip || _paused ? null : _sound.play,
         );
         if (!mounted) return;
         setState(() => _shown = after);
@@ -268,6 +272,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
 
   void _skipQueue() {
     _skip = true;
+    _sound.hush();
     _director.skip();
   }
 
@@ -313,7 +318,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                   style: const TextStyle(color: Tone.secondary),
                 ),
               ],
-              PlayOptions(onSound: _sound.enable),
+              PlayOptions(
+                onSound: _sound.enable,
+                onVolume: (v) => _sound.volume = v,
+              ),
               const Divider(),
               if (_rehearsal)
                 TextButton.icon(

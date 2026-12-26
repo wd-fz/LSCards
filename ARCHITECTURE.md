@@ -31,6 +31,12 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - [存档](lib/state/desk.dart)以本地槽位隔离。卡组按模组 ID 归档，对局按规则哈希归档。首次读取旧的 `active.kpack` 或 IndexedDB 的 `active` 记录时复制旧卡组、存档和战报到 `legacy` 槽位。内置内容保留原存储键。设置和内置训练成绩跨模组共用。详见[模组指南](docs/CONTENT.md)。
 - 游戏状态保存 XorShift32 的完整进度。规范化 JSON 对对象键递归排序并保留数组顺序，UTF-8 编码后计算 SHA-256。系统时间只用于局外选种，动画和音效不会推进随机数。
 
+## 战斗表现
+
+[AnimationDirector](lib/state/animation_director.dart) 按公开事件顺序更新临时阵型。[BattleCue](lib/state/battle_cue.dart) 从当前事件发生前的可见单位读取兵种、声像和命中位置，隐蔽牌只使用通用反馈。翻面后才允许采用真实兵种。单机、联机和回放共用这条路径，不把视觉状态、音量或采样写入动作和存档。
+
+[BattleEffects](lib/ui/battle/battle_effects.dart) 以棋盘尺寸、卡牌矩形和同一动画时钟绘制弹道、冲击及状态提示。跳过时取消时钟和当前声音，快速结算每个动作只选最高优先级音效。回放定位和联机追赶积压时静音。[TableAudio](lib/ui/battle/audio.dart) 只解码允许的提示音，每个牌桌至多保留四个活动声部。缺少新版采样时可回退至旧版通用提示音，设备不可用时静音继续。
+
 ## 队形与版本
 
 - [队形](lib/core/models/match.dart)按所属排与控制方分组。`Piece.uid` 表示永久身份，`slot` 只表示从左至右的顺序。向有 n 张牌的队列插入时，合法位置是 0 至 n。离场后压紧排序，保持其他单位的相对顺序以及触发顺序。

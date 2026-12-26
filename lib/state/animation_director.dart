@@ -2,6 +2,7 @@ import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/core.dart';
+import 'battle_cue.dart';
 
 /// Serializes presentation only. The legal state has already advanced on the
 /// controller. Skipping completes the same transaction without replaying it.
@@ -10,11 +11,12 @@ final class AnimationDirector extends ChangeNotifier {
     : _clock = AnimationController(vsync: vsync);
 
   final AnimationController _clock;
-  GameEvent? _event;
+  BattleCue? _cue;
   bool _locked = false, _skip = false, _disposed = false;
   List<Piece>? _from, _to;
 
-  GameEvent? get event => _event;
+  BattleCue? get cue => _cue;
+  GameEvent? get event => _cue?.event;
   bool get locked => _locked;
 
   /// The board rebuilds the card faces only at event boundaries. The ticker
@@ -141,27 +143,6 @@ final class AnimationDirector extends ChangeNotifier {
     }
   }
 
-  static int duration(GameEvent e) => switch (e.type) {
-    EventType.deploy => 195,
-    EventType.control => 365,
-    EventType.unmask => 260,
-    EventType.morale || EventType.intel => 575,
-    EventType.advance || EventType.retreat => 275,
-    EventType.attack => 245,
-    EventType.retaliate => 160,
-    EventType.damage || EventType.heal => 290,
-    EventType.death => 400,
-    EventType.reveal || EventType.order => 480,
-    EventType.recall || EventType.capture || EventType.cancel => 200,
-    EventType.turn => 145,
-    EventType.buff when e.code == 'mountain' || e.code == 'mobilize' => 470,
-    EventType.link || EventType.immunity => 370,
-    EventType.buff || EventType.suppress || EventType.pin => 240,
-    EventType.credits when (e.value ?? 0) > 0 => 360,
-    EventType.secretSet => 220,
-    _ => 0,
-  };
-
   Future<void> play(
     List<GameEvent> events,
     PlayerView? next, {
@@ -169,6 +150,7 @@ final class AnimationDirector extends ChangeNotifier {
     RuleBook? rules,
     bool instant = false,
     void Function(GameEvent)? onCue,
+    void Function(BattleCue)? onEffect,
   }) async {
     if (_locked || _disposed) {
       throw StateError('Animation director unavailable');
@@ -178,22 +160,49 @@ final class AnimationDirector extends ChangeNotifier {
     _to = from?.pieces;
     _from = _to;
     try {
+      BattleCue? best;
       for (final e in events) {
         if (_skip || _disposed) break;
-        _event = e;
-        onCue?.call(e);
-        if (instant || duration(e) == 0) continue;
+        final previous = _cue;
         final start = _from = _to;
-        if (start != null) _to = _stage(start, e, next, rules);
-        _clock.duration = Duration(milliseconds: duration(e));
+        final cue = _cue = BattleCue.visible(
+          e,
+          start ?? const [],
+          rules,
+          from?.side ?? next?.side,
+        );
+        onCue?.call(e);
+        if (start != null && (!instant || onEffect != null)) {
+          _to = _stage(start, e, next, rules);
+        }
+        if (instant) {
+          if (cue.priority > (best?.priority ?? 0)) best = cue;
+          continue;
+        }
+        // Multi-target status changes show every value but sound like one
+        // action. Never coalesce damage, counterfire or separate actions.
+        final grouped = switch (e.type) {
+          EventType.heal ||
+          EventType.buff ||
+          EventType.draw ||
+          EventType.link ||
+          EventType.immunity ||
+          EventType.suppress =>
+            previous?.event.type == e.type && previous?.sound == cue.sound,
+          _ => false,
+        };
+        if (!grouped) onEffect?.call(cue);
+        if (cue.durationMs == 0) continue;
+        _clock.duration = Duration(milliseconds: cue.durationMs);
         _clock.value = 0;
         notifyListeners();
         await _clock.forward().orCancel;
       }
+      if (!_skip && !_disposed && best != null) onEffect?.call(best);
     } on TickerCanceled {
       // Explicit skip or route disposal.
     } finally {
-      _event = null;
+      _cue = null;
       _from = _to = null;
       _locked = false;
       if (!_disposed) notifyListeners();

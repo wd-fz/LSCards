@@ -89,6 +89,7 @@ final class Desk {
     this.stats,
     this.pending,
     this.sound,
+    this.volume,
     this.fast,
     this.mods,
     this.slot,
@@ -101,6 +102,7 @@ final class Desk {
   final List<Deck> saved;
   final Statistics stats;
   final bool pending, sound, fast;
+  final double volume;
 
   late final List<Deck> starters = List.unmodifiable([
     for (final id in pack.rules.mainFactions.map((f) => f.id))
@@ -144,6 +146,10 @@ final class Desk {
       () async => (await store.get('sound')) != 'off',
       true,
     );
+    final volume = await or(() async {
+      final percent = int.tryParse(await store.get('fxVolume') ?? '') ?? 100;
+      return percent.clamp(0, 100) / 100;
+    }, 1.0);
     final fast = await or(() async => (await store.get('fast')) == 'on', false);
     return Desk._(
       pack,
@@ -151,6 +157,7 @@ final class Desk {
       stats,
       pending,
       sound,
+      volume,
       fast,
       List.unmodifiable(mods),
       slot,
@@ -211,7 +218,13 @@ final class DeskController extends Notifier<Desk> {
     await local.purge();
   }
 
-  Future<void> settings({bool? sound, bool? fast}) async {
+  Future<void> settings({bool? sound, double? volume, bool? fast}) async {
+    if (volume != null) {
+      await _store.put(
+        'fxVolume',
+        (volume.clamp(0, 1) * 100).round().toString(),
+      );
+    }
     if (sound != null) await _store.put('sound', sound ? 'on' : 'off');
     if (fast != null) await _store.put('fast', fast ? 'on' : 'off');
     await refresh();

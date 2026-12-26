@@ -7,6 +7,7 @@ import 'share.dart';
 import 'style.dart';
 import 'words.dart';
 
+const appVersion = '1.5.1';
 const _repository = 'https://github.com/wd-fz/LSCards';
 
 class GameSettings extends ConsumerWidget {
@@ -102,7 +103,7 @@ class GameSettings extends ConsumerWidget {
                 children: [
                   const Expanded(
                     child: Text(
-                      'LSCards   1.0.0   ·   AGPL-3.0',
+                      'LSCards   $appVersion   ·   AGPL-3.0',
                       style: TextStyle(fontSize: 12, color: Tone.secondary),
                     ),
                   ),
@@ -110,7 +111,7 @@ class GameSettings extends ConsumerWidget {
                     onPressed: () => showLicensePage(
                       context: context,
                       applicationName: 'LSCards',
-                      applicationVersion: '1.0.0',
+                      applicationVersion: appVersion,
                       applicationIcon: const CommandMark(),
                     ),
                     child: Text(context.tr('license')),
@@ -125,18 +126,27 @@ class GameSettings extends ConsumerWidget {
   }
 }
 
-class PlayOptions extends ConsumerWidget {
-  const PlayOptions({super.key, this.onSound});
+class PlayOptions extends ConsumerStatefulWidget {
+  const PlayOptions({super.key, this.onSound, this.onVolume});
+  final ValueChanged<double>? onVolume;
   final ValueChanged<bool>? onSound;
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PlayOptions> createState() => _PlayOptionsState();
+}
+
+class _PlayOptionsState extends ConsumerState<PlayOptions> {
+  double? _drag;
+  @override
+  Widget build(BuildContext context) {
     final desk = ref.watch(deskProvider);
-    Future<void> apply({bool? sound, bool? fast}) async {
+    final volume = _drag ?? desk.volume;
+    Future<void> apply({bool? sound, bool? fast, double? level}) async {
       try {
         await ref
             .read(deskProvider.notifier)
-            .settings(sound: sound, fast: fast);
-        if (sound != null && context.mounted) onSound?.call(sound);
+            .settings(sound: sound, fast: fast, volume: level);
+        if (sound != null && mounted) widget.onSound?.call(sound);
+        if (level != null && mounted) widget.onVolume?.call(level);
       } catch (_) {
         if (context.mounted) notice(context, context.tr('settings.fail'));
       }
@@ -152,6 +162,35 @@ class PlayOptions extends ConsumerWidget {
           value: desk.sound,
           onChanged: (v) => apply(sound: v),
         ),
+        if (desk.sound)
+          Row(
+            children: [
+              Text(
+                context.tr('settings.volume'),
+                style: const TextStyle(color: Tone.secondary),
+              ),
+              Expanded(
+                child: Slider(
+                  key: const ValueKey('fx-volume'),
+                  value: volume,
+                  divisions: 20,
+                  onChanged: (v) => setState(() => _drag = v),
+                  onChangeEnd: (v) async {
+                    await apply(level: v);
+                    if (mounted && _drag == v) setState(() => _drag = null);
+                  },
+                ),
+              ),
+              SizedBox(
+                width: 44,
+                child: Text(
+                  '${(volume * 100).round()}%',
+                  textAlign: TextAlign.end,
+                  style: figures(13, color: Tone.gold),
+                ),
+              ),
+            ],
+          ),
         SwitchListTile(
           key: const ValueKey('switch-fast'),
           contentPadding: EdgeInsets.zero,

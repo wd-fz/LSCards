@@ -1,16 +1,19 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../../state/animation_director.dart';
+import '../../state/desk.dart';
 import '../../state/match_controller.dart';
 import '../../state/session.dart';
 import '../cards/inspect.dart';
 import '../style.dart';
 import '../words.dart';
+import 'audio.dart';
 import 'board.dart';
 import 'hand.dart';
 import 'report.dart';
@@ -18,7 +21,7 @@ import 'screen.dart';
 import 'selection.dart';
 import 'status.dart';
 
-class ReplayScreen extends StatefulWidget {
+class ReplayScreen extends ConsumerStatefulWidget {
   const ReplayScreen({
     super.key,
     required this.pack,
@@ -31,11 +34,12 @@ class ReplayScreen extends StatefulWidget {
   final KPack pack;
   final ReplayTimeline timeline;
   @override
-  State<ReplayScreen> createState() => _ReplayScreenState();
+  ConsumerState<ReplayScreen> createState() => _ReplayScreenState();
 }
 
-class _ReplayScreenState extends State<ReplayScreen>
+class _ReplayScreenState extends ConsumerState<ReplayScreen>
     with SingleTickerProviderStateMixin {
+  late final _sound = TableAudio(widget.pack);
   late final _director = AnimationDirector(this);
   late final _input = BattleInput((_) {}, (id, unit) {
     _stop();
@@ -51,12 +55,14 @@ class _ReplayScreenState extends State<ReplayScreen>
   @override
   void dispose() {
     _timer?.cancel();
+    unawaited(_sound.close());
     _director.dispose();
     _input.dispose();
     super.dispose();
   }
 
-  void _stop() {
+  void _stop({bool finished = false}) {
+    if (!finished) _sound.hush();
     _timer?.cancel();
     _director.skip();
     setState(() => _timer = null);
@@ -71,6 +77,9 @@ class _ReplayScreenState extends State<ReplayScreen>
     if (_timer != null) {
       _stop();
     } else {
+      final settings = ref.read(deskProvider);
+      _sound.volume = settings.volume;
+      unawaited(_sound.enable(settings.sound));
       if (_frame == _last) _frame = 0;
       setState(
         () => _timer = Timer.periodic(
@@ -90,10 +99,12 @@ class _ReplayScreenState extends State<ReplayScreen>
       widget.timeline.view(next, _side),
       from: widget.timeline.view(_frame, _side),
       rules: _displayPack.rules,
+      instant: MediaQuery.disableAnimationsOf(context),
+      onEffect: _sound.play,
     );
     if (!mounted || _timer != playback) return;
     setState(() => _frame = next);
-    if (_frame == _last) _stop();
+    if (_frame == _last) _stop(finished: true);
   }
 
   Future<void> _rehearse() async {
