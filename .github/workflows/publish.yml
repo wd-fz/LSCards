@@ -28,7 +28,13 @@ jobs:
         run: dart test -r expanded test/core/{field_effects,signals,training,upgrade,elite}_test.dart
       - name: Check card gestures, drop targets and image decoding in Chrome
         run: flutter test --no-pub --platform chrome test/widgets/{aim_guide,hand,image_input}_test.dart
-      - run: flutter build web --wasm --release --base-href /LSCards/ --no-web-resources-cdn
+      - run: flutter build web --wasm --release --no-web-resources-cdn
+      - name: Resolve assets relative to the published Pages directory
+        run: |
+          # Flutter validates the source base path as absolute. The deployed
+          # shell must work at both a custom domain root and a project path.
+          sed -i 's|<base href="/">|<base href="./">|' build/web/index.html
+          grep -Fq '<base href="./">' build/web/index.html
       - name: Check web renderers and bundled game data
         run: |
           test -s build/web/main.dart.wasm
@@ -75,7 +81,7 @@ jobs:
           sha256sum LSCards-test.apk > SHA256SUMS.txt
           version="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
           cat > test-notes.md <<'NOTES'
-          [直接在浏览器中游玩](https://wd-fz.github.io/LSCards/) · [作战手册](https://github.com/wd-fz/LSCards/blob/main/docs/RULES.md)
+          [直接在浏览器中游玩](https://cards.wd-fz.org/) · [作战手册](https://github.com/wd-fz/LSCards/blob/main/docs/RULES.md)
 
           **从 1.4.0 或更早的测试包升级前，请先[导出模组、卡组码和回放码](https://github.com/wd-fz/LSCards/blob/main/README.md#存档与备份)。** 本次使用独立的临时测试签名。卸载旧包会清除本机对局和训练进度。
 

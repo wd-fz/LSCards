@@ -3,6 +3,14 @@
 <head>
   <base href="$FLUTTER_BASE_HREF">
   <meta charset="UTF-8">
+  <script>
+    // Older Pages links may redirect to this domain over HTTP.
+    if (location.hostname === "cards.wd-fz.org" && location.protocol === "http:") {
+      const secure = new URL(location.href);
+      secure.protocol = "https:";
+      location.replace(secure.href);
+    }
+  </script>
   <meta name="description" content="岬湾战线 · LSCards 本地战术卡牌游戏与模组工坊">
   <meta name="theme-color" content="#102225">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
