@@ -73,6 +73,8 @@ void main() {
     testWidgets('伏兵只有牌背，点开无身份，拖动攻击后可以被指令指定，$w', (t) async {
       final game = await open(t, 'unveil', vp);
       expect(find.byType(CardBack), findsOneWidget);
+      final kind = find.descendant(of: by('unit-5'), matching: find.text('步兵'));
+      expect(kind, findsNothing);
       expect(find.text('灯火暗哨'), findsNothing);
       expect(game.view!.legal.whereType<Play>(), isEmpty);
       await click(t, 'unit-5');
@@ -84,6 +86,7 @@ void main() {
       await capture(t, 'unveil-$w');
       await issue(t, const Attack(3, 5));
       expect(find.byType(CardBack), findsNothing);
+      expect(kind, findsOneWidget);
       expect(game.view!.legal.whereType<Play>().single.target, 5);
       await capture(t, 'revealed-$w');
       await click(t, 'unit-5');

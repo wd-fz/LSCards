@@ -791,13 +791,18 @@ class _Lane extends StatelessWidget {
                       color: color.withValues(alpha: .45),
                     ),
                     const SizedBox(width: 10),
-                    Text(
-                      label,
-                      style: TextStyle(
-                        color: color,
-                        fontSize: grid.labelHeight > 18 ? 12 : 10,
-                        letterSpacing: 1.5,
-                        fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            color: color,
+                            fontSize: grid.labelHeight > 18 ? 12 : 10,
+                            letterSpacing: 1.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
