@@ -117,6 +117,42 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('指令和反制展示时第一次拖动、点击立即生效', (t) async {
+    for (final counter in [false, true]) {
+      final store = MemoryStore();
+      await store.put('sound', 'off');
+      final game = table();
+      await mount(
+        t,
+        BattleScreen(session: game, pack: base, key: UniqueKey()),
+        data: await GameResources.load(base, store),
+      );
+      await dragTo(t, 'hand-1', 'unit-3', settle: false);
+      final face = by(
+        counter ? 'showcase-reveal-ridge.jam' : 'showcase-order-tide.salvo',
+      );
+      for (var i = 0; i < 42 && face.evaluate().isEmpty; i++) {
+        await t.pump(const Duration(milliseconds: 80));
+      }
+      expect(face, findsOneWidget);
+      expect(game.view!.revision, 1);
+      if (counter) {
+        await t.tap(by('end-turn'));
+        await t.pump();
+        expect(game.view!.active, Side.b);
+      } else {
+        await dragTo(t, 'hand-0', 'cell-2-1', settle: false);
+        await t.pump();
+        expect(game.view!.piece(8)?.slot, 1);
+      }
+      expect(face, findsNothing);
+      expect(game.view!.revision, 2);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump(const Duration(milliseconds: 300));
+      expect(t.takeException(), isNull);
+    }
+  });
+
   testWidgets('打出指令、反制亮牌、战报缩略牌与详情依次可见', (t) async {
     final store = MemoryStore();
     await store.put('sound', 'off');
@@ -135,8 +171,12 @@ void main() {
       expect(face, findsOneWidget);
       await t.pump(const Duration(milliseconds: 550));
       await capture(t, event);
-      await t.tap(face);
-      await t.pump();
+      await t.pump(
+        Duration(milliseconds: event.startsWith('order') ? 1100 : 1250),
+      );
+      expect(face, findsOneWidget);
+      await t.pump(const Duration(milliseconds: 200));
+      expect(face, findsNothing);
     }
     await t.pumpAndSettle();
     await click(t, 'battle-log');

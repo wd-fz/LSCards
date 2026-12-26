@@ -158,6 +158,8 @@
   "room.onlineMenu": "联机对局菜单",
   "room.menuHint": "打开菜单时，好友仍可继续操作。",
   "room.repeat": "再来一局",
+  "room.nextRound": "可在房间内更换卡组。双方确认后自动开始下一局。",
+  "room.sameDeck": "房主版本仅支持使用原卡组再战。",
   "room.accept": "接受再战",
   "room.vote": "等待好友 · 取消邀请",
   "room.finished": "好友已离开",

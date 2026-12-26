@@ -196,16 +196,16 @@ void main() {
     final start = game.view!;
     expect(start.active, start.side);
     expect(start.turn, initial + 2);
-    expect(t.widget<ButtonStyleButton>(by('end-turn')).onPressed, isNull);
-    await t.sendKeyEvent(LogicalKeyboardKey.keyE);
-    await t.tapAt(end.center);
-    for (var i = 0; i < 7; i++) {
-      await t.pump(tick);
-      await t.tapAt(skip);
-    }
-    await t.pumpAndSettle();
-    expect(game.view!.revision, start.revision);
     expect(t.widget<ButtonStyleButton>(by('end-turn')).onPressed, isNotNull);
+    await t.tapAt(skip);
+    await t.pump();
+    expect(game.view!.revision, start.revision);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await t.pump();
+    expect(game.view!.revision, start.revision + 1);
+    expect(game.botTurn, isTrue);
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump(const Duration(milliseconds: 300));
   });
 
   testWidgets('disconnected table can inspect and read log but cannot submit', (

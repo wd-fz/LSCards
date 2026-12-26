@@ -117,10 +117,16 @@ void main() {
     final again = key('friend-rematch');
     await until(() => again.evaluate().isNotEmpty, 'result');
     expect(find.text('胜利'), findsOneWidget);
+    expect(find.byType(BattleScreen), findsNothing);
+    expect(invitation(t.widget<Text>(invitationText).data!), code);
+    final lastFaction = guest.session!.view!.opponent.faction;
+    await press(key('friend-deck'));
+    await press(key('choose-deck-1'));
     guest.again(true);
     await press(again);
     await until(() => guest.round == 2 && guest.live, 'rematch');
     expect(guest.sequence, 0);
+    expect(guest.session!.view!.opponent.faction, isNot(lastFaction));
     await press(key('battle-menu'));
     await press(find.text('认输'));
     await press(find.text('确认'));

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="sea" gradientUnits="userSpaceOnUse" x1="10" y1="5" x2="90" y2="94">
+      <stop stop-color="#195365"/><stop offset="1" stop-color="#071824"/>
+    </linearGradient>
+    <linearGradient id="brass" gradientUnits="userSpaceOnUse" x1="45" y1="31" x2="65" y2="79">
+      <stop stop-color="#FFF1AB"/><stop offset="1" stop-color="#DE8737"/>
+    </linearGradient>
+    <linearGradient id="red" gradientUnits="userSpaceOnUse" x1="38" y1="34" x2="46" y2="74">
+      <stop stop-color="#FF8046"/><stop offset="1" stop-color="#BF3630"/>
+    </linearGradient>
+    <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="52" y1="35" x2="58" y2="74">
+      <stop stop-color="#21697A"/><stop offset="1" stop-color="#0A253A"/>
+    </linearGradient>
+    <linearGradient id="sun" gradientUnits="userSpaceOnUse" x1="56" y1="38" x2="56" y2="65">
+      <stop stop-color="#FFAA41"/><stop offset="1" stop-color="#FA4231"/>
+    </linearGradient>
+    <linearGradient id="enamel" gradientUnits="userSpaceOnUse" x1="48" y1="45" x2="56" y2="57">
+      <stop stop-color="#FFFFEB"/><stop offset="1" stop-color="#F7DC9F"/>
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" rx="23" fill="url(#sea)"/>
+  <g transform="translate(54 54) scale(1.56) translate(-54 -54)">
+    <g transform="rotate(-20 54 54)">
+      <path fill="#081F32" d="M36 28.5 h20 q5.5 0 5.5 5.5 v38 q0 5.5 -5.5 5.5 h-20 q-5.5 0 -5.5 -5.5 v-38 q0 -5.5 5.5 -5.5Z"/>
+      <path fill="url(#brass)" d="M36 30 h20 q4 0 4 4 v38 q0 4 -4 4 h-20 q-4 0 -4 -4 v-38 q0 -4 4 -4Z"/>
+      <path fill="url(#red)" d="M36 32 h20 q2 0 2 2 v38 q0 2 -2 2 h-20 q-2 0 -2 -2 v-38 q0 -2 2 -2Z"/>
+      <path fill="#FFF0B8" d="M34 58L63 35V39L34 63Z M34 66L63 43V45L34 68Z"/>
+    </g>
+    <g transform="rotate(10 54 54)">
+      <path fill="#081F32" d="M41.9 28.4 h27.200000000000003 q5.5 0 5.5 5.5 v39.2 q0 5.5 -5.5 5.5 h-27.200000000000003 q-5.5 0 -5.5 -5.5 v-39.2 q0 -5.5 5.5 -5.5Z"/>
+      <path fill="url(#brass)" d="M42 30 h27 q4 0 4 4 v39 q0 4 -4 4 h-27 q-4 0 -4 -4 v-39 q0 -4 4 -4Z"/>
+      <path fill="url(#sky)" d="M42.8 33 h25.4 q1.8 0 1.8 1.8 v37.4 q0 1.8 -1.8 1.8 h-25.4 q-1.8 0 -1.8 -1.8 v-37.4 q0 -1.8 1.8 -1.8Z"/>
+      <path fill="url(#sun)" d="M68.5 51 A13 13 0 1 1 42.5 51 A13 13 0 1 1 68.5 51Z"/>
+      <path fill="#35909B" d="M41 62L48 55L54 62L62 54L70 59V67H41Z"/>
+      <path fill="#0A2A3B" d="M41 61L49 58L57 65L65 59L70 62V70H41Z"/>
+      <path fill="#56B9B5" d="M41 68L65 67L41 70Z M55 71L70 69V71Z"/>
+    </g>
+    <g transform="rotate(45 54 54)">
+      <path fill="#FFA348" d="M49 53L52 53L47 71Z M56 53L59 53L61 71Z"/>
+      <path fill="#081F32" d="M54 21.6 Q58.5 22.6 59.2 29L59.8 38.9L79 44.6Q81.5 45.5 81.5 49V54.6L59.4 53.5L57.6 67.2L63 70Q64.5 71 64.5 73V77L56 76.5L54 80.5L52 76.5L43.5 77V73Q43.5 71 45 70L50.4 67.2L48.6 53.5L26.5 54.6V49Q26.5 45.5 29 44.6L48.2 38.9L48.8 29Q49.5 22.6 54 21.6Z"/>
+      <path fill="url(#enamel)" d="M54 23 Q57 24 57.7 29 L58.3 40 L78.5 46 Q80 46.5 80 49 L80 53 L58 52 L56 68 L62 71 Q63 71.5 63 73 L63 75.5 L55 75 L54 78 L53 75 L45 75.5 L45 73 Q45 71.5 46 71 L52 68 L50 52 L28 53 L28 49 Q28 46.5 29.5 46 L49.7 40 L50.3 29 Q51 24 54 23Z"/>
+      <path fill="#D49F59" d="M58.3 40L62 51L80 53L58 52L54 75L54 57Z M54 75L63 75.5V73Z"/>
+      <path fill="#F25B34" d="M32 45.3L35 44.35V52.7L32 52.85Z M73 44.35L76 45.3V52.85L73 52.7Z M50.3 30Q54 27 57.7 30L57.9 33Q54 30 50.1 33Z"/>
+      <path fill="#081F32" d="M54 37C58 37 56.5 46 54 50C51.5 46 50 37 54 37Z"/>
+      <path fill="#65CFD4" d="M52.6 41Q52.7 37 55 38.7Z"/>
+    </g>
+  </g>
+</svg>

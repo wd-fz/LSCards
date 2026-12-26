@@ -99,6 +99,7 @@ def run_browser(browser, executable, args, renderer):
     page = context.new_page()
     page.set_default_timeout(22000)
     assets, events, errors, sockets = [], [], [], []
+    lineups = {}
     page.on('pageerror', lambda _: errors.append('pageerror'))
     page.on('response', lambda r: assets.append(r.url.split('/')[-1].split('?')[0]))
 
@@ -108,6 +109,8 @@ def run_browser(browser, executable, args, renderer):
         msg = json.loads(payload)
         if msg['t'] == 'error':
             errors.append(msg['code'])
+        if msg['t'] == 'sync':
+            lineups[msg['round']] = msg['setup']['b']['faction']
         events.append((msg['t'], msg.get('round'),
                        msg.get('head', {}).get('hash') if msg.get('head') else
                        msg.get('after', {}).get('hash')))
@@ -215,9 +218,13 @@ def run_browser(browser, executable, args, renderer):
         wait_for(lambda: ('commit', 1, finished['hash']) in events, 'concede')
         text('战败').wait_for()
         shot('defeat')
+        click('更换卡组')
+        page.get_by_text('岩岭军团 · 初始').last.click(force=True)
+        page.wait_for_timeout(700)
         click('再来一局')
         rematch = command('again')
         wait_for(lambda: ('live', 2, rematch['hash']) in events, 'rematch')
+        assert lineups == {1: 'tide', 2: 'ridge'}
         result = command('resign')
         wait_for(lambda: ('commit', 2, result['hash']) in events, 'second result')
         text('胜利').wait_for()
@@ -228,7 +235,7 @@ def run_browser(browser, executable, args, renderer):
         shot('history')
         assert not errors, errors
         assert len(sockets)==2
-        print(renderer, 'PASS • WSS, resume, both outcomes, rematch and separate history', flush=True)
+        print(renderer, 'PASS • WSS, resume, both outcomes, deck change, rematch and separate history', flush=True)
     except Exception:
         shot('failure')
         if output:

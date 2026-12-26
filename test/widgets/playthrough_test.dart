@@ -89,9 +89,7 @@ void main() {
       timeout: const Timeout(Duration(minutes: 4)),
     );
   }
-  testWidgets('skip during deployment ignores repeated input and syncs once', (
-    t,
-  ) async {
+  testWidgets('连续拖动部署、推进和攻击无需等待特效或再次按下', (t) async {
     final game = table();
     final store = MemoryStore();
     await store.put('sound', 'off');
@@ -105,12 +103,13 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 32));
     expect(by('skip'), findsOneWidget);
-    await t.tapAt(t.getCenter(by('hand-0')));
+    await dragTo(t, 'unit-8', 'cell-1-0', settle: false);
     await t.pump();
-    await click(t, 'skip');
-    expect(by('unit-8'), findsOneWidget);
+    expect(game.view!.piece(8)?.lane, Lane.front);
+    await dragTo(t, 'unit-8', 'unit-3');
+    expect(game.view!.piece(3), isNull);
     expect(by('end-turn'), findsOneWidget);
-    expect(game.view!.revision, 1);
+    expect(game.view!.revision, 3);
     expect(game.view!.hand.length, 4);
     expect(t.takeException(), isNull);
   });

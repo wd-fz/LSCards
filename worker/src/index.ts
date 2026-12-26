@@ -75,6 +75,8 @@ interface Player {
   key: string;
   art: string;
   deck: Deck | null;
+  // Staged for the next round only. Never alter a committed lineup on sync.
+  nextDeck?: Deck;
 }
 interface Room {
   rules: string;
@@ -196,6 +198,17 @@ export class GameRoom extends DurableObject<Env> {
     this.clearOffers();
     this.broadcast({ t: 'pause', connected: this.peers().map((p) => p.link.seat) });
   }
+  private choices(seat: Seat) {
+    const r = this.room!;
+    const picked = (s: Seat) => r.votes.includes(s) ? r[s]?.nextDeck ?? r[s]?.deck : null;
+    return {
+      votes: r.votes,
+      next: {
+        ready: { a: picked('a')?.faction ?? null, b: picked('b')?.faction ?? null },
+        deck: picked(seat) ?? null,
+      },
+    };
+  }
   private sync(c: Client) {
     const r = this.room!;
     delete c.link.verified;
@@ -219,7 +232,7 @@ export class GameRoom extends DurableObject<Env> {
       different: r.a.art !== r.b!.art,
       actions,
       head: this.head,
-      votes: r.votes,
+      ...this.choices(c.link.seat!),
     });
   }
   private reset() {
@@ -228,7 +241,11 @@ export class GameRoom extends DurableObject<Env> {
     r.votes = [];
     r.initial = this.head = null;
     r.a.deck = null;
-    if (r.b) r.b.deck = null;
+    delete r.a.nextDeck;
+    if (r.b) {
+      r.b.deck = null;
+      delete r.b.nextDeck;
+    }
     this.sql.exec('DELETE FROM moves');
     this.save();
     this.lobby();
@@ -236,6 +253,10 @@ export class GameRoom extends DurableObject<Env> {
   private start() {
     const r = this.room!;
     check(this.peers().length === 2 && r.a.deck && r.b?.deck, 'ready');
+    for (const player of [r.a, r.b]) {
+      if (player.nextDeck) player.deck = player.nextDeck;
+      delete player.nextDeck;
+    }
     r.round++;
     const random = crypto.getRandomValues(new Uint32Array(2));
     r.first = r.round === 1 ? (random[1]! % 2 ? 'a' : 'b') : other(r.first);
@@ -286,7 +307,7 @@ export class GameRoom extends DurableObject<Env> {
         t: 'live',
         round: r.round,
         head: this.head,
-        votes: r.votes,
+        ...this.choices(peer.link.seat!),
         peer: {
           protocol,
           rulesRevision,
@@ -409,11 +430,16 @@ export class GameRoom extends DurableObject<Env> {
     if (data.t === 'again') {
       check(this.head.winner && typeof data.yes === 'boolean', 'playing');
       if (data.yes === r.votes.includes(seat)) return;
+      const player = r[seat]!;
+      if (data.yes && data.deck !== undefined) player.nextDeck = deck(data.deck);
+      else delete player.nextDeck;
       r.votes = data.yes ? [...r.votes, seat] : r.votes.filter((s) => s !== seat);
       if (r.votes.length === 2) this.start();
       else {
         this.save();
-        this.broadcast({ t: 'votes', votes: r.votes, round: r.round });
+        for (const p of this.peers()) {
+          send(p.ws, { t: 'votes', round: r.round, ...this.choices(p.link.seat!) });
+        }
       }
       return;
     }

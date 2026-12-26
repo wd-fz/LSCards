@@ -54,6 +54,10 @@ gh workflow run android-crossplay.yml --ref main -f release="$TAG"
 
 [验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对 SHA-256、APK 签名、包名和 Pages 的版本号、构建号。然后在干净的 Android 11 模拟器安装原包，通过无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。[1.6.0+11 运行记录](https://github.com/wd-fz/LSCards/actions/runs/51946291031/job/160607910452)可用于对照各个步骤。
 
+### 重新生成图标
+
+[图标脚本](../tool/build_icons.mjs) 用同一组路径生成 Android 矢量资源、网页 SVG 和其他平台需要的图标。改动图形后，在安装了 Node.js、Inkscape 和 ImageMagick 的环境中执行 `node tool/build_icons.mjs`。生成物随源码提交，常规构建无需安装绘图工具。安卓启动窗口直接引用矢量前景。API 26 起系统使用自适应图标，API 33 起还可使用单色主题图层。
+
 ## 本地复现
 
 使用 Flutter 3.50.4、Node.js 24、Linux 和 Chromium。仅本地开发和测试时无需 Cloudflare 登录。命令从仓库根目录运行。
@@ -71,7 +75,7 @@ flutter test --no-pub -d linux integration_test/friends_test.dart
 
 `tool/with_worker.sh` 只在本机启用 Wrangler local，使用临时状态目录。端口默认 `8787`，可通过 `WORKER_PORT` 调整。若需交互调试，单独运行 `npm run dev --prefix worker`。网页发布包只连接固定公网域名，不能通过网页输入开发机或内网地址。
 
-最后一条命令需要 Linux 桌面，持续集成或无显示器的开发机可用 `xvfb-run -a` 运行。测试在内存存档中打开原生房主界面，另一个客户端经 UDP 找房并通过 WebSocket 加入。经过换牌、重连、认输、再战和战绩检查后，验证房间已从搜索结果移除。
+最后一条命令需要 Linux 桌面，持续集成或无显示器的开发机可用 `xvfb-run -a` 运行。测试在内存存档中打开原生房主界面，另一个客户端经 UDP 找房并通过 WebSocket 加入。经过换牌、重连、认输、自动回房、更换卡组、再战和战绩检查后，验证房间已从搜索结果移除。
 
 离线脚本需要 `iproute2` 和 `util-linux`，优先使用无特权用户命名空间，内核禁用它时需要能运行 `sudo -n unshare -n` 的隔离测试机。脚本不会修改宿主机的默认路由或防火墙。两端是独立的原生进程，分别在两个虚拟网络中运行。两端的路由表中都只有直连子网。测试中还设置了无法访问的系统代理，确认局域网不依赖代理。
 

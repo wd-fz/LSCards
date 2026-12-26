@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/deck/deck.dart';
+import 'package:lscards/state/desk.dart';
 import 'package:lscards/state/match_controller.dart';
+import 'package:lscards/state/store.dart';
 import 'package:lscards/state/session.dart';
 import 'package:lscards/ui/battle/screen.dart';
 import 'package:lscards/ui/friends/hub.dart';
@@ -53,9 +55,12 @@ void main() {
     );
     addTearDown(controller.close);
     final guest = PlaySession.online(base, controller, Side.b);
+    final store = MemoryStore();
+    await store.put('sound', 'off');
     await mount(
       t,
       BattleScreen(session: guest, pack: base, rematch: const Text('下一场邀请')),
+      data: await GameResources.load(base, store),
     );
     expect(guest.view!.side, Side.b);
     expect(controller.revision, 0);
@@ -68,8 +73,13 @@ void main() {
     expect(controller.revision, 2);
     expect(by('friend-wait'), findsOneWidget);
     await controller.dispatch(Side.a, const EndTurn());
-    await t.pumpAndSettle();
+    await t.pump();
     expect(by('end-turn'), findsOneWidget);
+    expect(by('skip'), findsOneWidget);
+    await t.tap(by('end-turn'));
+    await t.pump();
+    expect(controller.revision, 4);
+    expect(guest.active, Side.a);
     await controller.dispatch(Side.a, const Resign());
     await t.pumpAndSettle();
     expect(find.text('胜利'), findsOneWidget);

@@ -40,7 +40,7 @@ final class _Binding {
   _Binding(String key, this.art) : hash = digestOf(key);
   final String hash;
   String art;
-  Deck? deck;
+  Deck? deck, nextDeck;
 }
 
 typedef _Offer = ({
@@ -79,7 +79,19 @@ final class _Relay {
   List<String> get _connected => [for (final c in _players) c.seat!.name];
   _Link? _peer(Side seat) => _players.where((c) => c.seat == seat).firstOrNull;
   _Binding _owner(Side seat) => seat == Side.a ? _a : _b!;
-  List<String> get _again => [for (final s in _votes) s.name];
+  // Publish only the faction of a confirmed opponent. Keep the old lineup
+  // intact until both players have confirmed the next game.
+  Json _choices(Side seat) {
+    Deck? picked(Side s) =>
+        _votes.contains(s) ? _owner(s).nextDeck ?? _owner(s).deck : null;
+    return {
+      'votes': [for (final s in _votes) s.name],
+      'next': {
+        'ready': {for (final s in Side.values) s.name: picked(s)?.faction},
+        'deck': picked(seat)?.toJson(),
+      },
+    };
+  }
 
   void attach(WebSocket socket) {
     final client = _Link(socket);
@@ -231,7 +243,7 @@ final class _Relay {
       'actions': log.actions.map((e) => e.toJson()).toList(),
       'head': _begun ? _head : null,
       'different': _different,
-      'votes': _again,
+      ..._choices(c.seat!),
     });
   }
 
@@ -242,6 +254,8 @@ final class _Relay {
     _begun = false;
     _pending = null;
     _votes.clear();
+    _a.nextDeck = null;
+    _b?.nextDeck = null;
   }
 
   void _start() {
@@ -249,6 +263,8 @@ final class _Relay {
       _players.length == 2 && _a.deck != null && _b?.deck != null,
       'ready',
     );
+    _a.deck = _a.nextDeck ?? _a.deck;
+    _b!.deck = _b!.nextDeck ?? _b!.deck;
     _reset();
     _first = _round++ == 0 ? Side.values[_random.nextInt(2)] : _first.other;
     _game = MatchController.start(
@@ -291,7 +307,7 @@ final class _Relay {
         't': 'live',
         'round': _round,
         'head': _head,
-        'votes': _again,
+        ..._choices(p.seat!),
         'peer': {
           ...game.hello.toJson(),
           'cosmeticHash': _owner(p.seat!.other).art,
@@ -355,15 +371,28 @@ final class _Relay {
     _check(_begun && c.verified && peer?.verified == true, 'paused');
     if (t == 'again') {
       _check(game.winner != null && data['yes'] is bool, 'playing');
+      if (_votes.contains(seat) == data['yes']) return;
       if (data['yes'] == true) {
+        final deck = data.containsKey('deck')
+            ? Deck.fromJson(asJson(data['deck']))
+            : _owner(seat).deck!;
+        deck.validate(pack.rules);
+        _owner(seat).nextDeck = deck;
         _votes.add(seat);
       } else {
+        _owner(seat).nextDeck = null;
         _votes.remove(seat);
       }
       if (_votes.length == 2) {
         _start();
       } else {
-        _send({'t': 'votes', 'round': _round, 'votes': _again});
+        for (final player in _players) {
+          player.send({
+            't': 'votes',
+            'round': _round,
+            ..._choices(player.seat!),
+          });
+        }
       }
       return;
     }

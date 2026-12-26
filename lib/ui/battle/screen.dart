@@ -87,18 +87,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     (seat) => _who(before, seat),
   );
   final _opening = GlobalKey<OpeningHandState>();
-  late final _guard = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 500),
-    animationBehavior: AnimationBehavior.preserve,
-  );
   void _present(PlayerView before, PlayerView after) {
-    if (before.active != before.side &&
-        after.active == after.side &&
-        before.phase != Phase.mulligan &&
-        !game.finished) {
-      _guard.forward(from: 0);
-    }
     if (_input.hasFocus) {
       _input.refresh(before, after);
     }
@@ -110,7 +99,18 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   bool _busy = false, _paused = false, _skip = false;
   bool _sending = false;
   StreamSubscription<MatchUpdate>? _updates;
-  final _frames = Queue<(MatchUpdate, PlayerView)>();
+  final _frames = Queue<(PlayerView, PlayerView, List<GameEvent>)>();
+  bool _playing = false;
+  Timer? _thinking;
+  Completer<void>? _thought;
+
+  void _finishThinking() {
+    _thinking?.cancel();
+    _thinking = null;
+    _thought?.complete();
+    _thought = null;
+  }
+
   PlaySession get game => widget.session;
   bool get _sandbox => game.mode == MatchMode.sandbox;
   bool get _training => game.lesson != null;
@@ -186,11 +186,11 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
 
   @override
   void dispose() {
+    _finishThinking();
     unawaited(_updates?.cancel());
     _frames.clear();
     _dismiss?.cancel();
     _miss.dispose();
-    _guard.dispose();
     _director.dispose();
     _input.dispose();
     _focus.dispose();
@@ -269,6 +269,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         !surrender && (_busy || !game.canInput)) {
       return;
     }
+    _interrupt();
     _coach = 3;
     _input.clear();
     _focus.value = null;
@@ -287,50 +288,55 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     }
   }
 
-  // Local and remote commits enter the same presentation queue. A second
-  // command may reach the network while the first animation is still playing.
+  // Commits, legal moves and the journal always advance together. Animation
+  // frames only paint effects and can be discarded without losing an action.
   void _enqueue(MatchUpdate update) {
     if (!mounted || !update.accepted) return;
+    final before = _shown!;
     final after = game.view!;
-    if (after.revision <= _shown!.revision ||
-        _frames.isNotEmpty && after.revision <= _frames.last.$2.revision) {
-      return;
-    }
-    _frames.add((update, after));
-    if (!_busy) unawaited(_animateOnline());
+    if (after.revision <= before.revision) return;
+    _focus.value = null;
+    _describe(before, after, update.events);
+    _present(before, after);
+    if (!_playing) _skip = false;
+    unawaited(_play(before, after, update.events));
   }
 
-  Future<void> _animateOnline() async {
-    setState(() => _busy = true);
-    _skip = false;
+  Future<void> _play(
+    PlayerView before,
+    PlayerView after,
+    List<GameEvent> events,
+  ) async {
+    _frames.add((before, after, events));
+    if (_playing) return;
+    setState(() => _playing = true);
     try {
-      while (_frames.isNotEmpty) {
-        if (!mounted) return;
-        final (update, after) = _frames.removeFirst();
-        final before = _shown!;
-        _input.refresh(before, after);
-        _focus.value = null;
+      while (mounted && _frames.isNotEmpty) {
+        final (from, to, effects) = _frames.removeFirst();
+        final silent = _skip || _paused || _frames.length > 2;
+        final desk = ref.read(deskProvider);
         await _director.play(
-          update.events,
-          after,
-          from: before,
+          effects,
+          to,
+          from: from,
           rules: widget.pack.rules,
-          instant:
-              _skip ||
-              _paused ||
-              _frames.length > 2 ||
-              ref.read(deskProvider).fast,
-          quick: ref.read(deskProvider).display.speed == Motion.quick,
+          instant: silent || desk.fast,
+          quick: desk.display.speed == Motion.quick,
           reduce: MediaQuery.disableAnimationsOf(context),
-          onEffect: _skip || _paused || _frames.length > 2 ? null : _sound.play,
+          onEffect: silent ? null : _sound.play,
         );
-        if (mounted) {
-          _describe(before, after, update.events);
-          _present(before, after);
-        }
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _playing = false);
+    }
+  }
+
+  // A pointer down still reaches the original target. No second tap is needed.
+  void _interrupt() {
+    if (_playing && game.canInput) {
+      _frames.clear();
+      _director.skip();
+      _sound.hush();
     }
   }
 
@@ -348,7 +354,9 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         final before = _shown!;
         final fast = ref.read(deskProvider).fast || _skip;
         if (action == null && !fast) {
-          await Future<void>.delayed(const Duration(milliseconds: 270));
+          _thought = Completer<void>();
+          _thinking = Timer(const Duration(milliseconds: 270), _finishThinking);
+          await _thought!.future;
           if (!mounted || _paused) break;
         }
         final result = await (action == null
@@ -389,19 +397,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           setState(() => _shown = null);
           break;
         }
-        await _director.play(
-          result.events,
-          after,
-          from: before,
-          rules: widget.pack.rules,
-          instant: fast || _skip,
-          quick: ref.read(deskProvider).display.speed == Motion.quick,
-          reduce: MediaQuery.disableAnimationsOf(context),
-          onEffect: _skip || _paused ? null : _sound.play,
-        );
-        if (!mounted) return;
         record();
         _present(before, after);
+        final playback = _play(before, after, result.events);
+        if (game.botTurn) await playback;
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -410,6 +409,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
 
   void _skipQueue() {
     _skip = true;
+    _finishThinking();
+    _frames.clear();
     _sound.hush();
     _director.skip();
   }
@@ -725,7 +726,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         );
 
   void _end(PlayerView v) {
-    if (!_training && !_guard.isAnimating && v.legal.any((a) => a is EndTurn)) {
+    if (!_training && v.legal.any((a) => a is EndTurn)) {
       _command(const EndTurn());
     }
   }
@@ -741,6 +742,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     }
     final v = _shown!;
     final k = event.logicalKey;
+    if (k != LogicalKeyboardKey.space) _interrupt();
     final n = k.keyId - LogicalKeyboardKey.digit1.keyId;
     final enter =
         k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter;
@@ -752,7 +754,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       } else {
         _pause();
       }
-    } else if (k == LogicalKeyboardKey.space && _busy) {
+    } else if (k == LogicalKeyboardKey.space && (_busy || _playing)) {
       _skipQueue();
     } else if (k == LogicalKeyboardKey.keyL) {
       _showLog();
@@ -875,216 +877,229 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       return Focus(
         autofocus: true,
         onKeyEvent: _key,
-        child: Stack(
-          key: _input.overlay,
-          fit: StackFit.expand,
-          children: [
-            Column(
-              children: [
-                Container(
-                  height: 48,
-                  padding: const EdgeInsets.only(left: 8),
-                  color: Tone.panel,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 6,
-                        child: FieldStats(
-                          view: v,
-                          pack: widget.pack,
-                          short: narrow || short,
-                          caption: _who(v, v.side.other),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 5,
-                        child: _training
-                            ? _lessonTitle(narrow, locked)
-                            : Semantics(
-                                liveRegion: true,
-                                label: '$label $summary',
-                                excludeSemantics: true,
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    label,
-                                    style: heading(
-                                      15,
-                                      color: v.active == v.side
-                                          ? Tone.gold
-                                          : Tone.paper,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                      ),
-                      if (_busy)
-                        TextButton(
-                          key: const ValueKey('skip'),
-                          onPressed: _skipQueue,
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            minimumSize: const Size(48, 44),
-                          ),
-                          child: FittedBox(child: Text(context.tr('skip'))),
-                        ),
-                      IconButton(
-                        key: const ValueKey('battle-log'),
-                        tooltip: context.tr('battle.log'),
-                        icon: const Icon(Icons.receipt_long_outlined),
-                        onPressed: _showLog,
-                      ),
-                      IconButton(
-                        key: const ValueKey('battle-menu'),
-                        tooltip: context.tr(
-                          _sandbox ? 'battle.restore' : 'battle.menu',
-                        ),
-                        icon: Icon(
-                          _sandbox
-                              ? Icons.arrow_back_rounded
-                              : Icons.menu_rounded,
-                        ),
-                        onPressed: _sandbox
-                            ? () => Navigator.pop(context)
-                            : _pause,
-                      ),
-                    ],
-                  ),
-                ),
-                if (!widget.connected)
-                  widget.connectionBanner ??
-                      Material(
-                        color: Tone.high,
-                        child: Text(context.tr('ui.disconnected')),
-                      ),
-                if (!rail && summary.isNotEmpty && !opening)
-                  InkWell(
-                    onTap: _showLog,
-                    child: Container(
-                      height: 26,
-                      width: double.infinity,
-                      color: Tone.high,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          summary,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (opening)
-                  Expanded(
-                    child: OpeningHand(
-                      key: _opening,
-                      view: v,
-                      pack: widget.pack,
-                      submit: _command,
-                      busy: locked,
-                    ),
-                  )
-                else ...[
-                  Expanded(
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => _interrupt(),
+          child: Stack(
+            key: _input.overlay,
+            fit: StackFit.expand,
+            children: [
+              Column(
+                children: [
+                  Container(
+                    height: 48,
+                    padding: const EdgeInsets.only(left: 8),
+                    color: Tone.panel,
                     child: Row(
                       children: [
                         Expanded(
-                          child: short
-                              ? Column(
-                                  children: [
-                                    Expanded(child: board),
-                                    hand,
-                                  ],
-                                )
-                              : board,
-                        ),
-                        if (rail)
-                          SizedBox(
-                            width: short ? 208 : 280,
-                            child: ColoredBox(
-                              color: Tone.panel,
-                              child: Column(
-                                children: [
-                                  Expanded(child: _rail(v, short, summary)),
-                                  if (short) _toolbar(v, locked, narrow, short),
-                                ],
-                              ),
-                            ),
+                          flex: 6,
+                          child: FieldStats(
+                            view: v,
+                            pack: widget.pack,
+                            short: narrow || short,
+                            caption: _who(v, v.side.other),
                           ),
+                        ),
+                        Expanded(
+                          flex: 5,
+                          child: _training
+                              ? _lessonTitle(narrow, locked)
+                              : Semantics(
+                                  liveRegion: true,
+                                  label: '$label $summary',
+                                  excludeSemantics: true,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      label,
+                                      style: heading(
+                                        15,
+                                        color: v.active == v.side
+                                            ? Tone.gold
+                                            : Tone.paper,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                        ),
+                        if (_busy || _playing)
+                          TextButton(
+                            key: const ValueKey('skip'),
+                            onPressed: _skipQueue,
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              minimumSize: const Size(48, 44),
+                            ),
+                            child: FittedBox(child: Text(context.tr('skip'))),
+                          ),
+                        IconButton(
+                          key: const ValueKey('battle-log'),
+                          tooltip: context.tr('battle.log'),
+                          icon: const Icon(Icons.receipt_long_outlined),
+                          onPressed: _showLog,
+                        ),
+                        IconButton(
+                          key: const ValueKey('battle-menu'),
+                          tooltip: context.tr(
+                            _sandbox ? 'battle.restore' : 'battle.menu',
+                          ),
+                          icon: Icon(
+                            _sandbox
+                                ? Icons.arrow_back_rounded
+                                : Icons.menu_rounded,
+                          ),
+                          onPressed: _sandbox
+                              ? () => Navigator.pop(context)
+                              : _pause,
+                        ),
                       ],
                     ),
                   ),
-                  if (!short) ...[
-                    _toolbar(v, locked, narrow, short),
-                    const SizedBox(height: 12),
-                    hand,
+                  if (!widget.connected)
+                    widget.connectionBanner ??
+                        Material(
+                          color: Tone.high,
+                          child: Text(context.tr('ui.disconnected')),
+                        ),
+                  if (!rail && summary.isNotEmpty && !opening)
+                    InkWell(
+                      onTap: _showLog,
+                      child: Container(
+                        height: 26,
+                        width: double.infinity,
+                        color: Tone.high,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            summary,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (opening)
+                    Expanded(
+                      child: OpeningHand(
+                        key: _opening,
+                        view: v,
+                        pack: widget.pack,
+                        submit: _command,
+                        busy: locked,
+                      ),
+                    )
+                  else ...[
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: short
+                                ? Column(
+                                    children: [
+                                      Expanded(child: board),
+                                      hand,
+                                    ],
+                                  )
+                                : board,
+                          ),
+                          if (rail)
+                            SizedBox(
+                              width: short ? 208 : 280,
+                              child: ColoredBox(
+                                color: Tone.panel,
+                                child: Column(
+                                  children: [
+                                    Expanded(child: _rail(v, short, summary)),
+                                    if (short)
+                                      _toolbar(v, locked, narrow, short),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (!short) ...[
+                      _toolbar(v, locked, narrow, short),
+                      const SizedBox(height: 12),
+                      hand,
+                    ],
                   ],
                 ],
-              ],
-            ),
-            if (_coach < 3) _guide(short, height),
-            Positioned(
-              bottom: short ? 100 : height + 66,
-              right: 8,
-              left: short ? null : 8,
-              width: short ? 192 : null,
-              child: IgnorePointer(
-                child: ValueListenableBuilder(
-                  valueListenable: _miss,
-                  builder: (_, message, _) => message.isEmpty
-                      ? const SizedBox.shrink()
-                      : Center(
-                          child: Material(
-                            color: Tone.high,
-                            borderRadius: corners,
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: Text(
-                                message,
-                                style: const TextStyle(
-                                  color: Tone.gold,
-                                  fontSize: 14,
+              ),
+              if (_coach < 3) _guide(short, height),
+              Positioned(
+                bottom: short ? 100 : height + 66,
+                right: 8,
+                left: short ? null : 8,
+                width: short ? 192 : null,
+                child: IgnorePointer(
+                  child: ValueListenableBuilder(
+                    valueListenable: _miss,
+                    builder: (_, message, _) => message.isEmpty
+                        ? const SizedBox.shrink()
+                        : Center(
+                            child: Material(
+                              color: Tone.high,
+                              borderRadius: corners,
+                              child: Padding(
+                                padding: const EdgeInsets.all(6),
+                                child: Text(
+                                  message,
+                                  style: const TextStyle(
+                                    color: Tone.gold,
+                                    fontSize: 14,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
+                  ),
                 ),
               ),
-            ),
 
-            if (_training && v.hand.isNotEmpty && actionCount(v) == 0)
-              Positioned(
-                left: 12,
-                right: short ? 220 : 12,
-                bottom: height,
-                child: IgnorePointer(
-                  child: Center(
-                    child: ColoredBox(
-                      color: Tone.panel,
-                      child: Text(
-                        context.tr('training.stuck'),
-                        style: const TextStyle(color: Tone.gold, fontSize: 13),
+              if (_training && v.hand.isNotEmpty && actionCount(v) == 0)
+                Positioned(
+                  left: 12,
+                  right: short ? 220 : 12,
+                  bottom: height,
+                  child: IgnorePointer(
+                    child: Center(
+                      child: ColoredBox(
+                        color: Tone.panel,
+                        child: Text(
+                          context.tr('training.stuck'),
+                          style: const TextStyle(
+                            color: Tone.gold,
+                            fontSize: 13,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
+              IgnorePointer(
+                child: RepaintBoundary(
+                  child: CustomPaint(painter: AimPainter(_input.sight)),
+                ),
               ),
-            IgnorePointer(
-              child: RepaintBoundary(
-                child: CustomPaint(painter: AimPainter(_input.sight)),
+              Positioned.fill(
+                child: IgnorePointer(
+                  ignoring: !locked,
+                  child: CardShowcase(
+                    director: _director,
+                    pack: widget.pack,
+                    viewer: v.side,
+                  ),
+                ),
               ),
-            ),
-            Positioned.fill(
-              child: CardShowcase(
-                director: _director,
-                pack: widget.pack,
-                viewer: v.side,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     },
@@ -1306,25 +1321,20 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     );
     const key = ValueKey('end-turn');
     final valid = v.legal.any((a) => a is EndTurn);
-    return AnimatedBuilder(
-      animation: _guard,
-      builder: (_, _) {
-        final submit = valid && !_guard.isAnimating ? () => _end(v) : null;
-        return none
-            ? FilledButton(
-                key: key,
-                style: FilledButton.styleFrom(padding: EdgeInsets.zero),
-                onPressed: submit,
-                child: label,
-              )
-            : OutlinedButton(
-                key: key,
-                style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
-                onPressed: submit,
-                child: label,
-              );
-      },
-    );
+    final submit = valid ? () => _end(v) : null;
+    return none
+        ? FilledButton(
+            key: key,
+            style: FilledButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: submit,
+            child: label,
+          )
+        : OutlinedButton(
+            key: key,
+            style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: submit,
+            child: label,
+          );
   }
 
   Widget _emptyBrief(PlayerView v) {

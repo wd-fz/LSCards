@@ -49,10 +49,20 @@ class BattleBoard extends StatelessWidget {
             final to = identical(start, end)
                 ? from
                 : grid.positions(end, view.side);
+            // During a live turn the painted units and the drop map must
+            // agree, even half way through a sequence of events. Keep removed
+            // units as non-interactive effects until their exit cue.
+            final live = interactive && event != null
+                ? grid.positions(view.pieces, view.side)
+                : null;
             final visible = [
-              ...start,
+              if (live != null) ...view.pieces,
+              for (final p in start)
+                if (live == null || !live.containsKey(p.uid)) p,
               for (final p in end)
-                if (!from.containsKey(p.uid)) p,
+                if (!from.containsKey(p.uid) &&
+                    (live == null || !live.containsKey(p.uid)))
+                  p,
             ];
             // The card making the move passes in front of the formation.
             final actor = visible
@@ -78,18 +88,29 @@ class BattleBoard extends StatelessWidget {
             ];
             final zones = _destinations(context, grid);
             if (event == null) {
-              return Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  ...table,
-                  for (final piece in visible)
-                    Positioned.fromRect(
-                      key: ValueKey(piece.uid),
-                      rect: from[piece.uid]!,
-                      child: faces[piece.uid]!,
-                    ),
-                  ...zones,
-                ],
+              // Keep the same element tree when an input stops the ticker.
+              // Replacing PickSource here would cancel the in-flight gesture.
+              return AnimatedBuilder(
+                animation: director.clock,
+                builder: (_, _) => Transform.translate(
+                  offset: Offset.zero,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      ...table,
+                      for (final piece in visible)
+                        Positioned.fromRect(
+                          key: ValueKey(piece.uid),
+                          rect: from[piece.uid]!,
+                          child: Transform.scale(
+                            scale: 1,
+                            child: faces[piece.uid]!,
+                          ),
+                        ),
+                      ...zones,
+                    ],
+                  ),
+                ),
               );
             }
             final shot =
@@ -193,8 +214,9 @@ class BattleBoard extends StatelessWidget {
                     : Offset.zero;
                 Widget position(Piece piece) {
                   final id = piece.uid;
-                  final a = from[id] ?? to[id]!;
-                  final b = to[id] ?? a;
+                  final fixed = live?[id];
+                  final a = fixed ?? from[id] ?? to[id]!;
+                  final b = fixed ?? to[id] ?? a;
                   var rect = a == b ? a : Rect.lerp(a, b, progress)!;
                   var scale = 1.0;
                   if (shot && event.source == id && focus != null) {
@@ -204,7 +226,8 @@ class BattleBoard extends StatelessWidget {
                   } else if (hit && event.target == id) {
                     rect = rect.shift(shake);
                     scale = 1 - .07 * math.sin(math.pi * t) * (1 - t);
-                  } else if (event.type == EventType.deploy &&
+                  } else if (fixed == null &&
+                      event.type == EventType.deploy &&
                       event.source == id) {
                     scale = .32 + .68 * Curves.easeOutBack.transform(t);
                     rect = rect.shift(
@@ -224,9 +247,13 @@ class BattleBoard extends StatelessWidget {
                   return Positioned.fromRect(
                     key: ValueKey(id),
                     rect: rect,
-                    child: scale == 1
-                        ? face
-                        : Transform.scale(scale: scale, child: face),
+                    child: Transform.scale(
+                      scale: scale,
+                      transformHitTests: false,
+                      child: live != null && fixed == null
+                          ? IgnorePointer(child: face)
+                          : face,
+                    ),
                   );
                 }
 
@@ -237,6 +264,7 @@ class BattleBoard extends StatelessWidget {
                     children: [
                       ...table,
                       for (final p in visible) position(p),
+                      ...zones,
                       overlay,
                       if (focus != null && notice.isNotEmpty)
                         Positioned(

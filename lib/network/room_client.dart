@@ -62,7 +62,9 @@ final class RoomClient {
   bool different = false, saveFailed = false;
   Set<Side> connected = {}, votes = {};
   Map<Side, String?> ready = {};
-  Deck? selected;
+  Deck? selected, roundDeck;
+  bool canSwap = false;
+  bool get betweenRounds => session?.finished == true;
   int round = 0;
   Side? get seat => ticket.seat;
   PlaySession? session;
@@ -221,8 +223,14 @@ final class RoomClient {
     if (canStart) _command('start');
   }
 
-  void again(bool yes) {
-    if (live && session?.finished == true) _command('again', {'yes': yes});
+  void again(bool yes, {Deck? deck}) {
+    if (!live || !betweenRounds || votes.contains(seat) == yes) return;
+    if (deck != null) {
+      if (!canSwap || !yes) throw StateError('Cannot change lineup');
+      deck.validate(pack.rules);
+    }
+    problem = null;
+    _command('again', {'yes': yes, if (deck != null) 'deck': deck.toJson()});
   }
 
   void resync() {
@@ -270,6 +278,25 @@ final class RoomClient {
     selected?.validate(pack.rules);
     votes = {};
     status = RoomStatus.lobby;
+  }
+
+  void _choices(Json data) {
+    votes = _seats(data['votes']);
+    // Older hosts understand a vote to replay only the previous decks.
+    canSwap = data['next'] != null;
+    final next = canSwap ? asJson(data['next']) : null;
+    final factions = next == null ? null : asJson(next['ready']);
+    ready = {for (final s in Side.values) s: factions?[s.name] as String?};
+    selected = next?['deck'] == null
+        ? null
+        : Deck.fromJson(asJson(next!['deck']));
+    selected?.validate(pack.rules);
+    if (canSwap &&
+        (votes.contains(seat) != (selected != null) ||
+            Side.values.any((s) => votes.contains(s) != (ready[s] != null)) ||
+            ready[seat] != selected?.faction)) {
+      throw const FormatException('choices');
+    }
   }
 
   void _sync(Json data) {
@@ -327,8 +354,9 @@ final class RoomClient {
     _game = game;
     _wire = wire;
     round = incomingRound;
+    roundDeck = seat == Side.a ? lineup.a : lineup.b;
     different = data['different'] as bool;
-    votes = _seats(data['votes']);
+    _choices(data);
     session = PlaySession.online(pack, game, seat!);
     _command('hello', {
       'hello': game.hello.toJson(),
@@ -352,7 +380,7 @@ final class RoomClient {
     _watchdog?.cancel();
     different = verification == Handshake.appearanceDiffers;
     connected = Side.values.toSet();
-    votes = _seats(data['votes']);
+    _choices(data);
     status = RoomStatus.live;
     problem = null;
   }
@@ -474,7 +502,7 @@ final class RoomClient {
         case 'commit':
           _commit(data);
         case 'votes':
-          votes = _seats(data['votes']);
+          _choices(data);
         default:
           throw const FormatException('message');
       }
@@ -487,6 +515,8 @@ final class RoomClient {
   void _clearGame() {
     final old = _game;
     session = null;
+    roundDeck = null;
+    canSwap = false;
     _game = null;
     _wire = null;
     if (old != null) unawaited(old.close());

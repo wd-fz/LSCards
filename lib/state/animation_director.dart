@@ -210,8 +210,8 @@ final class AnimationDirector extends ChangeNotifier {
             : e.type == EventType.secretSet
             ? 700
             : e.type == EventType.reveal
-            ? 1500
-            : 1350;
+            ? 1900
+            : 1750;
         if (duration == 0) continue;
         _clock.duration = Duration(milliseconds: duration ~/ (quick ? 2 : 1));
         _clock.value = 0;
