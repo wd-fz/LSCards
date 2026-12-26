@@ -1,6 +1,39 @@
-# 岬湾战线 1.4.1 验证记录
+# 岬湾战线 1.5.0 验证记录
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
+
+## 1.5.0 好友联机
+
+[使用与协议](MULTIPLAYER.md) · [部署与本地复现](DEPLOYMENT.md) · [1.4.1 原始验证记录](https://github.com/wd-fz/LSCards/blob/b7f3314131b3fec08ac03024d4f46ba9f53d794b53be3989e343db6040d21fbf/docs/VALIDATION.md)
+
+[发布流水线](https://github.com/wd-fz/LSCards/actions/runs/51899852277) 的 8 个作业全部通过。构建提交为 [3b11bc3](https://github.com/wd-fz/LSCards/commit/3b11bc3763876b13cd860306efa05395362d03459c4343ea8989326166ff2749)，[追加测试](https://github.com/wd-fz/LSCards/commit/acfe2ecbe3cfcb47f54e61a611fd844a4965fe9507309c8fe456ec816f0c987d) 未更改客户端或后端。
+
+本次验收使用 Flutter 3.50.4、Dart 3.14.4、Node.js 24 和内置卡包。所有端继续通过已有的 `MatchController` 和 `GameEngine` 验证行动。浏览器和原生进程分别加载卡包，通过真实 WebSocket 通信。
+
+| 场景 | 可复现的检查 | 结果 |
+| --- | --- | --- |
+| [核心测试](../test/core/friends_test.dart) | 通过本地 Worker 运行全套 Dart 测试，涵盖存档兼容、训练、沙盒、回放和自定义阵营 | 196 项通过 |
+| [界面测试](../test/widgets/friends_test.dart) | 运行全部组件测试，检查窄屏、横屏、访客视角和禁用操作 | 117 项通过 |
+| [Durable Object](../worker/test/room.test.mjs) | 在 workerd 验证升级来源、身份、帧长、限速、握手、休眠、重复确认、过期删除与重新建房 | 5 组通过 |
+| [离线原生进程](../tool/test_lan_offline.sh) | 两个 Linux 网络命名空间通过虚拟网线直连，地址为 `192.168.72.1` 和 `192.168.72.2`。没有默认路由，系统代理不可达 | 广播自动发现和手动加入各跑一局。每局 6 次行动后断线、重连、认输，最终状态哈希一致 |
+| [Linux 原生界面](../integration_test/friends_test.dart) | 从主菜单创建局域网房间，由第二个客户端找房并加入。另在仅有回环接口的环境中重复一次 | 开房、准备、换牌、断线重连、双方先后认输、再战、查看战绩和房间关闭均通过 |
+| [真实连接故障](../test/core/friends_recovery.dart) | 局域网和本地 Worker 分别断开确认前的接收端、丢弃确认后的发送端回执、重复投递、篡改重连快照、替换会话、冒用座位和提交非法出牌 | 未确认操作不推进，已确认操作恢复一次，损坏快照被拒绝，重新同步后可继续 |
+| [Web 与原生](../tool/test_web_pair.py) | 正式构建保留 Wasm 和 JavaScript 回退，在本地临时证书环境分别用两种渲染器连接独立的原生进程 | 浏览器仅提供公网入口。两端状态哈希一致，刷新恢复原座位，再战后浏览器单独记录 1 胜 1 负 |
+| 公网 | 使用 `wss://lscards-api.wd-fz.org` 实测内置卡包与自建阵营。另开一局由两个客户端按各自可见行动打到正常胜负 | 两种卡包均能重连与再战。完整对战逐步哈希一致，终局回放码相同，双方胜负相反 |
+| 数据隔离和故障 | 两份规则相同的模组分别写入重连信息和战绩，移除其中一份。另模拟公网升级请求返回 503 | 另一份不受影响。重连密钥未进入回放。原有单机存档仍可读取，局域网仍可开房 |
+
+### 公网发布核验
+
+- [GitHub Pages](https://cards.wd-fz.org/) 强制 HTTPS，HTTP 返回 301。线上 `version.json` 为 `1.5.0+9`。下载核对了主程序 Wasm、游戏包和输入脚本，与本地发行构建逐字节相同。JavaScript 两份构建的声明和注册顺序有差异，分别在浏览器执行通过。
+- [房间服务](https://lscards-api.wd-fz.org/health) 通过 TLS 检查，返回房间层 1、操作协议 2 和规则版本 4。首次绑定域名期间有两次 DNS 查询未成功，部署任务自动重试，随后完成正式 WSS 验收。
+- [线上浏览器测试](https://github.com/wd-fz/LSCards/actions/runs/51899852277/job/160464924048) 使用系统信任链和正式域名。Chrome 的 Wasm 和 JavaScript 回退分别联机，均完成换牌、结束回合、重载页面、重连、认输、再战和独立战绩检查。开发环境另行复测了两条线上路径。
+- 从 [Android 预发布页](https://github.com/wd-fz/LSCards/releases/tag/test-51899852277-1) 下载 `LSCards-test.apk` 及校验文件。APK 大小 79,048,723 字节，SHA-256 为 `d40befda43cc75628164f96f306005d57590b56633d7768e126aee5c5d9cfbf7`。包名 `org.wdfz.lscards`，版本 `1.5.0`，版本代码 9，最低 API 24，目标 API 36。v2 签名、ZIP 完整性、三套原生库和内置卡包均通过核对。
+
+这些检查验证了协议和正常客户端的一致性。好友联机仍把完整牌组和随机种子发到双方设备，不能阻止修改客户端读取隐藏信息。本地隔离网络覆盖 IPv4 广播与手动连接，未覆盖所有热点、无线隔离策略或 Apple 设备的网络权限。
+
+---
+
+以下为 1.4.1 及更早版本的历史验证，旧版发布链接、构建编号和环境说明按当时记录保留。
 
 ## 受伤单位与抑制
 

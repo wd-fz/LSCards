@@ -50,11 +50,16 @@ npm test --prefix worker
 tool/with_worker.sh dart test -r expanded -j 2
 tool/test_lan_offline.sh
 flutter test --no-pub test/widgets
+flutter test --no-pub -d linux integration_test/friends_test.dart
 ```
 
 `tool/with_worker.sh` 只在本机启用 Wrangler local，使用临时状态目录。端口默认 `8787`，可通过 `WORKER_PORT` 调整。若需交互调试，单独运行 `npm run dev --prefix worker`。网页发布包只连接固定公网域名，不能通过网页输入开发机或内网地址。
 
-离线脚本需要 `iproute2` 和 `util-linux`，优先使用无特权用户命名空间，内核禁用它时需要能运行 `sudo -n unshare -n` 的隔离测试机。脚本不会修改宿主机的默认路由或防火墙。
+最后一条命令需要 Linux 桌面，持续集成或无显示器的开发机可用 `xvfb-run -a` 运行。测试在内存存档中打开原生房主界面，另一个客户端经 UDP 找房并通过 WebSocket 加入。经过换牌、重连、认输、再战和战绩检查后，验证房间已从搜索结果移除。
+
+离线脚本需要 `iproute2` 和 `util-linux`，优先使用无特权用户命名空间，内核禁用它时需要能运行 `sudo -n unshare -n` 的隔离测试机。脚本不会修改宿主机的默认路由或防火墙。两端是独立的原生进程，分别在两个虚拟网络中运行。两端的路由表中都只有直连子网。测试中还设置了无法访问的系统代理，确认局域网不依赖代理。
+
+本地 Worker 测试会在真实连接上分别丢弃确认前的提议和已经提交的回执，注入重复回执、损坏的快照和错误座位。还会让两个客户端只依据各自可见的行动打完一整局，逐步对比状态哈希并核对终局回放。
 
 ```sh
 flutter build web --no-pub --wasm --release --no-web-resources-cdn
