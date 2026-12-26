@@ -18,16 +18,22 @@ Future<void> _checkOutput(
   final engine = SoLoud.instance;
   final output = engine.startMixerOutputStream(chunkPCMFrames: 4096);
   try {
-    table.cue(GameEvent(type));
+    var chunks = 0;
     final frames = muted ? output.take(4) : output;
     final signal = frames.any((bytes) {
+      chunks++;
       final pcm = ByteData.sublistView(bytes);
       for (var i = 0; i < pcm.lengthInBytes; i += 4) {
         if (pcm.getFloat32(i, Endian.little).abs() > .001) return true;
       }
       return false;
     });
+    // The mixer uses a broadcast stream. Subscribe before the short cue.
+    table.cue(GameEvent(type));
     expect(await signal.timeout(const Duration(seconds: 3)), !muted);
+    if (muted) {
+      expect(chunks, 4, reason: 'Capture four complete silent buffers.');
+    }
   } finally {
     engine.stopMixerOutputStream();
   }
@@ -65,10 +71,18 @@ void main() {
         count,
         reason: 'The next route must retain its own sounds.',
       );
-      await second.enable(false);
-      await _checkOutput(second, EventType.attack, muted: true);
-      await second.enable(true);
-      await _checkOutput(second, EventType.attack);
+      // SoLoud normally suspends its device after 500 ms without a voice.
+      // Keep the silent sample window independent of loading and CPU time.
+      engine.setAudioDeviceIdleTimeout(null);
+      try {
+        await engine.startAudioDevice();
+        await second.enable(false);
+        await _checkOutput(second, EventType.attack, muted: true);
+        await second.enable(true);
+        await _checkOutput(second, EventType.attack);
+      } finally {
+        engine.setAudioDeviceIdleTimeout(const Duration(milliseconds: 500));
+      }
       await second.close();
       expect(engine.activeSounds, isEmpty);
 
@@ -80,6 +94,9 @@ void main() {
         third.close(),
       ]);
       expect(engine.activeSounds.length, count);
+      // The next table must also wake up a genuinely stopped device.
+      await engine.stopAudioDevice();
+      expect(engine.getAudioDeviceState(), AudioDeviceState.stopped);
       await _checkOutput(fourth, EventType.advance);
       await fourth.close();
       expect(engine.activeSounds, isEmpty);

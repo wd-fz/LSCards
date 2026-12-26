@@ -5,14 +5,22 @@ import 'dart:typed_data';
 // ALSA's null device runs as fast as the CPU allows. Drain its output through
 // a private FIFO at the game's stereo rate so a short cue cannot disappear
 // before SoLoud delivers its first mixer callback.
-Future<int> _drain(File pipe) async {
+Future<({int bytes, double peak})> _drain(File pipe) async {
   final reader = await pipe.open();
   final buffer = Uint8List(4096);
   var bytes = 0;
+  final pcm = ByteData.sublistView(buffer);
+  var peak = 0.0;
   try {
     while (true) {
       final count = await reader.readInto(buffer);
-      if (count == 0) return bytes;
+      if (count == 0) return (bytes: bytes, peak: peak);
+      // Check complete stereo float samples at the device as well as the
+      // mixer. A pipe read can begin part-way through a four-byte sample.
+      for (var i = (-bytes) % 4; i + 4 <= count; i += 4) {
+        final amplitude = pcm.getFloat32(i, Endian.little).abs();
+        if (amplitude.isFinite && amplitude > peak) peak = amplitude;
+      }
       bytes += count;
       // 44.1 kHz, two channels, 32-bit floats.
       final micros = count * Duration.microsecondsPerSecond ~/ (44100 * 2 * 4);
@@ -63,11 +71,13 @@ pcm.!default {
       exitCode = await process.exitCode;
     } finally {
       await writer.close();
-      final bytes = await drain;
-      if (bytes == 0 && exitCode == 0) {
-        throw StateError('No output reached the virtual device.');
+      final output = await drain;
+      stdout.writeln(
+        'Virtual ALSA output: ${output.bytes} bytes, peak ${output.peak.toStringAsFixed(4)}.',
+      );
+      if (output.peak <= .001 && exitCode == 0) {
+        throw StateError('No audible PCM reached the virtual device.');
       }
-      stdout.writeln('Virtual ALSA output: $bytes bytes.');
     }
   } finally {
     await dir.delete(recursive: true);

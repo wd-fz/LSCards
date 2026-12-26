@@ -125,7 +125,7 @@ dart run tool/test_audio.dart
 flutter test --platform chrome test/widgets/hand_test.dart test/widgets/image_input_test.dart test/widgets/workshop_files_test.dart
 ```
 
-`dart test` 通过 [dart_test.yaml](dart_test.yaml) 单独运行纯 Dart 测试。Flutter 测试覆盖内核与界面，Linux 集成测试使用真实渲染和文件存储，仅用测试适配器代替系统文件对话框。音效测试使用进程内指定的 ALSA 虚拟输出，检查重试切换牌桌时的资源释放，并从混音器读取 PCM 数据验证静音和重新播放，不会改变系统音频设置。需要在无显示器的 Linux 环境下运行时，可在命令前加 `xvfb-run -a -s "-screen 0 1600x960x24"`。
+`dart test` 通过 [dart_test.yaml](dart_test.yaml) 单独运行纯 Dart 测试。Flutter 测试覆盖内核与界面，Linux 集成测试使用真实渲染和文件存储，仅用测试适配器代替系统文件对话框。音效测试使用独立的 ALSA 虚拟输出，检查切换牌桌时的资源释放、静音与重新播放，以及设备停止后能否通过下一次操作唤醒。测试还会报告虚拟设备收到的 PCM 字节数和峰值，不会改变系统音频设置。需要在无显示器的 Linux 环境下运行时，可在命令前加 `xvfb-run -a -s "-screen 0 1600x960x24"`。
 
 ```sh
 # 离线模拟 20 场，并逐步校验生成的 JSON 对局
