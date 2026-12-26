@@ -63,7 +63,8 @@ class _RoomState extends State<_Room> {
   }
 
   String _error(String? problem) => context.tr(switch (problem) {
-    'protocol' || 'rules' => 'room.version',
+    'protocol' => 'room.version',
+    'rules' => 'ui.conflict',
     'expired' || 'missing' => 'room.missing',
     'auth' => 'room.auth',
     'pack' => 'room.pack',
@@ -94,7 +95,41 @@ class _RoomState extends State<_Room> {
             pack: desk.pack,
             localHost: widget.server != null,
             friendLan: _local,
-            connected: room.live,
+            connected: room.live && room.problem != 'desync',
+            connectionBanner: Material(
+              color: Tone.high,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        room.status == RoomStatus.failed || room.saveFailed
+                            ? _error(room.problem)
+                            : context.tr('ui.disconnected'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Tone.paper, fontSize: 14),
+                      ),
+                    ),
+                    if (room.status == RoomStatus.offline ||
+                        room.status == RoomStatus.failed &&
+                            room.problem == 'rate')
+                      TextButton(
+                        key: const ValueKey('friend-reconnect'),
+                        onPressed: room.connect,
+                        child: Text(context.tr('room.reconnect')),
+                      ),
+                    IconButton(
+                      key: const ValueKey('friend-back'),
+                      tooltip: context.tr('room.back'),
+                      onPressed: _leave,
+                      icon: const Icon(Icons.exit_to_app),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             openReplay: (timeline, frame) => push<void>(
               context,
               ReplayScreen(pack: desk.pack, timeline: timeline, startAt: frame),
@@ -132,7 +167,7 @@ class _RoomState extends State<_Room> {
                 ),
               ),
             ),
-          if (!done && (!room.live || room.problem == 'desync'))
+          if (!done && (room.problem == 'desync' || room.problem == 'hash'))
             Positioned.fill(
               child: Material(color: const Color(0xc70a1415), child: _status()),
             ),
@@ -258,6 +293,29 @@ class _RoomState extends State<_Room> {
     return _Body(
       width: 820,
       children: [
+        Text(
+          context.tr('ui.roomSteps'),
+          textAlign: TextAlign.center,
+          style: heading(18, color: Tone.gold),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          context.tr(
+            !ready
+                ? 'ui.roomChoose'
+                : both
+                ? 'ui.roomStart'
+                : 'ui.roomReady',
+          ),
+          textAlign: TextAlign.center,
+        ),
+        if (room.connected.length == 2)
+          Text(
+            context.tr('ui.consistent'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Tone.mint),
+          ),
+        const SizedBox(height: 12),
         _Panel(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -284,12 +342,24 @@ class _RoomState extends State<_Room> {
                       ],
                     ),
                   ),
-                  IconButton(
-                    key: const ValueKey('friend-copy'),
-                    onPressed: () => copyText(context, code),
-                    tooltip: context.tr('room.shareCode'),
-                    icon: const Icon(Icons.copy_rounded, color: Tone.gold),
-                  ),
+                  if (_host)
+                    FilledButton(
+                      key: const ValueKey('friend-copy'),
+                      onPressed: () => copyText(
+                        context,
+                        _local
+                            ? '$code  ${host?.addresses.firstOrNull ?? ''}'
+                            : 'https://cards.wd-fz.org/#join=$code',
+                      ),
+                      child: Text(context.tr('ui.copyInvite')),
+                    )
+                  else
+                    IconButton(
+                      key: const ValueKey('friend-copy'),
+                      tooltip: context.tr('room.shareCode'),
+                      onPressed: () => copyText(context, code),
+                      icon: const Icon(Icons.copy_rounded),
+                    ),
                 ],
               ),
               if (host != null) ...[
@@ -370,7 +440,11 @@ class _RoomState extends State<_Room> {
           textAlign: TextAlign.center,
         ),
         if (room.different)
-          _Note(context.tr('room.different'), color: Tone.mint),
+          _Note(
+            context.tr('room.different'),
+            icon: Icons.palette_outlined,
+            color: Tone.mint,
+          ),
         if (room.saveFailed)
           _Note(context.tr('room.noStorage'), color: Tone.red),
         if (room.problem != null) _Note(_error(room.problem), color: Tone.red),

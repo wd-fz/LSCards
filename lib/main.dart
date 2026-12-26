@@ -58,6 +58,7 @@ class LSCards extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final base = ref.watch(resourcesProvider).base;
     final pack = ref.watch(deskProvider.select((d) => d.pack));
+    final display = ref.watch(deskProvider.select((d) => d.display));
     return MaterialApp(
       title: 'LSCards · ${base.name(base.id)}',
       theme: fieldTheme(),
@@ -65,7 +66,24 @@ class LSCards extends ConsumerWidget {
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      builder: (context, child) => Words(pack: pack, base: base, child: child!),
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            disableAnimations:
+                display.speed == Motion.instant ||
+                (display.reduce ?? media.disableAnimations),
+            textScaler: display.scale == 1
+                ? media.textScaler
+                : TextScaler.linear(
+                    media.textScaler.scale(14) / 14 >= display.scale
+                        ? media.textScaler.scale(14) / 14
+                        : display.scale,
+                  ),
+          ),
+          child: Words(pack: pack, base: base, child: child!),
+        );
+      },
       home: const CommandHome(),
     );
   }

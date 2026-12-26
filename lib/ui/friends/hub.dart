@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,6 +17,7 @@ import '../battle/replay.dart';
 import '../battle/screen.dart';
 import '../cards/art.dart';
 import '../cards/battle_card.dart';
+import '../history.dart';
 import '../setup.dart';
 import '../share.dart';
 import '../style.dart';
@@ -23,6 +25,30 @@ import '../words.dart';
 
 part 'lobby.dart';
 part 'records.dart';
+
+class _CodeFormat extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final raw = newValue.text.toUpperCase();
+    final link = RegExp(r'JOIN=([A-Z0-9-]{10,11})').firstMatch(raw);
+    final clean = (link?.group(1) ?? raw).replaceAll(RegExp(r'[\s-]'), '');
+    final value = clean.length <= 5
+        ? clean
+        : '${clean.substring(0, 5)}-${clean.substring(5)}';
+    final start = newValue.selection.extentOffset.clamp(0, raw.length);
+    final n = raw.substring(0, start).replaceAll(RegExp(r'[\s-]'), '').length;
+    final cursor = link != null
+        ? value.length
+        : (n + (n > 5 ? 1 : 0)).clamp(0, value.length);
+    return TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: cursor),
+    );
+  }
+}
 
 class FriendHub extends ConsumerStatefulWidget {
   const FriendHub({super.key});
@@ -44,6 +70,14 @@ class _FriendHubState extends ConsumerState<FriendHub> {
   @override
   void initState() {
     super.initState();
+    final fragment = Uri.base.fragment;
+    if (fragment.startsWith('join=')) {
+      try {
+        _code.text = displayCode(invitation(fragment.substring(5)));
+      } on FormatException {
+        _warning = 'room.badCode';
+      }
+    }
     _desk = ref.read(deskProvider);
     _vault = FriendVault(
       ModStore.scope(ref.read(resourcesProvider).store, _desk.slot),
@@ -187,6 +221,13 @@ class _FriendHubState extends ConsumerState<FriendHub> {
 
   @override
   Widget build(BuildContext context) {
+    var complete = false;
+    try {
+      invitation(_code.text);
+      complete = true;
+    } on FormatException {
+      complete = false;
+    }
     final usable = _tickets.where((t) => t.local == _lan);
     final pack = _desk.pack;
     return FieldPage(
@@ -196,7 +237,7 @@ class _FriendHubState extends ConsumerState<FriendHub> {
         TextButton.icon(
           key: const ValueKey('friend-history'),
           onPressed: () =>
-              push<void>(context, _Records(desk: _desk, vault: _vault)),
+              push<void>(context, const BattleHistory(online: true)),
           icon: const Icon(Icons.history_rounded),
           label: Text(context.tr('room.records')),
         ),
@@ -260,13 +301,22 @@ class _FriendHubState extends ConsumerState<FriendHub> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      Text(
-                        pack.rulesHash.substring(0, 8).toUpperCase(),
-                        style: figures(15, color: Tone.secondary, spacing: 1.5),
-                      ),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text(context.tr('ui.details')),
+                    children: [SelectableText(pack.rulesHash, style: _copy)],
+                  ),
+                  Text(
+                    context.tr('room.private'),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Tone.secondary,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   FilledButton.icon(
                     key: const ValueKey('friend-create'),
                     onPressed: _busy ? null : () => _enter(Admission.create),
@@ -295,6 +345,9 @@ class _FriendHubState extends ConsumerState<FriendHub> {
                       enableSuggestions: false,
                       textInputAction: TextInputAction.next,
                       decoration: InputDecoration(
+                        errorText: _warning == 'room.badAddress'
+                            ? context.tr('room.badAddress')
+                            : null,
                         labelText: context.tr('room.address'),
                         hintText: context.tr('room.addressHint'),
                       ),
@@ -304,12 +357,17 @@ class _FriendHubState extends ConsumerState<FriendHub> {
                   TextField(
                     key: const ValueKey('friend-code'),
                     controller: _code,
+                    inputFormatters: [_CodeFormat()],
+                    onChanged: (_) => setState(() => _warning = null),
                     autocorrect: false,
                     enableSuggestions: false,
                     textCapitalization: TextCapitalization.characters,
                     maxLength: 24,
                     style: heading(17, spacing: 2.4),
                     decoration: InputDecoration(
+                      errorText: _warning == 'room.badCode'
+                          ? context.tr('room.badCode')
+                          : null,
                       labelText: context.tr('room.code'),
                       counterText: '',
                       hintText: 'XXXXX-XXXXX',
@@ -318,17 +376,28 @@ class _FriendHubState extends ConsumerState<FriendHub> {
                     onSubmitted: (_) => _enter(Admission.join),
                   ),
                   const SizedBox(height: 16),
-                  OutlinedButton.icon(
-                    key: const ValueKey('friend-join'),
-                    onPressed: _busy ? null : () => _enter(Admission.join),
-                    icon: const Icon(Icons.login_rounded),
-                    label: Text(context.tr('room.join')),
-                  ),
+                  if (complete)
+                    FilledButton.icon(
+                      key: const ValueKey('friend-join'),
+                      onPressed: _busy ? null : () => _enter(Admission.join),
+                      icon: const Icon(Icons.login_rounded),
+                      label: Text(context.tr('room.join')),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      key: const ValueKey('friend-join'),
+                      onPressed: _busy ? null : () => _enter(Admission.join),
+                      icon: const Icon(Icons.login_rounded),
+                      label: Text(context.tr('room.join')),
+                    ),
                 ],
               ),
             ),
           ),
-          if (_warning != null) _Note(context.tr(_warning!), color: Tone.red),
+          if (_warning != null &&
+              _warning != "room.badCode" &&
+              _warning != "room.badAddress")
+            _Note(context.tr(_warning!), color: Tone.red),
           if (_lan) ...[
             _Section(
               context.tr('room.broadcast'),
@@ -401,7 +470,6 @@ class _FriendHubState extends ConsumerState<FriendHub> {
                 ),
               ),
           ],
-          _Note(context.tr('room.private'), icon: Icons.visibility_outlined),
         ],
       ),
     );

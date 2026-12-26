@@ -17,6 +17,7 @@ void main() {
     (t) async {
       await boot(t);
       await click(t, 'home-decks');
+      await click(t, 'new-blank');
       final starter = Deck.starter(base.rules, 'tide', '联队');
       final borrowed = Deck('外军', 'tide', [
         'ember.titan',
@@ -62,6 +63,7 @@ void main() {
       await back(t);
       await t.ensureVisible(by('home-decks'));
       await click(t, 'home-decks');
+      await click(t, 'new-blank');
       await capture(t, 'deck-$w');
       await t.enterText(by('find-card'), '迂回路线');
       await t.pumpAndSettle();
@@ -78,6 +80,8 @@ void main() {
       await click(t, 'fill-list');
       expect(find.text('39 / 39'), findsOneWidget);
       await click(t, 'save-deck');
+      if (w < 855) await back(t);
+      await back(t);
       await back(t);
       expect(by('home-start'), findsOneWidget);
       await click(t, 'home-settings');
@@ -96,6 +100,7 @@ void main() {
       final data = await boot(t);
       final library = DeckLibrary(data.store, base.id, base.rules);
       await click(t, 'home-decks');
+      await click(t, 'new-blank');
       final main = t.widget<DropdownButton<String>>(by('main-faction'));
       expect(main.items!.map((i) => i.value), hasLength(5));
       expect(main.items!.map((i) => i.value), isNot(contains('dune')));
@@ -172,6 +177,7 @@ void main() {
     final data = await boot(t);
     final saved = DeckLibrary(data.store, base.id, base.rules);
     await click(t, 'home-decks');
+    await click(t, 'new-blank');
     await t.enterText(by('find-card'), '闪击');
     await t.pumpAndSettle();
     expect(by('add-ridge.flank'), findsNothing);
@@ -259,6 +265,7 @@ void main() {
   ) async {
     final data = await boot(t);
     await click(t, 'home-decks');
+    await click(t, 'new-blank');
     await click(t, 'deck-draft');
     await capture(t, 'draft');
     await click(t, 'offer-0');

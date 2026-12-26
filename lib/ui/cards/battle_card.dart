@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../style.dart';
+import '../words.dart';
 import 'art.dart';
 import 'card_frame.dart';
 import 'field_badge.dart';
@@ -70,6 +71,7 @@ class BattleCardWidget extends StatefulWidget {
     this.image,
     this.mountain = 0,
     this.known = false,
+    this.hand = false,
     this.morale = 0,
     this.burn = 0,
     this.flash = 0,
@@ -81,7 +83,7 @@ class BattleCardWidget extends StatefulWidget {
   /// uses the public piece for current numbers, including wounds.
   final Piece? unit, inspected;
   final int mountain, morale;
-  final bool known;
+  final bool known, hand;
   final bool selected, available, tilt, hoverTilt;
   final double burn, flash;
   final String? title, text;
@@ -118,6 +120,144 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
 
   void _reset() {
     if (mounted) _tilt.value = Offset.zero;
+  }
+
+  Widget _compact(Widget image, String name, Color tint) {
+    final d = widget.card;
+    final available = widget.available;
+    final bonus = widget.mountain;
+    final cost = Text(
+      '${d.cost}',
+      style: available
+          ? figures(31, color: Tone.deep)
+          : TextStyle(
+              fontFamily: 'Barlow',
+              fontSize: 31,
+              fontWeight: FontWeight.bold,
+              foreground: Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 1.6
+                ..color = Tone.paper,
+            ),
+    );
+    return FittedBox(
+      child: SizedBox(
+        width: 120,
+        height: 168,
+        child: ColoredBox(
+          color: Tone.deep,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                bottom: 36,
+                child: available
+                    ? image
+                    : ColorFiltered(
+                        colorFilter: const ColorFilter.matrix([
+                          .41,
+                          .39,
+                          .08,
+                          0,
+                          0,
+                          .14,
+                          .66,
+                          .08,
+                          0,
+                          0,
+                          .14,
+                          .39,
+                          .35,
+                          0,
+                          0,
+                          0,
+                          0,
+                          0,
+                          1,
+                          0,
+                        ]),
+                        child: image,
+                      ),
+              ),
+              Positioned(
+                top: 3,
+                left: 3,
+                width: 36,
+                height: 36,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: corners,
+                    color: available ? Tone.gold : Tone.deep,
+                    border: Border.all(color: Tone.paper),
+                  ),
+                  child: Center(child: cost),
+                ),
+              ),
+              if (widget.known)
+                const Positioned(
+                  top: 5,
+                  right: 6,
+                  child: Icon(
+                    Icons.visibility,
+                    color: Tone.paper,
+                    shadows: [Shadow(blurRadius: 6)],
+                  ),
+                ),
+              if (widget.morale > 0)
+                Positioned(
+                  top: 42,
+                  left: 4,
+                  child: ColoredBox(
+                    color: Tone.deep,
+                    child: Text(
+                      context.tr('battle.morale', widget.morale),
+                      style: const TextStyle(fontSize: 14, color: Tone.red),
+                    ),
+                  ),
+                ),
+              Positioned(
+                bottom: 0,
+                height: 36,
+                left: 0,
+                right: 0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(top: BorderSide(width: 3, color: tint)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(name, style: heading(19, spacing: 0)),
+                    ),
+                  ),
+                ),
+              ),
+              if (d.kind.isUnit) ...[
+                Positioned(
+                  bottom: 35,
+                  left: 3,
+                  child: FieldStat.attack(
+                    d.attack + bonus,
+                    size: 30,
+                    raised: bonus > 0,
+                  ),
+                ),
+                Positioned(
+                  bottom: 35,
+                  right: 3,
+                  child: FieldStat.defense(
+                    d.health + bonus,
+                    size: 30,
+                    raised: bonus > 0,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -199,21 +339,33 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              cardFace,
-              if (look.foil && widget.burn == 0)
+              if (widget.hand)
+                LayoutBuilder(
+                  builder: (_, c) => c.maxWidth < 150
+                      ? _compact(image, title, tint)
+                      : cardFace,
+                )
+              else
+                cardFace,
+              if (look.foil &&
+                  widget.burn == 0 &&
+                  !MediaQuery.disableAnimationsOf(context))
                 IgnorePointer(
                   child: FoilSweep(key: ValueKey((title, widget.selected))),
                 ),
-              if (widget.flash > 0)
-                ColoredBox(
-                  color: Colors.white.withValues(alpha: widget.flash * .85),
-                ),
+
               DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: corners,
                   border: Border.all(
-                    color: edge.withValues(alpha: 1 - widget.burn),
-                    width: widget.selected
+                    color: Color.lerp(
+                      edge.withValues(alpha: 1 - widget.burn),
+                      Tone.paper,
+                      widget.flash,
+                    )!,
+                    width: widget.flash > 0
+                        ? 4
+                        : widget.selected
                         ? 2.8
                         : widget.available
                         ? 2
@@ -227,7 +379,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
       ),
     );
     final painted = RepaintBoundary(child: body);
-    if (!widget.tilt) return painted;
+    if (MediaQuery.disableAnimationsOf(context) || !widget.tilt) return painted;
     return MouseRegion(
       onExit: (_) => _reset(),
       onHover: widget.hoverTilt ? (e) => _point(e.localPosition) : null,
@@ -275,7 +427,10 @@ class _TableFace extends StatelessWidget {
     builder: (context, c) {
       final w = c.maxWidth, h = c.maxHeight;
       final hq = card.kind == CardKind.headquarters;
-      final size = math.min(w * .29, h * .32).clamp(15.0, 34.0).toDouble();
+      final size = math
+          .min(w * (hq ? 0.35 : .29), h * (hq ? 0.38 : .32))
+          .clamp(15.0, hq ? 40.0 : 34.0)
+          .toDouble();
       final showName = w > 88 && h > 58;
       final caption = showName || (hq && w > 50);
       final bandHeight = size * .78 + 3;

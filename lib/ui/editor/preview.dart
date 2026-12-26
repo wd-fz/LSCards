@@ -134,8 +134,14 @@ class _CardPreviewState extends State<CardPreview> {
 }
 
 class Diagnostics extends StatelessWidget {
-  const Diagnostics({super.key, required this.data, required this.current});
+  const Diagnostics({
+    super.key,
+    required this.data,
+    required this.current,
+    this.onJump,
+  });
   final List<Diagnostic> data;
+  final ValueChanged<Diagnostic>? onJump;
   final String current;
   @override
   Widget build(BuildContext context) {
@@ -194,19 +200,22 @@ class Diagnostics extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     for (final d in data)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 5),
-                        child: Text(
-                          [
-                            if (d.id != current) d.id,
-                            if (d.path.isNotEmpty) '#${d.path}',
-                            context.tr('lint.${d.code}'),
-                          ].join('  '),
-                          key: ValueKey('lint-${d.code}'),
-                          style: TextStyle(
-                            color: d.isError ? Tone.red : Tone.gold,
-                            fontSize: 12.5,
-                            height: 1.5,
+                      InkWell(
+                        onTap: onJump == null ? null : () => onJump!(d),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            [
+                              if (d.id != current) d.id,
+                              if (d.path.isNotEmpty) '#${d.path}',
+                              context.tr('lint.${d.code}'),
+                            ].join('  '),
+                            key: ValueKey('lint-${d.code}'),
+                            style: TextStyle(
+                              color: d.isError ? Tone.red : Tone.gold,
+                              fontSize: 12.5,
+                              height: 1.5,
+                            ),
                           ),
                         ),
                       ),

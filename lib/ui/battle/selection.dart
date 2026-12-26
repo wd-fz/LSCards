@@ -2,10 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart'
     show Drag, ImmediateMultiDragGestureRecognizer;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
+import '../../pack/kpack.dart';
 import '../style.dart';
+import '../words.dart';
 
 typedef Cell = ({int row, int slot});
 typedef Sight = ({Offset from, Offset to});
@@ -62,7 +65,149 @@ final class Selection {
 }
 
 final class BattleInput extends ChangeNotifier {
-  BattleInput(this._submit, this._inspect, {this.guide});
+  BattleInput(
+    this._submit,
+    this._inspect, {
+    this.guide,
+    this.docked = false,
+    this.onMiss,
+  });
+  final bool docked;
+  final VoidCallback? onMiss;
+  // Keep the moving caption on the same layer as the reticle. Recompute only
+  // when crossing a hit zone, never on each pointer pixel.
+  final hint = ValueNotifier<String>('');
+  void Function(String)? guideLabel;
+  (Cell?, int?, bool)? _zone;
+  void hover(Cell? at, int? uid, bool advancing, String Function() describe) {
+    final key = (at, uid, advancing);
+    if (!dragging || key == _zone) return;
+    _zone = key;
+    final label = describe();
+    hint.value = label;
+    guideLabel?.call(label);
+  }
+
+  bool locked = false;
+  Selection? reading;
+  Selection? _keyboard;
+  int _cursor = 0;
+  bool get targeting => _keyboard != null;
+  bool get hasFocus => reading != null || _selection != null;
+
+  // Pointer taps only inspect. Keyboard navigation previews one of the
+  // projected actions and only Enter can commit that selection.
+  void read(PlayerView view, Selection item) {
+    if (_disposed || dragging) return;
+    if (!docked) {
+      final p = item.unit == null ? null : view.piece(item.unit!);
+      inspect(p?.cardId ?? view.hand[item.hand!], p);
+      return;
+    }
+    _keyboard = null;
+    hot.value = null;
+    if (_selection?.slot == null) _selection = null;
+    reading = item;
+    notifyListeners();
+  }
+
+  void back() {
+    if (reading != null && selection?.slot != null) {
+      reading = null;
+      notifyListeners();
+    } else {
+      clear();
+    }
+  }
+
+  void clear() {
+    if (_disposed) return;
+    stop();
+    reading = null;
+    _keyboard = null;
+    choose(null);
+  }
+
+  void keys(PlayerView view, Selection item) {
+    if (locked || dragging || _disposed) return;
+    reading = item;
+    _cursor = 0;
+    _keyboard = item.options(view).isEmpty ? null : item;
+    _markCandidate(view);
+    choose(_keyboard);
+  }
+
+  GameAction? candidate(PlayerView view) {
+    final list = _keyboard?.options(view).toList();
+    return list == null || list.isEmpty ? null : list[_cursor % list.length];
+  }
+
+  void cycle(PlayerView view, int delta) {
+    if (locked || dragging) return;
+    if (_keyboard == null) {
+      final sources = [
+        for (final (i, _) in view.hand.indexed) Selection.hand(i),
+        for (final u in view.pieces) Selection.unit(u.uid),
+      ];
+      if (sources.isEmpty) return;
+      final old = sources.indexWhere((s) => s.same(reading));
+      read(view, sources[(old == -1 ? 0 : old + delta) % sources.length]);
+      return;
+    }
+    _cursor += delta;
+    _markCandidate(view);
+    notifyListeners();
+  }
+
+  void _markCandidate(PlayerView v) {
+    final a = candidate(v);
+    final target = switch (a) {
+      Attack attack => attack.target,
+      Play play => play.target,
+      _ => null,
+    };
+    hot.value = target != null
+        ? cellOf(v.piece(target)!, v.side)
+        : switch (a) {
+            Advance move => (row: 1, slot: move.slot),
+            Play play => (
+              row: play.slot == null ? -1 : 2,
+              slot: play.slot ?? -1,
+            ),
+            _ => null,
+          };
+  }
+
+  // Drop stale actions on a network update, retaining a public preview
+  // only if the same object is still in the same seat.
+  void refresh(PlayerView before, PlayerView after) {
+    final old = reading;
+    final index = old?.hand;
+    final keep =
+        before.side == after.side &&
+        old != null &&
+        (index != null
+            ? index < after.hand.length &&
+                  index < before.hand.length &&
+                  after.hand[index] == before.hand[index]
+            : after.piece(old.unit!) != null);
+    stop();
+    reading = keep ? old : null;
+    _keyboard = null;
+    choose(null);
+  }
+
+  void confirmKey(PlayerView view) {
+    if (locked || dragging) return;
+    final next = candidate(view);
+    if (next == null) {
+      if (reading != null) keys(view, reading!);
+      return;
+    }
+    clear();
+    _submit(next);
+  }
+
   final ValueChanged<Sight?>? guide;
   final surface = GlobalKey();
   final void Function(GameAction action) _submit;
@@ -85,7 +230,11 @@ final class BattleInput extends ChangeNotifier {
       !_disposed && identical(_drag, source) && identical(_selection, source);
 
   void begin(PlayerView view, Selection source, Offset from) {
-    if (dragging || _disposed || source.options(view).isEmpty) return;
+    if (locked || dragging || _disposed || source.options(view).isEmpty) return;
+    reading = null;
+    _keyboard = null;
+    _zone = null;
+    hint.value = "";
     _drag = source;
     final start = guide == null ? _local(from) : from;
     sight.value = (from: start, to: start);
@@ -96,7 +245,7 @@ final class BattleInput extends ChangeNotifier {
   /// A targeted deployment reserves its gap locally until the target is
   /// chosen. Nothing has been charged or sent to the engine at this point.
   void drop(Selection source, GameAction action) {
-    if (!accepts(source)) return;
+    if (locked || !accepts(source)) return;
     stop();
     if (action is Play && action.slot != null && action.target != null) {
       choose(Selection.hand(action.index, slot: action.slot));
@@ -109,7 +258,7 @@ final class BattleInput extends ChangeNotifier {
   void tapPiece(PlayerView view, Piece piece) {
     if (dragging) return;
     final source = _selection;
-    if (source != null && source.slot != null) {
+    if (!locked && source != null && source.slot != null && !targeting) {
       final action = source.match(view, cellOf(piece, view.side), piece);
       if (action is Play && action.target == piece.uid) {
         choose(null);
@@ -117,11 +266,11 @@ final class BattleInput extends ChangeNotifier {
         return;
       }
     }
-    inspect(piece.cardId, piece);
+    read(view, Selection.unit(piece.uid));
   }
 
   void confirmSolo(PlayerView view) {
-    if (dragging || _selection?.slot == null) return;
+    if (locked || dragging || _selection?.slot == null) return;
     final action = _selection?.unselectedTarget(view);
     if (action == null) return;
     choose(null);
@@ -160,13 +309,17 @@ final class BattleInput extends ChangeNotifier {
     if (_disposed || !source.same(_drag)) return;
     stop();
     // A cancelled or illegal drag must never leave a tappable selection.
-    if (_selection?.slot == null) choose(null);
+    if (_selection?.slot == null) {
+      choose(null);
+      onMiss?.call();
+    }
   }
 
   @override
   void dispose() {
     if (dragging) guide?.call(null);
     _disposed = true;
+    hint.dispose();
     hot.dispose();
     sight.dispose();
     super.dispose();
@@ -208,8 +361,8 @@ class _GuidedDrag implements Drag {
   void update(DragUpdateDetails details) {
     if (!input.accepts(source)) return;
     position += details.delta;
-    input.aim(position);
     input.hot.value = _hit?.cell;
+    input.aim(position);
   }
 
   @override
@@ -226,6 +379,51 @@ class _GuidedDrag implements Drag {
   }
 }
 
+String reasonText(BuildContext c, BlockReason reason) =>
+    c.tr('ui.${reason.code}', reason.amount);
+
+String describeSource(
+  BuildContext c,
+  KPack pack,
+  PlayerView v,
+  Selection item,
+) {
+  final p = item.unit == null ? null : v.piece(item.unit!);
+  if (p == null && item.hand == null) {
+    // The deployment animation may precede the next projected snapshot.
+    return '';
+  }
+  final position = p == null
+      ? ''
+      : c.tr(
+          'ui.place',
+          c.tr(p.lane == Lane.front ? 'ui.frontLine' : 'ui.supportLine'),
+          p.slot + 1,
+        );
+  if (p?.masked == true) return '${c.tr('ui.hidden')}，$position';
+  final card = pack.rules[p?.cardId ?? v.hand[item.hand!]];
+  final why = p == null
+      ? explainCard(v, pack.rules, item.hand!)
+      : explainUnit(v, pack.rules, p.uid);
+  return [
+    pack.name(card.id),
+    c.tr('kind.${card.kind.name}'),
+    if (p == null) c.tr('ui.costLine', card.cost) else position,
+    if (card.kind.isUnit || p != null)
+      c.tr('ui.stats', p?.attack ?? card.attack, p?.health ?? card.health),
+    if (p == null)
+      pack.description(card.id)
+    else ...[
+      for (final trait in p.traits) c.tr('trait.${trait.name}'),
+      if (p.suppressed) c.tr('battle.suppressed'),
+      if (p.immune) c.tr('effect.immunity'),
+    ],
+    why == null
+        ? c.tr(p == null ? 'ui.ready' : 'ui.active')
+        : reasonText(c, why),
+  ].where((t) => t.isNotEmpty).join('，');
+}
+
 class PickSource extends StatelessWidget {
   const PickSource({
     super.key,
@@ -234,6 +432,7 @@ class PickSource extends StatelessWidget {
     required this.view,
     required this.child,
     required this.onTap,
+    required this.pack,
     required this.id,
     this.unit,
     this.enabled = true,
@@ -243,18 +442,32 @@ class PickSource extends StatelessWidget {
   final PlayerView view;
   final Widget child;
   final String id;
+  final KPack pack;
   final Piece? unit;
   final VoidCallback onTap;
   final bool enabled;
 
   @override
   Widget build(BuildContext context) {
-    final gesture = GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    final gesture = _CardFocus(
       onTap: onTap,
-      onLongPress: () => input.inspect(id, unit),
-      onSecondaryTap: () => input.inspect(id, unit),
-      child: child,
+      label: describeSource(context, pack, view, source),
+      onActivate: () {
+        if (input.targeting) {
+          input.confirmKey(view);
+        } else if (enabled) {
+          input.keys(view, source);
+        } else {
+          onTap();
+        }
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        onLongPress: () => input.inspect(id, unit),
+        onSecondaryTap: () => input.inspect(id, unit),
+        child: child,
+      ),
     );
     if (!enabled || source.options(view).isEmpty) return gesture;
     void begin() {
@@ -294,13 +507,43 @@ class PickSource extends StatelessWidget {
         data: source,
         maxSimultaneousDrags: input.dragging ? 0 : 1,
         dragAnchorStrategy: pointerDragAnchorStrategy,
-        feedback: const FractionalTranslation(
-          translation: Offset(-.5, -.5),
-          child: Icon(
-            Icons.center_focus_strong,
-            size: 36,
-            color: Tone.gold,
-            shadows: [Shadow(color: Colors.black, blurRadius: 6)],
+        feedback: FractionalTranslation(
+          translation: const Offset(-.5, -.5),
+          child: IgnorePointer(
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                const Icon(
+                  Icons.center_focus_strong,
+                  size: 36,
+                  color: Tone.gold,
+                  shadows: [Shadow(color: Colors.black, blurRadius: 6)],
+                ),
+                Positioned(
+                  bottom: 56,
+                  child: ValueListenableBuilder(
+                    valueListenable: input.hint,
+                    builder: (_, text, _) => text.isEmpty
+                        ? const SizedBox.shrink()
+                        : Material(
+                            color: Tone.deep,
+                            borderRadius: corners,
+                            child: Padding(
+                              padding: const EdgeInsets.all(6),
+                              child: Text(
+                                text,
+                                style: const TextStyle(
+                                  color: Tone.gold,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         onDragStarted: begin,
@@ -310,6 +553,52 @@ class PickSource extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CardFocus extends StatefulWidget {
+  const _CardFocus({
+    required this.child,
+    required this.label,
+    required this.onActivate,
+    required this.onTap,
+  });
+  final Widget child;
+  final String label;
+  final VoidCallback onActivate, onTap;
+  @override
+  State<_CardFocus> createState() => _CardFocusState();
+}
+
+class _CardFocusState extends State<_CardFocus> {
+  bool focused = false;
+  @override
+  Widget build(BuildContext context) => Focus(
+    onFocusChange: (v) {
+      if (mounted) setState(() => focused = v);
+    },
+    onKeyEvent: (node, e) {
+      if (e.logicalKey != LogicalKeyboardKey.enter &&
+          e.logicalKey != LogicalKeyboardKey.numpadEnter) {
+        return KeyEventResult.ignored;
+      }
+      if (e is KeyDownEvent) widget.onActivate();
+      return KeyEventResult.handled;
+    },
+    child: Semantics(
+      button: true,
+      label: widget.label,
+      excludeSemantics: true,
+      onTap: widget.onTap,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: focused ? Border.all(color: Tone.paper, width: 2) : null,
+          borderRadius: corners,
+        ),
+        child: widget.child,
+      ),
+    ),
+  );
 }
 
 class AimPainter extends CustomPainter {

@@ -66,7 +66,7 @@ jobs:
       - name: Verify broadcasts and manual joins between two native clients with no Internet route
         run: tool/test_lan_offline.sh
       - name: Check room UI, guest perspective, history and training
-        run: flutter test --no-pub test/widgets/{friends,seat_visibility,training,playthrough}_test.dart
+        run: flutter test --no-pub test/widgets/{friends,seat_visibility,training,playthrough,interface}_test.dart
 
   web:
     name: GitHub Pages bundle and WSS browser interoperability
@@ -98,7 +98,7 @@ jobs:
           version="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
           grep -Fq "V.${version%+*}" build/web/main.dart.js
           grep -Fq 'pack_storage.js?v=3' build/web/index.html
-          grep -Fq 'aim.js?v=1' build/web/index.html
+          grep -Fq 'aim.js?v=2' build/web/index.html
       - name: Pair both release renderers with an independent native client
         run: |
           npm ci --prefix worker --ignore-scripts --no-audit --no-fund
@@ -261,6 +261,8 @@ jobs:
 
           **从旧测试包升级前，请先[导出模组、卡组码和回放码](https://github.com/wd-fz/LSCards/blob/main/README.md#存档与备份)。** 每次构建使用独立的临时测试签名。卸载旧包会清除本机存档和训练进度。
 
+          - 手机横屏增加右侧操作栏，支持键盘对战、训练撤回、卡组草稿和自定义能力模板。
+          - 内置卡包更新了界面文案。新旧客户端可能提示「外观不同」，规则校验值不变，不影响对战。
           - 在「好友联机」创建房间或输入邀请码，与网页和原生客户端跨平台对战。
           - 原生客户端支持离线局域网发现和手动地址加入，房主需保持应用开启。
           - 支持规则一致的自定义模组、断线重连、认输、再来一局和独立战绩回放。

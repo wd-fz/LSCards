@@ -195,7 +195,7 @@ void main() {
       final game = newGame(two: true);
       await mount(t, BattleScreen(session: game, pack: base));
       await capture(t, 'mulligan');
-      await click(t, 'mulligan-0');
+      await click(t, 'mulligan-zoom-0');
       expect(by('inspect-toggle-0'), findsOneWidget);
       await click(t, 'inspect-toggle-0');
       await click(t, 'mulligan-go');
@@ -255,7 +255,11 @@ void main() {
       expect(game.covered, isTrue);
       expect(find.text('甲方完成换牌'), findsNothing);
       await click(t, 'accept-seat');
-      if (width < 600) await click(t, 'battle-log');
+      if (width < 600) {
+        await click(t, 'battle-log');
+        await t.tap(find.text('抽牌与换牌').last);
+        await t.pumpAndSettle();
+      }
       for (final line in ['甲方完成换牌', '乙方完成换牌', '甲方开始回合', '乙方开始回合']) {
         expect(find.text(line), findsOneWidget);
       }

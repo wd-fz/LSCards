@@ -320,6 +320,47 @@ class _ReportState extends State<_Report> {
   );
 }
 
+Widget finalDefense(BattleReport report, String a, String b) {
+  final last = report.points.last;
+  return ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 420),
+    child: Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Flexible(
+              child: Text(
+                '$a  ${last.a.defense}',
+                style: heading(16, color: Tone.cyan),
+              ),
+            ),
+            Flexible(
+              child: Text(
+                '$b  ${last.b.defense}',
+                style: heading(16, color: Tone.orange),
+              ),
+            ),
+          ],
+        ),
+        if (report.points.length > 1)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: CustomPaint(
+              size: const Size(420, 98),
+              painter: _DefensePlot(
+                report,
+                report.points.length - 1,
+                Tone.cyan,
+                Tone.orange,
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
 class _DefensePlot extends CustomPainter {
   const _DefensePlot(this.report, this.step, this.a, this.b);
   final BattleReport report;

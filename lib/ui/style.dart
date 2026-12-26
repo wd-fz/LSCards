@@ -7,7 +7,25 @@ import 'package:material_ui/material_ui.dart';
 
 import 'words.dart';
 
+const appVersion = '1.5.0';
+
+enum ScreenSize {
+  short,
+  narrow,
+  medium,
+  wide;
+
+  static ScreenSize of(Size size) => size.height < 480
+      ? short
+      : size.width < 600
+      ? narrow
+      : size.width >= 1024 && size.height >= 600
+      ? wide
+      : medium;
+}
+
 abstract final class Tone {
+  static const outline = Color(0xff75918a);
   static const deep = Color(0xff0d1b1d);
   static const ground = Color(0xff132527);
   static const panel = Color(0xff1c3132);
@@ -15,7 +33,7 @@ abstract final class Tone {
   static const stroke = Color(0xff415450);
   static const paper = Color(0xfff1e8d2);
   static const secondary = Color(0xffb1c3b9);
-  static const dim = Color(0xff8ba09a);
+  static const dim = Color(0xff9db2aa);
   static const gold = Color(0xffedb664);
   static const brass = Color(0xffc79850);
   static const orange = Color(0xffed7440);
@@ -63,10 +81,13 @@ ThemeData fieldTheme() {
     surface: Tone.panel,
     onSurface: Tone.paper,
     onSurfaceVariant: Tone.secondary,
-    outline: Tone.stroke,
+    outline: Tone.outline,
     error: Tone.red,
   );
-  const shape = RoundedRectangleBorder(borderRadius: corners);
+  const shape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(8)),
+  );
+  const edge = BorderSide(color: Tone.outline);
   return ThemeData(
     brightness: Brightness.dark,
     fontFamily: 'HarborSans',
@@ -92,9 +113,9 @@ ThemeData fieldTheme() {
       fillColor: Tone.ground,
       isDense: true,
       contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      border: OutlineInputBorder(borderSide: thin, borderRadius: corners),
+      border: OutlineInputBorder(borderSide: edge, borderRadius: corners),
       enabledBorder: OutlineInputBorder(
-        borderSide: thin,
+        borderSide: edge,
         borderRadius: corners,
       ),
       focusedBorder: OutlineInputBorder(
@@ -107,16 +128,16 @@ ThemeData fieldTheme() {
         shape: shape,
         padding: const EdgeInsets.symmetric(horizontal: 18),
         textStyle: heading(15),
-        minimumSize: const Size(64, 44),
+        minimumSize: const Size(64, 48),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         shape: shape,
         foregroundColor: Tone.paper,
-        side: thin,
+        side: edge,
         textStyle: heading(14),
-        minimumSize: const Size(56, 42),
+        minimumSize: const Size(56, 44),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -126,7 +147,7 @@ ThemeData fieldTheme() {
       showCheckmark: false,
       backgroundColor: Tone.ground,
       selectedColor: Tone.high,
-      side: thin,
+      side: edge,
       shape: shape,
     ),
   );
@@ -223,6 +244,7 @@ class FieldPage extends StatelessWidget {
                             ),
                           ),
                           if (subtitle != null &&
+                              !RegExp(r"^[A-Z /&]+$").hasMatch(subtitle!) &&
                               MediaQuery.sizeOf(context).width > 720)
                             Padding(
                               padding: const EdgeInsets.only(left: 14),

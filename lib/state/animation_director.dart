@@ -7,7 +7,10 @@ import '../core/core.dart';
 /// controller. Skipping completes the same transaction without replaying it.
 final class AnimationDirector extends ChangeNotifier {
   AnimationDirector(TickerProvider vsync)
-    : _clock = AnimationController(vsync: vsync);
+    : _clock = AnimationController(
+        vsync: vsync,
+        animationBehavior: AnimationBehavior.preserve,
+      );
 
   final AnimationController _clock;
   GameEvent? _event;
@@ -168,6 +171,8 @@ final class AnimationDirector extends ChangeNotifier {
     PlayerView? from,
     RuleBook? rules,
     bool instant = false,
+    bool quick = false,
+    bool reduce = false,
     void Function(GameEvent)? onCue,
   }) async {
     if (_locked || _disposed) {
@@ -182,10 +187,17 @@ final class AnimationDirector extends ChangeNotifier {
         if (_skip || _disposed) break;
         _event = e;
         onCue?.call(e);
-        if (instant || duration(e) == 0) continue;
+        final reveal =
+            from != null &&
+            e.side == from.side.other &&
+            (e.type == EventType.order || e.type == EventType.reveal) &&
+            e.cardId != null;
+        if (instant || reduce && !reveal || duration(e) == 0) continue;
         final start = _from = _to;
         if (start != null) _to = _stage(start, e, next, rules);
-        _clock.duration = Duration(milliseconds: duration(e));
+        _clock.duration = Duration(
+          milliseconds: (reveal ? 900 : duration(e)) ~/ (quick ? 2 : 1),
+        );
         _clock.value = 0;
         notifyListeners();
         await _clock.forward().orCancel;
@@ -198,6 +210,10 @@ final class AnimationDirector extends ChangeNotifier {
       _locked = false;
       if (!_disposed) notifyListeners();
     }
+  }
+
+  void next() {
+    if (_clock.isAnimating) _clock.stop(canceled: false);
   }
 
   void skip() {

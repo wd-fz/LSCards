@@ -34,6 +34,7 @@ void main() {
         await capture(t, 'breakout-$w');
         expect(by('end-turn'), findsNothing);
         await click(t, 'training-hint');
+        await tapText(t, '思路');
         expect(find.textContaining('预留两次行动费'), findsOneWidget);
         await capture(t, 'hint-$w');
         await tapText(t, '回到战场');

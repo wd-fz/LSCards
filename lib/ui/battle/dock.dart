@@ -1,0 +1,271 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/core.dart';
+import '../../pack/kpack.dart';
+import '../cards/battle_card.dart';
+import '../cards/inspect.dart';
+import '../style.dart';
+import '../words.dart';
+import 'selection.dart';
+
+String describeAction(
+  BuildContext c,
+  KPack pack,
+  PlayerView v,
+  GameAction action,
+) {
+  String name(int id) {
+    final u = v.piece(id);
+    return u == null || u.masked ? c.tr('ui.hidden') : pack.name(u.cardId);
+  }
+
+  String gap(int i) => c.tr('ui.targetIndex', i + 1);
+  if (action is Attack) {
+    final label = '${c.tr('ui.attack')} ${name(action.target)}';
+    if (v.piece(action.target)?.masked != false) return label;
+    final e = estimateFire(pack.rules, v, action);
+    return '$label · ${c.tr('ui.preview', e.dealt, e.taken)}${e.conditional ? " ?" : ""}';
+  }
+  if (action is Advance) return '${c.tr('ui.advance')} · ${gap(action.slot)}';
+  if (action is Play) {
+    return [
+      c.tr(action.slot == null ? 'ui.play' : 'ui.deploy'),
+      if (action.slot != null) gap(action.slot!),
+      if (action.target != null) name(action.target!),
+    ].join(' · ');
+  }
+  return '';
+}
+
+class FocusDock extends StatelessWidget {
+  const FocusDock({
+    super.key,
+    required this.pack,
+    required this.view,
+    required this.input,
+    required this.source,
+    required this.wide,
+    required this.pinned,
+  });
+  final KPack pack;
+  final PlayerView view;
+  final BattleInput input;
+  final Selection source;
+  final bool wide, pinned;
+  @override
+  Widget build(BuildContext c) {
+    final p = source.unit == null ? null : view.piece(source.unit!);
+    final i = source.hand;
+    if (p == null && (i == null || i >= view.hand.length)) {
+      return const SizedBox.shrink();
+    }
+    final id = p?.cardId ?? view.hand[i!];
+    final hidden = p?.masked == true;
+    final card = hidden ? null : pack.rules[id];
+    final mountain = p == null && card != null
+        ? mountainBonus(pack.rules, view.pieces, view.side, card)
+        : 0;
+    final why = p == null
+        ? explainCard(view, pack.rules, i!)
+        : explainUnit(view, pack.rules, p.uid);
+    final action = input.candidate(view);
+    final morale = card == null ? 0 : view.moraleCost(card);
+    final line = hidden
+        ? c.tr('battle.covertHint')
+        : why != null
+        ? reasonText(c, why)
+        : p != null
+        ? c.tr('ui.active')
+        : c.tr(
+            card!.kind.isUnit
+                ? 'battle.deploy'
+                : card.choices.isEmpty
+                ? 'battle.dropOrder'
+                : 'battle.dragTarget',
+          );
+    void flip(int d) {
+      if (i != null) {
+        input.read(view, Selection.hand((i + d) % view.hand.length));
+      }
+    }
+
+    void zoom() => input.inspect(id, p);
+    final picture = card == null
+        ? null
+        : GestureDetector(
+            onTap: zoom,
+            child: AspectRatio(
+              aspectRatio: BattleCardWidget.ratio,
+              child: BattleCardWidget(
+                pack: pack,
+                card: card,
+                inspected: p,
+                mountain: mountain,
+                tilt: false,
+                look: pack.style(id).copyWith(foil: false),
+              ),
+            ),
+          );
+    final info = SingleChildScrollView(
+      key: ValueKey((id, p?.uid, i)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            hidden ? c.tr('ui.hidden') : pack.name(id),
+            style: heading(17, spacing: .2),
+          ),
+          if (card != null)
+            Text(
+              [
+                c.tr('kind.${card.kind.name}'),
+                if (card.collectible) c.tr('rarity.${card.rarity.name}'),
+                if (p == null) c.tr('ui.costLine', card.cost),
+              ].join(' · '),
+              style: const TextStyle(color: Tone.secondary, fontSize: 13),
+            ),
+          const SizedBox(height: 4),
+          Text(
+            line,
+            key: const ValueKey('dock-reason'),
+            style: TextStyle(
+              color: why == null ? Tone.mint : Tone.gold,
+              height: 1.5,
+              fontSize: 14,
+            ),
+          ),
+          if (card != null) ...[
+            if (p != null) ...[
+              Text(
+                pinned
+                    ? '${c.tr('battle.strength')} ${p.attack}   /   ${c.tr('battle.defense')} ${p.health}'
+                    : c.tr('battle.liveStats', p.attack, p.health),
+                key: const ValueKey('live-stats'),
+                style: heading(15, spacing: 0),
+              ),
+              if (p.attack != card.attack || p.health != card.health)
+                Text(
+                  c.tr('battle.baseStats', card.attack, card.health),
+                  style: const TextStyle(color: Tone.secondary),
+                ),
+              if (p.owner != p.origin)
+                Text(
+                  c.tr('battle.controlled', c.tr('player.${p.origin.name}')),
+                ),
+              if (p.suppressed) Text(c.tr('battle.suppressed')),
+              if (p.pinned) Text(c.tr('battle.pinned')),
+              if (p.immune || p.links.isNotEmpty || p.traits.isNotEmpty)
+                Text(activeTraits(c, p)),
+            ] else ...[
+              if (mountain > 0)
+                Text(
+                  c.tr(
+                    'battle.mountainPreview',
+                    mountain,
+                    card.attack + mountain,
+                    card.health + mountain,
+                  ),
+                ),
+              if (card.traits.contains(Trait.cooperation))
+                Text(
+                  c.tr(
+                    morale == 0
+                        ? 'battle.moraleSafe'
+                        : view.homeImmune
+                        ? 'battle.moraleShield'
+                        : 'battle.moraleRisk',
+                    morale,
+                  ),
+                ),
+            ],
+            if (p?.suppressed != true && pack.description(id).isNotEmpty)
+              Text(
+                pack.description(id),
+                style: const TextStyle(fontSize: 14, height: 1.5),
+              ),
+            TraitGlossary(card: card, piece: p),
+            if (wide)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Center(child: SizedBox(width: 180, child: picture)),
+              ),
+          ],
+        ],
+      ),
+    );
+    return GestureDetector(
+      key: ValueKey(hidden ? 'inspect-hidden' : 'inspect-dialog-$id'),
+      onHorizontalDragEnd: i == null
+          ? null
+          : (e) => flip(e.primaryVelocity! < 0 ? 1 : -1),
+      child: Material(
+        color: Tone.panel,
+        borderRadius: corners,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
+          child: Column(
+            children: [
+              if (action != null)
+                Expanded(
+                  flex: 2,
+                  child: SingleChildScrollView(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        '${describeAction(c, pack, view, action)}\n${c.tr('ui.shortcut')}',
+                        style: heading(14, color: Tone.gold),
+                      ),
+                    ),
+                  ),
+                ),
+              Expanded(
+                flex: 4,
+                child: Row(
+                  children: [
+                    if (!wide && picture != null) ...[
+                      SizedBox(width: 80, child: Center(child: picture)),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(child: info),
+                  ],
+                ),
+              ),
+              if (pinned)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    if (i != null && view.hand.length > 1) ...[
+                      IconButton(
+                        key: const ValueKey('dock-prev'),
+                        tooltip: MaterialLocalizations.of(c)
+                            .previousPageTooltip,
+                        onPressed: () => flip(-1),
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      IconButton(
+                        key: const ValueKey('dock-next'),
+                        tooltip: MaterialLocalizations.of(c).nextPageTooltip,
+                        onPressed: () => flip(1),
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                    ],
+                    IconButton(
+                      tooltip: c.tr('ui.big'),
+                      onPressed: zoom,
+                      icon: const Icon(Icons.zoom_in),
+                    ),
+                    IconButton(
+                      key: const ValueKey('dock-close'),
+                      tooltip: c.tr('ui.fold'),
+                      onPressed: input.back,
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

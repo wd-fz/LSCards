@@ -22,8 +22,10 @@ List<String> describeEvents(
   KPack pack,
   PlayerView before,
   PlayerView? after,
-  List<GameEvent> events,
-) {
+  List<GameEvent> events, {
+  String Function(Side)? whoIs,
+  void Function(GameEvent, String)? onLine,
+}) {
   final names = {
     for (final p in [...?after?.pieces, ...before.pieces])
       p.uid: p.has(Trait.covert)
@@ -32,7 +34,9 @@ List<String> describeEvents(
   };
   final lines = <String>[];
   for (final event in events) {
-    final who = context.tr('player.${event.side?.name}');
+    final who = event.side != null && whoIs != null
+        ? whoIs(event.side!)
+        : context.tr('player.${event.side?.name}');
     final source = names[event.source] ?? context.tr('event.hidden');
     final target = names[event.target] ?? context.tr('event.hidden');
     final card = event.cardId == null ? '' : pack.name(event.cardId!);
@@ -118,7 +122,10 @@ List<String> describeEvents(
       ),
       _ => '',
     };
-    if (text.isNotEmpty) lines.add(text);
+    if (text.isNotEmpty) {
+      lines.add(text);
+      onLine?.call(event, text);
+    }
     if (event.type == EventType.trait &&
         event.code == Trait.covert.name &&
         event.target != null &&
@@ -133,182 +140,6 @@ List<String> describeEvents(
     }
   }
   return lines;
-}
-
-class BattleRail extends StatelessWidget {
-  const BattleRail({
-    super.key,
-    required this.view,
-    required this.pack,
-    required this.logs,
-    required this.focus,
-    this.uid,
-  });
-  final PlayerView view;
-  final KPack pack;
-  final List<String> logs;
-  final String? focus;
-  final int? uid;
-
-  @override
-  Widget build(BuildContext context) {
-    final card = pack.rules.cards[focus];
-    final piece = uid == null ? null : view.piece(uid!);
-    final mountain = card == null || piece != null
-        ? 0
-        : mountainBonus(pack.rules, view.pieces, view.side, card);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(6, 9, 12, 6),
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        border: Border.all(color: Tone.stroke),
-        borderRadius: corners,
-        color: Tone.deep.withValues(alpha: .65),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (card != null)
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    AspectRatio(
-                      aspectRatio: BattleCardWidget.ratio,
-                      child: BattleCardWidget(
-                        pack: pack,
-                        card: card,
-                        inspected: piece,
-                        mountain: mountain,
-                        tilt: false,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    if (piece != null && piece.origin != piece.owner)
-                      Text(
-                        context.tr(
-                          'battle.controlled',
-                          context.tr('player.${piece.origin.name}'),
-                        ),
-                        style: const TextStyle(color: Tone.gold),
-                      ),
-                    if (piece != null) ...[
-                      Text(
-                        context.tr(
-                          'battle.liveStats',
-                          piece.attack,
-                          piece.health,
-                        ),
-                        key: const ValueKey('live-stats'),
-                        style: heading(17, color: Tone.mint, spacing: .2),
-                      ),
-                      if (piece.attack != card.attack ||
-                          piece.health != card.health)
-                        Text(
-                          context.tr(
-                            'battle.baseStats',
-                            card.attack,
-                            card.health,
-                          ),
-                          style: const TextStyle(
-                            color: Tone.secondary,
-                            fontSize: 13,
-                          ),
-                        ),
-                      if (piece.pinned)
-                        Text(
-                          context.tr('battle.pinned'),
-                          style: heading(14, color: Tone.gold),
-                        ),
-                      if (piece.suppressed)
-                        Text(
-                          context.tr('battle.suppressed'),
-                          style: heading(14, color: Tone.red),
-                        ),
-                      if (piece.immune ||
-                          piece.links.isNotEmpty ||
-                          piece.traits.isNotEmpty ||
-                          card.traits.isNotEmpty)
-                        Text(
-                          activeTraits(context, piece),
-                          style: const TextStyle(
-                            height: 1.55,
-                            fontSize: 13,
-                            color: Tone.secondary,
-                          ),
-                        ),
-                    ] else ...[
-                      if (mountain > 0)
-                        Text(
-                          context.tr(
-                            'battle.mountainPreview',
-                            mountain,
-                            card.attack + mountain,
-                            card.health + mountain,
-                          ),
-                          style: heading(14, color: Tone.mint, spacing: 0),
-                        ),
-                      if (card.traits.contains(Trait.cooperation))
-                        Text(
-                          context.tr(
-                            view.moraleCost(card) == 0
-                                ? 'battle.moraleSafe'
-                                : view.homeImmune
-                                ? 'battle.moraleShield'
-                                : 'battle.moraleRisk',
-                            view.moraleCost(card),
-                          ),
-                          style: heading(
-                            14,
-                            color: view.moraleCost(card) == 0 || view.homeImmune
-                                ? Tone.mint
-                                : Tone.red,
-                            spacing: 0,
-                          ),
-                        ),
-                      if (card.cost > view.me.credits)
-                        Text(
-                          context.tr(
-                            'battle.shortfall',
-                            card.cost - view.me.credits,
-                          ),
-                          style: heading(14, color: Tone.gold),
-                        ),
-                      if (card.abilities.isNotEmpty)
-                        Text(
-                          pack.description(card.id),
-                          style: const TextStyle(
-                            color: Tone.secondary,
-                            height: 1.5,
-                            fontSize: 13,
-                          ),
-                        ),
-                    ],
-                  ],
-                ),
-              ),
-            )
-          else ...[
-            Row(
-              children: [
-                const Icon(Icons.list_alt, color: Tone.gold, size: 18),
-                const SizedBox(width: 7),
-                Text(context.tr('battle.last'), style: heading(15)),
-              ],
-            ),
-            const Divider(height: 22),
-            Expanded(child: LogList(logs: logs)),
-            const Divider(),
-            Text(
-              context.tr('battle.inspect'),
-              style: const TextStyle(color: Tone.dim, fontSize: 12),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }
 
 class LogList extends StatelessWidget {
@@ -342,6 +173,7 @@ class FieldStats extends StatelessWidget {
     required this.view,
     required this.pack,
     this.mine = false,
+    this.caption,
     this.short = false,
     this.showPiles = true,
     this.onDisarm,
@@ -349,6 +181,7 @@ class FieldStats extends StatelessWidget {
   final PlayerView view;
   final KPack pack;
   final bool mine, short, showPiles;
+  final String? caption;
   final ValueChanged<int>? onDisarm;
 
   @override
@@ -367,9 +200,9 @@ class FieldStats extends StatelessWidget {
       );
     }
 
-    final side = context.tr(
-      'player.${(mine ? view.side : view.side.other).name}',
-    );
+    final side =
+        caption ??
+        context.tr('player.${(mine ? view.side : view.side.other).name}');
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
@@ -422,7 +255,7 @@ class FieldStats extends StatelessWidget {
             label: context.tr('battle.deck'),
             text: '${p.deckCount}',
           ),
-          if (!short || p.secretCount > 0)
+          if (!short || mine || p.secretCount > 0)
             _Count(
               key: mine ? const ValueKey('my-counters') : null,
               icon: Icons.radar,
@@ -513,6 +346,107 @@ class TurnBanner extends StatelessWidget {
         short ? (bot || online ? player : status) : '$status    /    $player',
         style: heading(14, color: bot ? Tone.red : Tone.gold, spacing: .5),
       ),
+    );
+  }
+}
+
+/// Record only projected events. A payment belongs to the next public action,
+/// never to a concealed counter or to the other player's turn.
+class BattleJournal {
+  final _turns = <int, List<({bool routine, String line})>>{};
+  void clear() => _turns.clear();
+
+  List<String> append(
+    BuildContext c,
+    KPack pack,
+    PlayerView before,
+    PlayerView? after,
+    List<GameEvent> events,
+    String Function(Side) who,
+  ) {
+    final lines = <String>[];
+    var turn = after == null && _turns.isEmpty
+        ? (before.turn - events.where((e) => e.type == EventType.turn).length)
+              .clamp(0, before.turn)
+        : before.turn;
+    int? cost;
+    describeEvents(
+      c,
+      pack,
+      before,
+      after,
+      events,
+      whoIs: who,
+      onLine: (e, text) {
+        if (e.type == EventType.turn) {
+          turn++;
+          cost = null;
+        }
+        if (e.type == EventType.credits &&
+            (e.value ?? 0) < 0 &&
+            e.code != 'effect') {
+          cost = e.value!.abs();
+          return;
+        }
+        final secret = e.type == EventType.secretSet;
+        if (secret) cost = null;
+        if (cost != null &&
+            const {
+              EventType.attack,
+              EventType.advance,
+              EventType.deploy,
+              EventType.order,
+            }.contains(e.type)) {
+          text = '$text（${c.tr('ui.costLine', cost)}）';
+          cost = null;
+        }
+        lines.add(text);
+        (_turns[turn] ??= []).add((
+          routine: e.type == EventType.draw || e.type == EventType.mulligan,
+          line: text,
+        ));
+      },
+    );
+    return lines;
+  }
+
+  String summary(int turn) {
+    final records = _turns[turn - 1];
+    if (turn < 2 || records == null) return '';
+    return records
+        .skip(1)
+        .where((r) => !r.routine)
+        .map((r) => r.line)
+        .take(3)
+        .join(' · ');
+  }
+
+  Widget panel(BuildContext c) {
+    if (_turns.isEmpty) return LogList(logs: const []);
+    return ListView(
+      children: [
+        for (final turn in _turns.keys.toList().reversed) ...[
+          Text(
+            turn == 0 ? c.tr('phase.mulligan') : c.tr('turn', turn),
+            style: heading(16, color: Tone.gold),
+          ),
+          for (final r in _turns[turn]!.where((r) => !r.routine))
+            Padding(
+              padding: const EdgeInsets.only(top: 7),
+              child: Text(r.line),
+            ),
+          if (_turns[turn]!.any((r) => r.routine))
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: Text(c.tr('ui.routine')),
+              children: [
+                for (final r in _turns[turn]!.where((r) => r.routine))
+                  Text(r.line),
+              ],
+            ),
+          const Divider(),
+        ],
+      ],
     );
   }
 }

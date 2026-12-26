@@ -47,7 +47,7 @@ void main() {
       expect(_current(t).title, '海岬情报站');
 
       await press(t, 'choice-effects');
-      await press(t, 'ability-quick');
+      await press(t, 'ability-add');
       await capture(t, 'studio-abilities');
       await press(t, 'quick-draw');
       await press(t, 'ability-tools-1');
@@ -154,7 +154,7 @@ void main() {
       expect(enabled('trigger-0-${Trigger.deploy.index}'), isFalse);
       expect(enabled('trigger-0-${Trigger.enemyAttack.index}'), isTrue);
       await back(t);
-      await press(t, 'ability-quick');
+      await press(t, 'ability-add');
       expect(control('quick-draw'), findsNothing);
       await press(t, 'quick-intercept');
       final added = _current(t).card.abilities.last;

@@ -151,6 +151,7 @@ void main() {
         await back(t);
         await capture(t, 'mod-home-$w');
         await press(t, 'home-decks');
+        await press(t, 'new-blank');
         if (w < 855) await press(t, 'choice-true');
         await press(t, 'ally-faction');
         await tapText(t, '岛屿巡逻队');

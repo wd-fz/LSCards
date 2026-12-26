@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import 'package:flutter/services.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -90,6 +93,7 @@ class _ReplayScreenState extends State<ReplayScreen>
       widget.timeline.view(next, _side),
       from: widget.timeline.view(_frame, _side),
       rules: _displayPack.rules,
+      reduce: MediaQuery.disableAnimationsOf(context),
     );
     if (!mounted || _timer != playback) return;
     setState(() => _frame = next);
@@ -154,137 +158,172 @@ class _ReplayScreenState extends State<ReplayScreen>
     final width = MediaQuery.sizeOf(context).width;
     final small = width < 650;
     final tiny = width < 365;
-    return FieldPage(
-      title: context.tr('replays'),
-      subtitle: 'REPLAY',
-      actions: [
-        if (small)
-          IconButton(
-            key: const ValueKey('replay-report'),
-            onPressed: _report,
-            tooltip: context.tr('report.title'),
-            icon: const Icon(Icons.show_chart_rounded),
-          )
-        else
-          TextButton.icon(
-            key: const ValueKey('replay-report'),
-            onPressed: _report,
-            icon: const Icon(Icons.show_chart_rounded),
-            label: Text(context.tr('report.title')),
-          ),
-        if (small)
-          IconButton(
-            key: const ValueKey('replay-switch'),
-            onPressed: _switchSide,
-            tooltip: context.tr('history.perspective'),
-            icon: const Icon(Icons.swap_vert),
-          )
-        else
-          TextButton.icon(
-            key: const ValueKey('replay-switch'),
-            onPressed: _switchSide,
-            icon: const Icon(Icons.swap_vert),
-            label: Text(context.tr('history.perspective')),
-          ),
-        const SizedBox(width: 6),
-        Tooltip(
-          message: context.tr(
-            _frame < _last ? 'history.training' : 'history.closed',
-          ),
-          child: FilledButton.icon(
-            key: const ValueKey('replay-branch'),
-            onPressed: _frame < _last ? _rehearse : null,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(54, 36),
-              padding: EdgeInsets.symmetric(horizontal: small ? 9 : 15),
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+            _seek(math.max(0, _frame - 1)),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+            _seek(math.min(_last, _frame + 1)),
+        const SingleActivator(LogicalKeyboardKey.space): _toggle,
+      },
+      child: Focus(
+        autofocus: true,
+        child: FieldPage(
+          title: context.tr('replays'),
+          subtitle: 'REPLAY',
+          actions: [
+            if (small)
+              IconButton(
+                key: const ValueKey('replay-report'),
+                onPressed: _report,
+                tooltip: context.tr('report.title'),
+                icon: const Icon(Icons.show_chart_rounded),
+              )
+            else
+              TextButton.icon(
+                key: const ValueKey('replay-report'),
+                onPressed: _report,
+                icon: const Icon(Icons.show_chart_rounded),
+                label: Text(context.tr('report.title')),
+              ),
+            if (small)
+              IconButton(
+                key: const ValueKey('replay-switch'),
+                onPressed: _switchSide,
+                tooltip: context.tr('history.perspective'),
+                icon: const Icon(Icons.swap_vert),
+              )
+            else
+              TextButton.icon(
+                key: const ValueKey('replay-switch'),
+                onPressed: _switchSide,
+                icon: const Icon(Icons.swap_vert),
+                label: Text(context.tr('history.perspective')),
+              ),
+            const SizedBox(width: 6),
+            Tooltip(
+              message: context.tr(
+                _frame < _last ? 'history.training' : 'history.closed',
+              ),
+              child: FilledButton.icon(
+                key: const ValueKey('replay-branch'),
+                onPressed: _frame < _last ? _rehearse : null,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(54, 36),
+                  padding: EdgeInsets.symmetric(horizontal: small ? 9 : 15),
+                ),
+                icon: tiny
+                    ? null
+                    : const Icon(Icons.alt_route_rounded, size: 18),
+                label: Text(
+                  context.tr(tiny ? 'history.branchShort' : 'history.branch'),
+                ),
+              ),
             ),
-            icon: tiny ? null : const Icon(Icons.alt_route_rounded, size: 18),
-            label: Text(
-              context.tr(tiny ? 'history.branchShort' : 'history.branch'),
-            ),
+          ],
+          body: LayoutBuilder(
+            builder: (context, c) {
+              final short = c.maxHeight < 441;
+              final tight = short || small;
+              return Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 4,
+                          child: FieldStats(
+                            view: v,
+                            pack: _displayPack,
+                            short: tight,
+                            showPiles: _timer == null,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 3,
+                          child: TurnBanner(view: v, short: small),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: BattleBoard(
+                      pack: _displayPack,
+                      view: v,
+                      input: _input,
+                      director: _director,
+                      interactive: false,
+                    ),
+                  ),
+                  Container(
+                    color: Tone.deep,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: FieldStats(
+                            view: v,
+                            pack: _displayPack,
+                            short: tight,
+                            mine: true,
+                            showPiles: _timer == null,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            logs.join('  ·  '),
+                            textAlign: TextAlign.end,
+                            maxLines: short ? 1 : 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Tone.gold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(
+                    height: math.min(160, c.maxHeight * (short ? .20 : .24)),
+                    child: HandFan(
+                      pack: _displayPack,
+                      view: v,
+                      input: _input,
+                      interactive: false,
+                    ),
+                  ),
+                  _controls(small),
+                ],
+              );
+            },
           ),
         ),
-      ],
-      body: LayoutBuilder(
-        builder: (context, c) {
-          final short = c.maxHeight < 441;
-          final tight = short || small;
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 4,
-                      child: FieldStats(
-                        view: v,
-                        pack: _displayPack,
-                        short: tight,
-                        showPiles: _timer == null,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 3,
-                      child: TurnBanner(view: v, short: small),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: BattleBoard(
-                  pack: _displayPack,
-                  view: v,
-                  input: _input,
-                  director: _director,
-                  interactive: false,
-                ),
-              ),
-              Container(
-                color: Tone.deep,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: FieldStats(
-                        view: v,
-                        pack: _displayPack,
-                        short: tight,
-                        mine: true,
-                        showPiles: _timer == null,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        logs.join('  ·  '),
-                        textAlign: TextAlign.end,
-                        maxLines: short ? 1 : 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Tone.gold, fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(
-                height: math.min(160, c.maxHeight * (short ? .20 : .24)),
-                child: HandFan(
-                  pack: _displayPack,
-                  view: v,
-                  input: _input,
-                  interactive: false,
-                ),
-              ),
-              _controls(small),
-            ],
-          );
-        },
       ),
     );
+  }
+
+  late final _markers = _events();
+  List<(int, int, bool)> _events() {
+    if (widget.timeline.winner == null) return [];
+    final points = widget.timeline.report.points;
+    return [
+      for (var i = 1; i < points.length; i++)
+        if (points[i].turn != points[i - 1].turn ||
+            points[i].a.defense < points[i - 1].a.defense ||
+            points[i].b.defense < points[i - 1].b.defense)
+          (
+            i,
+            points[i].turn,
+            points[i].a.defense < points[i - 1].a.defense ||
+                points[i].b.defense < points[i - 1].b.defense,
+          ),
+    ];
   }
 
   Widget _controls(bool small) => Container(
@@ -323,11 +362,36 @@ class _ReplayScreenState extends State<ReplayScreen>
           icon: const Icon(Icons.skip_next),
         ),
         Expanded(
-          child: Slider(
-            key: const ValueKey('replay-slider'),
-            value: _frame.toDouble(),
-            max: _last.toDouble(),
-            onChanged: (v) => _seek(v.round()),
+          child: LayoutBuilder(
+            builder: (c, box) => Stack(
+              children: [
+                Slider(
+                  key: const ValueKey('replay-slider'),
+                  value: _frame.toDouble(),
+                  max: _last.toDouble(),
+                  onChanged: (v) => _seek(v.round()),
+                ),
+                if (box.maxWidth > 60)
+                  for (final (step, turn, hit) in _markers)
+                    Positioned(
+                      top: 0,
+                      left: 16 + (box.maxWidth - 48) * step / _last,
+                      child: Tooltip(
+                        message: '${context.tr('turn', turn)} · $step',
+                        child: GestureDetector(
+                          key: ValueKey('replay-mark-$step'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _seek(step),
+                          child: Icon(
+                            hit ? Icons.local_fire_department : Icons.flag,
+                            size: 16,
+                            color: hit ? Tone.red : Tone.mint,
+                          ),
+                        ),
+                      ),
+                    ),
+              ],
+            ),
           ),
         ),
         Text('$_frame / $_last', style: figures(16)),

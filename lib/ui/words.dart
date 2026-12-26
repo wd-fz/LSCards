@@ -71,6 +71,7 @@ extension Translate on BuildContext {
   String tr(String key, [Object? a, Object? b, Object? c]) {
     final words = Words.of(this);
     final host =
+        key.startsWith('ui.') ||
         key.startsWith('mod.') ||
         key.startsWith('room.') ||
         _hostLabels.contains(key);

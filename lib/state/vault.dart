@@ -5,6 +5,8 @@ import '../pack/kpack.dart';
 import 'match_controller.dart';
 import 'store.dart';
 
+typedef PendingSummary = ({String faction, int turn});
+
 final class BattleRecord {
   BattleRecord._(
     this.id,
@@ -14,12 +16,14 @@ final class BattleRecord {
     this.winner,
     this.turns,
     this._code,
+    this.date,
   );
 
   final String id, a, b, _code;
   final Side winner;
   final MatchMode mode;
   final int turns;
+  final String? date;
   ReplayTimeline replay(KPack pack) =>
       ReplayTimeline.verify(pack, MatchLog.decode(_code));
   String get code => _code;
@@ -32,6 +36,7 @@ final class BattleRecord {
     Side.values.byName(j['winner'] as String),
     j['turns'] as int,
     j['code'] as String,
+    j['date'] as String?,
   );
 
   Json _toJson() => {
@@ -42,6 +47,7 @@ final class BattleRecord {
     'winner': winner.name,
     'turns': turns,
     'code': _code,
+    if (date != null) 'date': date,
   };
 }
 
@@ -71,6 +77,14 @@ final class BattleVault {
     return null;
   }
 
+  Future<PendingSummary?> summary() async {
+    final raw = await store.get('$_key.summary');
+    if (raw == null) return null;
+    final j = asJson(jsonDecode(raw));
+    if (!_pack.rules.factions.containsKey(j['faction'])) return null;
+    return (faction: j['faction'] as String, turn: j['turn'] as int);
+  }
+
   Future<bool> hasPending() async =>
       (await _read('.active'))?.isNotEmpty ?? false;
   Future<MatchLog?> pending() async {
@@ -79,9 +93,12 @@ final class BattleVault {
   }
 
   // 新版完成或放弃续局后，不再从旧版恢复同一份检查点。旧数据保留。
-  Future<void> discardPending() => _pack.historicPacks.isEmpty
-      ? store.remove('$_key.active')
-      : store.put('$_key.active', '');
+  Future<void> discardPending() async {
+    await (_pack.historicPacks.isEmpty
+        ? store.remove('$_key.active')
+        : store.put('$_key.active', ''));
+    await store.remove('$_key.summary');
+  }
 
   Future<Statistics> stats() async {
     final data = await _read('');
@@ -106,6 +123,13 @@ final class BattleVault {
     if (winner == null) {
       // Short-lived local checkpoints need no per-move gzip on web.
       await store.put('$_key.active', jsonEncode(log.toJson()));
+      await store.put(
+        '$_key.summary',
+        jsonEncode({
+          'faction': log.setup.a.faction,
+          'turn': controller.view(Side.a).turn,
+        }),
+      );
       return;
     }
     final sheet = await stats();
@@ -119,6 +143,7 @@ final class BattleVault {
         winner,
         controller.view(Side.a).turn,
         log.code,
+        DateTime.now().toIso8601String().substring(0, 10),
       );
       final practice = setup.mode == MatchMode.practice;
       await store.put(

@@ -19,6 +19,7 @@ final class TableAudio {
   Future<void>? _loading;
   bool _closed = false;
   bool enabled = false;
+  double volume = .55;
 
   Future<void> enable(bool value) {
     enabled = value && !_closed;
@@ -74,7 +75,7 @@ final class TableAudio {
     final source = _sounds[name];
     if (source == null) return;
     try {
-      SoLoud.instance.play(source, volume: .55);
+      SoLoud.instance.play(source, volume: volume);
     } catch (_) {
       return;
     }

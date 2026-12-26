@@ -10,6 +10,7 @@ import '../cards/card_back.dart';
 import '../style.dart';
 import '../words.dart';
 import 'selection.dart';
+import 'dock.dart';
 import 'status.dart' show signedStat, statChange;
 
 class BattleBoard extends StatelessWidget {
@@ -65,7 +66,11 @@ class BattleBoard extends StatelessWidget {
               for (var row = 0; row < 3; row++)
                 Positioned.fromRect(
                   rect: grid.lane(row),
-                  child: _Lane(view: view, row: row, grid: grid),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: input.clear,
+                    child: _Lane(view: view, row: row, grid: grid),
+                  ),
                 ),
             ];
             final zones = _destinations(context, grid);
@@ -319,7 +324,38 @@ class BattleBoard extends StatelessWidget {
       DropHit? locate(Selection source, Offset global) {
         if (!input.accepts(source)) return null;
         final box = context.findRenderObject() as RenderBox;
-        return grid.locate(view, source, box.globalToLocal(global), hitRects);
+        final local = box.globalToLocal(global);
+        final hit = grid.locate(view, source, local, hitRects);
+        final over = (Offset.zero & box.size).contains(local);
+        final target = hit != null
+            ? null
+            : view.pieces
+                  .where((u) => hitRects[u.uid]!.contains(local))
+                  .firstOrNull;
+        final advancing =
+            over &&
+            grid.lane(1).contains(local) &&
+            source.unit != null &&
+            target == null;
+        input.hover(hit?.cell, target?.uid, advancing, () {
+          if (hit != null) {
+            return describeAction(context, pack, view, hit.action);
+          }
+          if (!over) return '';
+          final why = source.unit == null
+              ? explainCard(view, pack.rules, source.hand!, target: target?.uid)
+              : explainUnit(
+                  view,
+                  pack.rules,
+                  source.unit!,
+                  target: target?.uid,
+                  advance: advancing,
+                );
+          return why == null
+              ? context.tr('ui.target')
+              : reasonText(context, why);
+        });
+        return hit;
       }
 
       if (input.guide != null) {
@@ -334,7 +370,10 @@ class BattleBoard extends StatelessWidget {
         // destination against this seat's actual legal actions.
         onWillAcceptWithDetails: (d) => d.data.options(view).isNotEmpty,
         onMove: (d) => input.hot.value = locate(d.data, d.offset)?.cell,
-        onLeave: (_) => input.hot.value = null,
+        onLeave: (_) {
+          input.hot.value = null;
+          input.hover(null, null, false, () => '');
+        },
         onAcceptWithDetails: (d) {
           final hit = locate(d.data, d.offset);
           if (hit != null) input.drop(d.data, hit.action);
@@ -437,15 +476,14 @@ class BattleBoard extends StatelessWidget {
       onEnter: (_) => onFocus?.call(piece),
       onExit: (_) => onFocus?.call(null),
       child: PickSource(
+        pack: pack,
         input: input,
         source: choice,
         view: view,
         id: piece.cardId,
         unit: piece,
         enabled: interactive,
-        onTap: () => interactive
-            ? input.tapPiece(view, piece)
-            : input.inspect(piece.cardId, piece),
+        onTap: () => input.tapPiece(view, piece),
         child: Stack(
           fit: StackFit.expand,
           children: [

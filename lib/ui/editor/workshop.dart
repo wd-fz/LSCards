@@ -76,7 +76,7 @@ class _WorkshopState extends ConsumerState<Workshop> {
   CardDraft get draft => _bench.current;
   GameResources get data => ref.read(resourcesProvider);
   WorkshopFiles get files => ref.read(workshopFilesProvider);
-  bool get wide => MediaQuery.sizeOf(context).width >= 995;
+  bool get wide => ScreenSize.of(MediaQuery.sizeOf(context)) == ScreenSize.wide;
   String get description => draft.automatic
       ? RuleText(context.tr, pack.name).card(draft.card)
       : draft.text;
@@ -207,6 +207,79 @@ class _WorkshopState extends ConsumerState<Workshop> {
     _replace(Workbench.newCard(pack, next));
   }
 
+  final _propertiesKey = GlobalKey();
+  String _section(Diagnostic d) {
+    if (d.path.isNotEmpty ||
+        const {
+          'spell.empty',
+          'manual.empty',
+          'target.conflict',
+          'tree.large',
+          'link.duplicate',
+        }.contains(d.code)) {
+      return 'effects';
+    }
+    if (d.code.startsWith('art.')) return 'design';
+    return 'basic';
+  }
+
+  String _field(Diagnostic d) {
+    if (d.path.isNotEmpty) {
+      final path = d.path.split('.').map(int.parse).map((v) => v - 1).toList();
+      if (path.length > 1) return 'effect-${path[0]}-${path[1]}';
+      return d.code == 'effects.empty'
+          ? 'effect-add-${path.first}'
+          : 'trigger-${path.first}';
+    }
+    if (_section(d) == 'effects') return 'ability-add';
+    final name = d.code.split('.').first;
+    return switch (name) {
+      'name' => 'edit-title',
+      'description' => 'edit-text',
+      'id' || 'rarity' || 'faction' || 'token' => 'edit-$name',
+      'cost' || 'health' || 'operation' || 'attack' || 'armor' => 'stat-$name',
+      'smoke' || 'covert' || 'cooperation' => 'trait-$name',
+      'stats' => 'stat-attack',
+      'art' => 'upload-art',
+      _ => 'edit-kind',
+    };
+  }
+
+  Future<void> _jump(Diagnostic d) async {
+    if (d.id != _bench.id && pack.rules.cards.containsKey(d.id)) {
+      await _select(d.id);
+      if (!mounted || _bench.id != d.id) return;
+    }
+    setState(() {
+      _pane = 'edit';
+      _tab = _section(d);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final key = ValueKey(_field(d));
+      Element? match;
+      void find(Element e) {
+        if (match != null) return;
+        if (e.widget.key == key) {
+          match = e;
+          return;
+        }
+        e.visitChildren(find);
+      }
+
+      _propertiesKey.currentContext?.visitChildElements(find);
+      if (match != null) {
+        Scrollable.ensureVisible(
+          match!,
+          alignment: .35,
+          duration: Duration(
+            milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 160,
+          ),
+        );
+      }
+    });
+  }
+
   void _showIssues() {
     setState(() => _pane = 'preview');
     notice(context, context.tr('editor.fix'));
@@ -319,32 +392,20 @@ class _WorkshopState extends ConsumerState<Workshop> {
                     ),
                 ],
               ),
-              if (small)
-                IconButton(
-                  key: const ValueKey('sandbox'),
-                  tooltip: context.tr('sandbox'),
-                  onPressed: _trial,
-                  icon: const Icon(Icons.play_arrow, color: Tone.mint),
-                )
-              else
+              if (!small) ...[
                 OutlinedButton.icon(
                   key: const ValueKey('sandbox'),
                   onPressed: _trial,
-                  icon: const Icon(Icons.play_arrow, color: Tone.mint),
+                  icon: const Icon(Icons.play_arrow),
                   label: Text(context.tr('sandbox')),
                 ),
-              SizedBox(width: small ? 3 : 11),
-              FilledButton(
-                key: const ValueKey('save-card'),
-                onPressed: _save,
-                style: small
-                    ? FilledButton.styleFrom(
-                        minimumSize: const Size(58, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      )
-                    : null,
-                child: Text(context.tr(small ? 'save' : 'editor.save')),
-              ),
+                const SizedBox(width: 10),
+                FilledButton(
+                  key: const ValueKey('save-card'),
+                  onPressed: _save,
+                  child: Text(context.tr('editor.save')),
+                ),
+              ],
             ],
             body: LayoutBuilder(
               builder: (context, c) {
@@ -386,6 +447,35 @@ class _WorkshopState extends ConsumerState<Workshop> {
                         _ => _properties(issues),
                       },
                     ),
+                    if (small)
+                      ColoredBox(
+                        color: Tone.panel,
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  key: const ValueKey('sandbox'),
+                                  onPressed: _trial,
+                                  icon: const Icon(Icons.play_arrow),
+                                  label: FittedBox(
+                                    child: Text(context.tr('sandbox')),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: FilledButton(
+                                  key: const ValueKey('save-card'),
+                                  onPressed: _save,
+                                  child: Text(context.tr('save')),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 );
               },
@@ -467,7 +557,7 @@ class _WorkshopState extends ConsumerState<Workshop> {
                   ),
                 ],
                 const SizedBox(height: 17),
-                Diagnostics(data: issues, current: _bench.id),
+                Diagnostics(data: issues, current: _bench.id, onJump: _jump),
                 if (!wide) ...[const SizedBox(height: 22), _art()],
               ],
             ),
@@ -489,7 +579,7 @@ class _WorkshopState extends ConsumerState<Workshop> {
   );
 
   Widget _properties(List<Diagnostic> issues) {
-    final tab = !wide && _tab == 'design' ? 'basic' : _tab;
+    final tab = _tab;
     return Material(
       color: const Color(0xf01a2d2e),
       child: Column(
@@ -497,9 +587,18 @@ class _WorkshopState extends ConsumerState<Workshop> {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 3),
             child: ChoiceStrip<String>(
-              values: ['basic', 'effects', if (wide) 'design'],
+              values: const ['basic', 'effects', 'design'],
               selected: tab,
-              label: (v) => context.tr('editor.$v'),
+              label: (v) {
+                final label = context.tr(
+                  v == 'basic'
+                      ? 'ui.content'
+                      : v == 'effects'
+                      ? 'ui.effects'
+                      : 'ui.art',
+                );
+                return '$label · ${issues.where((d) => _section(d) == v).length}';
+              },
               onChanged: (v) => setState(() => _tab = v),
             ),
           ),
@@ -518,21 +617,24 @@ class _WorkshopState extends ConsumerState<Workshop> {
               key: PageStorageKey('${_bench.source}-$tab'),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(16, 17, 16, 27),
-              child: switch (tab) {
-                'basic' => CardProperties(
-                  draft: draft,
-                  locked: _bench.source != null,
-                  pack: pack,
-                  description: description,
-                  onChanged: _update,
-                ),
-                'effects' => Abilities(
-                  draft: draft,
-                  pack: pack,
-                  onChanged: _update,
-                ),
-                _ => _art(),
-              },
+              child: KeyedSubtree(
+                key: _propertiesKey,
+                child: switch (tab) {
+                  'basic' => CardProperties(
+                    draft: draft,
+                    locked: _bench.source != null,
+                    pack: pack,
+                    description: description,
+                    onChanged: _update,
+                  ),
+                  'effects' => Abilities(
+                    draft: draft,
+                    pack: pack,
+                    onChanged: _update,
+                  ),
+                  _ => _art(),
+                },
+              ),
             ),
           ),
         ],

@@ -35,10 +35,19 @@
   reticle.append(make("path", {d: corners, stroke: ink, "stroke-width": 5}),
                  make("path", {d: corners}));
   arc.append(edge, line, origin, head);
-  root.append(arc, reticle);
+  const caption = make("text", {
+    "text-anchor": "middle", "paint-order": "stroke", stroke: ink,
+    "stroke-width": 5, fill: gold, "font-size": 14, "font-weight": 600
+  });
+  root.append(arc, reticle, caption);
   const place = (x, y) => "translate(" + x + " " + y + ")";
   window.LSCardsAim = Object.freeze({
+    caption(text) {
+      caption.textContent = text;
+    },
     draw(x, y, u, v) {
+      const xMargin = Math.min(150, innerWidth / 2);
+      caption.setAttribute("transform", place(Math.max(xMargin, Math.min(innerWidth - xMargin, u)), Math.max(22, v-56)));
       if (!root.isConnected) document.body.appendChild(root);
       const distance = Math.hypot(u - x, v - y);
       const bend = Math.min(100, distance * 0.24);
@@ -55,6 +64,7 @@
       head.setAttribute("transform", place(u, v) + " rotate(" + angle + ")");
     },
     clear() {
+      caption.textContent = "";
       root.remove();
     }
   });

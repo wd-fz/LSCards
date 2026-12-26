@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../deck/deck.dart';
@@ -82,14 +84,47 @@ Future<void> _migrateLegacy(LocalStore store, String slot, KPack pack) async {
   await destination.put('migrated', '1');
 }
 
+enum Motion { standard, quick, instant }
+
+typedef DisplayOptions = ({
+  Motion speed,
+  double volume,
+  bool? reduce,
+  double scale,
+});
+
+Future<DisplayOptions> readDisplay(LocalStore store, bool legacyFast) async {
+  final speed = await store.get('animation');
+  final scale = await store.get('textSize');
+  final volume = double.tryParse(await store.get('volume') ?? '');
+  return (
+    speed:
+        Motion.values.where((m) => m.name == speed).firstOrNull ??
+        (legacyFast ? Motion.instant : Motion.standard),
+    volume: volume != null && volume.isFinite ? volume.clamp(0.0, 1.0) : .55,
+    scale: switch (scale) {
+      '1.4' => 1.4,
+      '2.0' => 2.0,
+      _ => 1.0,
+    },
+    reduce: switch (await store.get('reduceMotion')) {
+      'on' => true,
+      'off' => false,
+      _ => null,
+    },
+  );
+}
+
 final class Desk {
   Desk._(
     this.pack,
     this.saved,
     this.stats,
     this.pending,
+    this.summary,
+    this.lastSetup,
     this.sound,
-    this.fast,
+    this.display,
     this.mods,
     this.slot,
   );
@@ -100,7 +135,11 @@ final class Desk {
   final KPack pack;
   final List<Deck> saved;
   final Statistics stats;
-  final bool pending, sound, fast;
+  final bool pending, sound;
+  final PendingSummary? summary;
+  final Map<String, dynamic>? lastSetup;
+  final DisplayOptions display;
+  bool get fast => display.speed == Motion.instant;
 
   late final List<Deck> starters = List.unmodifiable([
     for (final id in pack.rules.mainFactions.map((f) => f.id))
@@ -150,8 +189,20 @@ final class Desk {
       List.unmodifiable(decks),
       stats,
       pending,
+      pending ? await or<PendingSummary?>(vault.summary, null) : null,
+      await or<Map<String, dynamic>?>(
+        () async =>
+            jsonDecode(await local.get('setup.v1') ?? 'null')
+                as Map<String, dynamic>?,
+        null,
+      ),
       sound,
-      fast,
+      await or<DisplayOptions>(() => readDisplay(store, fast), (
+        speed: fast ? Motion.instant : Motion.standard,
+        volume: .55,
+        scale: 1.0,
+        reduce: null,
+      )),
       List.unmodifiable(mods),
       slot,
     );
@@ -211,9 +262,23 @@ final class DeskController extends Notifier<Desk> {
     await local.purge();
   }
 
-  Future<void> settings({bool? sound, bool? fast}) async {
+  Future<void> settings({
+    bool? sound,
+    bool? fast,
+    Motion? speed,
+    double? volume,
+    double? scale,
+    String? reduction,
+  }) async {
     if (sound != null) await _store.put('sound', sound ? 'on' : 'off');
-    if (fast != null) await _store.put('fast', fast ? 'on' : 'off');
+    if (fast != null) speed = fast ? Motion.instant : Motion.standard;
+    if (speed != null) {
+      await _store.put('fast', speed == Motion.instant ? 'on' : 'off');
+      await _store.put('animation', speed.name);
+    }
+    if (volume != null) await _store.put('volume', volume.toString());
+    if (scale != null) await _store.put('textSize', scale.toString());
+    if (reduction != null) await _store.put('reduceMotion', reduction);
     await refresh();
   }
 
@@ -226,6 +291,9 @@ final class DeskController extends Notifier<Desk> {
     await _decks.remove(name);
     await refresh();
   }
+
+  Future<void> remember(Map<String, dynamic> setup) =>
+      _local.put('setup.v1', jsonEncode(setup));
 
   Future<PlaySession> start(Lineup setup) async {
     final session = PlaySession.start(state.pack, setup, vault: _vault);
