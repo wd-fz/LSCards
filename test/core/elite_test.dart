@@ -46,7 +46,10 @@ void main() {
         contains('rarity.allyElite'),
       );
       final old = pack.beforeAllyRule!;
-      expect(KPack.decode(old.encode()).rulesHash, pack.rulesHash);
+      expect(
+        KPack.decode(old.encode()).rulesHash,
+        pack.beforeSignals!.rulesHash,
+      );
       expect(pack.rules['reef.dart'].rarity, Rarity.special);
     },
   );

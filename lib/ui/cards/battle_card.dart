@@ -7,9 +7,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../style.dart';
-import '../words.dart';
 import 'art.dart';
 import 'card_frame.dart';
+import 'field_badge.dart';
+import 'field_print.dart';
+import 'insignia.dart';
 
 Color factionColor(KPack pack, String faction) {
   final color = pack.style(faction).color;
@@ -47,6 +49,8 @@ IconData traitIcon(Trait trait) => switch (trait) {
   Trait.mobilize => Icons.trending_up,
   Trait.mountain => Icons.terrain,
   Trait.shock => Icons.flash_on,
+  Trait.covert => Icons.visibility_off,
+  Trait.cooperation => Icons.groups,
 };
 
 class BattleCardWidget extends StatefulWidget {
@@ -55,6 +59,7 @@ class BattleCardWidget extends StatefulWidget {
     required this.pack,
     required this.card,
     this.unit,
+    this.inspected,
     this.selected = false,
     this.available = false,
     this.tilt = true,
@@ -64,13 +69,19 @@ class BattleCardWidget extends StatefulWidget {
     this.look,
     this.image,
     this.mountain = 0,
+    this.known = false,
+    this.morale = 0,
     this.burn = 0,
     this.flash = 0,
   });
   final KPack pack;
   final CardDef card;
-  final Piece? unit;
-  final int mountain;
+
+  /// Board tiles use [unit]. A full, inspected print retains its frame and
+  /// uses the public piece for current numbers, including wounds.
+  final Piece? unit, inspected;
+  final int mountain, morale;
+  final bool known;
   final bool selected, available, tilt, hoverTilt;
   final double burn, flash;
   final String? title, text;
@@ -138,15 +149,17 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
             fit: BoxFit.contain,
             child: SizedBox.fromSize(
               size: CardFrame.face,
-              child: _PrintedFace(
+              child: FieldPrint(
                 card: card,
+                live: widget.inspected,
                 mountain: widget.mountain,
+                known: widget.known,
+                morale: widget.morale,
                 nation: pack.name(card.faction),
                 title: title,
                 description: widget.text ?? pack.description(card.id),
                 art: image,
                 tint: tint,
-                foil: look.foil,
               ),
             ),
           )
@@ -239,178 +252,6 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
   }
 }
 
-class _PrintedFace extends StatelessWidget {
-  const _PrintedFace({
-    required this.card,
-    required this.title,
-    required this.description,
-    required this.nation,
-    required this.mountain,
-    required this.art,
-    required this.tint,
-    required this.foil,
-  });
-  final CardDef card;
-  final String title, description, nation;
-  final int mountain;
-  final Widget art;
-  final Color tint;
-  final bool foil;
-
-  @override
-  Widget build(BuildContext context) {
-    final frame = CardFrame(isUnit: card.kind.isUnit, tint: tint);
-    final kind = context.tr('kind.${card.kind.name}');
-    final rarity = context.tr('rarity.${card.rarity.name}');
-    final hq = card.kind == CardKind.headquarters;
-    Widget number(
-      Rect rect,
-      int value,
-      double size, {
-      Color color = Colors.white,
-    }) => Positioned.fromRect(
-      rect: rect.deflate(3),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text('$value', style: figures(size, color: color, spacing: 0)),
-      ),
-    );
-    return Stack(
-      children: [
-        Positioned.fromRect(rect: frame.art, child: art),
-        Positioned.fill(child: CustomPaint(painter: frame)),
-        Positioned.fromRect(
-          rect: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 2,
-          ).deflateRect(frame.name),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(title, maxLines: 1, style: heading(17, spacing: .4)),
-          ),
-        ),
-        Positioned.fromRect(
-          rect: frame.description,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: SizedBox(
-              width: frame.description.width,
-              child: Text(
-                hq && description.isEmpty
-                    ? context.tr('battle.hqDefense', card.health)
-                    : description,
-                textAlign: TextAlign.center,
-                maxLines: frame.isUnit ? 4 : 5,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: const Color(0xff22312c),
-                  fontSize: frame.isUnit && description.length > 16 ? 12 : 13,
-                  height: 1.1,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-        ),
-        if (hq)
-          Positioned.fromRect(
-            rect: CardFrame.cost,
-            child: const Icon(Icons.remove, size: 20, color: Tone.deep),
-          )
-        else
-          number(CardFrame.cost, card.cost, 26, color: Tone.deep),
-        if (frame.isUnit) ...[
-          number(CardFrame.action, card.operation, 18, color: Tone.gold),
-          number(CardFrame.attack, card.attack, 22),
-          number(CardFrame.defense, card.health, 22),
-        ],
-        Positioned.fromRect(
-          rect: CardFrame.type,
-          child: Icon(kindIcon(card.kind), size: 15, color: Tone.paper),
-        ),
-        Positioned(
-          left: 36,
-          right: 115,
-          bottom: 6,
-          height: 15,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              nation,
-              style: heading(
-                11,
-                color: Color.lerp(tint, Tone.paper, .45)!,
-                spacing: 0,
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          left: 115,
-          right: 36,
-          bottom: 6,
-          height: 15,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              children: [
-                Text(kind, style: heading(11, spacing: 0)),
-                if (card.collectible) ...[
-                  const SizedBox(width: 4),
-                  Text(
-                    rarity,
-                    style: heading(
-                      11,
-                      color: rarityColor(card.rarity),
-                      spacing: 0,
-                    ),
-                  ),
-                ] else if (foil)
-                  const Icon(Icons.star, color: Tone.gold, size: 13),
-              ],
-            ),
-          ),
-        ),
-        if (mountain > 0)
-          Positioned(
-            top: 6,
-            left: 41,
-            right: 39,
-            child: Center(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(0xf00a3731),
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: Tone.mint),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 2,
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.terrain, color: Tone.mint, size: 17),
-                        const SizedBox(width: 3),
-                        Text(
-                          '+$mountain/+$mountain',
-                          style: figures(16, color: Tone.mint),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 class _TableFace extends StatelessWidget {
   const _TableFace({
     required this.p,
@@ -434,6 +275,9 @@ class _TableFace extends StatelessWidget {
       final hq = card.kind == CardKind.headquarters;
       final size = math.min(w * .29, h * .32).clamp(15.0, 34.0).toDouble();
       final showName = w > 88 && h > 58;
+      final caption = showName || (hq && w > 50);
+      final bandHeight = size * .78 + 3;
+      final rim = fieldInk(card.faction, tint);
       final top = math.min(17.0, h * .21);
       final showTraits = w > 55 && h > 50;
       return Stack(
@@ -525,42 +369,64 @@ class _TableFace extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (caption)
+                  Positioned(
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    height: bandHeight,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: rim.withValues(alpha: .95),
+                        border: Border(top: BorderSide(color: tint, width: .8)),
+                      ),
+                    ),
+                  ),
                 if (!hq)
                   Positioned(
                     bottom: 3,
                     left: 3,
-                    child: StatBadge(
-                      text: '${p.attack}',
+                    child: FieldStat.attack(
+                      p.attack,
                       size: size,
-                      color: p.attack > card.attack
-                          ? const Color(0xff287140)
-                          : const Color(0xffb44c2b),
+                      raised: p.attack > card.attack,
                     ),
                   ),
                 Positioned(
                   bottom: 3,
                   right: 3,
-                  child: StatBadge(
-                    text: '${p.health}',
+                  child: FieldStat.defense(
+                    p.health,
                     size: hq ? size * 1.13 : size,
-                    color: p.health > card.health
-                        ? const Color(0xff287140)
-                        : p.health < p.maxHealth
-                        ? const Color(0xff964433)
-                        : const Color(0xff20675d),
+                    raised: p.health > card.health,
+                    wounded: p.health < p.maxHealth,
                   ),
                 ),
-                if (showName || (hq && w > 50))
+                if (caption)
                   Positioned(
-                    bottom: 4,
-                    left: hq ? 6 : size + 5,
-                    right: size + (hq ? 8 : 5),
-                    height: size * .94,
+                    bottom: 1,
+                    left: hq ? 5 : size + 6,
+                    right: size + (hq ? 10 : 6),
+                    height: bandHeight - 3,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(
-                        hq && w < 105 ? 'HQ' : title,
-                        style: heading(14, spacing: 0),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (w >= 130 || hq && w > 96) ...[
+                            CustomPaint(
+                              size: const Size.square(17),
+                              painter: hq
+                                  ? NationSeal(card.faction, Tone.paper)
+                                  : BranchMark(card.kind, Tone.paper),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Text(
+                            hq && w < 105 ? 'HQ' : title,
+                            style: heading(14, spacing: .4),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -581,67 +447,5 @@ class _TableFace extends StatelessWidget {
         ],
       );
     },
-  );
-}
-
-class StatBadge extends StatelessWidget {
-  const StatBadge({
-    super.key,
-    required this.text,
-    required this.color,
-    required this.size,
-  });
-  final String text;
-  final Color color;
-  final double size;
-  @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: color,
-      shape: BoxShape.circle,
-      border: Border.all(color: const Color(0xfff3e1b6), width: 1.15),
-      boxShadow: const [
-        BoxShadow(
-          color: Colors.black45,
-          offset: Offset(0, 1),
-          blurRadius: kIsWeb ? 0 : 3,
-        ),
-      ],
-    ),
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(
-        text,
-        style: figures(
-          size * .7,
-          spacing: 0,
-          color: color == Tone.gold ? Tone.deep : Colors.white,
-        ),
-      ),
-    ),
-  );
-}
-
-class OperationBadge extends StatelessWidget {
-  const OperationBadge(this.cost, {super.key, required this.scale});
-  final int cost;
-  final double scale;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: EdgeInsets.symmetric(horizontal: 4 * scale, vertical: 1 * scale),
-    decoration: BoxDecoration(
-      color: const Color(0xe5122020),
-      borderRadius: BorderRadius.circular(3),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.double_arrow, size: 12 * scale, color: Tone.gold),
-        Text('$cost', style: figures(16 * scale)),
-      ],
-    ),
   );
 }

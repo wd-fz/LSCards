@@ -77,6 +77,8 @@ class FieldManual extends StatelessWidget {
                       ),
                     ),
                   for (final (id, icon) in [
+                    ('intel', Icons.visibility_outlined),
+                    ('control', Icons.swap_horiz),
                     ('immunity', Icons.shield_outlined),
                     ('link', Icons.link),
                     ('pin', Icons.pause_circle_outline),

@@ -40,6 +40,8 @@ typedef FireEstimate = ({int dealt, int taken, bool conditional});
 FireEstimate estimateFire(RuleBook rules, PlayerView view, Attack attack) {
   final a = view.piece(attack.unit)!;
   final d = view.piece(attack.target)!;
+  // 交火预览不能揭开战场暗牌，也不能拿真实攻防推算损失。
+  if (d.masked) return (dealt: 0, taken: 0, conditional: true);
   final reaction = returnFire(rules, a, d);
   final taken = reaction == ReturnFire.none
       ? 0

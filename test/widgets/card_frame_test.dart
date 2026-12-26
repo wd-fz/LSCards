@@ -8,6 +8,7 @@ import 'package:lscards/pack/card_draft.dart';
 import 'package:lscards/ui/cards/art.dart';
 import 'package:lscards/ui/cards/battle_card.dart';
 import 'package:lscards/ui/cards/card_frame.dart';
+import 'package:lscards/ui/cards/insignia.dart';
 import 'package:lscards/ui/editor/art_templates.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -67,7 +68,15 @@ void main() {
       final art = t.getRect(find.byType(CardArt)).shift(-origin);
       expect(art.height / CardFrame.face.height, kind.isUnit ? .65 : .55);
       expect(
-        t.getCenter(find.byIcon(kindIcon(kind))) - origin,
+        t.getCenter(
+              find.byWidgetPredicate(
+                (w) =>
+                    w is CustomPaint &&
+                    w.painter is BranchMark &&
+                    (w.painter as BranchMark).kind == kind,
+              ),
+            ) -
+            origin,
         CardFrame.type.center,
       );
       if (kind != CardKind.headquarters) {

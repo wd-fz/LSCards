@@ -10,6 +10,13 @@ final class PublicCommander {
     : faction = p.faction,
       capacity = p.capacity,
       fatigue = p.fatigue,
+      morale = p.morale,
+      revealed = p.revealed.isEmpty
+          ? const {}
+          : Map.unmodifiable({
+              for (final i in p.revealed)
+                if (i >= 0 && i < p.hand.length) i: p.hand[i],
+            }),
       reserve = p.reserve,
       deckCount = p.deck.length,
       handCount = p.hand.length,
@@ -19,6 +26,8 @@ final class PublicCommander {
   final String faction;
   final bool reserve;
   final int credits, capacity, fatigue, deckCount, handCount, secretCount;
+  final int morale;
+  final Map<int, String> revealed;
   final List<String> discard;
 }
 
@@ -41,7 +50,16 @@ final class PlayerView {
        ),
        hand = state.player(side).hand,
        secrets = state.player(side).secrets,
-       pieces = state.pieces,
+       homeImmune = state.pieces.any(
+         (u) =>
+             u.owner == side &&
+             u.immune &&
+             rules[u.cardId].kind == CardKind.headquarters,
+       ),
+       _formation = state.player(side).formation,
+       pieces = state.pieces.any((p) => p.owner != side && p.has(Trait.covert))
+           ? List.unmodifiable(state.pieces.map((p) => p.forViewer(side)))
+           : state.pieces,
        phase = state.phase,
        active = state.active,
        turn = state.turn,
@@ -59,6 +77,9 @@ final class PlayerView {
   final List<String> hand, secrets;
   final List<Piece> pieces;
   final List<GameAction> legal, afterReserve;
+  final Set<String> _formation;
+  final bool homeImmune;
+  int moraleCost(CardDef card) => cooperationCost(card, _formation, me.morale);
 
   bool get canAct => active == side && phase != Phase.finished;
   Piece? piece(int uid) => pieces.where((u) => u.uid == uid).firstOrNull;

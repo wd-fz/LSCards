@@ -6,6 +6,7 @@ import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../../state/animation_director.dart';
 import '../cards/battle_card.dart';
+import '../cards/card_back.dart';
 import '../style.dart';
 import '../words.dart';
 import 'selection.dart';
@@ -249,6 +250,8 @@ class BattleBoard extends StatelessWidget {
                       if ((event.type == EventType.order ||
                           event.type == EventType.reveal ||
                           event.type == EventType.cancel ||
+                          event.type == EventType.intel ||
+                          event.type == EventType.morale ||
                           event.type == EventType.secretSet ||
                           (event.type == EventType.credits &&
                               (event.value ?? 0) > 0)))
@@ -264,25 +267,37 @@ class BattleBoard extends StatelessWidget {
                                 border: Border.all(color: Tone.gold),
                                 borderRadius: corners,
                               ),
-                              child: Text(
-                                event.type == EventType.credits
-                                    ? context.tr(
-                                        event.code == 'reserve'
-                                            ? 'event.reserve'
-                                            : 'event.supply',
-                                        context.tr(
-                                          'player.${event.side?.name}',
-                                        ),
-                                        '+${event.value}',
-                                      )
-                                    : event.cardId == null
-                                    ? context.tr(
-                                        event.type == EventType.cancel
-                                            ? 'event.cancel'
-                                            : 'battle.playCounter',
-                                      )
-                                    : pack.name(event.cardId!),
-                                style: heading(20, color: Tone.gold),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  event.type == EventType.intel ||
+                                          event.type == EventType.morale
+                                      ? context.tr(
+                                          'event.${event.type.name}',
+                                          context.tr(
+                                            'player.${event.side?.name}',
+                                          ),
+                                          event.value,
+                                        )
+                                      : event.type == EventType.credits
+                                      ? context.tr(
+                                          event.code == 'reserve'
+                                              ? 'event.reserve'
+                                              : 'event.supply',
+                                          context.tr(
+                                            'player.${event.side?.name}',
+                                          ),
+                                          '+${event.value}',
+                                        )
+                                      : event.cardId == null
+                                      ? context.tr(
+                                          event.type == EventType.cancel
+                                              ? 'event.cancel'
+                                              : 'battle.playCounter',
+                                        )
+                                      : pack.name(event.cardId!),
+                                  style: heading(20, color: Tone.gold),
+                                ),
                               ),
                             ),
                           ),
@@ -394,17 +409,19 @@ class BattleBoard extends StatelessWidget {
     final choice = Selection.unit(piece.uid);
     final available = interactive && choice.options(view).isNotEmpty;
     Widget face(double t) => RepaintBoundary(
-      child: BattleCardWidget(
-        pack: pack,
-        card: pack.rules[piece.cardId],
-        key: ValueKey('unit-${piece.uid}'),
-        unit: piece,
-        selected: choice.same(selected),
-        available: available && selected == null,
-        tilt: false,
-        burn: burn ? t : 0,
-        flash: damaged ? math.pow(1 - t, 3).toDouble() : 0,
-      ),
+      child: piece.masked
+          ? CardBack(unit: true, key: ValueKey('unit-${piece.uid}'))
+          : BattleCardWidget(
+              pack: pack,
+              card: pack.rules[piece.cardId],
+              key: ValueKey('unit-${piece.uid}'),
+              unit: piece,
+              selected: choice.same(selected),
+              available: available && selected == null,
+              tilt: false,
+              burn: burn ? t : 0,
+              flash: damaged ? math.pow(1 - t, 3).toDouble() : 0,
+            ),
     );
     final card = burn || damaged
         ? AnimatedBuilder(
@@ -441,11 +458,22 @@ class BattleBoard extends StatelessWidget {
               ),
             if (highlight && dest is Attack)
               IgnorePointer(
-                child: _ExchangeTag(
-                  key: ValueKey('estimate-${piece.uid}'),
-                  compact: grid.cardWidth < 96,
-                  estimate: estimateFire(pack.rules, view, dest),
-                ),
+                child: piece.masked
+                    ? Center(
+                        child: Tooltip(
+                          message: context.tr('battle.unknownImpact'),
+                          child: const Icon(
+                            Icons.help,
+                            color: Tone.gold,
+                            size: 26,
+                          ),
+                        ),
+                      )
+                    : _ExchangeTag(
+                        key: ValueKey('estimate-${piece.uid}'),
+                        compact: grid.cardWidth < 96,
+                        estimate: estimateFire(pack.rules, view, dest),
+                      ),
               ),
           ],
         ),

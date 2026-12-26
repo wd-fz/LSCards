@@ -49,6 +49,7 @@ const _hostLabels = {
   'help.battleBody',
   'help.deckBody',
   'help.link',
+  'help.suppress',
   'draft.note',
   'editor.artTip',
   'editor.saved',

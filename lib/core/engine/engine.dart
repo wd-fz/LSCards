@@ -14,6 +14,7 @@ import 'random.dart';
 import 'view.dart';
 
 part 'combat.dart';
+part 'signals.dart';
 part '../tcte/interpreter.dart';
 
 typedef Loadout = ({String faction, List<String> cards});
@@ -341,7 +342,7 @@ final class _Resolution {
     for (final original in s.pieces.where((p) => p.owner == side)) {
       if (finished) return;
       final unit = s.piece(original.uid);
-      if (unit != null) fire(unit, trigger, source: unit);
+      if (unit != null && unit.owner == side) fire(unit, trigger, source: unit);
     }
   }
 
@@ -355,6 +356,7 @@ final class _Resolution {
       p.copyWith(
         credits: capacity,
         capacity: capacity,
+        formation: s.startingFormation(rules, side),
         hand: [...p.hand, ...p.secrets],
         secrets: const [],
       ),
@@ -450,11 +452,19 @@ final class _Resolution {
   void play(Play action) {
     final side = s.active;
     final p = s.player(side);
-    final hand = p.hand.toList();
-    final card = rules[hand.removeAt(action.index)];
-    player(side, p.copyWith(hand: hand));
+    final card = rules[p.hand[action.index]];
+    player(side, p.withoutCard(action.index));
     // 反制的扣费与退款不写入公共事件。己方从自己的视角读取余额。
     pay(side, card.cost, concealed: card.kind == CardKind.counter);
+    // 协力是手牌打出时的代价。援军、复制及其他召唤不计入，先于反制结算。
+    final cost = cooperationCost(card, p.formation, p.morale);
+    if (cost > 0) {
+      moraleHit(side, cost);
+      if (finished) {
+        discard(side, card.id);
+        return;
+      }
+    }
     // 反制还未入列时，反应窗口内的补给也不能挤占这笔预留费用。
     if (card.kind == CardKind.counter) _pendingCounter = card.cost;
     // 先支付并离手，再进入反制窗口。被取消的卡直接进弃牌区。
@@ -479,7 +489,12 @@ final class _Resolution {
             target: action.target,
           ),
         );
-        execute(card, Trigger.deploy, _Context(side, chosen: action.target), 0);
+        execute(
+          card,
+          Trigger.deploy,
+          _Context(side, chosen: action.target, order: true),
+          0,
+        );
       default:
         deploy(side, card, action.slot!, 0, chosen: action.target);
     }
@@ -511,7 +526,7 @@ final class _Resolution {
         side: side,
         source: unit.uid,
         slot: slot,
-        cardId: unit.cardId,
+        cardId: unit.has(Trait.covert) ? null : unit.cardId,
       ),
     );
     if (n > 0) unit = boost(unit, n, n, code: Trait.mountain.name);

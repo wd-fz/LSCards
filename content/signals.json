@@ -1,0 +1,32 @@
+{
+  "prior": "30cf9eb065faf660c53d2aebaaca8babec4431bf7f5e24bee1492495a82c9194",
+  "added": [
+    "tide.listener",
+    "tide.wade",
+    "ridge.lantern",
+    "ridge.transfer",
+    "river.crossing",
+    "river.dispatch",
+    "ember.spear",
+    "ember.courier",
+    "pine.photo",
+    "pine.blind",
+    "dune.cipher",
+    "dune.caravan",
+    "reef.frog",
+    "reef.listen",
+    "frost.wire",
+    "frost.snowline",
+    "forge.turnout",
+    "forge.train",
+    "dusk.relay",
+    "dusk.falcon"
+  ],
+  "training": [
+    "listening",
+    "turncoat",
+    "unveil",
+    "rally",
+    "wounded"
+  ]
+}

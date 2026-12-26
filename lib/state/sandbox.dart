@@ -128,5 +128,8 @@ Trial sandbox(KPack source, String testId, KPack fallback) {
       place(8, Side.b, fighter.id, 3),
     ],
   );
-  return (session: PlaySession.sandbox(pack, table), pack: pack);
+  final opening = table.copyWith(
+    a: table.a.copyWith(formation: table.startingFormation(pack.rules, Side.a)),
+  );
+  return (session: PlaySession.sandbox(pack, opening), pack: pack);
 }

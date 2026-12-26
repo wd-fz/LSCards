@@ -51,11 +51,20 @@ void main(List<String> args) {
     assets: files,
   );
   final pack = current.change({
+    'assets/signals.json': jsonBytes({
+      ...asJson(source('signals')),
+      'current': current.rulesHash,
+    }),
     'assets/previous.json': jsonBytes({
       ...asJson(source('previous')),
       'current': current.rulesHash,
     }),
   });
+  if (pack.beforeSignals == null || pack.beforeAllyRule == null) {
+    throw StateError(
+      'Cannot reconstruct 1.3 or 1.2. Check the expansion and rarity tables.',
+    );
+  }
   if (pack.previousEdition == null) {
     throw StateError(
       'Cannot reconstruct the previous edition. Check content/previous.json.',

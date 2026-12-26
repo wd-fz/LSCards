@@ -6,6 +6,7 @@ import '../cards/battle_card.dart';
 import '../cards/inspect.dart';
 import '../style.dart';
 import '../words.dart';
+import 'intel.dart';
 
 String signedStat(int n) => n > 0
     ? '+$n'
@@ -24,8 +25,10 @@ List<String> describeEvents(
   List<GameEvent> events,
 ) {
   final names = {
-    for (final p in [...before.pieces, ...?after?.pieces])
-      p.uid: pack.name(p.cardId),
+    for (final p in [...?after?.pieces, ...before.pieces])
+      p.uid: p.has(Trait.covert)
+          ? context.tr('event.concealed')
+          : pack.name(p.cardId),
   };
   final lines = <String>[];
   for (final event in events) {
@@ -35,6 +38,13 @@ List<String> describeEvents(
     final card = event.cardId == null ? '' : pack.name(event.cardId!);
     final key = 'event.${event.type.name}';
     final text = switch (event.type) {
+      EventType.control => context.tr(key, who, source),
+      EventType.morale || EventType.intel => context.tr(key, who, event.value),
+      EventType.unmask => context.tr(key, card),
+      EventType.deploy when event.cardId == null => context.tr(
+        'event.covert',
+        who,
+      ),
       EventType.mulligan ||
       EventType.secretSet ||
       EventType.turn ||
@@ -109,8 +119,17 @@ List<String> describeEvents(
       _ => '',
     };
     if (text.isNotEmpty) lines.add(text);
-    if (event.type == EventType.deploy && event.source != null) {
-      names[event.source!] = card;
+    if (event.type == EventType.trait &&
+        event.code == Trait.covert.name &&
+        event.target != null &&
+        (event.value ?? 0) > 0) {
+      names[event.target!] = context.tr('event.concealed');
+    }
+    if ((event.type == EventType.deploy || event.type == EventType.unmask) &&
+        event.source != null) {
+      names[event.source!] = event.cardId == null
+          ? context.tr('event.concealed')
+          : card;
     }
   }
   return lines;
@@ -160,11 +179,20 @@ class BattleRail extends StatelessWidget {
                       child: BattleCardWidget(
                         pack: pack,
                         card: card,
+                        inspected: piece,
                         mountain: mountain,
                         tilt: false,
                       ),
                     ),
                     const SizedBox(height: 10),
+                    if (piece != null && piece.origin != piece.owner)
+                      Text(
+                        context.tr(
+                          'battle.controlled',
+                          context.tr('player.${piece.origin.name}'),
+                        ),
+                        style: const TextStyle(color: Tone.gold),
+                      ),
                     if (piece != null) ...[
                       Text(
                         context.tr(
@@ -175,6 +203,19 @@ class BattleRail extends StatelessWidget {
                         key: const ValueKey('live-stats'),
                         style: heading(17, color: Tone.mint, spacing: .2),
                       ),
+                      if (piece.attack != card.attack ||
+                          piece.health != card.health)
+                        Text(
+                          context.tr(
+                            'battle.baseStats',
+                            card.attack,
+                            card.health,
+                          ),
+                          style: const TextStyle(
+                            color: Tone.secondary,
+                            fontSize: 13,
+                          ),
+                        ),
                       if (piece.pinned)
                         Text(
                           context.tr('battle.pinned'),
@@ -207,6 +248,24 @@ class BattleRail extends StatelessWidget {
                             card.health + mountain,
                           ),
                           style: heading(14, color: Tone.mint, spacing: 0),
+                        ),
+                      if (card.traits.contains(Trait.cooperation))
+                        Text(
+                          context.tr(
+                            view.moraleCost(card) == 0
+                                ? 'battle.moraleSafe'
+                                : view.homeImmune
+                                ? 'battle.moraleShield'
+                                : 'battle.moraleRisk',
+                            view.moraleCost(card),
+                          ),
+                          style: heading(
+                            14,
+                            color: view.moraleCost(card) == 0 || view.homeImmune
+                                ? Tone.mint
+                                : Tone.red,
+                            spacing: 0,
+                          ),
                         ),
                       if (card.cost > view.me.credits)
                         Text(
@@ -332,11 +391,31 @@ class FieldStats extends StatelessWidget {
             text: '${p.credits}/${p.capacity}',
             color: Tone.gold,
           ),
-          if (!mine || !short)
+          if (!mine || !short || p.revealed.isNotEmpty)
             _Count(
-              icon: Icons.style_outlined,
-              label: context.tr('battle.hand'),
-              text: '${p.handCount}',
+              key: ValueKey(mine ? 'intel-home' : 'intel-away'),
+              icon: p.revealed.isEmpty
+                  ? Icons.style_outlined
+                  : Icons.visibility_outlined,
+              label: context.tr(
+                'battle.handCount',
+                p.handCount,
+                p.revealed.length,
+              ),
+              text: p.revealed.isEmpty
+                  ? '${p.handCount}'
+                  : '${p.revealed.length}/${p.handCount}',
+              color: p.revealed.isEmpty
+                  ? Tone.secondary
+                  : mine
+                  ? Tone.red
+                  : Tone.mint,
+              onTap: showPiles
+                  ? () => showDialog<void>(
+                      context: context,
+                      builder: (_) => IntelSheet(pack: pack, view: view),
+                    )
+                  : null,
             ),
           _Count(
             icon: Icons.layers_outlined,

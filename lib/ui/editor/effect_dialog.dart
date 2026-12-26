@@ -76,6 +76,7 @@ class _EffectDialogState extends State<_EffectDialog> {
         EffectType.pin ||
         EffectType.retreat ||
         EffectType.suppress ||
+        EffectType.control ||
         EffectType.recall => Target.manual,
         _ => Target.self,
       };
@@ -88,9 +89,14 @@ class _EffectDialogState extends State<_EffectDialog> {
         EffectType.retreat ||
         EffectType.suppress ||
         EffectType.recall ||
+        EffectType.control ||
         EffectType.remove => Allegiance.enemy,
         _ => Allegiance.any,
       };
+      if (type == EffectType.control &&
+          (widget.card.kind == CardKind.counter || widget.card.token)) {
+        _target = Target.randomEnemy;
+      }
       _hq = false;
       _amount = 1;
       _defense = 0;
@@ -146,20 +152,39 @@ class _EffectDialogState extends State<_EffectDialog> {
           onChanged: _choose,
         ),
         if (_type != EffectType.cancel) ...[
-          if (_type == EffectType.link)
+          if (_type == EffectType.intel) ...[
+            PickField<int>(
+              id: 'effect-intel',
+              label: context.tr('editor.value'),
+              options: const [1, 2, 3],
+              value: _amount,
+              name: (n) => '$n',
+              onChanged: (n) => setState(() => _amount = n),
+            ),
+            Note(context.tr('help.intel')),
+          ] else if (_type == EffectType.link)
             Note(context.tr('editor.linkHelp'))
           else
             PickField<Target>(
               id: 'target-type',
               label: context.tr('editor.target'),
-              options: Target.values,
+              options: _type == EffectType.control
+                  ? const [
+                      Target.manual,
+                      Target.source,
+                      Target.randomEnemy,
+                      Target.allEnemies,
+                    ]
+                  : Target.values,
               value: _target,
               name: (t) => t == Target.self && _sideAction
                   ? context.tr('side.ally')
                   : context.tr('target.${t.name}'),
               onChanged: (v) => setState(() {
                 _target = v;
-                _side = Allegiance.any;
+                _side = _type == EffectType.control
+                    ? Allegiance.enemy
+                    : Allegiance.any;
                 _filter = null;
                 _kind = null;
                 _hq = false;
@@ -171,7 +196,9 @@ class _EffectDialogState extends State<_EffectDialog> {
             PickField<Trait>(
               id: 'effect-trait',
               label: context.tr('editor.trait'),
-              options: Trait.values,
+              options: Trait.values
+                  .where((t) => t != Trait.cooperation)
+                  .toList(),
               value: _trait,
               name: (t) => context.tr('trait.${t.name}'),
               onChanged: (t) => setState(() => _trait = t),
@@ -240,14 +267,15 @@ class _EffectDialogState extends State<_EffectDialog> {
                 style: heading(14),
               ),
               children: [
-                PickField<Allegiance>(
-                  id: 'target-side',
-                  label: context.tr('editor.side'),
-                  value: _side,
-                  options: Allegiance.values,
-                  name: (s) => context.tr('side.${s.name}'),
-                  onChanged: (s) => setState(() => _side = s),
-                ),
+                if (_type != EffectType.control)
+                  PickField<Allegiance>(
+                    id: 'target-side',
+                    label: context.tr('editor.side'),
+                    value: _side,
+                    options: Allegiance.values,
+                    name: (s) => context.tr('side.${s.name}'),
+                    onChanged: (s) => setState(() => _side = s),
+                  ),
                 gutter,
                 Pair(
                   PickField<CardKind?>(
@@ -256,7 +284,7 @@ class _EffectDialogState extends State<_EffectDialog> {
                     value: _kind,
                     options: [
                       null,
-                      CardKind.headquarters,
+                      if (_type != EffectType.control) CardKind.headquarters,
                       ...CardKind.values.where((k) => k.isUnit),
                     ],
                     name: (k) => context.tr(
@@ -278,7 +306,7 @@ class _EffectDialogState extends State<_EffectDialog> {
                     onChanged: (t) => setState(() => _filter = t),
                   ),
                 ),
-                if (_selectGroup)
+                if (_selectGroup && _type != EffectType.control)
                   CheckboxListTile(
                     key: const ValueKey('include-hq'),
                     contentPadding: EdgeInsets.zero,

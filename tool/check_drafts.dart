@@ -56,6 +56,8 @@ Future<void> main(List<String> args) async {
         if (match.revision >= 500) problem('no victory by 500');
         final who = match.active;
         final v = match.view(who);
+        // 只在校验器中合并两边各自的明牌，陪练永远只收到行动方视角。
+        final other = match.view(who.other);
         final choices = v.legal.where((a) => a is! Resign).toList();
         // Mix generated legal moves and all three AI levels.
         final roll = pick(10);
@@ -68,6 +70,12 @@ Future<void> main(List<String> args) async {
         final transition = await match.dispatch(who, action);
         if (!transition.accepted) problem('invalid ${action.toJson()}');
         final after = match.view(who);
+        final otherAfter = match.view(who.other);
+        final units = {
+          for (final u in [...after.pieces, ...otherAfter.pieces])
+            if (!u.masked) u.uid: u,
+        };
+        if (units.length != after.pieces.length) problem('missing owner view');
         if (action is Attack) {
           final preview = estimateFire(pack.rules, v, action);
           if (!preview.conditional) {
@@ -82,13 +90,15 @@ Future<void> main(List<String> args) async {
         }
         // 独立按事件顺序重建两方山地数量。不能用最终阵型倒推多次召唤。
         final mountains = {
-          for (final u in v.pieces)
-            if (u.has(Trait.mountain)) u.uid: u.owner,
+          for (final u in [...v.pieces, ...other.pieces])
+            if (!u.masked && u.has(Trait.mountain)) u.uid: u.owner,
         };
         final gains = <int, int>{};
         for (final event in transition.events) {
+          final id = event.cardId ?? units[event.source]?.cardId;
           if (event.type == EventType.deploy &&
-              pack.rules[event.cardId!].traits.contains(Trait.mountain)) {
+              id != null &&
+              pack.rules[id].traits.contains(Trait.mountain)) {
             mountainEntries++;
             final n = mountains.values
                 .where((side) => side == event.side)
@@ -108,13 +118,16 @@ Future<void> main(List<String> args) async {
             } else {
               mountains.remove(event.target);
             }
+          } else if (event.type == EventType.control &&
+              mountains.containsKey(event.source)) {
+            mountains[event.source!] = event.side!;
           } else if (event.type == EventType.death) {
             mountains.remove(event.source);
           } else if (event.type == EventType.recall ||
               event.type == EventType.suppress) {
             mountains.remove(event.target);
           } else if (event.type == EventType.heal) {
-            final u = after.piece(event.target!);
+            final u = units[event.target];
             if (u != null &&
                 pack.rules[u.cardId].kind.isUnit &&
                 u.health > pack.rules[u.cardId].health) {
@@ -128,7 +141,9 @@ Future<void> main(List<String> args) async {
         }
         if (gains.isNotEmpty) problem('missing mountain bonus');
         final occupied = <(Side?, Lane, int)>{};
-        for (final u in after.pieces) {
+        for (final u in units.values) {
+          final away = (u.owner == who ? otherAfter : after).piece(u.uid)!;
+          if (away.masked != u.has(Trait.covert)) problem('visibility');
           if (u.slot < 0 || u.slot >= laneSize) problem('slot index');
           if (!occupied.add((
             u.lane == Lane.front ? null : u.owner,
@@ -150,7 +165,7 @@ Future<void> main(List<String> args) async {
             problem('mountain trait');
           }
           for (final link in u.links.entries) {
-            final partner = after.piece(link.key);
+            final partner = units[link.key];
             if (partner == null ||
                 partner.uid == u.uid ||
                 partner.owner != u.owner ||

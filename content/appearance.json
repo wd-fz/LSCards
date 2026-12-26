@@ -1850,5 +1850,125 @@
     "columns": 5,
     "rows": 2,
     "index": 9
+  },
+  "tide.listener": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0
+  },
+  "tide.wade": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1
+  },
+  "ridge.lantern": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2
+  },
+  "ridge.transfer": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3
+  },
+  "river.crossing": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4
+  },
+  "river.dispatch": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5
+  },
+  "ember.spear": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6
+  },
+  "ember.courier": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7
+  },
+  "pine.photo": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8
+  },
+  "pine.blind": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9
+  },
+  "dune.cipher": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10
+  },
+  "dune.caravan": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11
+  },
+  "reef.frog": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12
+  },
+  "reef.listen": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13
+  },
+  "frost.wire": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14
+  },
+  "frost.snowline": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15
+  },
+  "forge.turnout": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16
+  },
+  "forge.train": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17
+  },
+  "dusk.relay": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18
+  },
+  "dusk.falcon": {
+    "art": "signals.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19
   }
 }
