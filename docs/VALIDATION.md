@@ -4,8 +4,17 @@
 
 ## 1.6.0 正式签名与战斗展示
 
+[发布流水线](https://github.com/wd-fz/LSCards/actions/runs/51944880557)对应 [7f2eacf](https://github.com/wd-fz/LSCards/commit/7f2eacf68c6a872a9b69fb1dc4b04b99b6ceb9ef1d465d9941e994b8bdc534b3)，8 项作业全部通过。
+
+- [兼容性验证](https://github.com/wd-fz/LSCards/actions/runs/51944880557/job/160603481576)通过 214 项 Dart 测试和 152 项 Flutter 界面测试，并通过断网局域网验收。额外重放 1.1.1、1.2.0、1.3.1、1.4.0 四份旧记录，360 步全部通过终局哈希校验。
+- [正式站互通](https://github.com/wd-fz/LSCards/actions/runs/51944880557/job/160606422166)验证 Wasm、JavaScript 回退和原生端之间的公网联机。实测 HTTP 301 到 HTTPS，线上版本为 `1.6.0+11`，Web 和 APK 内的卡包逐字节匹配仓库内容。两种渲染器在训练关均输出了有效的战斗音频。
+- 从 [GitHub Releases](https://github.com/wd-fz/LSCards/releases/tag/test-51944880557-1) 重新下载 `LSCards-test.apk`，大小 80,864,872 字节。[SHA256SUMS.txt](https://github.com/wd-fz/LSCards/releases/download/test-51944880557-1/SHA256SUMS.txt) 与下载文件相符。`aapt2` 确认应用名为 LSCards，包名为 `org.wd_fz.lscards`，版本名 `1.6.0`，版本号 `11`。
+- [签名作业](https://github.com/wd-fz/LSCards/actions/runs/51944880557/job/160603481328)比对了正式密钥库公钥证书与 APK 签名证书。下载成品后使用 `apksigner` 验证 v2 和 v3 签名均有效，证书已区别于旧测试包。正式证书 SHA-256 为 `397bd15d47305a9a99fdb63b6ada16d335a455064940ceb2a413a8bf3a2bd45c`。
+- [Android 与正式网页跨端验收](https://github.com/wd-fz/LSCards/actions/runs/51946291031/job/160607910452)在干净的 Android 11 模拟器中安装发布页 APK，与 Chromium 中的正式网页通过公网 WSS 完成两局，核对刷新重连后的已提交状态、认输、再来一局和独立战绩。
 - [反制与旧战报](../test/core/counter_update_test.dart)逐一对照 23 张反制，验证指令被拦截、反制造成致命伤害、历史规则还原和两种战绩的隔离。
 - [工坊与战报](../test/widgets/crest_and_journal_test.dart)覆盖手机直接制卡、自建阵营、上传图标、换色、同色阵营、导出再读入、重置和删除。实战中从手牌拖出「近海齐射」，依次核对指令展示、反制「频段干扰」和可点击的缩略牌，并单独检查暗置与隐蔽信息。
+- [自定义模组对战](../test/browser/custom_room.py)在两个独立浏览器环境中使用 Wasm 房主与 JavaScript 客户端。不同规则的卡包在入座前被拒绝，双方均导入「海角防线」并选择主国与盟国联合卡组后，对战、刷新重连和战绩检查均通过。
+- [真实浏览器工坊测试](../test/browser/faction_icon.py)分别在 Wasm 和 JavaScript 回退构建中检查应用标题，上传 512 像素图标并下载模组，核对图标条目为 256 × 256 PNG。重载页面后再次进入工坊，新卡保存在先前创建的阵营中。
 
 ## 战场兵种标签
 

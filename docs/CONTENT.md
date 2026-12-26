@@ -147,6 +147,7 @@ dart run tool/verify.dart assets/harbor.kpack
 | `assets/appearance.json`、`assets/art/` | 构图、图集网格、缩放、焦点、双色印刷、暗角、扫光和原始图片 |
 | `assets/presets.json` | 可选的联合预组。每条记录包含名称键、主国、盟国与按卡牌编号汇总的份数 |
 | `assets/training.json` | 内置训练的初始布局，独立于正式对局规则。工坊导入的包中这项可省略 |
+| `assets/pre_counters.json` | 记录 1.6.0 调整前的反制效果和卡面文案。仅在旧规则摘要匹配时用于续局和回放 |
 | `assets/signals.json` | 内置包记载 1.4 新增牌和训练编号，移除扩展后重算 1.3 的原始规则摘要 |
 | `assets/previous.json` | 内置包用于验证上一版战报的牌表差异和哈希。自制包可省略，修改规则后不再套用内置包历史差异 |
 | `assets/rarity.json` | 专属盟国旧精英编号与原始规则哈希，供校验旧牌表使用。新建模组可省略 |

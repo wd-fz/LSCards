@@ -2,7 +2,7 @@
 
 一款本地可玩的原创战术卡牌游戏。选择主国和盟国，编组部队争夺前线。可以与电脑交手、双人热座或邀请好友联机，也可以自建阵营、设计卡牌，把整个模组分享给朋友。
 
-[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.5.1 测试包](https://github.com/wd-fz/LSCards/releases/download/test-51928738328-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-51928738328-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-51928738328-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
+[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.6.0 正式签名测试包](https://github.com/wd-fz/LSCards/releases/download/test-51944880557-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-51944880557-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-51944880557-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
 
 **Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。可以与旧测试包并存，两边的存档各自独立，不迁移数据。
 
@@ -10,7 +10,7 @@
 
 ## 1.6.0 · 版本代号「岬湾战线」
 
-- 增强内置包全部 23 张反制，保留费用、触发时机和稀有度。打出的指令先亮牌，再展示触发的反制。点击展示中的卡牌可跳至下一步。
+- 增强内置包[全部 23 张反制](docs/COUNTERS.md)，保留费用、触发时机和稀有度。打出的指令先亮牌，再展示触发的反制。点击展示中的卡牌可跳至下一步。
 - 战报里能点开公开的指令、反制、单位和目标。对局记录保留最近五张公开出牌，旧记录仍可查看和回放。
 - 工坊首页可直接自建阵营或卡牌。上传的阵营徽章随模组导出，卡面、战场、组牌和导出的卡图都按卡牌所属阵营显示。
 

@@ -19,7 +19,7 @@
 | `ANDROID_KEY_ALIAS` | 签名密钥别名 |
 | `ANDROID_KEY_PASSWORD` | 签名密钥密码 |
 
-前两项只用于 Cloudflare。后四项只注入 Android 正式签名步骤。工作流用仅构建用户可读的临时目录还原 JKS，退出时清理。密钥库和密码需要另行安全保管，后续同包名覆盖安装需要同一把密钥。本地执行 `flutter build apk --release` 时设置 `ANDROID_KEYSTORE_PATH` 指向本机密钥库，并通过环境提供表中两个 Android 密码和别名。缺少签名配置时 release 构建会失败。调试构建可用 `flutter run`。
+前两项只用于 Cloudflare。后四项只注入 Android 正式签名步骤。工作流用仅构建用户可读的临时目录还原 JKS，退出时清理。密钥库和密码需要另行安全保管，后续同包名覆盖安装需要同一把密钥。Android 正式构建要保留 Flutter 默认的依赖刷新，确保测试用插件不会留在 Java 注册表中。本地执行 `flutter build apk --release` 时设置 `ANDROID_KEYSTORE_PATH` 指向本机密钥库，并通过环境提供表中两个 Android 密码和别名。缺少签名配置时 release 构建会失败。调试构建可用 `flutter run`。
 
 ### 资源与费用边界
 
@@ -37,7 +37,7 @@
 
 1. 安装锁定的 Flutter 和 Node 依赖，执行 Flutter 静态分析、TypeScript 类型检查、Wrangler 本地打包、Miniflare 真实 WebSocket 测试、Dart 核心测试及界面回归。离线验收会添加两个临时网络命名空间和一对虚拟网卡，两个命名空间只有直连路由。
 2. 构建 Flutter Web Wasm 和 JavaScript 回退包，检查本地渲染器、卡包和相对路径。用临时证书在回环接口启动测试环境，Chromium 加载发布包并与原生 Dart 进程通过 WSS 对战，分别验证 Wasm 和回退版。生产构建中没有测试证书、测试地址或关闭证书校验的代码。
-3. Android 在独立运行器上构建、验签，生成 `SHA256SUMS.txt`，并保留 7 天 Actions 构建产物。校验 APK 证书 SHA-256 与正式密钥库导出证书一致，核对包名 `org.wd_fz.lscards`。应用名为 LSCards，旧包可独立保留，无数据迁移。
+3. Android 在独立运行器上构建、验签，生成 `SHA256SUMS.txt`，并保留 7 天 Actions 构建产物。使用 `apksigner` 指定正式密钥签发最终安装包并验签，把 APK 内的签名证书转成 DER，逐字节比对密钥库导出的公钥证书，核对包名 `org.wd_fz.lscards`。应用名为 LSCards，旧包可独立保留，无数据迁移。
 4. 兼容性和 Web 测试通过后，部署作业从 `worker/` 执行 `wrangler deploy`。Wrangler 自动创建或更新 Worker、类迁移及 Custom Domain。部署输出只暂存于运行器，错误按权限、域名或部署失败分类。GitHub 日志不输出原始令牌、账户 ID 或 Wrangler 调试日志。
 5. 等待 HTTPS 证书就绪，检查 `/health` 后，通过真实域名创建临时公网房间，运行内置卡包和自定义模组双端对局。全部成功后才部署 Pages 产物，并从同一运行的已验签产物创建 Android 预发布。缺少密钥、域名未就绪或真实 WSS 验证失败都会阻止客户端发布。临时构建产物和公开 Release 的用途不同。
 6. Pages 部署后，再由独立运行器确认线上版本，使用系统证书信任链加载正式站点，分别用 Wasm 和 JavaScript 客户端与原生端完成 WSS 对战、刷新重连和再战。该步骤不接触部署凭据。
@@ -46,13 +46,13 @@
 
 ### 用已发布的 APK 复测正式网页
 
-在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写测试标签，例如 `test-<运行编号>-1`。也可把对应的 Release 标签存入环境变量 `TAG`，从仓库目录运行以下命令。
+在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写测试标签，例如 `test-51944880557-1`。也可把对应的 Release 标签存入环境变量 `TAG`，从仓库目录运行以下命令。
 
 ```sh
 gh workflow run android-crossplay.yml --ref main -f release="$TAG"
 ```
 
-[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对 SHA-256、APK 签名、包名和 Pages 的版本号、构建号。然后在干净的 Android 11 模拟器安装原包，通过无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。[1.5.0+9 运行记录](https://github.com/wd-fz/LSCards/actions/runs/51905011246)可用于对照各个步骤。
+[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对 SHA-256、APK 签名、包名和 Pages 的版本号、构建号。然后在干净的 Android 11 模拟器安装原包，通过无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。[1.6.0+11 运行记录](https://github.com/wd-fz/LSCards/actions/runs/51946291031/job/160607910452)可用于对照各个步骤。
 
 ## 本地复现
 
@@ -84,9 +84,10 @@ python3 -m venv /tmp/lscards-qa
 /tmp/lscards-qa/bin/pip install playwright==1.62.0
 tool/with_worker.sh /tmp/lscards-qa/bin/python tool/test_web_pair.py
 tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/custom_room.py
+/tmp/lscards-qa/bin/python test/browser/faction_icon.py
 ```
 
-第二个脚本让两个独立浏览器会话分别从模组工坊导入示例包和联合卡组，检查规则不一致时的拒绝、恢复房间和独立战绩。需要验证同站点升级时，传入已构建的 1.4.1 网页目录。脚本在临时目录中切换静态资源，旧构建和开发者个人浏览器数据均保持原样。
+第二个脚本让两个独立浏览器会话分别从模组工坊导入示例包和联合卡组，检查规则不一致时的拒绝、恢复房间和独立战绩。第三个脚本在两个渲染器中上传阵营图标、检查导出的 PNG、重载后直接保存新卡，也可追加 `--published` 对正式站执行。需要验证同站点升级时，传入已构建的 1.4.1 网页目录。脚本在临时目录中切换静态资源，旧构建和开发者个人浏览器数据均保持原样。
 
 ```sh
 tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/upgrade.py /path/to/1.4.1/build/web
