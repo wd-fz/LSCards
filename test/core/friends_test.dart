@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:lscards/ai/opponent.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/deck/deck.dart';
+import 'package:lscards/network/envelope.dart';
 import 'package:lscards/network/lan.dart';
 import 'package:lscards/network/room_client.dart';
 import 'package:lscards/network/room_protocol.dart';
@@ -14,6 +17,8 @@ import 'package:lscards/state/vault.dart';
 import 'package:test/test.dart';
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
+
+part 'friends_recovery.dart';
 
 Future<void> waitFor(RoomClient c, bool Function() done) async {
   if (!done()) {
@@ -292,7 +297,63 @@ void main() {
       await waitFor(room, () => room.status == RoomStatus.lobby);
     },
   );
+  test(
+    'identical mod copies have independent tickets, replays and scores',
+    () async {
+      final storage = MemoryStore();
+      final first = ModStore(storage, 'one');
+      final second = ModStore(storage, 'two');
+      final left = FriendVault(first, pack);
+      final right = FriendVault(second, pack);
+      final unmodded = FriendVault(storage, pack);
+      final desktop = BattleVault(first, pack);
+      final code = newInvitation();
+      final a = RoomTicket.fresh(code).bind(Side.a);
+      final b = RoomTicket.fresh(code).bind(Side.b);
+      for (var i = 0; i < 7; i++) {
+        await left.remember(RoomTicket.fresh(newInvitation()).bind(Side.a));
+      }
+      await left.remember(a);
+      await right.remember(b);
+      expect((await left.tickets()).length, 6);
+      expect((await left.tickets()).first.seat, Side.a);
+      expect((await right.tickets()).single.seat, Side.b);
+      expect(await unmodded.tickets(), isEmpty);
+
+      final deck = Deck.starter(pack.rules, 'tide', '联队');
+      final game = MatchController.start(
+        pack,
+        Lineup(a: deck, b: deck, seed: 42, mode: MatchMode.online),
+      );
+      addTearDown(game.close);
+      await expectLater(desktop.save(game), throwsStateError);
+      expect((await game.dispatch(Side.b, const Resign())).accepted, isTrue);
+      await left.finish(game, a);
+      await left.finish(game, a);
+      await right.finish(game, b);
+      final sheet = await left.stats();
+      expect(sheet.wins, 1);
+      expect(sheet.recent.single.won, isTrue);
+      expect((await right.stats()).losses, 1);
+      expect((await unmodded.stats()).recent, isEmpty);
+      expect((await desktop.stats()).recent, isEmpty);
+      expect(await desktop.pending(), isNull);
+      final log = jsonEncode(
+        MatchLog.decode(sheet.recent.single.code).toJson(),
+      );
+      expect(log, isNot(contains(code)));
+      for (final ticket in [a, b]) {
+        expect(log, isNot(contains(ticket.forLocalStorage()['key'])));
+      }
+      await first.purge();
+      expect(await left.tickets(), isEmpty);
+      expect((await left.stats()).recent, isEmpty);
+      expect((await right.tickets()).single.code, code);
+      expect((await right.stats()).recent.single.won, isFalse);
+    },
+  );
   final url = Platform.environment['LSCARDS_WORKER'];
+  _recoveryTests(() => pack, url);
   if (url != null) {
     for (final custom in [false, true]) {
       test(

@@ -1,0 +1,280 @@
+part of 'friends_test.dart';
+
+// Inject faults only after an actual WS frame has arrived. Both room services,
+// controllers and the underlying TCP connections stay real.
+final class _Network {
+  _Network(this.worker);
+  final Uri? worker;
+  late _Socket socket;
+  String? disconnect, repeat;
+  int connections = 0;
+  bool corruptSync = false;
+  late String matchId;
+
+  IOWebSocketChannel dial(Uri requested) {
+    connections++;
+    final url = worker?.replace(path: requested.path) ?? requested;
+    return socket = _Socket(WebSocket.connect(url.toString()), this);
+  }
+}
+
+final class _Socket extends IOWebSocketChannel {
+  _Socket(super.webSocket, this.network);
+  final _Network network;
+
+  @override
+  Stream<dynamic> get stream => super.stream.expand<Object?>((Object? raw) {
+    if (raw is! String || raw == 'pong') return [raw];
+    final data = asJson(jsonDecode(raw));
+    final kind = data['t'] as String;
+    if (kind == 'live') {
+      network.matchId = asJson(data['head'])['matchId'] as String;
+    }
+    if (kind == network.disconnect) {
+      network.disconnect = null;
+      unawaited(sink.close());
+      return [];
+    }
+    if (kind == network.repeat) {
+      network.repeat = null;
+      return [raw, raw];
+    }
+    if (kind == 'sync' && network.corruptSync) {
+      network.corruptSync = false;
+      final actions = data['actions'] as List<Object?>;
+      final first = asJson(actions.first);
+      actions[0] = {...first, 'beforeHash': '0' * 64};
+      return [jsonEncode(data)];
+    }
+    return [raw];
+  });
+}
+
+typedef _Pair = ({
+  KPack pack,
+  RoomClient a,
+  RoomClient b,
+  _Network host,
+  _Network guest,
+});
+
+Future<_Pair> _playing(KPack pack, Uri? worker) async {
+  final server = worker == null ? await LanHost.start(pack) : null;
+  if (server != null) addTearDown(server.close);
+  final ticket = server?.ticket ?? RoomTicket.fresh(newInvitation());
+  final host = _Network(worker);
+  final guest = _Network(worker);
+  RoomClient player(RoomTicket t, _Network network, Admission admission) {
+    final c = RoomClient(
+      pack,
+      FriendVault(MemoryStore(), pack),
+      t,
+      admission,
+      dial: network.dial,
+    );
+    addTearDown(() => c.close(leave: true));
+    unawaited(c.connect());
+    return c;
+  }
+
+  final a = player(ticket, host, Admission.create);
+  await waitFor(a, () => a.status == RoomStatus.lobby);
+  final b = player(
+    RoomTicket.fresh(ticket.code, address: ticket.address),
+    guest,
+    Admission.join,
+  );
+  await waitFor(b, () => b.status == RoomStatus.lobby);
+  a.setReady(Deck.starter(pack.rules, 'tide', '东'));
+  b.setReady(Deck.starter(pack.rules, 'ridge', '西'));
+  await waitFor(a, () => a.canStart);
+  a.start();
+  await waitFor(a, () => a.live);
+  await waitFor(b, () => b.live);
+  return (pack: pack, a: a, b: b, host: host, guest: guest);
+}
+
+void _recoveryTests(KPack Function() load, String? endpoint) {
+  final base = endpoint == null ? null : Uri.parse(endpoint);
+  for (final worker in [null, ?base]) {
+    final transport = worker == null ? 'LAN' : 'Worker';
+    group('$transport network recovery', () {
+      late _Pair pair;
+      setUp(() async {
+        if (worker != null) {
+          expect(worker.scheme == 'wss' || worker.host == '127.0.0.1', isTrue);
+        }
+        pair = await _playing(load(), worker);
+      });
+      test('pre-ack loss, post-commit loss, auto-retry, duplicate and tampered replay', () async {
+        final (:a, :b, :host, :guest, pack: _) = pair;
+        final first = a.session!.active == Side.a;
+        final actor = first ? a : b;
+        final peer = first ? b : a;
+        final sender = first ? host : guest;
+        final reviewer = first ? guest : host;
+        final initial = actor.stateHash;
+
+        reviewer.disconnect = 'offer';
+        final lost = await actor.session!.submit(Mulligan([0]));
+        expect(lost.accepted, isFalse);
+        await waitFor(actor, () => actor.live && reviewer.connections == 2);
+        await waitFor(peer, () => peer.live);
+        expect(actor.sequence, 0);
+        expect(actor.stateHash, initial);
+        expect(peer.stateHash, initial);
+
+        sender.disconnect = 'commit';
+        reviewer.repeat = 'commit';
+        final missed = await actor.session!.submit(Mulligan([0]));
+        expect(missed.accepted, isFalse);
+        await waitFor(peer, () => peer.sequence == 1);
+        await waitFor(peer, () => peer.live && sender.connections == 2);
+        await waitFor(actor, () => actor.live);
+        expect(actor.sequence, 1);
+        expect(actor.stateHash, peer.stateHash);
+        expect(reviewer.repeat, isNull);
+
+        reviewer.corruptSync = true;
+        peer.resync();
+        await waitFor(peer, () => peer.status == RoomStatus.failed);
+        expect(peer.problem, 'desync');
+        expect(peer.sequence, 1);
+        expect(actor.stateHash, peer.stateHash);
+        await peer.connect();
+        await waitFor(peer, () => peer.live);
+        await waitFor(actor, () => actor.live);
+        expect(actor.stateHash, peer.stateHash);
+        expect((await peer.session!.submit(const Resign())).accepted, isTrue);
+        await waitFor(actor, () => actor.session!.finished);
+        expect(actor.sequence, 2);
+        expect(actor.stateHash, peer.stateHash);
+      });
+
+      test('seat replacement, invalid session, impersonation and illegal move never advance play', () async {
+        final (:a, :b, :host, :guest, :pack) = pair;
+        final initial = a.stateHash;
+        final unknown = RoomTicket.fresh(
+          a.ticket.code,
+          address: a.ticket.address,
+        ).bind(Side.b);
+        final intruder = RoomClient(
+          pack,
+          FriendVault(MemoryStore(), pack),
+          unknown,
+          Admission.resume,
+          dial: _Network(worker).dial,
+        );
+        addTearDown(intruder.close);
+        await intruder.connect();
+        await waitFor(intruder, () => intruder.status == RoomStatus.failed);
+        expect(intruder.problem, 'auth');
+        expect(b.live, isTrue);
+
+        final first = a.session!.active == Side.a;
+        final sender = first ? host : guest;
+        final actor = first ? a : b;
+        final active = actor.seat!;
+        void inject(Side claimed) {
+          final env = ActionEnvelope(
+            matchId: sender.matchId,
+            sequence: 1,
+            playerId: claimed,
+            beforeHash: initial!,
+            action: const Play(999),
+          );
+          sender.socket.sink.add(
+            jsonEncode({
+              't': 'offer',
+              'round': 1,
+              'envelope': env.toJson(),
+              'after': {'active': active.name, 'hash': initial, 'winner': null},
+            }),
+          );
+        }
+
+        inject(active.other);
+        await waitFor(actor, () => actor.problem == 'actor');
+        inject(active);
+        await waitFor(
+          actor,
+          () => actor.problem == (worker == null ? 'illegal' : 'desync'),
+        );
+        expect(a.sequence, 0);
+        expect(b.sequence, 0);
+        final second = RoomClient(
+          pack,
+          b.vault,
+          b.ticket,
+          Admission.resume,
+          dial: _Network(worker).dial,
+        );
+        addTearDown(() => second.close(leave: true));
+        await second.connect();
+        await waitFor(b, () => b.status == RoomStatus.failed);
+        expect(b.problem, 'replaced');
+        await waitFor(second, () => second.live);
+        await waitFor(a, () => a.live);
+        expect(second.stateHash, initial);
+        expect(second.seat, Side.b);
+        expect((await second.session!.submit(const Resign())).accepted, isTrue);
+        await waitFor(a, () => a.session!.finished);
+        expect(a.stateHash, second.stateHash);
+        expect(a.sequence, 1);
+      });
+
+      test('two independent seats play to natural victory and replay the identical log', () async {
+        final (:a, :b, :pack, host: _, guest: _) = pair;
+        final strategy = Opponent(pack.rules);
+        var plays = 0;
+        var attacks = 0;
+        while (!a.session!.finished) {
+          expect(a.sequence, lessThan(450));
+          final seq = a.sequence + 1;
+          final active = a.session!.active;
+          final player = active == Side.a ? a : b;
+          final waiting = active == Side.b ? a : b;
+          final action = strategy.choose(player.session!.view!);
+          if (action is Play) plays++;
+          if (action is Attack) attacks++;
+          expect(action, isNot(isA<Resign>()));
+          final move = await player.session!.submit(action);
+          expect(
+            move.accepted,
+            isTrue,
+            reason:
+                '$seq ${action.runtimeType} ${player.problem} ${move.error}',
+          );
+          await waitFor(waiting, () => waiting.sequence == seq);
+          expect(a.stateHash, b.stateHash);
+          expect(a.session!.active, b.session!.active);
+          if (seq == 16) {
+            waiting.resync();
+            await waitFor(waiting, () => waiting.live);
+            await waitFor(player, () => player.live);
+            expect(waiting.sequence, seq);
+            expect(a.stateHash, b.stateHash);
+          }
+          // Interactive pacing keeps both clients within the public token bucket.
+          await Future<void>.delayed(const Duration(milliseconds: 135));
+        }
+        expect(plays, greaterThan(0));
+        expect(attacks, greaterThan(0));
+        expect(a.session!.finished && b.session!.finished, isTrue);
+        final winner = a.session!.review().winner;
+        expect(winner, isNotNull);
+        expect(b.session!.review().winner, winner);
+        await a.close(leave: true);
+        await b.close(leave: true);
+        final left = (await a.vault.stats()).recent.single;
+        final right = (await b.vault.stats()).recent.single;
+        expect(left.won, !right.won);
+        expect(left.code, right.code);
+        expect(
+          ReplayTimeline.verify(pack, MatchLog.decode(left.code)).winner,
+          winner,
+        );
+      }, timeout: const Timeout(Duration(seconds: 145)));
+    });
+  }
+}
