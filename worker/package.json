@@ -1,0 +1,18 @@
+{
+  "name": "lscards-room",
+  "private": true,
+  "version": "1.5.0",
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787 --infer-origin-from-routes=false --show-interactive-dev-session=false",
+    "test": "npm run check && wrangler deploy --dry-run --outdir .wrangler/compiled && node --test test/*.test.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "miniflare": "5.20261217.1",
+    "typescript": "6.0.3",
+    "wrangler": "4.177.0"
+  }
+}
