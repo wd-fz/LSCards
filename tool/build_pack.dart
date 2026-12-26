@@ -59,16 +59,24 @@ void main(List<String> args) {
         .map((k, v) => MapEntry(k, Appearance.fromJson(asJson(v)))),
     assets: files,
   );
+  final counters = asJson(source('pre_counters'));
   final pack = current.change({
+    'assets/pre_counters.json': jsonBytes({
+      ...counters,
+      'current': current.rulesHash,
+    }),
     'assets/signals.json': jsonBytes({
       ...asJson(source('signals')),
-      'current': current.rulesHash,
+      'current': counters['prior'],
     }),
     'assets/previous.json': jsonBytes({
       ...asJson(source('previous')),
-      'current': current.rulesHash,
+      'current': counters['prior'],
     }),
   });
+  if (pack.beforeCounters == null) {
+    throw StateError('Cannot reconstruct the 1.5.1 counter rules.');
+  }
   if (pack.beforeSignals == null || pack.beforeAllyRule == null) {
     throw StateError(
       'Cannot reconstruct 1.3 or 1.2. Check the expansion and rarity tables.',

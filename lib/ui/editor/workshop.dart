@@ -56,8 +56,10 @@ class Workshop extends ConsumerStatefulWidget {
     required this.initial,
     required this.onSaved,
     this.faction,
+    this.startNew = false,
   });
-  final ModEntry entry;
+  final bool startNew;
+  final ModEntry? entry;
   final KPack initial;
   final String? faction;
   final void Function(ModEntry, KPack) onSaved;
@@ -67,7 +69,7 @@ class Workshop extends ConsumerStatefulWidget {
 
 class _WorkshopState extends ConsumerState<Workshop> {
   late Workbench _bench;
-  late ModEntry _entry;
+  late ModEntry? _entry;
   String? _faction;
   bool _busy = false;
   String _pane = 'list', _tab = 'basic';
@@ -86,16 +88,16 @@ class _WorkshopState extends ConsumerState<Workshop> {
     super.initState();
     _entry = widget.entry;
     _faction = widget.faction;
-    _bench = _initial(widget.initial);
+    _bench = _initial(widget.initial, fresh: widget.startNew);
   }
 
-  Workbench _initial(KPack active) {
+  Workbench _initial(KPack active, {bool fresh = false}) {
     final cards = active.rules.cards.values.where(
       (c) => _faction == null || c.faction == _faction,
     );
     final first =
         cards.where((c) => c.collectible).firstOrNull ?? cards.firstOrNull;
-    if (first == null) {
+    if (first == null || fresh) {
       _pane = 'edit';
       return Workbench.newCard(
         active,

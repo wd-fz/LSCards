@@ -4,6 +4,12 @@ import 'package:flutter/foundation.dart';
 import '../core/core.dart';
 import 'battle_cue.dart';
 
+bool showCardEvent(GameEvent event, Side viewer) => switch (event.type) {
+  EventType.reveal || EventType.order => event.cardId != null,
+  EventType.secretSet => event.side == viewer.other,
+  _ => false,
+};
+
 /// Serializes presentation only. The legal state has already advanced on the
 /// controller. Skipping completes the same transaction without replaying it.
 final class AnimationDirector extends ChangeNotifier {
@@ -180,15 +186,10 @@ final class AnimationDirector extends ChangeNotifier {
         if (start != null && (!instant || onEffect != null)) {
           _to = _stage(start, e, next, rules);
         }
-        final reveal =
-            from != null &&
-            e.side == from.side.other &&
-            ((e.type == EventType.order || e.type == EventType.reveal) &&
-                    e.cardId != null ||
-                e.type == EventType.secretSet);
+        final reveal = from != null && showCardEvent(e, from.side);
         if (instant || reduce) {
           if (cue.priority > (best?.priority ?? 0)) best = cue;
-          // With reduced motion, still allow time to read the opposing card.
+          // Reduced motion keeps a static, readable card.
           if (instant || !reveal) continue;
         }
         // Multi-target status changes show every value but sound like one
@@ -204,7 +205,13 @@ final class AnimationDirector extends ChangeNotifier {
           _ => false,
         };
         if (!reduce && !grouped) onEffect?.call(cue);
-        final duration = reveal ? 900 : cue.durationMs;
+        final duration = !reveal
+            ? cue.durationMs
+            : e.type == EventType.secretSet
+            ? 700
+            : e.type == EventType.reveal
+            ? 1500
+            : 1350;
         if (duration == 0) continue;
         _clock.duration = Duration(milliseconds: duration ~/ (quick ? 2 : 1));
         _clock.value = 0;

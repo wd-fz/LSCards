@@ -88,13 +88,15 @@ extension _Interpreter on _Resolution {
       for (final a in matches) {
         effects(a, ctx, 1);
       }
+      // A lethal counter has already emitted the final victory event.
+      if (finished) return true;
       if (ctx.cancelled) {
         events.add(
           GameEvent(EventType.cancel, side: side, source: source?.uid),
         );
         return true;
       }
-      if (finished || (source != null && s.piece(source.uid) == null)) {
+      if (source != null && s.piece(source.uid) == null) {
         return true;
       }
     }

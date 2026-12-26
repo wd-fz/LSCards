@@ -1,8 +1,14 @@
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../pack/kpack.dart';
+import '../../state/workshop_files.dart';
 import '../cards/art.dart';
+import '../cards/faction_mark.dart';
+import 'preview.dart';
 import '../setup.dart';
 import '../style.dart';
 import '../words.dart';
@@ -13,10 +19,15 @@ Future<KPack?> modForm(
   KPack base, {
   KPack? original,
   bool duplicate = false,
+  bool direct = false,
 }) => showDialog<KPack>(
   context: context,
-  builder: (_) =>
-      _ModForm(base: base, original: original, duplicate: duplicate),
+  builder: (_) => _ModForm(
+    base: base,
+    original: original,
+    duplicate: duplicate,
+    direct: direct,
+  ),
 );
 
 Future<KPack?> factionForm(
@@ -24,12 +35,14 @@ Future<KPack?> factionForm(
   KPack base,
   KPack pack, {
   Faction? faction,
+  bool direct = false,
 }) => showDialog<KPack>(
   context: context,
   builder: (_) => _ModForm(
     base: base,
     original: pack,
     editingFaction: true,
+    direct: direct,
     faction: faction,
   ),
 );
@@ -47,23 +60,50 @@ const _swatches = [
 
 /// Dialog edits an independent snapshot. A cancelled form does not allocate
 /// a storage slot, switch the active pack, or change a live card draft.
-class _ModForm extends StatefulWidget {
+class _ModForm extends ConsumerStatefulWidget {
   const _ModForm({
     required this.base,
     this.original,
     this.duplicate = false,
     this.editingFaction = false,
+    this.direct = false,
     this.faction,
   });
   final KPack base;
   final KPack? original;
-  final bool duplicate, editingFaction;
+  final bool duplicate, editingFaction, direct;
   final Faction? faction;
   @override
-  State<_ModForm> createState() => _ModFormState();
+  ConsumerState<_ModForm> createState() => _ModFormState();
 }
 
-class _ModFormState extends State<_ModForm> {
+class _ModFormState extends ConsumerState<_ModForm> {
+  Uint8List? _icon;
+  bool _iconEdited = false, _loading = false;
+  Future<void> _pickIcon() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final raw = await ref
+          .read(workshopFilesProvider)
+          .pick(WorkshopFile.artwork);
+      if (raw == null || !mounted) return;
+      final png = await encodeFactionIcon(raw);
+      if (mounted) {
+        setState(() {
+          _icon = png;
+          _iconEdited = true;
+        });
+      }
+    } on Exception {
+      if (mounted) setState(() => _error = 'editor.imageBad');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
   late String _id, _title, _version, _author, _summary;
   late String _nationId, _nation, _hq, _theme, _template;
   late int _color;
@@ -81,6 +121,10 @@ class _ModFormState extends State<_ModForm> {
     super.didChangeDependencies();
     if (!_initialize) return;
     _initialize = false;
+    _kit = !widget.direct;
+    if (widget.faction != null) {
+      _icon = widget.original!.factionIcon(widget.faction!.id);
+    }
     final profile = widget.original == null
         ? null
         : ModProfile.read(widget.original!);
@@ -113,7 +157,7 @@ class _ModFormState extends State<_ModForm> {
     try {
       final mod = ModProfile(
         id: _id.trim(),
-        title: _title.trim(),
+        title: widget.direct && _new ? _nation.trim() : _title.trim(),
         author: _author.trim(),
         version: _version.trim(),
         summary: _summary.trim(),
@@ -125,7 +169,7 @@ class _ModFormState extends State<_ModForm> {
         headquarters: _ally ? null : _hq.trim(),
         theme: _theme.trim(),
       );
-      if (!widget.editingFaction) mod.validate();
+
       if (_showNation) {
         if (_nation.trim().isEmpty) {
           setState(() => _error = 'mod.needNation');
@@ -137,6 +181,7 @@ class _ModFormState extends State<_ModForm> {
         }
         nation.validate();
       }
+      if (!widget.editingFaction) mod.validate();
       final original = widget.original;
       final next = widget.editingFaction
           ? _adding
@@ -150,7 +195,12 @@ class _ModFormState extends State<_ModForm> {
           : _showNation
           ? widget.base.newMod(mod, nation, template: _template, starter: _kit)
           : (original ?? widget.base).withProfile(mod);
-      Navigator.pop(context, next);
+      Navigator.pop(
+        context,
+        _showNation && _iconEdited
+            ? next.withFactionIcon(nation.id, _icon)
+            : next,
+      );
     } on ModIssue catch (e) {
       setState(() => _error = 'mod.issue.${e.name}');
     } on FormatException {
@@ -222,9 +272,58 @@ class _ModFormState extends State<_ModForm> {
         Note(context.tr(_ally ? 'mod.allyHint' : 'mod.mainHint')),
         gutter,
       ],
+      Row(
+        children: [
+          FactionMark(
+            pack: source,
+            faction: _nationId,
+            size: 52,
+            draft: _icon,
+            editing: true,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(context.tr('mod.icon'), style: heading(14)),
+                Text(
+                  context.tr('mod.iconHint'),
+                  style: const TextStyle(color: Tone.secondary, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          if (_icon != null)
+            IconButton(
+              key: const ValueKey('mod-icon-reset'),
+              tooltip: context.tr('mod.iconReset'),
+              onPressed: _loading
+                  ? null
+                  : () => setState(() {
+                      _icon = null;
+                      _iconEdited = true;
+                      _error = null;
+                    }),
+              icon: const Icon(Icons.restore),
+            ),
+          IconButton.filledTonal(
+            key: const ValueKey('mod-icon-pick'),
+            tooltip: context.tr('mod.iconPick'),
+            onPressed: _loading ? null : _pickIcon,
+            icon: _loading
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.add_photo_alternate_outlined),
+          ),
+        ],
+      ),
+      gutter,
       _text('nation', _nation, (s) => _nation = s),
       if (!_ally) _text('hq', _hq, (s) => _hq = s),
-      if (!modify) ...[
+      if (!modify && !widget.direct) ...[
         Row(
           children: [
             ClipRRect(
@@ -332,7 +431,9 @@ class _ModFormState extends State<_ModForm> {
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.editingFaction
+    final title = widget.direct
+        ? 'quickFaction'
+        : widget.editingFaction
         ? (_adding ? 'addFaction' : 'editFaction')
         : _edit
         ? 'edit'
@@ -374,11 +475,12 @@ class _ModFormState extends State<_ModForm> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (!widget.editingFaction) ..._identity(),
+                    if (!widget.editingFaction && !widget.direct)
+                      ..._identity(),
                     if (_showNation) ..._nationFields(),
                     if (_edit)
                       ..._more()
-                    else ...[
+                    else if (!widget.direct) ...[
                       Align(
                         alignment: Alignment.centerLeft,
                         child: TextButton.icon(
@@ -423,10 +525,10 @@ class _ModFormState extends State<_ModForm> {
                   const SizedBox(width: 12),
                   FilledButton(
                     key: const ValueKey('mod-submit'),
-                    onPressed: _submit,
+                    onPressed: _loading ? null : _submit,
                     child: Text(
                       context.tr(
-                        _edit || widget.faction != null
+                        widget.direct || _edit || widget.faction != null
                             ? 'save'
                             : _adding
                             ? 'mod.addFaction'

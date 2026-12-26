@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../cards/battle_card.dart';
+import '../cards/faction_mark.dart';
+import '../cards/card_back.dart';
 import '../cards/inspect.dart';
 import '../style.dart';
 import '../words.dart';
@@ -24,21 +26,24 @@ List<String> describeEvents(
   PlayerView? after,
   List<GameEvent> events, {
   String Function(Side)? whoIs,
-  void Function(GameEvent, String)? onLine,
+  void Function(GameEvent, String, List<String>)? onLine,
 }) {
-  final names = {
-    for (final p in [...?after?.pieces, ...before.pieces])
-      p.uid: p.has(Trait.covert)
-          ? context.tr('event.concealed')
-          : pack.name(p.cardId),
+  // Never project the final board backwards through a reveal. Each public
+  // deployment or unmask changes what subsequent entries may refer to.
+  final ids = <int, String?>{
+    for (final p in before.pieces)
+      p.uid: p.masked || p.has(Trait.covert) ? null : p.cardId,
   };
+  String name(int? uid) => ids[uid] != null
+      ? pack.name(ids[uid]!)
+      : context.tr(ids.containsKey(uid) ? 'event.concealed' : 'event.hidden');
   final lines = <String>[];
   for (final event in events) {
     final who = event.side != null && whoIs != null
         ? whoIs(event.side!)
         : context.tr('player.${event.side?.name}');
-    final source = names[event.source] ?? context.tr('event.hidden');
-    final target = names[event.target] ?? context.tr('event.hidden');
+    final source = name(event.source);
+    final target = name(event.target);
     final card = event.cardId == null ? '' : pack.name(event.cardId!);
     final key = 'event.${event.type.name}';
     final text = switch (event.type) {
@@ -124,27 +129,151 @@ List<String> describeEvents(
     };
     if (text.isNotEmpty) {
       lines.add(text);
-      onLine?.call(event, text);
+      if (onLine != null) {
+        final cards = switch (event.type) {
+          EventType.order => [event.cardId, ids[event.target]],
+          EventType.reveal ||
+          EventType.unmask ||
+          EventType.deploy ||
+          EventType.overdraw ||
+          EventType.death => [event.cardId],
+          EventType.attack ||
+          EventType.retaliate ||
+          EventType.link => [ids[event.source], ids[event.target]],
+          EventType.advance ||
+          EventType.retreat ||
+          EventType.control ||
+          EventType.capture => [ids[event.source]],
+          EventType.damage ||
+          EventType.heal ||
+          EventType.buff ||
+          EventType.trait ||
+          EventType.suppress ||
+          EventType.recall ||
+          EventType.immunity ||
+          EventType.pin => [ids[event.target]],
+          _ => const <String?>[],
+        };
+        onLine(
+          event,
+          text,
+          cards
+              .whereType<String>()
+              .where(pack.rules.cards.containsKey)
+              .toList(),
+        );
+      }
     }
     if (event.type == EventType.trait &&
         event.code == Trait.covert.name &&
         event.target != null &&
         (event.value ?? 0) > 0) {
-      names[event.target!] = context.tr('event.concealed');
+      ids[event.target!] = null;
     }
     if ((event.type == EventType.deploy || event.type == EventType.unmask) &&
         event.source != null) {
-      names[event.source!] = event.cardId == null
-          ? context.tr('event.concealed')
-          : card;
+      ids[event.source!] = event.cardId;
     }
+    if (event.type == EventType.death) ids.remove(event.source);
+    if (event.type == EventType.recall) ids.remove(event.target);
   }
   return lines;
 }
 
+class JournalEntry {
+  const JournalEntry(this.type, this.line, this.cards, this.pack);
+  final EventType type;
+  final String line;
+  final List<String> cards;
+  final KPack pack;
+
+  bool get routine => type == EventType.draw || type == EventType.mulligan;
+  bool get hidden =>
+      type == EventType.secretSet || type == EventType.deploy && cards.isEmpty;
+}
+
+class RecordRow extends StatelessWidget {
+  const RecordRow({super.key, required this.record, this.compact = false});
+  final JournalEntry record;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = compact ? 49.0 : 76.0;
+    final w = h * BattleCardWidget.ratio;
+    final tint = switch (record.type) {
+      EventType.reveal || EventType.cancel => Tone.gold,
+      EventType.attack || EventType.retaliate || EventType.death => Tone.red,
+      EventType.order => Tone.cyan,
+      EventType.deploy || EventType.heal || EventType.buff => Tone.mint,
+      _ => Tone.secondary,
+    };
+    final ids = record.cards;
+    Widget thumb(String id) => Semantics(
+      button: true,
+      label: record.pack.name(id),
+      child: GestureDetector(
+        key: ValueKey('log-card-$id'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => inspectCard(context, record.pack, id),
+        child: ExcludeSemantics(
+          child: SizedBox(
+            width: w,
+            height: h,
+            child: BattleCardWidget(
+              pack: record.pack,
+              card: record.pack.rules[id],
+              tilt: false,
+            ),
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Container(
+            width: 2,
+            height: ids.isEmpty && !record.hidden ? 14 : h * .82,
+            color: tint,
+          ),
+          const SizedBox(width: 7),
+          if (record.hidden) ...[
+            SizedBox(
+              width: w,
+              height: h,
+              child: const CardBack(key: ValueKey('log-card-back')),
+            ),
+            const SizedBox(width: 8),
+          ],
+          if (ids.isNotEmpty) ...[
+            thumb(ids.first),
+            if (ids.length > 1 && !compact) ...[
+              Icon(Icons.arrow_right_rounded, color: tint, size: 17),
+              thumb(ids.last),
+            ],
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: Text(
+              record.line,
+              style: TextStyle(
+                color: ids.isEmpty ? Tone.secondary : Tone.paper,
+                fontSize: compact ? 12 : 14,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class LogList extends StatelessWidget {
   const LogList({super.key, required this.logs});
-  final List<String> logs;
+  final List<JournalEntry> logs;
   @override
   Widget build(BuildContext context) => logs.isEmpty
       ? Center(
@@ -153,19 +282,29 @@ class LogList extends StatelessWidget {
             style: const TextStyle(color: Tone.dim),
           ),
         )
-      : ListView.separated(
+      : ListView.builder(
           itemCount: logs.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 11),
-          itemBuilder: (context, i) => Text(
-            logs[logs.length - 1 - i],
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.4,
-              color: i == 0 ? Tone.paper : Tone.secondary,
-            ),
-          ),
+          itemBuilder: (_, i) =>
+              RecordRow(record: logs[logs.length - 1 - i], compact: true),
         );
 }
+
+Future<void> showJournal(BuildContext context, BattleJournal journal) =>
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('battle.transcript')),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        contentPadding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+        content: SizedBox(width: 460, height: 490, child: journal.panel(ctx)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(ctx.tr('close')),
+          ),
+        ],
+      ),
+    );
 
 class FieldStats extends StatelessWidget {
   const FieldStats({
@@ -210,7 +349,7 @@ class FieldStats extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (!short) ...[
-            CommandMark(size: 28, color: color),
+            FactionMark(size: 28, pack: pack, faction: p.faction),
             const SizedBox(width: 8),
           ],
           Text(
@@ -353,10 +492,14 @@ class TurnBanner extends StatelessWidget {
 /// Record only projected events. A payment belongs to the next public action,
 /// never to a concealed counter or to the other player's turn.
 class BattleJournal {
-  final _turns = <int, List<({bool routine, String line})>>{};
-  void clear() => _turns.clear();
+  final _turns = <int, List<JournalEntry>>{};
+  final records = <JournalEntry>[];
+  void clear() {
+    _turns.clear();
+    records.clear();
+  }
 
-  List<String> append(
+  void append(
     BuildContext c,
     KPack pack,
     PlayerView before,
@@ -364,7 +507,6 @@ class BattleJournal {
     List<GameEvent> events,
     String Function(Side) who,
   ) {
-    final lines = <String>[];
     var turn = after == null && _turns.isEmpty
         ? (before.turn - events.where((e) => e.type == EventType.turn).length)
               .clamp(0, before.turn)
@@ -377,7 +519,7 @@ class BattleJournal {
       after,
       events,
       whoIs: who,
-      onLine: (e, text) {
+      onLine: (e, text, cards) {
         if (e.type == EventType.turn) {
           turn++;
           cost = null;
@@ -400,14 +542,11 @@ class BattleJournal {
           text = '$text（${c.tr('ui.costLine', cost)}）';
           cost = null;
         }
-        lines.add(text);
-        (_turns[turn] ??= []).add((
-          routine: e.type == EventType.draw || e.type == EventType.mulligan,
-          line: text,
-        ));
+        final item = JournalEntry(e.type, text, cards, pack);
+        records.add(item);
+        (_turns[turn] ??= []).add(item);
       },
     );
-    return lines;
   }
 
   String summary(int turn) {
@@ -431,10 +570,7 @@ class BattleJournal {
             style: heading(16, color: Tone.gold),
           ),
           for (final r in _turns[turn]!.where((r) => !r.routine))
-            Padding(
-              padding: const EdgeInsets.only(top: 7),
-              child: Text(r.line),
-            ),
+            RecordRow(record: r),
           if (_turns[turn]!.any((r) => r.routine))
             ExpansionTile(
               tilePadding: EdgeInsets.zero,

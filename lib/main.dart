@@ -60,7 +60,7 @@ class LSCards extends ConsumerWidget {
     final pack = ref.watch(deskProvider.select((d) => d.pack));
     final display = ref.watch(deskProvider.select((d) => d.display));
     return MaterialApp(
-      title: 'LSCards · ${base.name(base.id)}',
+      title: 'LSCards',
       theme: fieldTheme(),
       debugShowCheckedModeBanner: false,
       locale: const Locale('zh', 'CN'),

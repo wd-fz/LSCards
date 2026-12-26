@@ -28,7 +28,7 @@ def screen():
     tree = ElementTree.fromstring(data[first:last + len(b'</hierarchy>')])
     nodes = []
     for node in tree.iter('node'):
-        if node.get('package') != 'org.wdfz.lscards':
+        if node.get('package') != 'org.wd_fz.lscards':
             continue
         bounds = re.findall(r'\d+', node.get('bounds', ''))
         if len(bounds) != 4:
@@ -118,6 +118,6 @@ def run(browser):
 
 
 if __name__ == '__main__':
-    adb('shell', 'am', 'start', '-W', '-n', 'org.wdfz.lscards/.MainActivity')
+    adb('shell', 'am', 'start', '-W', '-n', 'org.wd_fz.lscards/.MainActivity')
     with start_browser(live=True) as (browser, _):
         run(browser)

@@ -256,6 +256,8 @@ class _OverviewState extends _Page<_ModOverview> {
                       children: [
                         Row(
                           children: [
+                            FactionMark(pack: _pack, faction: id, size: 30),
+                            const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 7,

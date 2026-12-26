@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: 'Published Android test tag, e.g. test-51899852277-1'
+        description: 'Published LSCards Android tag (1.6.0 or later)'
         type: string
         required: true
 
@@ -34,7 +34,7 @@ jobs:
           tools="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           "$tools" verify LSCards-test.apk
           "$(dirname "$tools")/aapt" dump badging LSCards-test.apk > apk.txt
-          grep -F "package: name='org.wdfz.lscards'" apk.txt
+          grep -F "package: name='org.wd_fz.lscards'" apk.txt
           curl -fsS --max-time 15 https://cards.wd-fz.org/version.json -o web.json
           grep -F "versionName='$(jq -r .version web.json)'" apk.txt
           grep -F "versionCode='$(jq -r .build_number web.json)'" apk.txt

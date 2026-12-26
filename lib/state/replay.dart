@@ -85,17 +85,20 @@ final class ReplayTimeline {
     this._states,
     this._events,
     this._rulesHash,
+    this._counterEdition,
     this._previous,
     this._firstCurrentFrame,
   );
   final String _rulesHash;
+  final KPack? _counterEdition;
   final GameEngine _engine;
   final KPack? _previous;
   final int _firstCurrentFrame;
   late final _oldEngine = GameEngine.replayV2(_previous!.rules);
 
   bool historical(int frame) => frame < _firstCurrentFrame;
-  KPack? historicalPack(int frame) => historical(frame) ? _previous : null;
+  KPack? historicalPack(int frame) =>
+      historical(frame) ? _previous : _counterEdition;
   MatchState _playable(int frame) =>
       historical(frame) ? _engine.resumeV2(_states[frame]) : _states[frame];
 
@@ -121,7 +124,7 @@ final class ReplayTimeline {
     if (pack.rulesHash != _rulesHash) {
       throw const FormatException('Wrong rehearsal rules');
     }
-    return MatchController.sandbox(pack, _playable(frame));
+    return MatchController.sandbox(_counterEdition ?? pack, _playable(frame));
   }
 
   factory ReplayTimeline.verify(KPack pack, MatchLog log) {
@@ -129,8 +132,9 @@ final class ReplayTimeline {
     final preAlly = log.rulesRevision == 3;
     // 1.4 在 1.3.1 基础上只增加卡牌。旧开局必须先按当时的牌表校验，
     // 后续动作仍逐步核对局面摘要。任意改动过的模组不能借此绕过校验。
-    final recorded = log.rulesHash == pack.rulesHash
-        ? pack
+    final effective = pack.rulesForLog(log.rulesHash);
+    final recorded = log.rulesHash == effective.rulesHash
+        ? effective
         : preAlly
         ? pack.beforeAllyRule
         : pack.beforeSignals;
@@ -144,7 +148,7 @@ final class ReplayTimeline {
         oldOnly && log.legacy != null) {
       throw const FormatException('Wrong replay rules');
     }
-    final engine = GameEngine(pack.rules);
+    final engine = GameEngine(effective.rules);
     KPack? previous;
     GameEngine? original;
     if (prefix != null) {
@@ -207,6 +211,7 @@ final class ReplayTimeline {
       states,
       events,
       pack.rulesHash,
+      identical(effective, pack) ? null : effective,
       previous,
       oldOnly ? states.length : count,
     );

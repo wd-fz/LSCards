@@ -1,0 +1,695 @@
+{
+  "prior": "78dbcf182f990ad7f2e49247b704690613b5d08df7d012c6af77550b602a6a60",
+  "restore": [
+    {
+      "id": "tide.radar",
+      "faction": "tide",
+      "kind": "counter",
+      "cost": 2,
+      "operation": 0,
+      "attack": 0,
+      "health": 0,
+      "abilities": [
+        {
+          "trigger": "enemyAttack",
+          "effects": [
+            {
+              "type": "cancel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            },
+            {
+              "type": "draw",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "rarity": "limited"
+    },
+    {
+      "id": "ridge.jam",
+      "faction": "ridge",
+      "kind": "counter",
+      "cost": 2,
+      "operation": 0,
+      "attack": 0,
+      "health": 0,
+      "abilities": [
+        {
+          "trigger": "enemyPlay",
+          "effects": [
+            {
+              "type": "cancel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            },
+            {
+              "type": "damage",
+              "selector": {
+                "target": "enemyHq"
+              },
+              "amount": 1
+            }
+          ],
+          "condition": {
+            "test": "kind",
+            "kind": "order"
+          }
+        }
+      ],
+      "rarity": "limited"
+    },
+    {
+      "id": "tide.beam",
+      "faction": "tide",
+      "kind": "counter",
+      "cost": 1,
+      "rarity": "standard",
+      "abilities": [
+        {
+          "trigger": "enemyAttack",
+          "effects": [
+            {
+              "type": "damage",
+              "selector": {
+                "target": "source"
+              },
+              "amount": 5
+            }
+          ],
+          "condition": {
+            "test": "kind",
+            "kind": "bomber"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tide.decoy",
+      "faction": "tide",
+      "kind": "counter",
+      "cost": 2,
+      "rarity": "special",
+      "abilities": [
+        {
+          "trigger": "enemyPlay",
+          "effects": [
+            {
+              "type": "cancel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            },
+            {
+              "type": "summon",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1,
+              "token": "tide.sailor"
+            }
+          ],
+          "condition": {
+            "test": "kind",
+            "kind": "fighter"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ridge.wire",
+      "faction": "ridge",
+      "kind": "counter",
+      "cost": 1,
+      "rarity": "standard",
+      "abilities": [
+        {
+          "trigger": "enemyAttack",
+          "effects": [
+            {
+              "type": "damage",
+              "selector": {
+                "target": "source"
+              },
+              "amount": 3
+            }
+          ],
+          "condition": {
+            "test": "kind",
+            "kind": "infantry"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ridge.hide",
+      "faction": "ridge",
+      "kind": "counter",
+      "cost": 2,
+      "rarity": "limited",
+      "abilities": [
+        {
+          "trigger": "enemyAttack",
+          "effects": [
+            {
+              "type": "cancel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            },
+            {
+              "type": "damage",
+              "selector": {
+                "target": "source"
+              },
+              "amount": 3
+            }
+          ],
+          "condition": {
+            "test": "kind",
+            "kind": "tank"
+          }
+        }
+      ]
+    },
+    {
+      "id": "river.hidden",
+      "faction": "river",
+      "kind": "counter",
+      "cost": 1,
+      "rarity": "standard",
+      "abilities": [
+        {
+          "trigger": "enemyAttack",
+          "effects": [
+            {
+              "type": "damage",
+              "selector": {
+                "target": "source"
+              },
+              "amount": 3
+            }
+          ],
+          "condition": {
+            "test": "inFront"
+          }
+        }
+      ]
+    },
+    {
+      "id": "river.splinter",
+      "faction": "river",
+      "kind": "counter",
+      "cost": 2,
+      "rarity": "limited",
+      "abilities": [
+        {
+          "trigger": "enemyPlay",
+          "effects": [
+            {
+              "type": "cancel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            }
+          ],
+          "condition": {
+            "test": "kind",
+            "kind": "tank"
+          }
+        }
+      ]
+    },
+    {
+      "id": "river.beam",
+      "faction": "river",
+      "kind": "counter",
+      "cost": 2,
+      "rarity": "special",
+      "abilities": [
+        {
+          "trigger": "enemyPlay",
+          "effects": [
+            {
+              "type": "heal",
+              "selector": {
+                "target": "ownHq"
+              },
+              "amount": 3
+            },
+            {
+              "type": "draw",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            }
+          ],
+          "condition": {
+            "test": "kind",
+            "kind": "order"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ember.bridge",
+      "faction": "ember",
+      "kind": "counter",
+      "cost": 2,
+      "rarity": "limited",
+      "abilities": [
+        {
+          "trigger": "enemyAttack",
+          "effects": [
+            {
+              "type": "cancel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            },
+            {
+              "type": "recall",
+              "selector": {
+                "target": "source"
+              },
+              "amount": 1
+            }
+          ],
+          "condition": {
+            "test": "inFront"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ember.pit",
+      "faction": "ember",
+      "kind": "counter",
+      "cost": 1,
+      "rarity": "standard",
+      "abilities": [
+        {
+          "trigger": "enemyAttack",
+          "effects": [
+            {
+              "type": "damage",
+              "selector": {
+                "target": "source"
+              },
+              "amount": 4
+            }
+          ],
+          "condition": {
+            "test": "kind",
+            "kind": "tank"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ember.bombs",
+      "faction": "ember",
+      "kind": "counter",
+      "cost": 3,
+      "rarity": "special",
+      "abilities": [
+        {
+          "trigger": "enemyPlay",
+          "effects": [
+            {
+              "type": "damage",
+              "selector": {
+                "target": "allEnemies"
+              },
+              "amount": 2
+            },
+            {
+              "type": "cancel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            }
+          ],
+          "condition": {
+            "test": "kind",
+            "kind": "infantry"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pine.mines",
+      "faction": "pine",
+      "kind": "counter",
+      "cost": 1,
+      "rarity": "standard",
+      "abilities": [
+        {
+          "trigger": "enemyAttack",
+          "effects": [
+            {
+              "type": "damage",
+              "selector": {
+                "target": "source"
+              },
+              "amount": 3
+            }
+          ],
+          "condition": {
+            "test": "inFront"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pine.trip",
+      "faction": "pine",
+      "kind": "counter",
+      "cost": 2,
+      "rarity": "limited",
+      "abilities": [
+        {
+          "trigger": "enemyAttack",
+          "effects": [
+            {
+              "type": "cancel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            },
+            {
+              "type": "summon",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1,
+              "token": "pine.warden"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pine.tracer",
+      "faction": "pine",
+      "kind": "counter",
+      "cost": 2,
+      "rarity": "special",
+      "abilities": [
+        {
+          "trigger": "enemyPlay",
+          "effects": [
+            {
+              "type": "cancel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            },
+            {
+              "type": "draw",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            }
+          ],
+          "condition": {
+            "test": "kind",
+            "kind": "bomber"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dune.pit",
+      "faction": "dune",
+      "kind": "counter",
+      "cost": 2,
+      "rarity": "limited",
+      "abilities": [
+        {
+          "trigger": "enemyAttack",
+          "effects": [
+            {
+              "type": "damage",
+              "selector": {
+                "target": "source"
+              },
+              "amount": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reef.net",
+      "faction": "reef",
+      "kind": "counter",
+      "cost": 2,
+      "rarity": "limited",
+      "abilities": [
+        {
+          "trigger": "enemyPlay",
+          "effects": [
+            {
+              "type": "cancel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            }
+          ],
+          "condition": {
+            "test": "kind",
+            "kind": "tank"
+          }
+        }
+      ]
+    },
+    {
+      "id": "frost.package",
+      "faction": "frost",
+      "kind": "counter",
+      "cost": 2,
+      "rarity": "limited",
+      "abilities": [
+        {
+          "trigger": "enemyPlay",
+          "effects": [
+            {
+              "type": "draw",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 2
+            },
+            {
+              "type": "heal",
+              "selector": {
+                "target": "ownHq"
+              },
+              "amount": 1
+            }
+          ],
+          "condition": {
+            "test": "kind",
+            "kind": "order"
+          }
+        }
+      ]
+    },
+    {
+      "id": "forge.cog",
+      "faction": "forge",
+      "kind": "counter",
+      "cost": 2,
+      "rarity": "limited",
+      "abilities": [
+        {
+          "trigger": "enemyAttack",
+          "effects": [
+            {
+              "type": "cancel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            },
+            {
+              "type": "heal",
+              "selector": {
+                "target": "allAllies",
+                "kind": "tank"
+              },
+              "amount": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dusk.blackout",
+      "faction": "dusk",
+      "kind": "counter",
+      "cost": 2,
+      "rarity": "special",
+      "abilities": [
+        {
+          "trigger": "enemyPlay",
+          "effects": [
+            {
+              "type": "cancel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            },
+            {
+              "type": "grant",
+              "selector": {
+                "target": "allAllies",
+                "kind": "infantry"
+              },
+              "amount": 1,
+              "trait": "smoke"
+            }
+          ],
+          "condition": {
+            "test": "kind",
+            "kind": "artillery"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dusk.flash",
+      "faction": "dusk",
+      "kind": "counter",
+      "cost": 2,
+      "rarity": "limited",
+      "abilities": [
+        {
+          "trigger": "enemyPlay",
+          "effects": [
+            {
+              "type": "cancel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            },
+            {
+              "type": "summon",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1,
+              "token": "dusk.scout"
+            }
+          ],
+          "condition": {
+            "test": "kind",
+            "kind": "order"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dusk.silence",
+      "faction": "dusk",
+      "kind": "counter",
+      "cost": 3,
+      "rarity": "special",
+      "abilities": [
+        {
+          "trigger": "enemyAttack",
+          "effects": [
+            {
+              "type": "cancel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            },
+            {
+              "type": "pin",
+              "selector": {
+                "target": "source"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reef.listen",
+      "faction": "reef",
+      "kind": "counter",
+      "cost": 3,
+      "rarity": "limited",
+      "abilities": [
+        {
+          "trigger": "enemyAttack",
+          "effects": [
+            {
+              "type": "cancel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            },
+            {
+              "type": "intel",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 2
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "descriptions": {
+    "text.tide.radar": "敌方攻击时，取消该次攻击，抽 1 张牌。",
+    "text.ridge.jam": "敌方使用指令时，取消该指令并对敌方总部造成 1 点伤害。",
+    "text.tide.beam": "敌方轰炸机攻击时，对其造成 5 点伤害。",
+    "text.tide.decoy": "敌方部署战斗机时，取消部署，召唤 1 个港防水兵。",
+    "text.ridge.wire": "敌方步兵攻击时，对其造成 3 点伤害。",
+    "text.ridge.hide": "敌方坦克攻击时，取消攻击并对其造成 3 点伤害。",
+    "text.river.hidden": "敌方攻击时，若其在前线，对其造成 3 点伤害。",
+    "text.river.splinter": "敌方部署坦克时，取消部署。",
+    "text.river.beam": "敌方使用指令时，总部 +3 防御，抽 1 张牌。",
+    "text.ember.bridge": "敌方从前线发动攻击时，取消攻击，攻击单位回到手牌。",
+    "text.ember.pit": "敌方坦克攻击时，对其造成 4 点伤害。",
+    "text.ember.bombs": "敌方部署步兵时，对所有敌军单位造成 2 点伤害，取消部署。",
+    "text.pine.mines": "敌方从前线攻击时，对其造成 3 点伤害。",
+    "text.pine.trip": "敌方攻击时，取消攻击，召唤 1 个林场守卫。",
+    "text.pine.tracer": "敌方部署轰炸机时，取消部署，抽 1 张牌。",
+    "text.dune.pit": "敌方攻击时，对其造成 3 点伤害。",
+    "text.reef.net": "敌方部署坦克时，取消部署。",
+    "text.frost.package": "敌方使用指令时，抽 2 张牌，总部 +1 防御。",
+    "text.forge.cog": "敌方攻击时，取消攻击，所有友军坦克 +2 防御。",
+    "text.dusk.blackout": "敌方部署火炮时，取消部署。所有友军步兵获得烟幕。",
+    "text.dusk.flash": "敌方使用指令时，取消该指令，召唤 1 个夜巡哨兵。",
+    "text.dusk.silence": "敌方攻击时，取消攻击，压制攻击单位。",
+    "text.reef.listen": "敌方攻击时，取消攻击，情报 2。"
+  }
+}

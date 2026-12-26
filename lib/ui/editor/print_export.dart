@@ -29,14 +29,14 @@ Future<void> exportCardPrint(
   final card = draft.card;
   final bytes = draft.image ?? pack.files['assets/art/${draft.look.art}'];
   final tint = factionColor(pack, card.faction);
-  if (bytes != null) {
-    if (!allowsArtwork(bytes)) {
+  for (final image in [bytes, pack.factionIcon(card.faction)].nonNulls) {
+    if (!allowsArtwork(image)) {
       notice(context, context.tr('editor.imageBad'));
       return;
     }
     bool failed = false;
     await precacheImage(
-      artworkImage(bytes),
+      artworkImage(image),
       context,
       onError: (_, _) => failed = true,
     );
@@ -54,6 +54,7 @@ Future<void> exportCardPrint(
       child: ClipRRect(
         borderRadius: corners,
         child: FieldPrint(
+          pack: pack,
           card: card,
           title: draft.title,
           nation: pack.name(card.faction),

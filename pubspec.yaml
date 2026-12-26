@@ -1,7 +1,7 @@
 name: lscards
-description: 岬湾战线 · 战术卡牌、好友联机与模组工坊
+description: LSCards · 战术卡牌、好友联机与模组工坊
 publish_to: none
-version: 1.5.1+10
+version: 1.6.0+11
 
 environment:
   sdk: ^3.14.0

@@ -17,6 +17,7 @@ import '../battle/replay.dart';
 import '../battle/screen.dart';
 import '../cards/art.dart';
 import '../cards/battle_card.dart';
+import '../cards/card_trail.dart';
 import '../history.dart';
 import '../setup.dart';
 import '../share.dart';
@@ -625,12 +626,14 @@ class _RowCard extends StatelessWidget {
     required this.detail,
     required this.action,
     this.onTap,
+    this.cards,
     this.tint = Tone.mint,
   });
   final IconData icon;
   final Color tint;
   final String title, detail;
   final Widget action;
+  final Widget? cards;
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => Padding(
@@ -648,11 +651,18 @@ class _RowCard extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        subtitle: Text(
-          detail,
-          style: const TextStyle(color: Tone.secondary, fontSize: 13),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              detail,
+              style: const TextStyle(color: Tone.secondary, fontSize: 13),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            ?cards,
+          ],
         ),
         trailing: action,
         onTap: onTap,

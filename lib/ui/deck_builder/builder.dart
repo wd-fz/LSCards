@@ -8,7 +8,7 @@ import '../../deck/drafts.dart';
 import '../../deck/edit.dart';
 import '../../pack/kpack.dart';
 import '../../state/desk.dart';
-import '../cards/battle_card.dart';
+import '../cards/faction_mark.dart';
 import '../cards/inspect.dart';
 import '../share.dart';
 import '../style.dart';
@@ -349,10 +349,7 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
                 key: ValueKey(
                   'deck-open-${data.saved.contains(d) || d.ally != null ? d.name : d.faction}',
                 ),
-                leading: CommandMark(
-                  size: 28,
-                  color: factionColor(pack, d.faction),
-                ),
+                leading: FactionMark(size: 28, pack: pack, faction: d.faction),
                 title: Text(
                   data.starters.contains(d)
                       ? context.tr('starter.label', d.name)

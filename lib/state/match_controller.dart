@@ -114,6 +114,7 @@ final class MatchController {
     this._oldLineupHash,
   }) : _engine = GameEngine(_pack.rules),
        _history = history {
+    _remember(restoredEvents);
     _subscription = _wire.incoming.listen(
       _receive,
       onDone: () {
@@ -143,7 +144,7 @@ final class MatchController {
   }) {
     final replay = ReplayTimeline.verify(pack, log);
     return MatchController._(
-      pack,
+      pack.rulesForLog(log.rulesHash),
       log.setup,
       replay._playable(replay.length - 1),
       transport ?? LocalLoopbackTransport(),
@@ -168,11 +169,31 @@ final class MatchController {
 
   final ({String hash, int count})? legacy;
   final KPack _pack;
+  KPack get pack => _pack;
   final String? _oldLineupHash;
   final Lineup? _lineup;
   final GameEngine _engine;
   final MatchTransport _wire;
   final List<ActionEnvelope> _history;
+  final _recentCards = <String>[];
+  List<String> get recentCards => List.unmodifiable(_recentCards);
+
+  // Small, cosmetic summary of published cards, isolated from replay hashes.
+  void _remember(Iterable<GameEvent> events) {
+    for (final e in events) {
+      if (e.cardId == null || !_pack.rules.cards.containsKey(e.cardId)) {
+        continue;
+      }
+      if (e.type == EventType.order ||
+          e.type == EventType.deploy ||
+          e.type == EventType.reveal ||
+          e.type == EventType.unmask) {
+        _recentCards.add(e.cardId!);
+        if (_recentCards.length > 5) _recentCards.removeAt(0);
+      }
+    }
+  }
+
   final List<GameEvent> restoredEvents;
   final _changes = StreamController<MatchUpdate>.broadcast();
   late final StreamSubscription<ActionEnvelope> _subscription;
@@ -293,6 +314,7 @@ final class MatchController {
       if (result.accepted) {
         _state = result.state;
         _history.add(envelope);
+        _remember(result.events);
       }
       update = MatchUpdate(revision, result.events);
     }

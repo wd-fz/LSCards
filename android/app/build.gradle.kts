@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "org.wdfz.lscards"
+    namespace = "org.wd_fz.lscards"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,8 +15,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "org.wdfz.lscards"
+        applicationId = "org.wd_fz.lscards"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -29,12 +28,30 @@ android {
         versionName = flutter.versionName
     }
 
+    // Resolve signing material only on the build machine. Never fall back to
+    // the debug certificate for an APK intended for distribution.
+    val releaseKey = signingConfigs.create("release") {
+        storeFile = System.getenv("ANDROID_KEYSTORE_PATH")?.let { file(it) }
+        storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+        keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    }
     buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+        release { signingConfig = releaseKey }
+    }
+
+    val checkReleaseKey = tasks.register("checkReleaseKey") {
+        doLast {
+            check(releaseKey.storeFile?.isFile == true &&
+                !releaseKey.keyAlias.isNullOrBlank() &&
+                !releaseKey.storePassword.isNullOrEmpty() &&
+                !releaseKey.keyPassword.isNullOrEmpty()) {
+                "Release builds require Android signing credentials. See docs/DEPLOYMENT.md."
+            }
         }
+    }
+    tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+        dependsOn(checkReleaseKey)
     }
 }
 

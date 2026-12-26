@@ -9,6 +9,7 @@ import '../state/desk.dart';
 import '../state/match_controller.dart';
 import 'cards/art.dart';
 import 'cards/battle_card.dart';
+import 'cards/faction_mark.dart';
 import 'style.dart';
 import 'training.dart';
 import 'words.dart';
@@ -387,7 +388,11 @@ class _SortieSetupState extends ConsumerState<SortieSetup> {
                       const Spacer(),
                       Row(
                         children: [
-                          CommandMark(size: 27, color: tint),
+                          FactionMark(
+                            size: 27,
+                            pack: desk.pack,
+                            faction: deck.faction,
+                          ),
                           const SizedBox(width: 7),
                           Expanded(
                             child: Text(
@@ -483,8 +488,9 @@ Future<Deck?> pickDeck(
             ))
               ListTile(
                 key: ValueKey('choose-deck-${pool.indexOf(deck)}'),
-                leading: CommandMark(
-                  color: factionColor(desk.pack, deck.faction),
+                leading: FactionMark(
+                  pack: desk.pack,
+                  faction: deck.faction,
                   size: 27,
                 ),
                 title: Text(deckTitle(context, desk, deck)),

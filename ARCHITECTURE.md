@@ -35,6 +35,8 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 
 [AnimationDirector](lib/state/animation_director.dart) 按公开事件顺序更新临时阵型。[BattleCue](lib/state/battle_cue.dart) 从当前事件发生前的可见单位读取兵种、声像和命中位置，隐蔽牌只使用通用反馈。翻面后才允许采用真实兵种。单机、联机和回放共用这条路径，不把视觉状态、音量或采样写入动作和存档。
 
+[CardShowcase](lib/ui/battle/showcase.dart) 在对战和回放中按事件顺序展示卡牌。指令在进入反制窗口前发出一次 `order`，反制实际触发时发出 `reveal`。战报按公开事件逐步更新单位身份，未公开的反制和隐蔽单位只显示牌背。对局摘要可选保存最近五张公开出牌的编号，本地对局与好友联机仍分开存储。
+
 [BattleEffects](lib/ui/battle/battle_effects.dart) 以棋盘尺寸、卡牌矩形和同一动画时钟绘制弹道、冲击及状态提示。跳过时取消时钟和当前声音，快速结算每个动作只选最高优先级音效。回放定位和联机追赶积压时静音。[TableAudio](lib/ui/battle/audio.dart) 只解码允许的提示音，每个牌桌至多保留四个活动声部。缺少新版采样时可回退至旧版通用提示音，设备不可用时静音继续。
 
 ## 队形与版本
@@ -47,6 +49,7 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - [卡组](lib/deck/deck.dart)按主国、盟国、稀有度和卡牌编号校验。`CardDef.eliteOutside` 同时约束构筑、补齐、征召和开局。体检器禁止专属盟国拥有精英牌。`assets/presets.json` 为可选的开局模板。进入对局后双方使用实际卡牌序列，无需共享模板。
 - 协议 2 与早期固定位置的回放不兼容。存储键包含协议代次和规则哈希，旧记录不会被新局覆盖。进行中每步写 JSON，终局与分享码再压缩。续局时复用逐步校验生成的公开事件，重建「最近行动」。热座交接前不提供这组事件。卡包 ZIP 的格式版本与对局协议版本各自独立。
 - 1.1.x 旧回放没有 `rulesRevision` 时按修订 2 验证。1.2.0 的修订 3 保留旧版卡组资格。1.3.0 起新局使用修订 4，禁止从盟国带入精英。旧存档只能在验证原始规则及操作历史后恢复。[旧牌表](lib/pack/previous.dart)与[旧稀有度](lib/pack/rarity_upgrade.dart)都需要重算结果与原始哈希一致。修订 2 续局在交界处校正溢出余额和烟幕，混合记录用 `legacy` 标明旧版哈希和步数。修订 3 的在途对局保留原始卡组，用户不能拿违规清单重新开局。
+- 1.6.0 在 `KPack.beforeCounters` 中按历史摘要复原 1.4 至 1.5.1 的 23 张反制。启用旧战报前校验完整规则摘要。阵营图标按阵营 ID 存于模组的 `assets/insignia/`，只参与外观摘要。
 - 1.4 保留修订 4。旧牌表没有新增的 20 个编号，存量对局不会写入不需要的情报、协力或控制状态。`KPack.beforeSignals` 仅在重建规则与已发布的 1.3 摘要完全相符时生效。续局和回放使用战报自带的卡组，不会用新版预组覆盖当前手牌和抽牌堆。
 - 网页构建同时包含 WebAssembly 和 JavaScript。卡包与字体由站点分发，静态地形按尺寸缓存，牌面和命中效果分开重绘。原生端保留连续倾斜与柔和投影，网页端合并小幅指针移动并减少模糊绘制。网页版中，鼠标停在手牌上 64 毫秒后，牌面抬起，宽屏侧栏展示详情。允许光标在半径 6 个逻辑像素内轻微移动。点击、拖动、移出手牌和切换局面会取消等待中的预览，触屏操作无需等待。时间只用于界面表现。
 - [浏览器瞄准线](web/aim.js)使用独立的 SVG 图层，不接收触摸或鼠标事件。Flutter 负责识别拖动，向图层传递起点和指针位置。手势经过同一目标时不重绘整张牌桌，目标变更时才更新落点高亮。松开时用当前布局和合法行动表重新定位，取消或离场立即清除图层。页面没有加载脚本时沿用 Flutter 的 `Draggable` 和 `AimPainter`。两条路径共用 [BattleInput](lib/ui/battle/selection.dart) 和[战场落点判断](lib/ui/battle/board.dart)，脚本不持有卡牌数据或派发行动。

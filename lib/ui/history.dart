@@ -8,6 +8,7 @@ import '../state/match_controller.dart';
 import '../state/store.dart';
 import '../state/vault.dart';
 import 'battle/replay.dart';
+import 'cards/card_trail.dart';
 import 'friends/hub.dart';
 import 'share.dart';
 import 'style.dart';
@@ -206,6 +207,11 @@ class BattleHistory extends ConsumerWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: heading(small ? 14 : 17, spacing: 0),
+                      ),
+                      CardTrail(
+                        pack: desk.pack,
+                        ids: r.cards,
+                        factions: [r.a, r.b],
                       ),
                       const SizedBox(height: 6),
                       Text(

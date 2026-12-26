@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 
 import '../core/core.dart';
 import 'appearance.dart';
+import 'image_limits.dart';
 import 'linter.dart';
 
 export 'appearance.dart';
@@ -50,11 +51,16 @@ final class KPack {
 
   final String id;
   final Map<String, Uint8List> files;
-  late final KPack? previousEdition = _readPredecessor(this);
-  late final KPack? beforeSignals = _beforeSignals(this);
+  late final KPack? beforeCounters = _beforeCounters(this);
+  late final KPack? previousEdition = _readPredecessor(beforeCounters ?? this);
+  late final KPack? beforeSignals = _beforeSignals(beforeCounters ?? this);
+  KPack rulesForLog(String hash) => hash == _priorCounters && rulesHash != hash
+      ? beforeCounters ?? this
+      : this;
   late final KPack? beforeAllyRule =
       beforeSignals?.beforeAllyRule ?? _historicalRarity(this);
   Iterable<KPack> get historicPacks sync* {
+    if (beforeCounters case final old?) yield old;
     if (beforeSignals case final old?) yield old;
     if (beforeAllyRule case final old?) yield old;
     if (previousEdition case final old?) yield old;
@@ -240,6 +246,12 @@ final class KPack {
     );
     if (pack.locales.isEmpty || pack.appearances.length > 1024) {
       throw const FormatException('Invalid locale or appearance');
+    }
+    for (final path in files.keys.where((p) => p.startsWith(_iconDir))) {
+      if (!pack.rules.factions.keys.any((id) => path == _iconPath(id)) ||
+          !_isFactionIcon(files[path]!)) {
+        throw const FormatException('Invalid faction icon');
+      }
     }
     final issues = const CardLinter()
         .check(pack.rules)

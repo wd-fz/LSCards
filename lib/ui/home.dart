@@ -110,10 +110,14 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
               change = true;
               Navigator.pop(context, false);
             },
-            pack: desk.pack,
+            pack: session.pack,
             openReplay: (timeline, frame) => push<void>(
               context,
-              ReplayScreen(pack: desk.pack, timeline: timeline, startAt: frame),
+              ReplayScreen(
+                pack: session.pack,
+                timeline: timeline,
+                startAt: frame,
+              ),
             ),
           ),
         );
@@ -288,7 +292,7 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
       Flexible(
         child: FittedBox(
           child: Text(
-            'LSCARDS',
+            'TACTICAL CARDS',
             style: figures(compact ? 19 : 23, spacing: 2.6),
           ),
         ),
@@ -354,9 +358,9 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
         FittedBox(
           fit: BoxFit.fitWidth,
           child: Text(
-            title,
+            'LSCards',
             style: const TextStyle(
-              fontFamily: 'HarborTitle',
+              fontFamily: 'Barlow',
               fontSize: 90,
               fontWeight: FontWeight.w700,
               height: 1.23,
@@ -377,11 +381,11 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
           children: [
             const Expanded(child: Divider(color: Tone.brass, endIndent: 15)),
             Text(
-              'CAPE FRONT',
+              '版本代号  ·  $title',
               style: figures(
                 compact ? 13 : 17,
                 color: Tone.gold,
-                spacing: compact ? 4 : 6,
+                spacing: compact ? 1.5 : 2.5,
               ),
             ),
             const Expanded(child: Divider(color: Tone.brass, indent: 10)),

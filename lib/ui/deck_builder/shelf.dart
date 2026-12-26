@@ -6,7 +6,7 @@ import '../../deck/drafts.dart';
 import '../../deck/edit.dart';
 import '../../state/desk.dart';
 import '../../state/store.dart';
-import '../cards/battle_card.dart';
+import '../cards/faction_mark.dart';
 import '../setup.dart';
 import '../share.dart';
 import '../style.dart';
@@ -177,7 +177,7 @@ class _DeckShelfState extends ConsumerState<DeckShelf> {
           children: [
             Row(
               children: [
-                CommandMark(size: 28, color: factionColor(pack, d.faction)),
+                FactionMark(size: 28, pack: pack, faction: d.faction),
                 const SizedBox(width: 12),
                 Expanded(child: Text(d.name, style: heading(18))),
                 DeckCurve(d.curve(pack.rules)),

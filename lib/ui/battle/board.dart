@@ -274,12 +274,11 @@ class BattleBoard extends StatelessWidget {
                             ),
                           ),
                         ),
-                      if ((event.type == EventType.order ||
-                          event.type == EventType.reveal ||
-                          event.type == EventType.cancel ||
+                      if ((event.type == EventType.cancel ||
                           event.type == EventType.intel ||
                           event.type == EventType.morale ||
-                          event.type == EventType.secretSet ||
+                          (event.type == EventType.secretSet &&
+                              event.side == view.side) ||
                           (event.type == EventType.credits &&
                               (event.value ?? 0) > 0)))
                         Center(

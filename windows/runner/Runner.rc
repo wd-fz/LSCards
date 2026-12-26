@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "org.wdfz" "\0"
-            VALUE "FileDescription", "lscards" "\0"
+            VALUE "FileDescription", "LSCards" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "lscards" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 org.wdfz. All rights reserved." "\0"
             VALUE "OriginalFilename", "lscards.exe" "\0"
-            VALUE "ProductName", "lscards" "\0"
+            VALUE "ProductName", "LSCards" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

@@ -218,11 +218,44 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Check card frames, image exports, hidden units, wounds and mod imports
         run: flutter test --no-pub test/widgets/{signals,card_frame,workshop_files}_test.dart test/core/example_mod_test.dart
-      - run: flutter build apk --release
-      - name: Verify signed test APK
+      - name: Build release APK with the repository signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
         run: |
+          set -euo pipefail
+          umask 077
+          for key in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error::Missing Android signing secret $key"
+              exit 1
+            fi
+          done
+          dir="$(mktemp -d "$RUNNER_TEMP/signing-XXXXXXXX")"
+          trap 'rm -rf -- "$dir"' EXIT
+          export ANDROID_KEYSTORE_PATH="$dir/release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          unset ANDROID_KEYSTORE_BASE64
+          if ! keytool -exportcert -keystore "$ANDROID_KEYSTORE_PATH" -storepass:env ANDROID_KEYSTORE_PASSWORD \
+            -alias "$ANDROID_KEY_ALIAS" -file "$dir/release.der" >"$dir/keytool.log" 2>&1; then
+            echo '::error::Cannot read the release certificate. Check the keystore, store password and alias.'
+            exit 1
+          fi
+          export GRADLE_OPTS="-Dorg.gradle.daemon=false"
+          flutter build apk --release --no-pub
+          unset ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD
           cp build/app/outputs/flutter-apk/app-release.apk LSCards-test.apk
-          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose LSCards-test.apk
+          tools="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          "$tools" verify --print-certs LSCards-test.apk > "$dir/verify.txt"
+          expected="$(sha256sum "$dir/release.der" | cut -d' ' -f1)"
+          actual="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$dir/verify.txt")"
+          [[ "$actual" == "$expected" ]] || { echo '::error::Incorrect signing certificate'; exit 1; }
+          "${tools%/*}/aapt2" dump badging LSCards-test.apk > "$dir/package.txt"
+          grep -Fq "package: name='org.wd_fz.lscards'" "$dir/package.txt"
+          echo 'Verified release certificate and package org.wd_fz.lscards.'
           sha256sum LSCards-test.apk > SHA256SUMS.txt
       - name: Retain the verified binary for release or inspection
         id: binary
@@ -259,12 +292,11 @@ jobs:
           cat > test-notes.md <<'NOTES'
           [浏览器开局](https://cards.wd-fz.org/) · [联机说明](https://github.com/wd-fz/LSCards/blob/main/docs/MULTIPLAYER.md)
 
-          **从旧测试包升级前，请先[导出模组、卡组码和回放码](https://github.com/wd-fz/LSCards/blob/main/README.md#存档与备份)。** 每次构建使用独立的临时测试签名。卸载旧包会清除本机存档和训练进度。
+          正式签名包名为 `org.wd_fz.lscards`，与旧测试包独立安装，数据互不影响。
 
-          - 手机横屏增加右侧操作栏，支持键盘对战、训练撤回、卡组草稿和自定义能力模板。
-          - 内置卡包更新了界面文案。新旧客户端可能提示「外观不同」，规则校验值不变，不影响对战。
-          - 五类兵种拥有不同的弹道、掠袭和开火声，修复、抵挡、击毁与占领前线也有专属反馈。
-          - 在设置或对局菜单里调节战场音量。回放自动播放时也能听到音效。
+          - 内置反制增强，指令和反制触发时展示完整卡面，战报支持点牌查看详情。
+          - 在模组工坊直接创建阵营与卡牌，阵营支持自定义徽章。
+          - 内置卡包规则已更新，联机双方请使用相同规则版本。
           - 在「好友联机」创建房间或输入邀请码，与网页和原生客户端跨平台对战。
           - 原生客户端支持离线局域网发现和手动地址加入，房主需保持应用开启。
           - 支持规则一致的自定义模组、断线重连、认输、再来一局和独立战绩回放。
@@ -274,5 +306,5 @@ jobs:
           NOTES
           gh release create "test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             --target "$GITHUB_SHA" --prerelease \
-            --title "岬湾战线 $version · Android 测试版" \
+            --title "LSCards $version · Android 测试版" \
             --notes-file test-notes.md LSCards-test.apk SHA256SUMS.txt

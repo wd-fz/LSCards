@@ -22,6 +22,7 @@ final class PlaySession {
   final TrainingLesson? lesson;
   final Side _human;
   MatchController _game;
+  KPack get pack => _game.pack;
   final _lessonSteps = <GameAction>[];
   bool get canUndoLesson => lesson != null && !_busy && _lessonSteps.isNotEmpty;
   Future<List<GameEvent>> undoLesson() async {
@@ -68,7 +69,10 @@ final class PlaySession {
       PlaySession._(
         MatchController.resume(pack, log),
         log.setup.mode,
-        Opponent(pack.rules, level: log.setup.difficulty),
+        Opponent(
+          pack.rulesForLog(log.rulesHash).rules,
+          level: log.setup.difficulty,
+        ),
         vault,
         log.setup.mode == MatchMode.hotseat,
       );
@@ -102,7 +106,7 @@ final class PlaySession {
     return PlaySession._(
       game,
       MatchMode.rehearsal,
-      Opponent(pack.rules),
+      Opponent(game.pack.rules),
       null,
       false,
       human: game.active,

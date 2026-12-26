@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
+import '../../pack/kpack.dart';
+import 'faction_mark.dart';
 import '../style.dart';
 import '../words.dart';
 import 'card_frame.dart';
@@ -30,6 +32,7 @@ class FieldPrint extends StatelessWidget {
   const FieldPrint({
     super.key,
     required this.card,
+    required this.pack,
     this.live,
     required this.title,
     required this.description,
@@ -42,6 +45,7 @@ class FieldPrint extends StatelessWidget {
   });
 
   final CardDef card;
+  final KPack pack;
   final Piece? live;
   final String title, description, nation;
   final int mountain, morale;
@@ -94,6 +98,11 @@ class FieldPrint extends StatelessWidget {
       children: [
         Positioned.fromRect(rect: frame.art, child: art),
         Positioned.fill(child: CustomPaint(painter: frame)),
+        Positioned(
+          top: 6,
+          right: 6,
+          child: FactionMark(pack: pack, faction: card.faction, size: 31),
+        ),
         Positioned.fromRect(
           rect: const EdgeInsets.symmetric(
             horizontal: 10,

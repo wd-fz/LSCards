@@ -6,6 +6,7 @@ import '../../deck/deck.dart';
 import '../../deck/edit.dart';
 import '../../pack/kpack.dart';
 import '../cards/battle_card.dart';
+import '../cards/faction_mark.dart';
 import '../style.dart';
 import '../words.dart';
 
@@ -354,6 +355,15 @@ class Roster extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (card != null)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: FactionMark(
+                          pack: pack,
+                          faction: card.faction,
+                          size: 21,
+                        ),
+                      ),
                     if (forbidden)
                       Tooltip(
                         message: context.tr('deck.issue.allyElite'),

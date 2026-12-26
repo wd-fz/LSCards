@@ -332,8 +332,13 @@ class NationSeal extends CustomPainter {
         );
         canvas.drawCircle(const Offset(16.5, 8), 2.3, paint);
       default:
+        final code = faction.codeUnits.fold<int>(
+          0,
+          (v, c) => (v * 31 + c) & 0xffff,
+        );
+        turn((code % 8) * math.pi / 16);
         canvas.drawCircle(const Offset(12, 12), 7.5, line..strokeWidth = 1.4);
-        star(4, 3.2);
+        star(3 + (code ~/ 8) % 6, 2.6 + (code % 4) * .6);
     }
     canvas.restore();
   }

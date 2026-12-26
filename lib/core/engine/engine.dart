@@ -481,6 +481,17 @@ final class _Resolution {
         return;
       }
     }
+    // 指令在进入反制窗口前已公开。即使被取消，也只展示这一次。
+    if (card.kind == CardKind.order) {
+      events.add(
+        GameEvent(
+          EventType.order,
+          side: side,
+          cardId: card.id,
+          target: action.target,
+        ),
+      );
+    }
     // 反制还未入列时，反应窗口内的补给也不能挤占这笔预留费用。
     if (card.kind == CardKind.counter) _pendingCounter = card.cost;
     // 先支付并离手，再进入反制窗口。被取消的卡直接进弃牌区。
@@ -497,14 +508,6 @@ final class _Resolution {
         events.add(GameEvent(EventType.secretSet, side: side));
       case CardKind.order:
         discard(side, card.id);
-        events.add(
-          GameEvent(
-            EventType.order,
-            side: side,
-            cardId: card.id,
-            target: action.target,
-          ),
-        );
         execute(
           card,
           Trigger.deploy,

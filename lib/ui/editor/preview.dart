@@ -14,6 +14,23 @@ import '../style.dart';
 import '../words.dart';
 
 Future<void> validateArtwork(Uint8List bytes) async {
+  final frame = await _thumbnail(bytes, 128);
+  frame.dispose();
+}
+
+/// Store just the first frame and cap both dimensions before embedding it.
+Future<Uint8List> encodeFactionIcon(Uint8List bytes) async {
+  final frame = await _thumbnail(bytes, 256);
+  try {
+    final data = await frame.toByteData(format: ui.ImageByteFormat.png);
+    if (data == null) throw const FormatException('Image encoding');
+    return Uint8List.sublistView(data);
+  } finally {
+    frame.dispose();
+  }
+}
+
+Future<ui.Image> _thumbnail(Uint8List bytes, int limit) async {
   if (!allowsArtwork(bytes)) {
     throw const FormatException('Image size');
   }
@@ -25,12 +42,15 @@ Future<void> validateArtwork(Uint8List bytes) async {
       if (w * h > 16 * 1024 * 1024 || w > 8192 || h > 8192) {
         throw const FormatException('Image dimensions');
       }
-      return ui.TargetImageSize(width: math.min(128, w));
+      final scale = math.min(1.0, limit / math.max(w, h));
+      return ui.TargetImageSize(
+        width: math.max(1, (w * scale).round()),
+        height: math.max(1, (h * scale).round()),
+      );
     },
   );
   try {
-    final frame = await codec.getNextFrame();
-    frame.image.dispose();
+    return (await codec.getNextFrame()).image;
   } finally {
     codec.dispose();
   }

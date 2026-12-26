@@ -10,18 +10,18 @@ extension _WorkspaceActions on _WorkshopState {
   KPack _candidate() => _bench.dirty ? _bench.apply(description) : pack;
 
   Future<bool> _persist(KPack next) async {
-    if (!await allowRuleChange(
-          context,
-          ref.read(deskProvider.notifier),
-          _entry,
-          pack,
-          next,
-        ) ||
-        !mounted) {
+    final desk = ref.read(deskProvider.notifier);
+    final previous = _entry;
+    if (previous != null &&
+        !await allowRuleChange(context, desk, previous, pack, next)) {
       return false;
     }
-    _entry = await ref.read(deskProvider.notifier).saveMod(_entry, next);
-    if (mounted) widget.onSaved(_entry, next);
+    if (!mounted) return false;
+    final saved = previous == null
+        ? await desk.addMod(next)
+        : await desk.saveMod(previous, next);
+    _entry = saved;
+    if (mounted) widget.onSaved(saved, next);
     return mounted;
   }
 

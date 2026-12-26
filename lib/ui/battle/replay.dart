@@ -15,6 +15,7 @@ import '../cards/inspect.dart';
 import '../style.dart';
 import '../words.dart';
 import 'audio.dart';
+import 'showcase.dart';
 import 'board.dart';
 import 'hand.dart';
 import 'report.dart';
@@ -133,7 +134,7 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen>
       final game = PlaySession.rehearse(widget.pack, widget.timeline, step);
       final retry = await push<bool>(
         context,
-        BattleScreen(pack: widget.pack, session: game),
+        BattleScreen(pack: game.pack, session: game),
       );
       if (retry != true) return;
     }
@@ -148,6 +149,20 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen>
       _frame,
     );
     if (mounted && step != null) _seek(step);
+  }
+
+  void _showJournal() {
+    _stop();
+    final journal = BattleJournal()
+      ..append(
+        context,
+        _displayPack,
+        widget.timeline.view(0, _side),
+        widget.timeline.view(_frame, _side),
+        [for (var i = 1; i <= _frame; i++) ...widget.timeline.events(i)],
+        (side) => context.tr('player.${side.name}'),
+      );
+    showJournal(context, journal);
   }
 
   void _switchSide() {
@@ -261,12 +276,22 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen>
                     ),
                   ),
                   Expanded(
-                    child: BattleBoard(
-                      pack: _displayPack,
-                      view: v,
-                      input: _input,
-                      director: _director,
-                      interactive: false,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        BattleBoard(
+                          pack: _displayPack,
+                          view: v,
+                          input: _input,
+                          director: _director,
+                          interactive: false,
+                        ),
+                        CardShowcase(
+                          director: _director,
+                          pack: _displayPack,
+                          viewer: _side,
+                        ),
+                      ],
                     ),
                   ),
                   Container(
@@ -285,6 +310,13 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen>
                           ),
                         ),
                         const SizedBox(width: 12),
+                        IconButton(
+                          key: const ValueKey('replay-journal'),
+                          tooltip: context.tr('battle.recordCards'),
+                          onPressed: _showJournal,
+                          icon: const Icon(Icons.history, size: 20),
+                          visualDensity: VisualDensity.compact,
+                        ),
                         Expanded(
                           flex: 3,
                           child: Text(

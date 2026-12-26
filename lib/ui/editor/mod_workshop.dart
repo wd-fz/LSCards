@@ -9,8 +9,10 @@ import '../../state/pack_shelf.dart';
 import '../../state/workshop_files.dart';
 import '../cards/art.dart';
 import '../cards/battle_card.dart';
+import '../cards/faction_mark.dart';
 import '../style.dart';
 import '../words.dart';
+import 'controls.dart';
 import 'mod_forms.dart';
 import 'workshop.dart';
 
@@ -111,8 +113,138 @@ abstract class _Page<T extends ConsumerStatefulWidget>
 }
 
 class _LibraryState extends _Page<ModWorkshop> {
+  // The editing destination is independent of the currently enabled pack.
+  String? _target;
+
+  Future<void> _quickFaction(ModEntry? entry) => run(() async {
+    final original = entry == null
+        ? null
+        : await data.repository.open(entry.slot);
+    if (!mounted) return;
+    final next = original == null
+        ? await modForm(context, data.base, direct: true)
+        : await factionForm(context, data.base, original, direct: true);
+    if (!mounted || next == null) return;
+    if (entry != null &&
+        !await allowRuleChange(context, desk, entry, original!, next)) {
+      return;
+    }
+    if (!mounted) return;
+    final saved = entry == null
+        ? await desk.addMod(next)
+        : await desk.saveMod(entry, next);
+    await _enter(saved, next);
+  });
+
+  Future<void> _quickCard(ModEntry? entry) => run(() async {
+    // A new project remains in memory until the user saves their first card.
+    final pack = entry == null
+        ? data.base.newMod(
+            ModProfile(
+              id: 'mod.${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}',
+              title: context.tr('mod.mine'),
+            ),
+            FactionProfile(
+              id: 'faction',
+              title: context.tr('mod.firstName'),
+              color: 0x65dec2,
+              headquarters: context.tr('mod.firstHq'),
+            ),
+            template: data.base.rules.mainFactions.first.id,
+          )
+        : await data.repository.open(entry.slot);
+    if (!mounted) return;
+    await push<void>(
+      context,
+      Workshop(
+        entry: entry,
+        initial: pack,
+        faction: pack.rules.factions.keys.last,
+        startNew: true,
+        onSaved: (saved, _) {
+          if (mounted) setState(() => _target = saved.slot);
+        },
+      ),
+    );
+  });
+
+  Widget _shortcuts(Desk state, Map<String, String> titles, bool compact) {
+    final selected = _target ?? state.slot;
+    final entry = selected == ''
+        ? null
+        : state.mods.where((e) => e.slot == selected).firstOrNull ??
+              state.mods.firstOrNull;
+    final destination = state.mods.isEmpty
+        ? Text(
+            context.tr('mod.quickHint'),
+            style: const TextStyle(color: Tone.secondary, fontSize: 13),
+          )
+        : PickField<String>(
+            id: 'mod-destination',
+            label: context.tr('mod.destination'),
+            options: [...titles.keys, ''],
+            value: entry?.slot ?? '',
+            name: (v) => titles[v] ?? context.tr('mod.newProject'),
+            onChanged: (v) => setState(() => _target = v),
+          );
+    Widget action(
+      String key,
+      IconData icon,
+      String label,
+      VoidCallback open,
+      Color color,
+    ) => Expanded(
+      child: FilledButton.icon(
+        key: ValueKey(key),
+        onPressed: open,
+        style: FilledButton.styleFrom(
+          foregroundColor: Tone.deep,
+          backgroundColor: color,
+          minimumSize: const Size(0, 54),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+        ),
+        icon: Icon(icon, size: 21),
+        label: FittedBox(
+          child: Text(context.tr(label), style: heading(16, color: Tone.deep)),
+        ),
+      ),
+    );
+    final actions = Row(
+      children: [
+        action(
+          'quick-faction',
+          Icons.flag_outlined,
+          'mod.quickFaction',
+          () => _quickFaction(entry),
+          Tone.mint,
+        ),
+        const SizedBox(width: 10),
+        action(
+          'quick-card',
+          Icons.style_outlined,
+          'mod.quickCard',
+          () => _quickCard(entry),
+          Tone.gold,
+        ),
+      ],
+    );
+    return compact
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [actions, const SizedBox(height: 14), destination],
+          )
+        : Row(
+            children: [
+              Expanded(flex: 3, child: actions),
+              const SizedBox(width: 22),
+              Expanded(flex: 2, child: destination),
+            ],
+          );
+  }
+
   Future<void> _enter(ModEntry entry, KPack pack) async {
     if (!mounted) return;
+    setState(() => _target = entry.slot);
     await push<void>(context, _ModOverview(pack: pack, entry: entry));
   }
 
@@ -221,6 +353,8 @@ class _LibraryState extends _Page<ModWorkshop> {
           content: (compact) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              _shortcuts(state, titles, compact),
+              const SizedBox(height: 20),
               _Banner(
                 pack: state.pack,
                 label: context.tr(

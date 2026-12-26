@@ -17,6 +17,7 @@ final class BattleRecord {
     this.turns,
     this._code,
     this.date,
+    this.cards,
   );
 
   final String id, a, b, _code;
@@ -24,6 +25,7 @@ final class BattleRecord {
   final MatchMode mode;
   final int turns;
   final String? date;
+  final List<String> cards;
   ReplayTimeline replay(KPack pack) =>
       ReplayTimeline.verify(pack, MatchLog.decode(_code));
   String get code => _code;
@@ -37,6 +39,7 @@ final class BattleRecord {
     j['turns'] as int,
     j['code'] as String,
     j['date'] as String?,
+    (j['cards'] as List?)?.whereType<String>().take(5).toList() ?? const [],
   );
 
   Json _toJson() => {
@@ -48,6 +51,7 @@ final class BattleRecord {
     'turns': turns,
     'code': _code,
     if (date != null) 'date': date,
+    if (cards.isNotEmpty) 'cards': cards,
   };
 }
 
@@ -144,6 +148,7 @@ final class BattleVault {
         controller.view(Side.a).turn,
         log.code,
         DateTime.now().toIso8601String().substring(0, 10),
+        controller.recentCards,
       );
       final practice = setup.mode == MatchMode.practice;
       await store.put(

@@ -118,7 +118,26 @@ Map<String, Uint8List> _styles(Map<String, Appearance> looks) => {
   _appearance: jsonBytes(looks.map((k, v) => MapEntry(k, v.toJson()))),
 };
 
+const _iconDir = 'assets/insignia/';
+String _iconPath(String id) => '$_iconDir$id.png';
+
+bool _isFactionIcon(Uint8List bytes) {
+  if (bytes.length > 512 * 1024 || !allowsArtwork(bytes)) return false;
+  final png = ByteData.sublistView(bytes);
+  return png.getUint32(0) == 0x89504e47 &&
+      png.getUint32(16) <= 256 &&
+      png.getUint32(20) <= 256;
+}
+
 extension ModEditing on KPack {
+  /// Faction identity is independent of the card illustration and palette.
+  Uint8List? factionIcon(String id) => files[_iconPath(id)];
+
+  KPack withFactionIcon(String id, Uint8List? png) {
+    if (!rules.factions.containsKey(id)) throw ModIssue.missing;
+    return change({_iconPath(id): png});
+  }
+
   Set<String> get occupiedIds => {
     id,
     ...rules.factions.keys,
@@ -210,6 +229,7 @@ extension ModEditing on KPack {
     final styles = {...appearances}..removeWhere((k, _) => removed.contains(k));
     final retained = styles.values.map((a) => a.art).toSet();
     final edits = <String, Uint8List?>{
+      _iconPath(factionId): null,
       _factions: jsonBytes(
         rules.factions.values
             .where((v) => v.id != f.id)

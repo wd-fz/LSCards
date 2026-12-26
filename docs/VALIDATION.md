@@ -1,6 +1,11 @@
-# 岬湾战线 1.5.1 验证记录
+# LSCards 验证记录
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
+
+## 1.6.0 正式签名与战斗展示
+
+- [反制与旧战报](../test/core/counter_update_test.dart)逐一对照 23 张反制，验证指令被拦截、反制造成致命伤害、历史规则还原和两种战绩的隔离。
+- [工坊与战报](../test/widgets/crest_and_journal_test.dart)覆盖手机直接制卡、自建阵营、上传图标、换色、同色阵营、导出再读入、重置和删除。实战中从手牌拖出「近海齐射」，依次核对指令展示、反制「频段干扰」和可点击的缩略牌，并单独检查暗置与隐蔽信息。
 
 ## 战场兵种标签
 

@@ -12,6 +12,7 @@ import 'art.dart';
 import 'card_frame.dart';
 import 'field_badge.dart';
 import 'field_print.dart';
+import 'faction_mark.dart';
 import 'insignia.dart';
 
 Color factionColor(KPack pack, String faction) {
@@ -193,10 +194,19 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
                   child: FittedBox(fit: BoxFit.scaleDown, child: cost),
                 ),
               ),
+              Positioned(
+                top: 4,
+                right: 4,
+                child: FactionMark(
+                  pack: widget.pack,
+                  faction: d.faction,
+                  size: 32,
+                ),
+              ),
               if (widget.known)
                 const Positioned(
                   top: 5,
-                  right: 6,
+                  right: 40,
                   child: Icon(
                     Icons.visibility,
                     color: Tone.paper,
@@ -290,6 +300,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
             child: SizedBox.fromSize(
               size: CardFrame.face,
               child: FieldPrint(
+                pack: pack,
                 card: card,
                 live: widget.inspected,
                 mountain: widget.mountain,
@@ -304,6 +315,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
             ),
           )
         : _TableFace(
+            pack: pack,
             p: unit,
             card: card,
             art: image,
@@ -406,7 +418,9 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
 }
 
 class _TableFace extends StatelessWidget {
+  final KPack pack;
   const _TableFace({
+    required this.pack,
     required this.p,
     required this.card,
     required this.art,
@@ -568,13 +582,19 @@ class _TableFace extends StatelessWidget {
                     wounded: p.health < p.maxHealth,
                   ),
                 ),
-                if (hq && w > 96)
+                if (hq || w > 50)
                   Positioned(
-                    bottom: 5,
-                    left: 5,
-                    child: CustomPaint(
-                      size: const Size.square(17),
-                      painter: NationSeal(card.faction, Tone.paper),
+                    bottom: 4,
+                    left: hq ? 4 : 0,
+                    right: hq ? null : 0,
+                    child: Center(
+                      child: FactionMark(
+                        pack: pack,
+                        faction: card.faction,
+                        size: hq
+                            ? size
+                            : math.min(size * .84, w - 2 * size - 10),
+                      ),
                     ),
                   ),
                 if (p.fresh && !p.has(Trait.blitz) && !hq && w > 50)

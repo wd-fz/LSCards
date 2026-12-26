@@ -1,4 +1,4 @@
-# 部署与验证 · 1.5.0
+# LSCards 部署与验证 · 1.6.0
 
 生产入口为 [GitHub Pages](https://cards.wd-fz.org/) 和 [房间服务探活](https://lscards-api.wd-fz.org/health)。原生客户端内置局域网服务器，不需要部署本地服务。只在玩家选择公网房间时连接 Cloudflare。
 
@@ -6,7 +6,7 @@
 
 1. 在 Cloudflare **Free** 账户中确认 `wd-fz.org` 是已激活的区域，并已开通 Workers Free。不要升级到付费套餐。确保 `lscards-api.wd-fz.org` 可用，若有冲突，先查明已有记录用途。此仓库的部署不会删除已有 DNS 记录来让路。
 2. 创建仅限目标账户和该区域的 API Token。需要 Workers Scripts 的编辑权限、读取目标账户及区域的权限、管理目标区域 Workers 路由和 Custom Domain 所需的权限。可从 Cloudflare 的 Edit Cloudflare Workers 模板起步，收窄到实际账户和域名。不要使用全局 API Key。GitHub 托管运行器的出口 IP 可能变化。
-3. 打开 [GitHub 仓库的 Actions Secrets](https://github.com/wd-fz/LSCards/settings/secrets/actions)，配置下表两项 **Repository secrets**。不要将值放入配置文件、应用资源、构建参数、Issue 或工作流日志。
+3. 打开 [GitHub 仓库的 Actions Secrets](https://github.com/wd-fz/LSCards/settings/secrets/actions)，配置下表中的 **Repository secrets**。不要将值放入配置文件、应用资源、构建参数、Issue 或工作流日志。
 4. 在 GitHub Pages 设置中选择 **GitHub Actions** 作为来源，前端域名保留 `cards.wd-fz.org` 和强制 HTTPS。在 Actions 中允许部署 Pages、签发部署身份令牌和创建测试 Release。工作流使用 GitHub 自动提供的 `github.token` 发布资产。
 5. 在 `main` 运行 [Publish test builds](https://github.com/wd-fz/LSCards/actions/workflows/publish.yml)。后续推送涉及客户端、资源、Worker 或发布流程时也会触发。仅文档更新不触发发布。需要只更新服务端和网页时，在最后一个提交标题中包含 `[skip apk]`。
 
@@ -14,6 +14,12 @@
 | --- | --- |
 | `CLOUDFLARE_ACCOUNT_ID` | 目标 Cloudflare 账户 ID，非区域 ID |
 | `CLOUDFLARE_API_TOKEN` | 上述有限权限令牌 |
+| `ANDROID_KEYSTORE_BASE64` | 正式 JKS 文件的 Base64 编码 |
+| `ANDROID_KEYSTORE_PASSWORD` | 密钥库密码 |
+| `ANDROID_KEY_ALIAS` | 签名密钥别名 |
+| `ANDROID_KEY_PASSWORD` | 签名密钥密码 |
+
+前两项只用于 Cloudflare。后四项只注入 Android 正式签名步骤。工作流用仅构建用户可读的临时目录还原 JKS，退出时清理。密钥库和密码需要另行安全保管，后续同包名覆盖安装需要同一把密钥。本地执行 `flutter build apk --release` 时设置 `ANDROID_KEYSTORE_PATH` 指向本机密钥库，并通过环境提供表中两个 Android 密码和别名。缺少签名配置时 release 构建会失败。调试构建可用 `flutter run`。
 
 ### 资源与费用边界
 
@@ -31,7 +37,7 @@
 
 1. 安装锁定的 Flutter 和 Node 依赖，执行 Flutter 静态分析、TypeScript 类型检查、Wrangler 本地打包、Miniflare 真实 WebSocket 测试、Dart 核心测试及界面回归。离线验收会添加两个临时网络命名空间和一对虚拟网卡，两个命名空间只有直连路由。
 2. 构建 Flutter Web Wasm 和 JavaScript 回退包，检查本地渲染器、卡包和相对路径。用临时证书在回环接口启动测试环境，Chromium 加载发布包并与原生 Dart 进程通过 WSS 对战，分别验证 Wasm 和回退版。生产构建中没有测试证书、测试地址或关闭证书校验的代码。
-3. Android 在独立运行器上构建、验签，生成 `SHA256SUMS.txt`，并保留 7 天 Actions 构建产物。签名来自临时测试密钥。换包前先导出本机内容，旧包可能需要卸载。
+3. Android 在独立运行器上构建、验签，生成 `SHA256SUMS.txt`，并保留 7 天 Actions 构建产物。校验 APK 证书 SHA-256 与正式密钥库导出证书一致，核对包名 `org.wd_fz.lscards`。应用名为 LSCards，旧包可独立保留，无数据迁移。
 4. 兼容性和 Web 测试通过后，部署作业从 `worker/` 执行 `wrangler deploy`。Wrangler 自动创建或更新 Worker、类迁移及 Custom Domain。部署输出只暂存于运行器，错误按权限、域名或部署失败分类。GitHub 日志不输出原始令牌、账户 ID 或 Wrangler 调试日志。
 5. 等待 HTTPS 证书就绪，检查 `/health` 后，通过真实域名创建临时公网房间，运行内置卡包和自定义模组双端对局。全部成功后才部署 Pages 产物，并从同一运行的已验签产物创建 Android 预发布。缺少密钥、域名未就绪或真实 WSS 验证失败都会阻止客户端发布。临时构建产物和公开 Release 的用途不同。
 6. Pages 部署后，再由独立运行器确认线上版本，使用系统证书信任链加载正式站点，分别用 Wasm 和 JavaScript 客户端与原生端完成 WSS 对战、刷新重连和再战。该步骤不接触部署凭据。
@@ -40,10 +46,10 @@
 
 ### 用已发布的 APK 复测正式网页
 
-在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写测试标签，例如 `test-51899852277-1`。也可从仓库目录手动运行以下命令。
+在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写测试标签，例如 `test-<运行编号>-1`。也可把对应的 Release 标签存入环境变量 `TAG`，从仓库目录运行以下命令。
 
 ```sh
-gh workflow run android-crossplay.yml --ref main -f release=test-51899852277-1
+gh workflow run android-crossplay.yml --ref main -f release="$TAG"
 ```
 
 [验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对 SHA-256、APK 签名、包名和 Pages 的版本号、构建号。然后在干净的 Android 11 模拟器安装原包，通过无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。[1.5.0+9 运行记录](https://github.com/wd-fz/LSCards/actions/runs/51905011246)可用于对照各个步骤。

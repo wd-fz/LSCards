@@ -1,5 +1,40 @@
 part of 'kpack.dart';
 
+const _counterArchive = 'assets/pre_counters.json';
+const _priorCounters =
+    '78dbcf182f990ad7f2e49247b704690613b5d08df7d012c6af77550b602a6a60';
+
+/// Older replays must resolve a revealed counter with its original effects.
+/// Only the exact released rule set can supply a verified historical edition.
+KPack? _beforeCounters(KPack pack) {
+  final bytes = pack.files[_counterArchive];
+  if (pack.id != 'harbor' || bytes == null || pack.rulesHash == _priorCounters) {
+    return null;
+  }
+  try {
+    final patch = asJson(readJson(bytes, limit: 128 * 1024));
+    if (patch['current'] != pack.rulesHash || patch['prior'] != _priorCounters) {
+      return null;
+    }
+    final old = {
+      for (final c in readList(patch['restore'], CardDef.fromJson)) c.id: c,
+    };
+    final original = _archiveVersion(pack, {
+      _counterArchive: null,
+      _cards: jsonBytes([
+        for (final c in pack.rules.cards.values) (old[c.id] ?? c).toJson(),
+      ]),
+      'locale/zh_CN.json': jsonBytes({
+        ...?pack.locales['zh_CN'],
+        ...asJson(patch['descriptions']).cast<String, String>(),
+      }),
+    });
+    return original.rulesHash == _priorCounters ? original : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /// 1.4 的新卡不应改变 1.3 回放的初始牌库。去掉扩展后必须与当时
 /// 发布的整个规则摘要一致。改过规则的模组不继承本体存档。
 KPack? _beforeSignals(KPack pack) {

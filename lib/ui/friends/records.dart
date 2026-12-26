@@ -70,6 +70,11 @@ class FriendRecordsState extends State<FriendRecords> {
               ),
               detail:
                   '${_match(record)}  ${record.date ?? ''}  ${context.tr(record.local ? 'room.lan' : 'room.net')} · ${context.tr('turn', record.turns)}',
+              cards: CardTrail(
+                pack: widget.desk.pack,
+                ids: record.cards,
+                factions: [?record.a, ?record.b],
+              ),
               onTap: () => _watch(record),
               action: Row(
                 mainAxisSize: MainAxisSize.min,

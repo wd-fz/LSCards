@@ -12,8 +12,6 @@ import '../../state/animation_director.dart';
 import '../../state/desk.dart';
 import '../../state/match_controller.dart';
 import '../../state/session.dart';
-import '../cards/battle_card.dart';
-import '../cards/card_back.dart';
 import '../cards/inspect.dart';
 import '../manual.dart';
 import '../settings.dart';
@@ -21,6 +19,7 @@ import '../style.dart';
 import '../words.dart';
 import 'aim_fallback.dart' if (dart.library.js_interop) 'aim_web.dart';
 import 'audio.dart';
+import 'showcase.dart';
 import 'board.dart';
 import 'dock.dart';
 import 'hand.dart';
@@ -62,9 +61,20 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   late final BattleInput _input;
   late final TableAudio _sound;
   // 延迟到首个可见视角，避免热座交接时显示记录。部署事件会补齐已离场单位的名称。
-  final _journal = BattleJournal();
-  late final _logs = _describe(_shown!, null, game.restoredEvents);
-  List<String> _describe(
+  late final _journal = _initialJournal();
+  BattleJournal _initialJournal() {
+    final v = _shown!;
+    return BattleJournal()..append(
+      context,
+      widget.pack,
+      v,
+      null,
+      game.restoredEvents,
+      (seat) => _who(v, seat),
+    );
+  }
+
+  void _describe(
     PlayerView before,
     PlayerView? after,
     List<GameEvent> events,
@@ -300,7 +310,6 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         final before = _shown!;
         _input.refresh(before, after);
         _focus.value = null;
-        _logs.addAll(_describe(before, after, update.events));
         await _director.play(
           update.events,
           after,
@@ -315,7 +324,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           reduce: MediaQuery.disableAnimationsOf(context),
           onEffect: _skip || _paused || _frames.length > 2 ? null : _sound.play,
         );
-        if (mounted) _present(before, after);
+        if (mounted) {
+          _describe(before, after, update.events);
+          _present(before, after);
+        }
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -325,7 +337,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   Future<void> _run([GameAction? action]) async {
     if (_busy || _paused || game.covered) return;
     // On narrow screens the log may not have been opened before a handoff.
-    final logs = _logs;
+    final journal = _journal;
     setState(() => _busy = true);
     _skip = false;
     try {
@@ -357,7 +369,14 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           continue;
         }
         final after = game.view;
-        logs.addAll(_describe(before, after, result.events));
+        void record() => journal.append(
+          context,
+          widget.pack,
+          before,
+          after,
+          result.events,
+          (seat) => _who(before, seat),
+        );
         if (game.saveFailed) {
           notice(
             context,
@@ -365,6 +384,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           );
         }
         if (after == null) {
+          record();
           // 热座直接替换整棵牌桌，交接确认前不绘制任何一方手牌。
           setState(() => _shown = null);
           break;
@@ -380,6 +400,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           onEffect: _skip || _paused ? null : _sound.play,
         );
         if (!mounted) return;
+        record();
         _present(before, after);
       }
     } finally {
@@ -643,23 +664,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   );
 
   Future<void> _showLog() {
-    return showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(ctx.tr('battle.transcript')),
-        content: SizedBox(
-          width: 410,
-          height: 390,
-          child: _logs.isEmpty ? LogList(logs: _logs) : _journal.panel(context),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(ctx.tr('close')),
-          ),
-        ],
-      ),
-    );
+    return showJournal(context, _journal);
   }
 
   @override
@@ -1072,40 +1077,12 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                 child: CustomPaint(painter: AimPainter(_input.sight)),
               ),
             ),
-            ListenableBuilder(
-              listenable: _director,
-              builder: (_, _) {
-                final e = _director.event;
-                if (e == null || e.side != v.side.other) {
-                  return const SizedBox.shrink();
-                }
-                final secret = e.type == EventType.secretSet;
-                if (!secret &&
-                    ((e.type != EventType.order &&
-                            e.type != EventType.reveal) ||
-                        e.cardId == null)) {
-                  return const SizedBox.shrink();
-                }
-                return Align(
-                  alignment: const Alignment(0, -.35),
-                  child: GestureDetector(
-                    onTap: _director.next,
-                    child: SizedBox(
-                      height: math.min(330, c.maxHeight * .57),
-                      child: AspectRatio(
-                        aspectRatio: BattleCardWidget.ratio,
-                        child: secret
-                            ? const CardBack()
-                            : BattleCardWidget(
-                                pack: widget.pack,
-                                card: widget.pack.rules[e.cardId!],
-                                tilt: false,
-                              ),
-                      ),
-                    ),
-                  ),
-                );
-              },
+            Positioned.fill(
+              child: CardShowcase(
+                director: _director,
+                pack: widget.pack,
+                viewer: v.side,
+              ),
             ),
           ],
         ),
@@ -1147,7 +1124,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                       ),
                     ),
                   const Divider(),
-                  Expanded(child: LogList(logs: _logs)),
+                  Expanded(child: LogList(logs: _journal.records)),
                 ],
               ),
             );
@@ -1175,9 +1152,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       if (!mounted) return;
       final v = game.view!;
       _journal.clear();
-      _logs
-        ..clear()
-        ..addAll(_describe(v, null, events));
+      _describe(v, null, events);
       _shown = v;
     } finally {
       if (mounted) setState(() => _busy = false);

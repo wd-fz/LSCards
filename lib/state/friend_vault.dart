@@ -16,8 +16,10 @@ final class FriendRecord {
     this.a,
     this.b,
     this.date,
+    this.cards = const [],
   });
   final String? a, b, date;
+  final List<String> cards;
   final Side seat, winner;
   final bool local;
   final int turns;
@@ -33,6 +35,9 @@ final class FriendRecord {
     a: value['a'] as String?,
     b: value['b'] as String?,
     date: value['date'] as String?,
+    cards:
+        (value['cards'] as List?)?.whereType<String>().take(5).toList() ??
+        const [],
   );
   Json _toJson() => {
     'seat': seat.name,
@@ -43,6 +48,7 @@ final class FriendRecord {
     if (a != null) 'a': a,
     if (b != null) 'b': b,
     if (date != null) 'date': date,
+    if (cards.isNotEmpty) 'cards': cards,
   };
 }
 
@@ -51,10 +57,10 @@ typedef FriendStats = ({int wins, int losses, List<FriendRecord> recent});
 /// Scoped by mod slot *and* rules. No local campaign checkpoint is ever
 /// cleared or modified. Resume tickets do not go into a replay or a backup.
 final class FriendVault {
-  FriendVault(this._store, KPack pack)
-    : _prefix = 'friends.v1.${pack.rulesHash}';
+  FriendVault(this._store, this._pack);
+  final KPack _pack;
   final LocalStore _store;
-  final String _prefix;
+  late final _prefix = 'friends.v1.${_pack.rulesHash}';
   Future<List<RoomTicket>> tickets() async {
     final raw = await _store.get('$_prefix.tickets');
     if (raw == null) return [];
@@ -83,7 +89,14 @@ final class FriendVault {
   }
 
   Future<FriendStats> stats() async {
-    final data = await _store.get('$_prefix.results');
+    var data = await _store.get('$_prefix.results');
+    // Previous results remain viewable. A ticket can only resume under
+    // the exact rules with which it was issued.
+    if (data == null && _pack.beforeCounters != null) {
+      data = await _store.get(
+        'friends.v1.${_pack.beforeCounters!.rulesHash}.results',
+      );
+    }
     if (data == null) return (wins: 0, losses: 0, recent: <FriendRecord>[]);
     final j = asJson(jsonDecode(data));
     return (
@@ -110,6 +123,7 @@ final class FriendVault {
       game.view(ticket.seat!).turn,
       ticket.local,
       log.code,
+      cards: game.recentCards,
       a: log.setup.a.faction,
       b: log.setup.b.faction,
       date: DateTime.now().toIso8601String().substring(0, 10),

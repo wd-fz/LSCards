@@ -56,7 +56,7 @@ class _FieldManualState extends State<FieldManual> {
                     _entry(
                       context,
                       Icons.flag_outlined,
-                      context.tr('name.harbor'),
+                      'LSCards',
                       context.tr('help.intro'),
                     ),
                     for (final (id, icon) in [
