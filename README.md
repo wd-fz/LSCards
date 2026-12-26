@@ -2,13 +2,17 @@
 
 一款本地可玩的原创战术卡牌游戏。选择主国和盟国，编组部队争夺前线。可以与电脑交手、双人热座或邀请好友联机，也可以自建阵营、设计卡牌，把整个模组分享给朋友。
 
-[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.5.0 测试包](https://github.com/wd-fz/LSCards/releases/download/test-51899852277-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-51899852277-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-51899852277-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
+[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.5.1 测试包](https://github.com/wd-fz/LSCards/releases/download/test-51914619622-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-51914619622-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-51914619622-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
 
 **更新 Android 测试包前，请先[导出本机数据](#存档与备份)。** 不同运行器构建的 APK 使用独立测试签名，可能无法覆盖安装。请先在旧应用中导出模组、卡组码和回放码，再卸载旧版。卸载会清除本机对局、模组和训练进度。
 
 ![岬湾战线的指挥部与黄昏海岸](docs/images/home.png)
 
 ## 1.5.1 战场反馈
+
+[观看 18 秒有声演示 · MP4](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/images/battle-1.5.1.mp4)
+
+[![岬湾战线实战，轰炸机越过前线向坦克投弹](docs/images/air-raid.webp)](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/images/battle-1.5.1.mp4)
 
 步兵点射、坦克直射、火炮抛射，战斗机用机枪扫射，轰炸机投下两枚炸弹。反击使用反击方的武器。受击数字表示实际扣除的防御，完全抵消会显示「抵挡」或「免疫」。前线易手、修复、钳击、抑制和击毁也有各自的动画和音效。
 

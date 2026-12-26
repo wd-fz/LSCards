@@ -1,6 +1,20 @@
-# 岬湾战线 1.5.0 验证记录
+# 岬湾战线 1.5.1 验证记录
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
+
+## 1.5.1 战斗特效和音效
+
+- [核心测试](../test/core/battle_cue_test.dart)检查音效目录、PCM 格式和峰值，覆盖隐蔽单位、反击方兵种、声像、总部受击、抵挡和胜负。内置卡包共 312 张卡、29 个音效。规则哈希仍为 `78dbcf182f990ad7f2e49247b704690613b5d08df7d012c6af77550b602a6a60`。
+- [界面测试](../test/widgets/combat_fx_test.dart)使用 1280×800 和 390×844 两种视口，在沙盒中依次拖动步兵、坦克、火炮、战斗机和轰炸机攻击，检查对应音效和弹道起终点。另测群体修复只响一次、跳过时解除锁定、快速结算和音量持久化。
+- [有声演示](images/battle-1.5.1.mp4)用 Flutter 测试驱动实际对局，记录 451 帧，按事件时点、响度及声像混入卡包音效。设备输出由[独立的原生混音测试](../integration_test/audio_test.dart)验证。Linux 虚拟声卡测试得到 737,280 字节，峰值 0.2139，覆盖静音、零音量、切换牌桌及设备休眠后重新播放。
+- [浏览器音频测试](../test/browser/battle_audio.py)通过 Chromium 中的 Web Audio 分析器读取游戏的实际输出。使用 `python3 -B test/browser/battle_audio.py` 检查已构建的本地网页，添加 `--published` 复测线上网页。测试分别启动 Wasm 和 JavaScript 回退版，拖动「岬角岸炮」击毁敌方总部，并同时检查通关结果、非静音信号和页面异常。
+- 合入制卡工坊后，205 项核心测试和 124 项 Flutter 界面测试全部通过。重新校验 4 份旧版回放、共 360 个动作，最终状态均与原记录一致。
+
+### 线上发布核验
+
+- [发布流水线](https://github.com/wd-fz/LSCards/actions/runs/51914619622) 的 8 个作业全部通过，对应提交 [99e4463](https://github.com/wd-fz/LSCards/commit/99e44632011e03181dc9886eb0a5f9c84ecada15750caa4aff3df01539fa5019)。正式域名 HTTP 请求返回 301 到 HTTPS，网页版本为 `1.5.1+10`。线上 Wasm 和 JavaScript 回退版都在「越过哨线」中完成了炮击和通关，并测得非静音输出。
+- 从 [Android 预发布页](https://github.com/wd-fz/LSCards/releases/tag/test-51914619622-1) 下载的 APK 经 `apksigner` 验证 v2 签名有效，包名 `org.wdfz.lscards`、版本 `1.5.1`、构建号 `10`。SHA-256 为 `68c88c7fc1dbe39917df44f2336a392092aafe0a93dd493a0b5cb20f5621bfce`，与预发布校验文件一致。解包后的 `harbor.kpack`、网页实际提供的卡包及源码构建的卡包逐字节一致。
+- [跨平台验收](https://github.com/wd-fz/LSCards/actions/runs/51916029115/job/160512018829) 在 Android 模拟器安装已发布的测试包，与正式网页通过公网 WSS 联机，验证网页刷新重连、状态一致、再战和两局战绩。此项验证联机流程，音频输出另由 Chromium 和 Linux 混音测试覆盖。
 
 ## 1.5.0 好友联机
 
