@@ -819,10 +819,10 @@
     "index": 19
   },
   "river.home": {
-    "art": "river1.webp",
-    "columns": 5,
-    "rows": 4,
-    "index": 2
+    "art": "patrol.webp",
+    "columns": 2,
+    "rows": 2,
+    "index": 0
   },
   "ember.hq": {
     "art": "ember1.webp",
@@ -1069,10 +1069,10 @@
     "index": 19
   },
   "ember.recruit": {
-    "art": "ember1.webp",
-    "columns": 5,
-    "rows": 4,
-    "index": 7
+    "art": "patrol.webp",
+    "columns": 2,
+    "rows": 2,
+    "index": 1
   },
   "pine.hq": {
     "art": "pine1.webp",
@@ -1319,10 +1319,10 @@
     "index": 19
   },
   "pine.warden": {
-    "art": "pine1.webp",
-    "columns": 5,
-    "rows": 4,
-    "index": 4
+    "art": "patrol.webp",
+    "columns": 2,
+    "rows": 2,
+    "index": 2
   },
   "dune.trail": {
     "art": "allies1.webp",
@@ -1690,10 +1690,10 @@
     "index": 19
   },
   "dusk.scout": {
-    "art": "allies3.webp",
-    "columns": 5,
-    "rows": 4,
-    "index": 9
+    "art": "patrol.webp",
+    "columns": 2,
+    "rows": 2,
+    "index": 3
   },
   "tide.buoy": {
     "art": "passes.webp",

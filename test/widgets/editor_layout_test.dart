@@ -65,6 +65,10 @@ void main() {
       await editCopy(t);
       final id = t.widget<CardPreview>(find.byType(CardPreview)).draft.card.id;
       await press(t, 'choice-design');
+      await press(t, 'art-templates');
+      expect(control('template-prompt'), findsOneWidget);
+      await back(t);
+      expect(t.widget<IconButton>(control('undo')).onPressed, isNull);
       await press(t, 'reuse-art');
       await press(t, 'art-tide.hq');
       CardDraft selected() =>

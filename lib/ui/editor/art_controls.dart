@@ -15,11 +15,12 @@ class ArtControls extends StatelessWidget {
     required this.pack,
     required this.onChanged,
     required this.pick,
+    required this.templates,
   });
   final CardDraft draft;
   final KPack pack;
   final ValueChanged<CardDraft> onChanged;
-  final VoidCallback pick;
+  final VoidCallback pick, templates;
 
   Future<void> _browse(BuildContext context) async {
     final pool = pack.rules.cards.values
@@ -48,7 +49,7 @@ class ArtControls extends StatelessWidget {
                     maxCrossAxisExtent: 200,
                     mainAxisSpacing: 10,
                     crossAxisSpacing: 10,
-                    childAspectRatio: 1.36,
+                    childAspectRatio: illustrationRatio,
                   ),
                   itemBuilder: (_, i) {
                     final card = pool[i];
@@ -178,6 +179,13 @@ class ArtControls extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Note(context.tr('editor.artTip')),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const ValueKey('art-templates'),
+          onPressed: templates,
+          icon: const Icon(Icons.crop_portrait_outlined),
+          label: Text(context.tr('editor.templates')),
+        ),
         if (hasArt) ...[
           const Divider(height: 20),
           slider(

@@ -2,71 +2,74 @@ import 'package:material_ui/material_ui.dart';
 
 import '../style.dart';
 
-enum _Cut { cost, attack, defense }
+enum _Cut { attack, defense }
 
-/// Points, firepower and armour retain separate silhouettes in greyscale.
+/// Full cards supply their own frame. Board tiles set [size] to draw a
+/// separate attack or armour badge with its own silhouette.
 class FieldStat extends StatelessWidget {
   const FieldStat.cost(this.number, {super.key})
-    : size = 34,
-      _cut = _Cut.cost,
+    : size = null,
+      _cut = null,
       raised = false,
       wounded = false;
   const FieldStat.attack(
     this.number, {
     super.key,
-    required this.size,
+    this.size,
     this.raised = false,
   }) : _cut = _Cut.attack,
        wounded = false;
   const FieldStat.defense(
     this.number, {
     super.key,
-    required this.size,
+    this.size,
     this.raised = false,
     this.wounded = false,
   }) : _cut = _Cut.defense;
-  final int number;
-  final _Cut _cut;
-  final double size;
+  final int? number;
+  final _Cut? _cut;
+  final double? size;
   final bool raised, wounded;
   @override
   Widget build(BuildContext context) {
-    final cost = _cut == _Cut.cost;
+    final cut = _cut;
+    final side = size;
     final color = raised
         ? const Color(0xff2c6e38)
         : wounded
         ? const Color(0xff8f3226)
-        : switch (_cut) {
-            _Cut.cost => const Color(0xff142322),
+        : switch (cut) {
+            null => Tone.deep,
             _Cut.attack => const Color(0xffa43c26),
             _Cut.defense => const Color(0xff18504b),
           };
-    return SizedBox(
-      width: size,
-      height: cost ? size * 1.17 : size,
+    if (side == null || cut == null) {
+      return Padding(
+        padding: const EdgeInsets.all(3),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: raised || wounded ? color : null,
+          ),
+          child: _FrameValue(
+            number,
+            cut == null ? 26 : 22,
+            cut == null ? Tone.deep : Colors.white,
+          ),
+        ),
+      );
+    }
+    return SizedBox.square(
+      dimension: side,
       child: CustomPaint(
-        painter: _Stamp(_cut, color),
+        painter: _Stamp(cut, color),
         child: Padding(
           padding: EdgeInsets.only(
-            left: size * .11,
-            right: size * .11,
-            bottom: cost
-                ? size * .16
-                : _cut == _Cut.defense
-                ? size * .08
-                : 0,
+            left: side * .11,
+            right: side * .11,
+            bottom: cut == _Cut.defense ? side * .08 : 0,
           ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              '$number',
-              style: figures(
-                size * (cost ? .88 : .8),
-                color: cost ? const Color(0xffffdf94) : Colors.white,
-                spacing: 0,
-              ),
-            ),
-          ),
+          child: _FrameValue(number, side * .8, Colors.white),
         ),
       ),
     );
@@ -82,14 +85,6 @@ class _Stamp extends CustomPainter {
     c.save();
     c.scale(s.width / 32, s.height / 32);
     final p = switch (cut) {
-      _Cut.cost =>
-        Path()
-          ..moveTo(1, 1)
-          ..lineTo(31, 1)
-          ..lineTo(31, 24)
-          ..lineTo(16, 31)
-          ..lineTo(1, 24)
-          ..close(),
       _Cut.attack =>
         Path()
           ..moveTo(2, 1.5)
@@ -116,30 +111,13 @@ class _Stamp extends CustomPainter {
         ..strokeWidth = 2.25,
     );
     c.drawPath(p, Paint()..color = color);
-    final rim = cut == _Cut.cost
-        ? const Color(0xffe5b76b)
-        : const Color(0xfff5e7c3);
     c.drawPath(
       p,
       Paint()
-        ..color = rim
+        ..color = const Color(0xfff5e7c3)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.35,
     );
-    if (cut == _Cut.cost) {
-      c.drawPath(
-        Path()
-          ..moveTo(3.4, 4)
-          ..lineTo(3.4, 22.7)
-          ..lineTo(16, 28.3)
-          ..lineTo(28.6, 22.7)
-          ..lineTo(28.6, 4),
-        Paint()
-          ..color = const Color(0xaac69a51)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = .65,
-      );
-    }
     c.restore();
   }
 
@@ -148,31 +126,60 @@ class _Stamp extends CustomPainter {
       color != oldDelegate.color || cut != oldDelegate.cut;
 }
 
+// The shared frame already paints the badge. Only game values go on top.
+class _FrameValue extends StatelessWidget {
+  const _FrameValue(this.number, this.size, this.color);
+  final int? number;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: number == null
+        ? Icon(Icons.remove, size: 20, color: color)
+        : Text('$number', style: figures(size, color: color, spacing: 0)),
+  );
+}
+
 class OperationBadge extends StatelessWidget {
-  const OperationBadge(this.cost, {super.key, required this.scale});
+  const OperationBadge(this.cost, {super.key, required this.scale})
+    : printed = false;
+  const OperationBadge.printed(this.cost, {super.key})
+    : scale = 1,
+      printed = true;
+  final bool printed;
   final int cost;
   final double scale;
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: const Color(0xf4122020),
-      border: Border.all(color: const Color(0xffd5c6a4), width: scale * .9),
-      borderRadius: BorderRadius.circular(2.5 * scale),
-    ),
-    child: Padding(
-      padding: EdgeInsets.only(
-        left: 2 * scale,
-        right: 4 * scale,
-        top: scale,
-        bottom: scale,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.double_arrow, size: 13 * scale, color: Tone.gold),
-          Text('$cost', style: figures(17 * scale, spacing: 0)),
-        ],
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => printed
+      ? Padding(
+          padding: const EdgeInsets.all(3),
+          child: _FrameValue(cost, 18, Tone.gold),
+        )
+      : DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xf4122020),
+            border: Border.all(
+              color: const Color(0xffd5c6a4),
+              width: scale * .9,
+            ),
+            borderRadius: BorderRadius.circular(2.5 * scale),
+          ),
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: 2 * scale,
+              right: 4 * scale,
+              top: scale,
+              bottom: scale,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.double_arrow, size: 13 * scale, color: Tone.gold),
+                Text('$cost', style: figures(17 * scale, spacing: 0)),
+              ],
+            ),
+          ),
+        );
 }

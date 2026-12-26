@@ -8,6 +8,7 @@ import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../style.dart';
 import 'art.dart';
+import 'card_frame.dart';
 import 'field_badge.dart';
 import 'field_print.dart';
 import 'insignia.dart';
@@ -87,7 +88,7 @@ class BattleCardWidget extends StatefulWidget {
   final Appearance? look;
   final Uint8List? image;
 
-  static const ratio = 174 / 240;
+  static const ratio = CardFrame.ratio;
 
   @override
   State<BattleCardWidget> createState() => _BattleCardWidgetState();
@@ -141,14 +142,13 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
         : look.foil
         ? Tone.brass
         : unit == null
-        ? const Color(0xffafa88d)
+        ? Tone.deep
         : tint;
     final cardFace = unit == null
         ? FittedBox(
-            fit: BoxFit.fill,
-            child: SizedBox(
-              width: 174,
-              height: 240,
+            fit: BoxFit.contain,
+            child: SizedBox.fromSize(
+              size: CardFrame.face,
               child: FieldPrint(
                 card: card,
                 live: widget.inspected,

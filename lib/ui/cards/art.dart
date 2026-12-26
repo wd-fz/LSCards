@@ -9,6 +9,52 @@ import '../../pack/kpack.dart';
 import '../style.dart';
 import 'artwork_image.dart';
 
+const illustrationRatio = 4 / 3;
+
+/// Paint at a fixed output resolution, independent of the preview's size,
+/// device pixel ratio, and whether the user has scrolled the preview offscreen.
+Future<Uint8List> paintPng(CustomPainter painter, Size size) async {
+  final recorder = ui.PictureRecorder();
+  painter.paint(Canvas(recorder), size);
+  final picture = recorder.endRecording();
+  try {
+    final image = await picture.toImage(
+      size.width.round(),
+      size.height.round(),
+    );
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) throw const FormatException('PNG encoding failed');
+      return Uint8List.sublistView(data);
+    } finally {
+      image.dispose();
+    }
+  } finally {
+    picture.dispose();
+  }
+}
+
+/// Only the selected atlas cell and camera, without badges or card effects.
+Future<Uint8List> illustrationPng(Uint8List bytes, Appearance look) async {
+  if (!allowsArtwork(bytes)) throw const FormatException('Image size');
+  final codec = await ui.instantiateImageCodecWithSize(
+    await artworkBuffer(bytes),
+  );
+  try {
+    final image = (await codec.getNextFrame()).image;
+    try {
+      return await paintPng(
+        _Illustration(image, look.copyWith(ink: 0, vignette: 0), 0, null),
+        const Size(1200, 900),
+      );
+    } finally {
+      image.dispose();
+    }
+  } finally {
+    codec.dispose();
+  }
+}
+
 abstract final class Shaders {
   static ui.FragmentProgram? poster, foil, dissolve;
 
