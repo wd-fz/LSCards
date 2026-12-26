@@ -1,42 +1,95 @@
 name: Publish test builds
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
-    paths: ['.github/workflows/publish.yml']
+    paths:
+      - '.github/workflows/publish.yml'
+      - 'worker/**'
+      - 'lib/**'
+      - 'pubspec.*'
+      - 'web/**'
+      - 'assets/**'
+      - 'android/**'
+      - 'shaders/**'
+      - 'tool/test_*'
+      - 'tool/with_worker.sh'
+      - 'tool/friend_peer.dart'
+      - 'tool/lan_probe.dart'
 
 permissions:
   contents: read
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  WRANGLER_SEND_METRICS: 'false'
+  WRANGLER_HIDE_BANNER: 'true'
 
 jobs:
-  pages:
+  configuration:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check the two deployment secrets without printing their values
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::Configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Repository Secrets."
+            exit 1
+          fi
+
+  compatibility:
+    name: Engine, offline LAN and Worker protocol
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.4'
       - run: flutter pub get --enforce-lockfile
-      - name: Check combat, hidden cards, training and saved games
-        run: dart test -r expanded test/core/{field_effects,signals,training,upgrade,elite}_test.dart
+      - run: flutter analyze --no-pub
+      - run: npm ci --prefix worker --ignore-scripts --no-audit --no-fund
+      - run: npm test --prefix worker
+      - name: Test protocol, saved games, custom packs and the complete rule suite
+        run: tool/with_worker.sh dart test -r expanded -j 2
+      - name: Verify broadcasts and manual joins between two native clients with no Internet route
+        run: tool/test_lan_offline.sh
+      - name: Check room UI, guest perspective, history and training
+        run: flutter test --no-pub test/widgets/{friends,seat_visibility,training,playthrough}_test.dart
+
+  web:
+    name: GitHub Pages bundle and WSS browser interoperability
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+      - run: flutter pub get --enforce-lockfile
       - name: Check card gestures, drop targets and image decoding in Chrome
         run: flutter test --no-pub --platform chrome test/widgets/{aim_guide,hand,image_input}_test.dart
-      - run: flutter build web --wasm --release --no-web-resources-cdn
-      - name: Resolve assets relative to the published Pages directory
+      - run: flutter build web --no-pub --wasm --release --no-web-resources-cdn
+      - name: Resolve assets relative to either a domain root or a project path
         run: |
-          # Flutter validates the source base path as absolute. The deployed
-          # shell must work at both a custom domain root and a project path.
           sed -i 's|<base href="/">|<base href="./">|' build/web/index.html
           grep -Fq '<base href="./">' build/web/index.html
-      - name: Check web renderers and bundled game data
-        run: |
           test -s build/web/main.dart.wasm
           test -s build/web/main.dart.js
           cmp assets/harbor.kpack build/web/assets/assets/harbor.kpack
@@ -46,20 +99,86 @@ jobs:
           grep -Fq "V.${version%+*}" build/web/main.dart.js
           grep -Fq 'pack_storage.js?v=3' build/web/index.html
           grep -Fq 'aim.js?v=1' build/web/index.html
+      - name: Pair both release renderers with an independent native client
+        run: |
+          npm ci --prefix worker --ignore-scripts --no-audit --no-fund
+          python3 -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install -q playwright==1.62.0
+          tool/with_worker.sh "$RUNNER_TEMP/qa/bin/python" tool/test_web_pair.py
       - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: build/web
+
+  cloudflare:
+    name: Deploy Worker, migrate SQLite rooms and verify public WSS
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [configuration, compatibility, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+      - run: flutter pub get --enforce-lockfile
+      - run: npm ci --prefix worker --ignore-scripts --no-fund --no-audit
+      - name: Bind lscards-api.wd-fz.org through Wrangler Custom Domain
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          log="$RUNNER_TEMP/wrangler-deploy.log"
+          trap 'rm -f -- "$log"' EXIT
+          if ! ./node_modules/.bin/wrangler deploy >"$log" 2>&1; then
+            if grep -Eqi 'authentication|permission|not authorized|10000|9109' "$log"; then
+              echo '::error::Wrangler authentication or permissions failed. Check token and account scope.'
+            elif grep -Eqi 'DNS|domain|zone|CNAME' "$log"; then
+              echo '::error::Custom Domain binding failed. Check zone access and existing DNS records.'
+            else
+              echo '::error::Worker deployment or SQLite migration failed. No clients published.'
+            fi
+            exit 1
+          fi
+      - name: Wait for TLS and check the live protocol with disposable matches
+        env:
+          LSCARDS_WORKER: wss://lscards-api.wd-fz.org
+        run: |
+          curl -fsS --retry 40 --retry-all-errors --retry-delay 15 --max-time 10 \
+            https://lscards-api.wd-fz.org/health -o "$RUNNER_TEMP/health.json"
+          jq -e '.service == "LSCards" and .wire == 1 and .protocol == 2 and .rulesRevision == 4' "$RUNNER_TEMP/health.json"
+          dart test -r expanded test/core/friends_test.dart --name 'real Worker'
+
+  pages:
+    needs: cloudflare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
 
   android:
-    # A new runner signs with a new test key. Keep the working APK for web-only updates.
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip apk]')
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !contains(github.event.head_commit.message, '[skip apk]')
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    timeout-minutes: 45
+    outputs:
+      artifact: ${{ steps.binary.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -73,11 +192,11 @@ jobs:
       - run: flutter build apk --release
       - name: Verify signed test APK
         run: |
-          set -eu
           cp build/app/outputs/flutter-apk/app-release.apk LSCards-test.apk
           "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose LSCards-test.apk
           sha256sum LSCards-test.apk > SHA256SUMS.txt
-      - name: Keep the verified build if publishing needs a retry
+      - name: Retain the verified binary for release or inspection
+        id: binary
         uses: actions/upload-artifact@v7
         with:
           name: android-test-${{ github.run_id }}-${{ github.run_attempt }}
@@ -87,23 +206,36 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
-      - name: Publish Android test release
+
+  release:
+    name: Publish Android test release
+    needs: [cloudflare, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.android.outputs.artifact }}
+          merge-multiple: true
+      - name: Publish verified client
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -eu
           sha256sum -c SHA256SUMS.txt
           version="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
           cat > test-notes.md <<'NOTES'
-          [直接在浏览器中游玩](https://cards.wd-fz.org/) · [作战手册](https://github.com/wd-fz/LSCards/blob/main/docs/RULES.md)
+          [浏览器开局](https://cards.wd-fz.org/) · [联机说明](https://github.com/wd-fz/LSCards/blob/main/docs/MULTIPLAYER.md)
 
-          **从 1.4.0 或更早的测试包升级前，请先[导出模组、卡组码和回放码](https://github.com/wd-fz/LSCards/blob/main/README.md#存档与备份)。** 本次使用独立的临时测试签名。卸载旧包会清除本机对局和训练进度。
+          **从旧测试包升级前，请先[导出模组、卡组码和回放码](https://github.com/wd-fz/LSCards/blob/main/README.md#存档与备份)。** 每次构建使用独立的临时测试签名。卸载旧包会清除本机存档和训练进度。
 
-          - 采用两种 5:7 原创牌面。单位左上角依次显示出牌和行动费用，左右下角显示当前攻防。指令、反制与总部留出更大的说明区域。
-          - 在「模组工坊 → 卡牌编辑 → 构图 → 卡框与插画模板」可保存 1100 × 1540 空白卡框和 1200 × 900 插画，也能复制并编辑绘图提示词。[操作指南](https://github.com/wd-fz/LSCards/blob/main/docs/CONTENT.md#导出卡框和插画)
-          - 点按看详情，拖动才会部署、打出或攻击。网页版改为独立绘制瞄准线。
-          - 战术训练第 25 关「断桥追击」演示抑制不会补回已损失的防御。连续拖两张「断桥行动」到同一名守卫上，中间点开守卫可见当前 2/1、基础 2/4。
-          - 保留 1.4.0 的对战规则和 300 张可构筑牌。支持[原有回放码](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/replays/v1.4.0.txt)、[听潮纵队](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/listening-column.txt)和[雪岭截击](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/bridge-intercept.txt)。
+          - 在「好友联机」创建房间或输入邀请码，与网页和原生客户端跨平台对战。
+          - 原生客户端支持离线局域网发现和手动地址加入，房主需保持应用开启。
+          - 支持规则一致的自定义模组、断线重连、认输、再来一局和独立战绩回放。
+          - 仅限可信好友。确定性同步会把双方卡组和随机种子发给两端，无法阻止修改客户端查看隐藏信息。
 
           下载 `LSCards-test.apk` 后，可用 `SHA256SUMS.txt` 核对文件。
           NOTES

@@ -1,0 +1,84 @@
+# 部署与验证 · 1.5.0
+
+生产入口为 [GitHub Pages](https://cards.wd-fz.org/) 和 [房间服务探活](https://lscards-api.wd-fz.org/health)。原生客户端内置局域网服务器，不需要部署本地服务。只在玩家选择公网房间时连接 Cloudflare。
+
+## 首次配置
+
+1. 在 Cloudflare **Free** 账户中确认 `wd-fz.org` 是已激活的区域，并已开通 Workers Free。不要升级到付费套餐。确保 `lscards-api.wd-fz.org` 可用，若有冲突，先查明已有记录用途。此仓库的部署不会删除已有 DNS 记录来让路。
+2. 创建仅限目标账户和该区域的 API Token。需要 Workers Scripts 的编辑权限、读取目标账户及区域的权限、管理目标区域 Workers 路由和 Custom Domain 所需的权限。可从 Cloudflare 的 Edit Cloudflare Workers 模板起步，收窄到实际账户和域名。不要使用全局 API Key。GitHub 托管运行器的出口 IP 可能变化。
+3. 打开 [GitHub 仓库的 Actions Secrets](https://github.com/wd-fz/LSCards/settings/secrets/actions)，配置下表两项 **Repository secrets**。不要将值放入配置文件、应用资源、构建参数、Issue 或工作流日志。
+4. 在 GitHub Pages 设置中选择 **GitHub Actions** 作为来源，前端域名保留 `cards.wd-fz.org` 和强制 HTTPS。在 Actions 中允许部署 Pages、签发部署身份令牌和创建测试 Release。工作流使用 GitHub 自动提供的 `github.token` 发布资产。
+5. 在 `main` 运行 [Publish test builds](https://github.com/wd-fz/LSCards/actions/workflows/publish.yml)。后续推送涉及客户端、资源、Worker 或发布流程时也会触发。仅文档更新不触发发布。需要只更新服务端和网页时，在最后一个提交标题中包含 `[skip apk]`。
+
+| Secret 名称 | 值 |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | 目标 Cloudflare 账户 ID，非区域 ID |
+| `CLOUDFLARE_API_TOKEN` | 上述有限权限令牌 |
+
+### 资源与费用边界
+
+- [Wrangler 配置](../worker/wrangler.jsonc) 将 `lscards-room` 的 `ROOMS` 绑定到 `GameRoom`。迁移 `v1` 使用 `new_sqlite_classes`。每个邀请码摘要通过 `idFromName` 定位唯一对象。新房间按需初始化表。
+- `routes[].custom_domain = true` 让 Wrangler 绑定精确主机名、DNS 和证书。不手动指向 `workers.dev`，不需要路径通配符。`workers_dev`、预览 URL 和可观测性日志均关闭。此域名只提供房间 API，不会接管 GitHub Pages。
+- 项目不需要独立服务器、中转信令、KV、D1、R2 或 Tunnel。工作流没有开通或升级套餐的步骤。Free 配额由账户内所有应用共享，达到限制可能出现拒绝请求或暂时不能写入。用量及计费选择仍由账户所有者在 Cloudflare 管理台核对。
+- 房间通过 WebSocket Hibernation API 接收连接。心跳自动响应，不定时轮询数据库。连接身份、令牌桶、握手进度和待确认提议使用 socket attachment。一次确认只向 `moves` 追加一行，整份操作日志只在重连或主动同步时读取。大厅、首局面和再战票写在 `lobby` 的单行记录里。没有逐帧或逐秒写入。
+- 每房间至多 8 条连接，包括尚未认证的连接。12 秒内未登录会被关闭。入口在每个隔离实例中限制同一 IP 的突发升级，连接本身限制突发 32 帧、每秒恢复 8 帧。限速不需要持久化 IP。两小时无有效状态变更后由 alarm 清理，终局主动离开或房主解散时立即关闭房间。
+
+参考 [Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)、[WebSocket 休眠](https://developers.cloudflare.com/durable-objects/best-practices/websockets/)、[SQLite 存储](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) 和 [Free 配额](https://developers.cloudflare.com/durable-objects/platform/pricing/)。
+
+## 发布顺序
+
+[工作流定义](../.github/workflows/publish.yml) 仅在主分支发布。来自 PR 的验证作业没有 Cloudflare 凭据。次序如下。
+
+1. 安装锁定的 Flutter 和 Node 依赖，执行 Flutter 静态分析、TypeScript 类型检查、Wrangler 本地打包、Miniflare 真实 WebSocket 测试、Dart 核心测试及界面回归。离线验收会添加两个临时网络命名空间和一对虚拟网卡，两个命名空间只有直连路由。
+2. 构建 Flutter Web Wasm 和 JavaScript 回退包，检查本地渲染器、卡包和相对路径。用临时证书在回环接口启动测试环境，Chromium 加载发布包并与原生 Dart 进程通过 WSS 对战，分别验证 Wasm 和回退版。生产构建中没有测试证书、测试地址或关闭证书校验的代码。
+3. Android 在独立运行器上构建、验签，生成 `SHA256SUMS.txt`，并保留 7 天 Actions 构建产物。签名来自临时测试密钥。换包前先导出本机内容，旧包可能需要卸载。
+4. 兼容性和 Web 测试通过后，部署作业从 `worker/` 执行 `wrangler deploy`。Wrangler 自动创建或更新 Worker、类迁移及 Custom Domain。部署输出只暂存于运行器，错误按权限、域名或部署失败分类。GitHub 日志不输出原始令牌、账户 ID 或 Wrangler 调试日志。
+5. 等待 HTTPS 证书就绪，检查 `/health` 后，通过真实域名创建临时公网房间，运行内置卡包和自定义模组双端对局。全部成功后才部署 Pages 产物，并从同一运行的已验签产物创建 Android 预发布。缺少密钥、域名未就绪或真实 WSS 验证失败都会阻止客户端发布。临时构建产物和公开 Release 的用途不同。
+
+修改 Durable Object 类时保留已部署的迁移标签，新增迁移使用新标签。变更消息结构时保持已发行客户端兼容，破坏性变化要单独提升房间协议版本。不要为更新服务端重写历史回放。
+
+## 本地复现
+
+使用 Flutter 3.50.4、Node.js 24、Linux 和 Chromium。仅本地开发和测试时无需 Cloudflare 登录。命令从仓库根目录运行。
+
+```sh
+flutter pub get --enforce-lockfile
+flutter analyze --no-pub
+npm ci --prefix worker --ignore-scripts --no-audit --no-fund
+npm test --prefix worker
+tool/with_worker.sh dart test -r expanded -j 2
+tool/test_lan_offline.sh
+flutter test --no-pub test/widgets
+```
+
+`tool/with_worker.sh` 只在本机启用 Wrangler local，使用临时状态目录。端口默认 `8787`，可通过 `WORKER_PORT` 调整。若需交互调试，单独运行 `npm run dev --prefix worker`。网页发布包只连接固定公网域名，不能通过网页输入开发机或内网地址。
+
+离线脚本需要 `iproute2` 和 `util-linux`，优先使用无特权用户命名空间，内核禁用它时需要能运行 `sudo -n unshare -n` 的隔离测试机。脚本不会修改宿主机的默认路由或防火墙。
+
+```sh
+flutter build web --no-pub --wasm --release --no-web-resources-cdn
+sed -i 's|<base href="/">|<base href="./">|' build/web/index.html
+python3 -m venv /tmp/lscards-qa
+/tmp/lscards-qa/bin/pip install playwright==1.62.0
+tool/with_worker.sh /tmp/lscards-qa/bin/python tool/test_web_pair.py
+```
+
+浏览器脚本还需要 OpenSSL 与系统安装的 Chromium 或 Chrome。可设置 `CHROME_EXECUTABLE`。脚本仅在自己的临时浏览器进程里将测试域名映射到回环接口，使用专用证书公钥指纹。结束后删除临时目录。生产客户端测试使用系统信任链。
+
+```sh
+curl -fsS https://lscards-api.wd-fz.org/health
+LSCARDS_WORKER=wss://lscards-api.wd-fz.org dart test -r expanded test/core/friends_test.dart --name 'real Worker'
+```
+
+## 故障处理
+
+| 现象 | 检查方式 |
+| --- | --- |
+| 配置作业失败 | 核对仓库层的两个 Secret 名称、是否为空以及工作流是否在主分支 |
+| 权限错误 | 核对令牌未过期、账户 ID 与区域归属一致、Workers Scripts 和域名权限覆盖目标资源 |
+| 域名或证书错误 | 核对 `wd-fz.org` 已托管、目标记录无冲突、证书已生效。不要更改前端的 Pages 记录 |
+| 探活成功但升级失败 | 核对浏览器 Origin 是否为 `https://cards.wd-fz.org` 或 `https://wd-fz.github.io`，客户端路径、WSS、规则版本和代理是否允许 WebSocket |
+| 本地启动失败 | 检查 Node 版本和锁文件，确认回环端口未被占用。新 Wrangler 默认可能从路由推断域名，使用仓库命令已关闭这项设置 |
+| 配额耗尽或公网中断 | 等待配额恢复或网络恢复，期间可继续单机、热座、训练、回放、工坊和局域网对局 |
+
+修正配置后在同一次 Actions 运行中重跑失败作业，或从 `main` 重新手动触发。回退时应选择匹配的客户端和 Worker 版本，不能删除已有的 SQLite 迁移来实现回退。

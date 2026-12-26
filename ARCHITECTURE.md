@@ -1,6 +1,6 @@
 # 架构与传输层接入
 
-LSCards 在设备上运行完整对局。人机、热座、沙盒、推演和训练都走同一条输入路径。当前只提供本地回环，没有启用外部服务或建立网络连接。
+LSCards 的对局规则在设备上运行。人机、热座、沙盒、推演和训练使用本地回环。1.5.0 的好友联机在相同控制器外接入 WebSocket，只有进入房间时才会建链。公网不可用时，启动、存档、单机和局域网均可独立运行。
 
 ```text
 玩家手势 / Opponent
@@ -19,7 +19,7 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 
 ## 状态与边界
 
-- [规则内核](lib/core/core.dart)只用 Dart。所有合法输入由 `Legality` 枚举，所有结算由 `GameEngine.apply` 完成。每个操作共享一个深度 24、步数 1024 的预算。超限返回原状态及一条 `budget.depth` 或 `budget.steps` 错误，支付、随机数和事件一并回滚。
+- [规则内核](lib/core/core.dart)只用 Dart。回合操作由 `Legality` 枚举，所有结算由 `GameEngine.apply` 完成。联机会话额外允许绑定座位在对方回合认输。每个操作共享一个深度 24、步数 1024 的预算。超限返回原状态及一条 `budget.depth` 或 `budget.steps` 错误，支付、随机数和事件一并回滚。
 - [指挥点](lib/core/engine/credits.dart)将已盖反制与结算中的反制费用计入占用。可用余额上限为容量减占用。列举动作、预备补给预测、实际支付、效果补给与退款共用这一计算。工具 [CreditAudit](tool/credit_audit.dart) 在引擎外按卡牌面值独立复算。
 - [投影视图](lib/core/engine/view.dart)只暴露己方手牌及反制、已揭示的敌方手牌、公共战场、弃牌、各区数量和可用操作。投影给对方的指挥点余额按撤回全部反制计算，公共事件不包含激活或撤回的金额。热座交接期间 `PlaySession.view` 为空。AI 也只读座位视图。动画可以跳过，跳过后只同步已结算的视图。
 - [交火预览](lib/core/engine/exchange.dart)和结算共用反击、免疫与重甲判断。预览只使用公开视图，按直接交火估算双方损失。对方有盖牌或单位有可能影响结果的触发能力时显示问号。预览不执行效果树，也不推进随机状态。
@@ -45,40 +45,30 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - 网页构建同时包含 WebAssembly 和 JavaScript。卡包与字体由站点分发，静态地形按尺寸缓存，牌面和命中效果分开重绘。原生端保留连续倾斜与柔和投影，网页端合并小幅指针移动并减少模糊绘制。网页版中，鼠标停在手牌上 64 毫秒后，牌面抬起，宽屏侧栏展示详情。允许光标在半径 6 个逻辑像素内轻微移动。点击、拖动、移出手牌和切换局面会取消等待中的预览，触屏操作无需等待。时间只用于界面表现。
 - [浏览器瞄准线](web/aim.js)使用独立的 SVG 图层，不接收触摸或鼠标事件。Flutter 负责识别拖动，向图层传递起点和指针位置。手势经过同一目标时不重绘整张牌桌，目标变更时才更新落点高亮。松开时用当前布局和合法行动表重新定位，取消或离场立即清除图层。页面没有加载脚本时沿用 Flutter 的 `Draggable` 和 `AimPainter`。两条路径共用 [BattleInput](lib/ui/battle/selection.dart) 和[战场落点判断](lib/ui/battle/board.dart)，脚本不持有卡牌数据或派发行动。
 
-## 对接外部传输
+## 好友房间与传输
 
-以 [MatchTransport](lib/network/transport.dart) 为边界，在 `lib/network/` 新增适配器。可以用 MQTT 或 WebRTC，但选择、建链、鉴权和重连由适配器及其上层房间管理负责。引擎不依赖具体协议。
+[好友大厅](lib/ui/friends/hub.dart)按玩家选择创建 [RoomClient](lib/network/room_client.dart)，将 `Desk.playable` 提供给单机和联机共用的卡组选择器。原生端的 [LAN 服务](lib/network/lan_io.dart) 通过条件导入与网页隔离。[Web 适配器](lib/network/socket_web.dart) 限定生产 WSS 地址。客户端没有后台寻找公网房间的任务。
 
-1. 双方约定两个座位及同一份 [Lineup](lib/state/match_controller.dart) JSON，包含双方卡组、名称与原始顺序、无符号 32 位种子、模式、难度和先手方 `first`（缺省为 `a`）。先手先换牌并先行，后手多一张起手牌并获得预备补给。使用不同于既有对局的新种子。控制器会校验卡组，`matchId` 取开局 JSON 哈希的前 24 个十六进制字符。沙盒不进入此流程。
-2. 建立本地控制器并传入适配器。适配器先阻止动作流量，握手使用独立的控制消息。双方交换 [MatchHello](lib/network/envelope.dart) 的 `toJson()`，用 `fromJson()` 解码，再用 `compare` 核对。
-3. 协议版本（当前为 2）、对局 ID、引擎规则修订号 `rulesRevision`（当前为 4）、卡包规则哈希和当前状态哈希必须一致。未携带修订号的握手视为修订 1。仅外观不同可提示后继续。两端确认通过后再解锁输入及 `incoming`。握手期间收到的游戏消息不得提前交给控制器。
-
-```dart
-// transport 在完成握手前暂停投递。peerHelloJson 由房间控制通道提供。
-final game = MatchController.start(pack, lineup, transport: transport);
-final outboundHello = game.hello.toJson();
-final result = game.hello.compare(MatchHello.fromJson(peerHelloJson));
-if (result != Handshake.compatible && result != Handshake.appearanceDiffers) {
-  await game.close();
-  throw StateError(result.name);
-}
+```text
+                       同一套房间消息
+原生客户端 ── 局域网 WS ──── 原生房主 HttpServer ──── WS ── 房主自己的客户端
+原生或网页 ── 公网 WSS ──── Worker → GameRoom ──── WSS ── 原生或网页
 ```
 
-| 比较结果 | 处理 |
-| --- | --- |
-| `compatible` | 继续 |
-| `appearanceDiffers` | 可以继续。双方可能看到不同译文、插画或音效 |
-| `wrongProtocol`、`wrongMatch` | 拒绝，核对客户端版本和开局参数 |
-| `wrongRules` | 拒绝，统一引擎规则版本和卡包后重新建局 |
-| `desynchronized` | 暂停，重放双方认可的记录，重新握手 |
+- 原生房主监听随机 TCP 端口，使用 UDP `42715` 回答空房查询，发现失败时保留手动连接。房间与确认日志保存在房主进程。局域网服务与客户端都可调用已有 [MatchController](lib/state/match_controller.dart) 检查动作。
+- [TypeScript Worker](worker/src/index.ts) 按邀请码摘要将升级请求路由到一个 SQLite-backed Durable Object。`lobby` 的单行记录保存座位凭据摘要、卡组和开局信息，`moves` 用整数主键记录每次确认。连接与临时提议使用 `acceptWebSocket` 和 `serializeAttachment`，休眠唤醒后只需读取大厅及最新提交即可继续。心跳使用自动响应，alarm 清理未登录连接和过期房间。
+- 每次入房先核对房间协议 1、[操作协议 2 和规则修订 4](lib/network/envelope.dart) 以及 `KPack.rulesHash`。外观哈希不同只产生提示。双方就绪后房主请求开战。服务器分配种子和先手，双方独立校验卡组并生成 `Lineup(mode: MatchMode.online)`。对局 ID 仍取规范化开局哈希的前 24 个十六进制字符。
+- 初始局面和重连局面都经过 `MatchHello.compare`。对局 ID、规则、协议或状态不一致时不开放出牌。`PlaySession.online` 只提供本方 `PlayerView`，不触发陪练或热座交接。双方确认的事件进入同一动画队列，等待对方时可以查看卡牌。
 
-### 操作与断线
+### 提交与恢复
 
-- `send(ActionEnvelope)` 编码并发送。信封包含 `protocol`、`matchId`、`sequence`、`playerId`、`beforeHash` 和 `action`。传输层把经过确认的操作按全局次序投给**双方**，包括发起方。单纯写入成功不会推进对局。若协议不回送，适配器须在对端确认后补上本地回送。
-- 协议版本在解码时检查。控制器拒绝错局、重复、缺号、越权、前置哈希不符或非法动作。首个操作序号是 1，每次成功加 1。仅允许一个本地待确认操作。适配器必须给发送和确认设置超时，断开时终止输入流或报告错误。不要直接改写状态、跳号或猜测缺失操作。
-- 远程会话需绑定本地座位，只允许从该座位调用 `dispatch`，订阅 `changes` 并按序刷新该座位的 `view`。在 `PlaySession` 增加远程装配入口，关闭本地 AI 和交接逻辑，复用现有牌桌。当前应用只装配本地模式。
-- 恢复时协商双方确认的日志前缀，用 `MatchController.resume(pack, log, transport: newTransport)` 逐步验证、重建，并比较新的 `hello`。终局也要核对最终哈希。见[独立双端、重连与断流测试](test/core/sync_test.dart)和[乱序及冲突测试](test/core/session_test.dart)。
+1. `dispatch` 仍只允许一个本地操作等待回送。联机传输在 `preview` 中调用相同的 `GameEngine.apply`，用返回的不可变状态算出预期哈希、下一行动方和胜者。控制器尚未修改当前局面、随机数、存档或事件流。
+2. 房间检查绑定座位、对局 ID、连续序号和 `beforeHash`。一次只转交一个提议。另一端独立验算，回复带一次性提议编号的确认。只有两端结果完全匹配才写入日志，并将同一 `ActionEnvelope` 回送至双方 `MatchTransport.incoming`。提交时控制器再次验证，并将事件交给现有战场。
+3. 连接异常、超时或拒绝确认会解除正在等待的 `dispatch`。重连以设备保存的凭据恢复座位，同时撤销旧连接。房间发回已确认日志，客户端核对先前确认的前缀，以 `MatchController.resume` 和 `ReplayTimeline.verify` 逐步验证所有信封与终局哈希。未确认的动作不会自动重发。
+4. [FriendVault](lib/state/friend_vault.dart) 复用 `ModStore.scope`，用 `friends.v1` 单独保存重连信息和完成的回放。`BattleVault` 拒绝写入好友对局。在联机前中断的单机对局不会被覆盖。沿用 `LSR1` 格式和历史规则兼容路径。
 
-### 信任边界
+### 信任边界与验证
 
-完整状态和 `MatchLog` 包含双方卡组、种子和行动记录。视角脱敏只约束正常 UI 和 AI。当前确定性同步适用于相互信任的客户端，不能防止改造客户端推算暗牌。接入公共通道前还需要身份与座位绑定、访问控制、传输保护、消息大小限制、断线裁决和独立的隐藏信息方案。哈希用于核对一致性，不提供发送者身份保证。
+公网房间只负责确认顺序和双方提交的一致性。两个设备持有完整牌组和确定性种子，正常 UI 对隐藏牌做视角投影。修改客户端仍能推演手牌或拒绝应答。该模式适合互相信任的好友，不能作为有排名或奖励的竞技服务。局域网 WS 为明文，邀请码在同一网络可被发现。
+
+具体消息与异常处理见[联机协议](docs/MULTIPLAYER.md)，费用边界和上线步骤见[部署说明](docs/DEPLOYMENT.md)。自动验证包括[双端对局](test/core/friends_test.dart)、[Worker 休眠和恢复](worker/test/room.test.mjs)、[隔离网络实测](tool/test_lan_offline.sh)和[网页与原生端互通](tool/test_web_pair.py)。
