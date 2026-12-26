@@ -105,6 +105,7 @@ dart run tool/verify.dart assets/harbor.kpack
 | `assets/appearance.json`、`assets/art/` | 构图、图集网格、缩放、焦点、双色印刷、暗角、扫光和原始图片 |
 | `assets/presets.json` | 可选的联合预组。每条记录包含名称键、主国、盟国与按卡牌编号汇总的份数 |
 | `assets/training.json` | 内置训练的初始布局，独立于正式对局规则。工坊导入的包中这项可省略 |
+| `assets/signals.json` | 内置包记载 1.4 新增牌和训练编号，移除扩展后重算 1.3 的原始规则摘要 |
 | `assets/previous.json` | 内置包用于验证上一版战报的牌表差异和哈希。自制包可省略，修改规则后不再套用内置包历史差异 |
 | `assets/rarity.json` | 专属盟国旧精英编号与原始规则哈希，供校验旧牌表使用。新建模组可省略 |
 | `assets/sfx/` | 部署、开火、阵亡、推进、回合、反制与胜利提示音 |
@@ -144,6 +145,11 @@ dart run tool/verify.dart assets/harbor.kpack
 | 补给 | `credits` | 只补已花费的额度，不能把反制占用的点数再补一遍。负数最低扣到 0 |
 | 增加防御 | `heal` | 单位和总部一样能叠加到初始防御以上。改变攻击和防御时可用 `buff` |
 | 山地 | `traits: ["mountain"]` | 进场时给新单位增加攻防。一次召唤多名时，按入场顺序累积 |
+| 情报 | `intel` | 随机公开 `amount` 张未揭示的敌方手牌。每张牌的情报数量合计为 1 至 3，效果使用默认选择器 |
+| 敌方明牌数量 | `knownCards` | 比较当前已公开的敌方手牌数，阈值为 0 至 9。放到后一个能力的条件中可读取前一个能力新揭示的牌 |
+| 隐蔽 | `traits: ["covert"]` | 用于单位，不能和烟幕共存。指令不影响隐蔽单位。发生攻击时先公开再进入反制窗口 |
+| 控制 | `control` | 可以指定、随机或批量接管敌方单位。也可在对手攻击时指向触发源。不可指向总部。除前线唯一单位外需要己方支援线有空位 |
+| 协力 | `traits: ["cooperation"]` | 可构筑的单位或指令可用。以己方回合开始时在场的单位判定同国支援。不能临时赋予或移除 |
 | 压制 | `pin` | 暂停主动行动，目标所属方下一个回合结束时解除 |
 | 抑制 | `suppress` | 清除单位原有词条、能力及增益。保留低于基础值的当前防御 |
 | 撤退 | `retreat` | 优先让前线单位退至支援线，无法退回时回手。需要直接回手时用 `recall` |
@@ -163,12 +169,41 @@ dart run tool/verify.dart assets/harbor.kpack
 }
 ```
 
+### 先侦察，再检查明牌数
+
+可以下载[「侦听中队」单卡文件](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/signal-team.lscard)，在 1.4 版卡牌编辑页打开，直接点「沙盒试牌」。拖到己方支援线，再选择前线唯一的敌军。部署后敌方有两张明牌，前线转为己方控制。示例牌借用内置的海崖监听班插画，在「构图」页可换成自己的图。
+
+导入「海角防线」时，原来编号为 `custom.1` 的海崖救援队会保留。新卡自动改用空闲编号。若要保留[原配套卡组](examples/cape-defense.txt)的规则版本，先创建一个模组副本用于试验。
+
+也可以从空白牌开始。在属性页为新单位选择「隐蔽」和「协力」。到效果页添加两个「部署」能力。第一段选「情报」，数量为 2。第二段添加「敌方明牌数量至少为 2」的条件，效果选择「控制」，手动指定一名敌军。目标会在出牌时选好，条件在对应能力开始时才检查。
+
+![在工坊配置侦听中队，卡面完整显示两个部署效果](images/signals-editor.png)
+
+```json
+[
+  {
+    "trigger": "deploy",
+    "effects": [{"type": "intel", "amount": 2}]
+  },
+  {
+    "trigger": "deploy",
+    "condition": {"test": "knownCards", "value": 2},
+    "effects": [{
+      "type": "control",
+      "selector": {"target": "manual", "side": "enemy"}
+    }]
+  }
+]
+```
+
+在试牌沙盒内拖动这名单位到支援线，再指定敌方前线的独守单位。两张敌方手牌转为明牌，此时可以从手牌计数打开情报记录。敌方前线单位改由我方指挥，前线也随之易主。试牌对手的两张手牌仅供验证，沙盒不会改变正式对局。
+
 战斗机、守护和前线单位无法获得烟幕。工坊会提醒创作者检查互相冲突的初始词条。增益后的防御可以大于制卡时填写的基础防御上限。
 
 ## 添加本地训练关卡
 
 在 [training.json](../content/training.json) 中添加一个局面，再到 [zh_CN.json](../content/zh_CN.json) 中填写 `training.<id>.title`、`.topic` 和 `.hint`。关卡的 `cover` 引用一张已有卡牌，`faction` 与 `enemy` 分别是双方阵营，`credits` 是本回合可支配指挥点，`defense` 是敌方总部剩余防御。
 
-初始布局按 `slot` 从小到大排列，0 到 4 在同一排不可重复。生成局面时，先为双方总部预留排序值 2，加载后立即压紧整排，空号不会留下空位。其余 `pieces` 按卡牌阵营归属，`front: true` 表示共享前线。手牌 `hand` 和己方抽牌堆 `deck` 按数组顺序排列。敌方盖牌写在 `secrets`，反制效果需要抽牌时可用 `enemyDeck` 指定。
+初始布局按 `slot` 从小到大排列，0 到 4 在同一排不可重复。生成局面时，先为双方总部预留排序值 2，加载后立即压紧整排，空号不会留下空位。其余 `pieces` 按卡牌阵营归属，`front: true` 表示共享前线。手牌 `hand` 和己方抽牌堆 `deck` 按数组顺序排列。可用 `homeDefense` 设置己方总部的初始防御，用 `enemyHand` 指定情报可揭示的敌方手牌。敌方盖牌写在 `secrets`，反制效果需要抽牌时可用 `enemyDeck` 指定。
 
 运行上方的打包脚本，并在 [测试用例](../test/training_solutions.dart) 中增加一条可行路线。战场上的总部编号分别是 1 和 2，单位从 3 开始按数组顺序编号。运行 `dart test test/core/training_test.dart` 核验。游戏接受任何能在本回合取胜的路线。
