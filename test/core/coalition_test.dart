@@ -30,6 +30,14 @@ void main() {
       ),
     );
     expect(templates.map((d) => d.name).toSet(), hasLength(templates.length));
+    final newCards = strings(
+      asJson(readJson(pack.files['assets/signals.json']!))['added'],
+    );
+    expect(newCards, hasLength(20));
+    expect(
+      templates.expand((d) => d.cards).where(newCards.contains),
+      unorderedEquals(newCards),
+    );
     for (final template in templates) {
       expect(template.alliedCount(rules), allyLimit);
       expect(template.inspect(rules), isEmpty);
@@ -120,7 +128,7 @@ void main() {
     for (final f in rules.factions.values) {
       expect(
         pool.where((c) => c.faction == f.id),
-        hasLength(f.allyOnly ? 14 : 42),
+        hasLength(f.allyOnly ? 16 : 44),
       );
       for (final (rarity, max) in [
         (Rarity.standard, 4),
@@ -187,7 +195,7 @@ void main() {
   });
 
   test(
-    'no duplicate illustrations or reminders on the 280 collectible faces',
+    'no duplicate illustrations or reminders on the 300 collectible faces',
     () {
       expect(pool.map((c) => pack.name(c.id)).toSet().length, pool.length);
       final tiles = <(String, int)>{};

@@ -51,8 +51,11 @@ final class KPack {
   final String id;
   final Map<String, Uint8List> files;
   late final KPack? previousEdition = _readPredecessor(this);
-  late final KPack? beforeAllyRule = _historicalRarity(this);
+  late final KPack? beforeSignals = _beforeSignals(this);
+  late final KPack? beforeAllyRule =
+      beforeSignals?.beforeAllyRule ?? _historicalRarity(this);
   Iterable<KPack> get historicPacks sync* {
+    if (beforeSignals case final old?) yield old;
     if (beforeAllyRule case final old?) yield old;
     if (previousEdition case final old?) yield old;
   }

@@ -8,8 +8,10 @@ final class _Context {
     this.chosen,
     this.played,
     this.neighbours,
+    this.order = false,
   });
   final Set<int>? neighbours;
+  final bool order;
   final Side side;
   final Piece? self, source;
   final int? chosen;
@@ -58,7 +60,7 @@ extension _Interpreter on _Resolution {
     int? target,
   }) {
     final side = s.active.other;
-    final ctx = _Context(side, source: source, played: card);
+    final ctx = _Context(side, source: source, played: card, order: true);
     // 后盖先开。条件不符仍然保密，取消后不再消耗更早的反制。
     for (var i = s.player(side).secrets.length - 1; i >= 0; i--) {
       final playerNow = s.player(side);
@@ -136,6 +138,10 @@ extension _Interpreter on _Resolution {
           Predicate.health =>
             subject != null && c.compare.test(subject.health, c.value),
           Predicate.inFront => subject?.lane == Lane.front,
+          Predicate.knownCards => c.compare.test(
+            s.player(ctx.side.other).revealed.length,
+            c.value,
+          ),
         };
     }
   }
@@ -144,6 +150,8 @@ extension _Interpreter on _Resolution {
     final side = ctx.side;
     final target = selector.target;
     final options = s.pieces.where((u) {
+      // 既检查手动目标，也过滤随机与范围指令。单位触发的能力仍可命中。
+      if (ctx.order && u.has(Trait.covert)) return false;
       if (!Legality(rules).matches(selector, side, u)) return false;
       final area = !selector.includeHq && !rules[u.cardId].kind.isUnit;
       return switch (target) {
@@ -175,6 +183,10 @@ extension _Interpreter on _Resolution {
     for (final e in ability.effects) {
       if (finished) return;
       budget.spend(depth);
+      if (e.type == EffectType.intel) {
+        intel(ctx.side, e.amount, depth + 1);
+        continue;
+      }
       if (e.type == EffectType.cancel) {
         ctx.cancelled = true;
         continue;
@@ -241,6 +253,8 @@ extension _Interpreter on _Resolution {
     final target = p.uid;
 
     switch (e.type) {
+      case EffectType.control:
+        takeCommand(p, ctx.side);
       case EffectType.damage:
         hits([(p, e.amount, source)], depth, ignoreArmor: true);
       case EffectType.heal:
@@ -258,6 +272,14 @@ extension _Interpreter on _Resolution {
       case EffectType.grant || EffectType.remove:
         final trait = e.trait!;
         final grant = e.type == EffectType.grant;
+        if (trait == Trait.cooperation) return;
+        if (trait == Trait.covert) {
+          if (!base.kind.isUnit) return;
+          if (!grant) {
+            expose(p);
+            return;
+          }
+        }
         if (grant &&
             trait == Trait.smoke &&
             (legacy ? p.lane == Lane.front : !p.canReceiveSmoke(base.kind))) {
@@ -268,7 +290,7 @@ extension _Interpreter on _Resolution {
             : p.traits.difference({trait});
         if (!legacy &&
             grant &&
-            trait == Trait.guard &&
+            (trait == Trait.guard || trait == Trait.covert) &&
             next.remove(Trait.smoke)) {
           traitEvent(p, Trait.smoke, -1);
         }
@@ -347,40 +369,31 @@ extension _Interpreter on _Resolution {
           }
         }
         remove({target});
-        final owner = s.player(side);
+        // 撤回手牌和溢出弃牌都归原持有者，绝不转交临时控制者。
+        final recipient = p.origin;
+        final owner = s.player(recipient);
         events.add(
           GameEvent(
             EventType.recall,
-            side: side,
+            side: recipient,
             target: target,
-            cardId: p.cardId,
+            cardId: p.has(Trait.covert) ? null : p.cardId,
             code: e.type.name,
           ),
         );
         if (owner.handSize >= handLimit) {
-          discard(side, p.cardId);
+          discard(recipient, p.cardId);
           events.add(
-            GameEvent(EventType.overdraw, side: side, cardId: p.cardId),
+            GameEvent(EventType.overdraw, side: recipient, cardId: p.cardId),
           );
         } else {
-          player(side, owner.copyWith(hand: [...owner.hand, p.cardId]));
+          player(recipient, owner.copyWith(hand: [...owner.hand, p.cardId]));
         }
       case EffectType.suppress:
         if (!base.kind.isUnit) return;
+        if (p.has(Trait.covert)) expose(p);
         unlinkPartners({target});
-        replace(
-          p.copyWith(
-            links: const {},
-            immune: false,
-            traits: [],
-            armor: 0,
-            suppressed: true,
-            attack: base.attack,
-            maxHealth: base.health,
-            // 抑制清掉超出基础值的增防，不得用基础防御补回伤势。
-            health: min(base.health, p.health),
-          ),
-        );
+        replace(p.suppress(base));
         events.add(GameEvent(EventType.suppress, side: side, target: target));
       default:
         throw StateError('Expected piece effect');

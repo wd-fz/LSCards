@@ -151,7 +151,14 @@ class CardProperties extends StatelessWidget {
             dense: true,
             title: Text(context.tr('editor.token')),
             value: card.token,
-            onChanged: (v) => change(card.copyWith(token: v)),
+            onChanged: (v) => change(
+              card.copyWith(
+                token: v,
+                traits: v
+                    ? card.traits.difference({Trait.cooperation})
+                    : card.traits,
+              ),
+            ),
           ),
           Text(context.tr('editor.traits'), style: heading(15)),
           const SizedBox(height: 6),
@@ -160,32 +167,37 @@ class CardProperties extends StatelessWidget {
             runSpacing: 2,
             children: [
               for (final t in Trait.values)
-                FilterChip(
-                  key: ValueKey('trait-${t.name}'),
-                  label: Text(
-                    context.tr('trait.${t.name}'),
-                    style: TextStyle(
-                      color: card.traits.contains(t) ? Tone.gold : Tone.paper,
-                    ),
-                  ),
-                  avatar: Icon(
-                    traitIcon(t),
-                    size: 16,
-                    color: card.traits.contains(t) ? Tone.gold : Tone.secondary,
-                  ),
-                  selected: card.traits.contains(t),
-                  onSelected: (active) {
-                    final next = active
-                        ? {...card.traits, t}
-                        : card.traits.difference({t});
-                    change(
-                      card.copyWith(
-                        traits: next,
-                        armor: t == Trait.armor ? (active ? 1 : 0) : card.armor,
+                if (!card.token || t != Trait.cooperation)
+                  FilterChip(
+                    key: ValueKey('trait-${t.name}'),
+                    label: Text(
+                      context.tr('trait.${t.name}'),
+                      style: TextStyle(
+                        color: card.traits.contains(t) ? Tone.gold : Tone.paper,
                       ),
-                    );
-                  },
-                ),
+                    ),
+                    avatar: Icon(
+                      traitIcon(t),
+                      size: 16,
+                      color: card.traits.contains(t)
+                          ? Tone.gold
+                          : Tone.secondary,
+                    ),
+                    selected: card.traits.contains(t),
+                    onSelected: (active) {
+                      final next = active
+                          ? {...card.traits, t}
+                          : card.traits.difference({t});
+                      change(
+                        card.copyWith(
+                          traits: next,
+                          armor: t == Trait.armor
+                              ? (active ? 1 : 0)
+                              : card.armor,
+                        ),
+                      );
+                    },
+                  ),
             ],
           ),
           if (card.traits.contains(Trait.armor)) ...[
@@ -197,6 +209,17 @@ class CardProperties extends StatelessWidget {
           number('health', card.health, (v) => card.copyWith(health: v)),
         ] else
           number('cost', card.cost, (v) => card.copyWith(cost: v)),
+        if (card.kind == CardKind.order)
+          SwitchListTile(
+            key: const ValueKey('trait-cooperation'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(context.tr('trait.cooperation')),
+            value: card.traits.contains(Trait.cooperation),
+            onChanged: (v) => change(
+              card.copyWith(traits: v ? {Trait.cooperation} : const {}),
+            ),
+          ),
         const Divider(height: 26),
         SwitchListTile(
           key: const ValueKey('edit-auto'),

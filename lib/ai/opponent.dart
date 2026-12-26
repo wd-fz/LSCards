@@ -63,9 +63,9 @@ final class Opponent {
           (item) => item.$1 != index && payable(rules[item.$2].cost),
         ) &&
         !v.pieces.any((u) {
+          if (u.owner != v.side) return false;
           final c = rules[u.cardId];
-          return u.owner == v.side &&
-              c.kind.isUnit &&
+          return c.kind.isUnit &&
               !u.pinned &&
               (!u.fresh || u.has(Trait.blitz)) &&
               payable(c.operation);
@@ -128,6 +128,14 @@ final class Opponent {
         final a = v.piece(unit)!;
         final d = v.piece(target)!;
         final attacker = rules[a.cardId];
+        // 暗牌不能拿真实属性估算交换价值。优先用远射或低费单位探路。
+        if (d.masked) {
+          return 44 +
+              (attacker.kind == CardKind.artillery || a.has(Trait.shock)
+                  ? 16
+                  : 0) -
+              attacker.cost * 2;
+        }
         final defender = rules[d.cardId];
         final dealt = damageAfterArmor(d, a.attack);
         if (d.immune &&
@@ -161,6 +169,16 @@ final class Opponent {
       case Play(:final index, :final slot, :final target):
         final card = rules[v.hand[index]];
         var score = 26 + card.cost * 3;
+        final risk = v.moraleCost(card);
+        if (risk > 0) {
+          final home = v.pieces.firstWhere(
+            (p) =>
+                p.owner == v.side &&
+                rules[p.cardId].kind == CardKind.headquarters,
+          );
+          if (!home.immune && risk >= home.health) return -10000;
+          if (!home.immune) score -= risk * (home.health <= 7 ? 15 : 5);
+        }
         if (_wastesSupply(v, card, index, budget)) return -1;
         if (card.cost == budget) score += 3;
         if (card.kind.isUnit) {
@@ -200,6 +218,7 @@ final class Opponent {
         }
         if (card.kind == CardKind.counter) score -= 10;
         final victim = target == null ? null : v.piece(target);
+        if (victim?.masked == true) return score;
         if (card.kind == CardKind.order &&
             card.abilities.expand((a) => a.effects).every((e) {
               if (e.type != EffectType.damage &&
@@ -226,6 +245,24 @@ final class Opponent {
                   .where((a) => a.trigger == Trigger.deploy)
                   .expand((a) => a.effects)) {
             final aim = effect.selector.target;
+            if (effect.type == EffectType.intel) {
+              final n = min(
+                effect.amount,
+                v.opponent.handCount - v.opponent.revealed.length,
+              );
+              score += n * 4;
+              if (n == 0 &&
+                  card.kind == CardKind.order &&
+                  card.abilities.expand((a) => a.effects).length == 1) {
+                return -1;
+              }
+            }
+            if (effect.type == EffectType.control && victim != null) {
+              final sole =
+                  victim.lane == Lane.front &&
+                  v.pieces.where((u) => u.lane == Lane.front).length == 1;
+              score += victim.attack * 7 + victim.health * 3 + (sole ? 40 : 0);
+            }
             if (effect.type == EffectType.draw) {
               final held = v.hand.length + v.secrets.length - 1;
               if (held + effect.amount > handLimit) score -= 40;
@@ -234,6 +271,7 @@ final class Opponent {
               final targets = v.pieces.where(
                 (p) =>
                     p.owner != v.side &&
+                    !p.masked &&
                     !p.immune &&
                     (effect.selector.includeHq ||
                         rules[p.cardId].kind.isUnit) &&
@@ -301,6 +339,7 @@ final class Opponent {
               final hq = v.pieces.firstWhere(
                 (p) =>
                     p.owner != v.side &&
+                    !p.masked &&
                     rules[p.cardId].kind == CardKind.headquarters,
               );
               if ((effect.selector.target == Target.enemyHq ||

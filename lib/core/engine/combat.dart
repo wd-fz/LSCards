@@ -2,7 +2,9 @@ part of 'engine.dart';
 
 extension _Combat on _Resolution {
   void fight(Attack action) {
-    final original = s.piece(action.unit)!;
+    // 攻击宣告时翻开双方，之后才进入反制窗口。反制不会把牌翻回去。
+    final original = expose(s.piece(action.unit)!);
+    expose(s.piece(action.target)!);
     pay(original.owner, rules[original.cardId].operation);
     final declared = original.copyWith(
       attacks: original.attacks + 1,
@@ -22,11 +24,21 @@ extension _Combat on _Resolution {
       return;
     }
     final live = s.piece(action.unit);
-    if (live == null || s.piece(action.target) == null) return;
+    if (live == null ||
+        live.owner != original.owner ||
+        s.piece(action.target)?.owner != original.owner.other) {
+      return;
+    }
     fire(live, Trigger.beforeAttack, source: live, chosen: action.target);
     final a = s.piece(action.unit);
     final d = s.piece(action.target);
-    if (a == null || d == null || finished) return;
+    if (a == null ||
+        d == null ||
+        finished ||
+        a.owner != original.owner ||
+        d.owner == a.owner) {
+      return;
+    }
     final reaction = returnFire(rules, a, d);
 
     if (a.has(Trait.shock)) {
@@ -41,7 +53,13 @@ extension _Combat on _Resolution {
     }
     final attacker = s.piece(a.uid);
     final target = s.piece(d.uid);
-    if (attacker == null || target == null || finished) return;
+    if (attacker == null ||
+        target == null ||
+        finished ||
+        attacker.owner != original.owner ||
+        attacker.owner == target.owner) {
+      return;
+    }
     events.add(GameEvent(EventType.attack, source: a.uid, target: d.uid));
     final strikeBack = reaction == ReturnFire.simultaneous;
     if (strikeBack) {
@@ -95,7 +113,7 @@ extension _Combat on _Resolution {
         return;
       }
       dead.add(piece.uid);
-      discard(piece.owner, piece.cardId);
+      discard(piece.origin, piece.cardId);
       events.add(
         GameEvent(
           EventType.death,

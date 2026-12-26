@@ -127,9 +127,13 @@ final class ReplayTimeline {
   factory ReplayTimeline.verify(KPack pack, MatchLog log) {
     final oldOnly = log.rulesRevision == 2;
     final preAlly = log.rulesRevision == 3;
-    final recorded = preAlly && log.rulesHash != pack.rulesHash
+    // 1.4 在 1.3.1 基础上只增加卡牌。旧开局必须先按当时的牌表校验，
+    // 后续动作仍逐步核对局面摘要。任意改动过的模组不能借此绕过校验。
+    final recorded = log.rulesHash == pack.rulesHash
+        ? pack
+        : preAlly
         ? pack.beforeAllyRule
-        : pack;
+        : pack.beforeSignals;
     final prefix = log.prefix;
     final count = prefix?.count ?? 0;
     if ((!oldOnly &&
@@ -155,7 +159,10 @@ final class ReplayTimeline {
       original = GameEngine.replayV2(previous.rules);
     }
     var state = log.setup._initial(
-      original ?? (preAlly ? GameEngine.replayV3(recorded!.rules) : engine),
+      original ??
+          (preAlly
+              ? GameEngine.replayV3(recorded!.rules)
+              : GameEngine(recorded!.rules)),
       archived: original != null || preAlly,
     );
     if (!oldOnly && count == 0 && previous != null) {

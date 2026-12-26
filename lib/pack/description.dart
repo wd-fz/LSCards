@@ -50,6 +50,7 @@ final class RuleText {
         final inner = children
             .map(condition)
             .join(tr(join == Junction.any ? 'sep.or' : 'sep.and'));
+        if (children.length == 1 && join != Junction.not) return inner;
         return tr(join == Junction.not ? 'desc.not' : 'desc.group', inner);
       case Check():
         final side = tr('side.${c.side.name}');
@@ -59,7 +60,7 @@ final class RuleText {
           Predicate.frontline => tr('desc.front.${c.side.name}'),
           Predicate.hqHealth ||
           Predicate.unitCount => tr(key, side, compare, c.value),
-          Predicate.health => tr(key, compare, c.value),
+          Predicate.knownCards || Predicate.health => tr(key, compare, c.value),
           Predicate.kind => tr(key, tr('kind.${c.kind?.name}')),
           Predicate.trait => tr(key, tr('trait.${c.trait?.name}')),
           Predicate.inFront => tr(key),
@@ -114,6 +115,8 @@ final class RuleText {
       EffectType.recall ||
       EffectType.suppress => tr(key, target),
       EffectType.cancel => tr(key),
+      EffectType.intel => tr(key, e.amount),
+      EffectType.control => tr(key, target),
     };
   }
 }

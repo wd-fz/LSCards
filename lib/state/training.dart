@@ -82,9 +82,12 @@ final class TrainingLesson {
     final enemy = rules.primary(data['enemy'] as String);
     final credits = data['credits'] as int;
     final defense = data['defense'] as int;
+    final home = rules[me.hq];
+    final homeDefense = data['homeDefense'] as int? ?? home.health;
     final hq = rules[enemy.hq];
     List<String> cards(String key) => strings(data[key] ?? const <String>[]);
     final hand = cards('hand');
+    final enemyHand = cards('enemyHand');
     final deck = cards('deck');
     final otherDeck = cards('enemyDeck');
     final secrets = cards('secrets');
@@ -93,18 +96,28 @@ final class TrainingLesson {
         credits > creditLimit ||
         defense < 1 ||
         defense > hq.health ||
+        homeDefense < 1 ||
+        homeDefense > home.health ||
         hand.length > handLimit ||
+        enemyHand.length + secrets.length > handLimit ||
         secrets.length > secretLimit ||
         secrets.any((id) => rules[id].kind != CardKind.counter) ||
         [
           ...hand,
+          ...enemyHand,
           ...deck,
           ...otherDeck,
         ].any((id) => rules[id].kind == CardKind.headquarters)) {
       throw const FormatException('Invalid training position');
     }
     final pieces = [
-      Piece.deploy(1, Side.a, rules[me.hq], 2, fresh: false),
+      Piece.deploy(
+        1,
+        Side.a,
+        home,
+        2,
+        fresh: false,
+      ).copyWith(health: homeDefense),
       Piece.deploy(2, Side.b, hq, 2, fresh: false).copyWith(health: defense),
     ];
     for (final value in data['pieces'] as List) {
@@ -137,7 +150,7 @@ final class TrainingLesson {
         ).copyWith(lane: lane),
       );
     }
-    return MatchState(
+    final position = MatchState(
       phase: Phase.battle,
       turn: credits * 2 - 1,
       nextUid: pieces.length + 1,
@@ -153,9 +166,15 @@ final class TrainingLesson {
         faction: enemy.id,
         capacity: credits - 1,
         deck: otherDeck,
+        hand: enemyHand,
         secrets: secrets,
       ),
       pieces: pieces,
+    );
+    return position.copyWith(
+      a: position.a.copyWith(
+        formation: position.startingFormation(rules, Side.a),
+      ),
     );
   }
 }

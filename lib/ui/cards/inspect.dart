@@ -7,6 +7,7 @@ import '../../pack/kpack.dart';
 import '../style.dart';
 import '../words.dart';
 import 'battle_card.dart';
+import 'card_back.dart';
 
 String activeTraits(BuildContext c, Piece piece) {
   final labels = [
@@ -32,17 +33,50 @@ Future<void> inspectCard(
   String id, {
   Piece? piece,
   int mountain = 0,
+  int? morale,
+  bool shielded = false,
   Widget Function(BuildContext context)? actions,
 }) => showDialog<void>(
   context: context,
   builder: (c) {
+    if (id == Piece.hiddenId || piece?.masked == true) {
+      return AlertDialog(
+        key: const ValueKey('inspect-hidden'),
+        title: Text(c.tr('battle.masked')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(
+                width: 150,
+                height: 108,
+                child: CardBack(unit: true),
+              ),
+              const SizedBox(height: 12),
+              Text(c.tr('battle.covertHint')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: Text(c.tr('close')),
+          ),
+        ],
+      );
+    }
     final card = pack.rules[id];
     final narrow = MediaQuery.sizeOf(c).width < 560;
     final picture = SizedBox(
       width: narrow ? 178 : 210,
       child: AspectRatio(
         aspectRatio: BattleCardWidget.ratio,
-        child: BattleCardWidget(pack: pack, card: card, mountain: mountain),
+        child: BattleCardWidget(
+          pack: pack,
+          card: card,
+          mountain: mountain,
+          inspected: piece,
+        ),
       ),
     );
     final detail = Column(
@@ -84,6 +118,38 @@ Future<void> inspectCard(
             style: const TextStyle(
               color: Tone.gold,
               fontWeight: FontWeight.bold,
+            ),
+          ),
+        if (piece != null &&
+            (piece.attack != card.attack || piece.health != card.health))
+          Text(
+            c.tr('battle.baseStats', card.attack, card.health),
+            style: const TextStyle(color: Tone.secondary, fontSize: 13),
+          ),
+        if (morale != null && card.traits.contains(Trait.cooperation))
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              c.tr(
+                morale == 0
+                    ? 'battle.moraleSafe'
+                    : shielded
+                    ? 'battle.moraleShield'
+                    : 'battle.moraleRisk',
+                morale,
+              ),
+              style: heading(
+                14,
+                color: morale == 0 || shielded ? Tone.mint : Tone.red,
+              ),
+            ),
+          ),
+        if (piece != null && piece.owner != piece.origin)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              c.tr('battle.controlled', c.tr('player.${piece.origin.name}')),
+              style: heading(14, color: Tone.gold),
             ),
           ),
         if (piece != null && piece.pinned)

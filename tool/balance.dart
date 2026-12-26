@@ -7,6 +7,7 @@ import 'package:lscards/deck/presets.dart';
 import 'package:lscards/pack/kpack.dart';
 
 import 'credit_audit.dart';
+import 'field_audit.dart';
 
 /// Round robin with the same shuffle seed for both seat assignments.
 /// Measures the bundled bot's play, not win rates against human players.
@@ -17,6 +18,7 @@ void main(List<String> args) {
   final rules = pack.rules;
   final engine = GameEngine(rules);
   final audit = args.contains('--audit') ? CreditAudit(rules) : null;
+  final field = args.contains('--audit') ? FieldAudit(engine) : null;
   final bot = Opponent(
     rules,
     level: Difficulty.values.byName(args.elementAtOrNull(1) ?? 'officer'),
@@ -55,6 +57,7 @@ void main(List<String> args) {
               throw StateError('Rejected $a/$b @ $seed: ${move.toJson()}');
             }
             audit?.check(state, view, move, transition);
+            field?.check(state, move, transition);
             state = transition.state;
           }
           final firstWon = state.winner == Side.a;
@@ -71,6 +74,7 @@ void main(List<String> args) {
       '$n/$count (${(n * 100 / count).toStringAsFixed(1)}%)';
   stdout.writeln('${bot.level.name} · $total games · $steps actions');
   if (audit != null) stdout.writeln(audit);
+  if (field != null) stdout.writeln(field);
   stdout.writeln('First player ${rate(openers, total)}');
   final matches = 2 * rounds * (decks.length - 1);
   for (final (index, deck) in decks.indexed) {

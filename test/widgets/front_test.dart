@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/deck/deck.dart';
 import 'package:lscards/deck/library.dart';
@@ -40,6 +42,19 @@ void main() {
     ) async {
       final w = viewport.width.round();
       await boot(t, viewport: viewport);
+      final version = File('pubspec.yaml')
+          .readAsLinesSync()
+          .singleWhere((line) => line.startsWith('version:'))
+          .split(':')
+          .last
+          .trim()
+          .split('+')
+          .first;
+      // The compact landscape menu trades its footer for room for controls.
+      expect(
+        find.text('V.$version'),
+        viewport.height < 530 ? findsNothing : findsOneWidget,
+      );
       await capture(t, 'home-$w');
       await click(t, 'home-start');
       await capture(t, 'setup-$w');

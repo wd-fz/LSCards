@@ -48,6 +48,8 @@ IconData traitIcon(Trait trait) => switch (trait) {
   Trait.mobilize => Icons.trending_up,
   Trait.mountain => Icons.terrain,
   Trait.shock => Icons.flash_on,
+  Trait.covert => Icons.visibility_off,
+  Trait.cooperation => Icons.groups,
 };
 
 class BattleCardWidget extends StatefulWidget {
@@ -56,6 +58,7 @@ class BattleCardWidget extends StatefulWidget {
     required this.pack,
     required this.card,
     this.unit,
+    this.inspected,
     this.selected = false,
     this.available = false,
     this.tilt = true,
@@ -65,13 +68,19 @@ class BattleCardWidget extends StatefulWidget {
     this.look,
     this.image,
     this.mountain = 0,
+    this.known = false,
+    this.morale = 0,
     this.burn = 0,
     this.flash = 0,
   });
   final KPack pack;
   final CardDef card;
-  final Piece? unit;
-  final int mountain;
+
+  /// Board tiles use [unit]. A full, inspected print retains its frame and
+  /// uses the public piece for current numbers, including wounds.
+  final Piece? unit, inspected;
+  final int mountain, morale;
+  final bool known;
   final bool selected, available, tilt, hoverTilt;
   final double burn, flash;
   final String? title, text;
@@ -142,7 +151,10 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
               height: 240,
               child: FieldPrint(
                 card: card,
+                live: widget.inspected,
                 mountain: widget.mountain,
+                known: widget.known,
+                morale: widget.morale,
                 nation: pack.name(card.faction),
                 title: title,
                 description: widget.text ?? pack.description(card.id),

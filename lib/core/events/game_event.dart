@@ -31,6 +31,10 @@ enum EventType {
   cancel,
   victory,
   error,
+  intel,
+  unmask,
+  control,
+  morale,
 }
 
 /// Public events cannot contain a drawn card, secret payload or deck index.
@@ -45,12 +49,17 @@ final class GameEvent {
     this.slot,
     this.value,
     this.defense,
+    this.exposed,
     this.code,
   });
   final EventType type;
   final Side? side;
   final int? source, target, value, defense, slot;
   final String? cardId, code;
+
+  /// A unit becomes public at this exact point. Its current damage and bonuses
+  /// cannot be inferred from either the printed stats or the final board.
+  final Piece? exposed;
 
   factory GameEvent.fromJson(Json j) => GameEvent(
     EventType.values.byName(j['type'] as String),
@@ -59,6 +68,7 @@ final class GameEvent {
     target: j['target'] as int?,
     value: j['value'] as int?,
     defense: j['defense'] as int?,
+    exposed: j['exposed'] == null ? null : Piece.fromJson(asJson(j['exposed'])),
     slot: j['slot'] as int?,
     cardId: j['cardId'] as String?,
     code: j['code'] as String?,
@@ -71,6 +81,7 @@ final class GameEvent {
     'target': ?target,
     'value': ?value,
     'defense': ?defense,
+    'exposed': ?exposed?.toJson(),
     'slot': ?slot,
     'cardId': ?cardId,
     'code': ?code,

@@ -5,6 +5,26 @@ import '../models/types.dart';
 import '../tcte/nodes.dart';
 import 'credits.dart';
 
+/// A lone front unit stays put. With comrades beside it, changing sides
+/// requires space on the new controller's support line.
+bool holdsFrontAlone(MatchState state, Piece piece) =>
+    piece.lane == Lane.front &&
+    !state.pieces.any((p) => p.lane == Lane.front && p.uid != piece.uid);
+
+bool canTakeCommand(
+  MatchState state,
+  Side side,
+  Piece piece, {
+  int incoming = 0,
+}) =>
+    piece.owner != side &&
+    (holdsFrontAlone(state, piece) ||
+        state.pieces
+                    .where((p) => p.owner == side && p.lane == Lane.support)
+                    .length +
+                incoming <
+            laneSize);
+
 /// The very same predicates validate submitted actions and enumerate UI/AI
 /// choices. No legal move depends on the contents of a hidden zone.
 final class Legality {
@@ -13,10 +33,12 @@ final class Legality {
   final RuleBook rules;
 
   bool matches(Selector filter, Side side, Piece piece) {
-    final kind = rules[piece.cardId].kind;
+    if (piece.masked && (filter.kind != null || filter.trait != null)) {
+      return false;
+    }
     return (filter.side == Allegiance.any ||
             (filter.side == Allegiance.ally) == (side == piece.owner)) &&
-        (filter.kind == null || filter.kind == kind) &&
+        (filter.kind == null || filter.kind == rules[piece.cardId].kind) &&
         (filter.trait == null || piece.has(filter.trait!));
   }
 
@@ -27,7 +49,32 @@ final class Legality {
       return;
     }
     // 一张牌只提交一个目标，多段指向效果必须全部接受该目标。
+    final control = card.abilities
+        .where((a) => a.trigger == Trigger.deploy)
+        .expand((a) => a.effects)
+        .any(
+          (e) =>
+              e.type == EffectType.control &&
+              e.selector.target == Target.manual,
+        );
     for (final p in s.pieces) {
+      // 指令不能指定隐蔽单位。手动部署选项也不能借兵种或词条泄露暗牌。
+      if (p.has(Trait.covert) &&
+          (card.kind == CardKind.order ||
+              p.owner != s.active &&
+                  choices.any((c) => c.kind != null || c.trait != null))) {
+        continue;
+      }
+      if (control &&
+          (!rules[p.cardId].kind.isUnit ||
+              !canTakeCommand(
+                s,
+                s.active,
+                p,
+                incoming: card.kind.isUnit ? 1 : 0,
+              ))) {
+        continue;
+      }
       if (choices.every(
         (c) =>
             matches(c, s.active, p) &&
@@ -72,21 +119,28 @@ final class Legality {
     if (!reaches) return false;
     if (kind == CardKind.bomber) {
       // A fighter covers its own line only. A concealed fighter cannot intercept.
-      return rules[defender.cardId].kind == CardKind.fighter ||
+      return !defender.has(Trait.covert) &&
+              rules[defender.cardId].kind == CardKind.fighter ||
           !s.pieces.any(
             (p) =>
                 p.owner == defender.owner &&
                 p.lane == defender.lane &&
+                !p.has(Trait.covert) &&
                 rules[p.cardId].kind == CardKind.fighter &&
                 !p.has(Trait.smoke),
           );
     }
     // 守护之间不互锁。烟幕中的守卫未暴露，不会挡住邻位。
-    if (kind == CardKind.artillery || defender.has(Trait.guard)) {
+    if (kind == CardKind.artillery ||
+        !defender.has(Trait.covert) && defender.has(Trait.guard)) {
       return true;
     }
     return !s.pieces.any(
-      (p) => p.adjacent(defender) && p.has(Trait.guard) && !p.has(Trait.smoke),
+      (p) =>
+          p.adjacent(defender) &&
+          p.has(Trait.guard) &&
+          !p.has(Trait.covert) &&
+          !p.has(Trait.smoke),
     );
   }
 

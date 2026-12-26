@@ -31,9 +31,9 @@ void main() {
   });
 
   test('bundled source pack: all kinds, all traits, all rarities and no diagnostics', () {
-    expect(pack.rules.cards.length, 292);
+    expect(pack.rules.cards.length, 312);
     expect(pack.rules.factions.length, 10);
-    expect(pack.rules.cards.values.where((c) => c.collectible).length, 280);
+    expect(pack.rules.cards.values.where((c) => c.collectible).length, 300);
     expect(
       pack.rules.cards.values.map((c) => c.kind).toSet(),
       CardKind.values.toSet(),

@@ -87,7 +87,11 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         widget.pack,
         id,
         piece: unit,
-        mountain: unit == null && v != null
+        shielded: v?.homeImmune ?? false,
+        morale: unit == null && v != null && v.hand.contains(id)
+            ? v.moraleCost(rules[id])
+            : null,
+        mountain: unit == null && v != null && id != Piece.hiddenId
             ? mountainBonus(rules, v.pieces, v.side, rules[id])
             : 0,
       );

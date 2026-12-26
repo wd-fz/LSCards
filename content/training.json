@@ -518,5 +518,109 @@
     "secrets": [
       "tide.beam"
     ]
+  },
+  {
+    "id": "listening",
+    "cover": "tide.listener",
+    "faction": "tide",
+    "enemy": "ridge",
+    "credits": 4,
+    "defense": 3,
+    "pieces": [],
+    "hand": [
+      "tide.listener",
+      "dusk.relay"
+    ],
+    "enemyHand": [
+      "ridge.guard",
+      "ridge.kite",
+      "ridge.howitzer"
+    ]
+  },
+  {
+    "id": "turncoat",
+    "cover": "ridge.transfer",
+    "faction": "ridge",
+    "enemy": "tide",
+    "credits": 7,
+    "defense": 2,
+    "pieces": [
+      {
+        "card": "tide.guard",
+        "slot": 0,
+        "front": true
+      }
+    ],
+    "hand": [
+      "ridge.transfer"
+    ]
+  },
+  {
+    "id": "unveil",
+    "cover": "ridge.lantern",
+    "faction": "tide",
+    "enemy": "ridge",
+    "credits": 6,
+    "defense": 3,
+    "pieces": [
+      {
+        "card": "tide.scout",
+        "slot": 0
+      },
+      {
+        "card": "tide.eel",
+        "slot": 1
+      },
+      {
+        "card": "ridge.lantern",
+        "slot": 0,
+        "front": true
+      }
+    ],
+    "hand": [
+      "tide.salvo"
+    ]
+  },
+  {
+    "id": "rally",
+    "cover": "river.crossing",
+    "faction": "river",
+    "enemy": "ridge",
+    "credits": 6,
+    "defense": 4,
+    "pieces": [
+      {
+        "card": "river.cycle",
+        "slot": 0
+      }
+    ],
+    "hand": [
+      "river.crossing",
+      "dusk.falcon"
+    ],
+    "homeDefense": 1
+  },
+  {
+    "id": "wounded",
+    "cover": "ridge.bridge",
+    "faction": "ridge",
+    "enemy": "tide",
+    "credits": 8,
+    "defense": 2,
+    "pieces": [
+      {
+        "card": "ridge.puma",
+        "slot": 0
+      },
+      {
+        "card": "tide.guard",
+        "slot": 0,
+        "front": true
+      }
+    ],
+    "hand": [
+      "ridge.bridge",
+      "ridge.bridge"
+    ]
   }
 ]

@@ -17,7 +17,16 @@ enum Trigger {
 
 enum Junction { all, any, not }
 
-enum Predicate { frontline, unitCount, kind, trait, hqHealth, health, inFront }
+enum Predicate {
+  frontline,
+  unitCount,
+  kind,
+  trait,
+  hqHealth,
+  health,
+  inFront,
+  knownCards,
+}
 
 enum Compare {
   atLeast,
@@ -156,6 +165,8 @@ enum EffectType {
   link,
   retreat,
   cancel,
+  intel,
+  control,
 }
 
 final class Effect {

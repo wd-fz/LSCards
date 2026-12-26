@@ -45,4 +45,14 @@ const solutions = <String, List<GameAction>>{
   ],
   'pair': [Play(0, slot: 1, target: 3), Attack(3, 2), Attack(3, 2)],
   'protect': [Play(0, target: 3), Attack(3, 2)],
+  'listening': [Play(0, slot: 0), Play(0)],
+  'turncoat': [Play(0, target: 3), Attack(3, 2)],
+  'unveil': [Attack(3, 5), Play(0, target: 5), Advance(4, 0), Attack(4, 2)],
+  'rally': [Play(0, slot: 0), Advance(4, 0), Attack(4, 2)],
+  'wounded': [
+    Play(0, target: 4),
+    Play(0, target: 4),
+    Advance(3, 0),
+    Attack(3, 2),
+  ],
 };

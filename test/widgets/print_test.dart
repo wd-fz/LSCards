@@ -11,6 +11,38 @@ import 'harness.dart';
 void main() {
   setUpAll(prepareUi);
 
+  if (const bool.fromEnvironment('CAPTURE')) {
+    for (final id in [
+      'ridge.guard',
+      'ridge.repair',
+      'ridge.howitzer',
+      'ridge.redoubt',
+      'river.twins',
+    ]) {
+      testWidgets('capture print for $id', (t) async {
+        await mount(
+          t,
+          Scaffold(
+            backgroundColor: Tone.ground,
+            body: Center(
+              child: SizedBox(
+                width: 420,
+                height: 420 / BattleCardWidget.ratio,
+                child: BattleCardWidget(
+                  card: base.rules[id],
+                  pack: base,
+                  tilt: false,
+                ),
+              ),
+            ),
+          ),
+          viewport: const Size(452, 618),
+        );
+        await capture(t, 'card-${id.split('.').last}');
+      });
+    }
+  }
+
   testWidgets(
     'every branch has its own stencil and appropriate printed values',
     (t) async {

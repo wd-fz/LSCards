@@ -209,6 +209,25 @@ void main() {
     expect(survivor.has(Trait.guard), isFalse);
   });
 
+  test('全部内置单位逐点受伤，首次和重复抑制都不能提高当前防御', () {
+    for (final card in pack.rules.cards.values.where((c) => c.kind.isUnit)) {
+      final unit = Piece.deploy(3, Side.b, card, 1).gainDefense(3);
+      for (var remaining = unit.health; remaining > 0; remaining--) {
+        final before = unit.copyWith(health: remaining);
+        final after = before.suppress(card);
+        final step = '${card.id} 基础 ${card.health} 防，受击后剩 $remaining 防';
+        expect(after.health, lessThanOrEqualTo(remaining), reason: step);
+        if (remaining < card.health) {
+          expect(after.health, remaining, reason: step);
+        } else {
+          expect(after.health, card.health, reason: step);
+        }
+        expect(after.maxHealth, card.health, reason: step);
+        expect(after.suppress(card).toJson(), after.toJson(), reason: step);
+      }
+    }
+  });
+
   test('抑制移除加成和亡计，不阻止移动，也不阻止后续增防', () {
     final unit = troop(3, 'pine.guide', 1).boost(4, 4);
     var s = battle(

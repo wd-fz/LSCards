@@ -37,6 +37,8 @@ enum Trait {
   mobilize,
   mountain,
   shock,
+  covert,
+  cooperation,
 }
 
 enum Rarity {

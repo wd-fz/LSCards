@@ -115,6 +115,7 @@ MatchState arena({
   List<String> enemyHand = const [],
   List<String> deck = const ['foot', 'gun'],
   int turn = 3,
+  int hqSlot = 2,
 }) => MatchState(
   a: Commander(faction: 'n', credits: cp, capacity: cp, hand: hand, deck: deck),
   b: Commander(
@@ -125,7 +126,11 @@ MatchState arena({
     hand: enemyHand,
     deck: ['plane', 'tank'],
   ),
-  pieces: [unit(1, Side.a, 'hq', 2), unit(2, Side.b, 'hq', 2), ...pieces],
+  pieces: [
+    unit(1, Side.a, 'hq', hqSlot),
+    unit(2, Side.b, 'hq', hqSlot),
+    ...pieces,
+  ],
   rng: 12345,
   turn: turn,
   phase: Phase.battle,

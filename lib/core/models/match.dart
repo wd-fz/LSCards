@@ -1,4 +1,4 @@
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import '../engine/codec.dart';
 import 'cards.dart';
@@ -14,6 +14,7 @@ final class Piece {
   Piece({
     required this.uid,
     required this.owner,
+    Side? origin,
     required this.cardId,
     required this.slot,
     required int attack,
@@ -30,7 +31,8 @@ final class Piece {
     this.immune = false,
     Map<int, int> links = const {},
     this.ambushUsed = false,
-  }) : _attack = attack,
+  }) : origin = origin ?? owner,
+       _attack = attack,
        attack = links.isEmpty
            ? attack
            : links.values.fold<int>(attack, (sum, n) => sum + n),
@@ -55,19 +57,49 @@ final class Piece {
     health: card.health,
     maxHealth: card.health,
     armor: card.armor,
-    traits:
-        legacy ||
-            (card.kind.isUnit &&
-                card.kind != CardKind.fighter &&
-                !card.traits.contains(Trait.guard))
-        ? card.traits
-        : card.traits.difference({Trait.smoke}),
+    traits: card.traits.where(
+      (t) =>
+          t != Trait.cooperation &&
+          (t != Trait.smoke ||
+              legacy ||
+              (card.kind.isUnit &&
+                  card.kind != CardKind.fighter &&
+                  !card.traits.contains(Trait.guard) &&
+                  !card.traits.contains(Trait.covert))),
+    ),
     fresh: fresh,
   );
 
   final int uid;
-  final Side owner;
+  // owner 是目前能指挥这支部队的一方，origin 决定离场时回到谁的牌区。
+  final Side owner, origin;
   final String cardId;
+  static const hiddenId = '#covert';
+  bool get masked => cardId == hiddenId;
+
+  /// Only position and identity on this board are public while face down.
+  Piece forViewer(Side viewer) {
+    if (viewer == owner || !has(Trait.covert)) return this;
+    return Piece.hidden(uid, owner, slot, lane: lane);
+  }
+
+  factory Piece.hidden(
+    int uid,
+    Side owner,
+    int slot, {
+    Lane lane = Lane.support,
+  }) => Piece(
+    uid: uid,
+    owner: owner,
+    cardId: hiddenId,
+    slot: slot,
+    lane: lane,
+    attack: 0,
+    health: 0,
+    maxHealth: 0,
+    traits: const [Trait.covert],
+  );
+
   final Lane lane;
 
   /// Zero-based order within the line. A piece has no fixed screen position.
@@ -87,6 +119,7 @@ final class Piece {
   bool get pinned => pinnedUntil != 0;
   bool canReceiveSmoke(CardKind kind) =>
       lane == Lane.support &&
+      !has(Trait.covert) &&
       kind.isUnit &&
       kind != CardKind.fighter &&
       !has(Trait.guard);
@@ -109,8 +142,22 @@ final class Piece {
     maxHealth: max(1, maxHealth + defense),
   );
 
+  /// 抑制只移除超过基础防御的增益，决不补回已经失去的防御。
+  /// 引擎结算和逐步动画使用同一规则，避免显示短暂的满防。
+  Piece suppress(CardDef base) => copyWith(
+    links: const {},
+    immune: false,
+    traits: const [],
+    armor: 0,
+    suppressed: true,
+    attack: base.attack,
+    maxHealth: base.health,
+    health: min(base.health, health),
+  );
+
   Piece copyWith({
     int? slot,
+    Side? owner,
     Lane? lane,
     int? attack,
     int? health,
@@ -127,7 +174,8 @@ final class Piece {
     bool? ambushUsed,
   }) => Piece(
     uid: uid,
-    owner: owner,
+    owner: owner ?? this.owner,
+    origin: origin,
     cardId: cardId,
     slot: slot ?? this.slot,
     lane: lane ?? this.lane,
@@ -149,6 +197,7 @@ final class Piece {
   factory Piece.fromJson(Json j) => Piece(
     uid: j['uid'] as int,
     owner: Side.values.byName(j['owner'] as String),
+    origin: enumOrNull(Side.values, j['origin']),
     cardId: j['cardId'] as String,
     slot: j['slot'] as int,
     lane: Lane.values.byName(j['lane'] as String),
@@ -175,6 +224,7 @@ final class Piece {
   Json toJson() => {
     'uid': uid,
     'owner': owner.name,
+    if (origin != owner) 'origin': origin.name,
     'cardId': cardId,
     'lane': lane.name,
     'slot': slot,
@@ -194,6 +244,12 @@ final class Piece {
     if (ambushUsed) 'ambushUsed': true,
   };
 }
+
+/// 协力只看本回合开始时已在场的同国单位，不计算总部。
+int cooperationCost(CardDef card, Set<String> formation, int morale) =>
+    card.traits.contains(Trait.cooperation) && !formation.contains(card.faction)
+    ? morale + 1
+    : 0;
 
 /// 山地只在新单位进场时计数。手牌预览、AI 和结算读取同一份公开队形。
 int mountainBonus(
@@ -265,27 +321,48 @@ final class Commander {
     this.credits = 0,
     this.capacity = 0,
     this.fatigue = 0,
+    this.morale = 0,
+    Iterable<int> revealed = const [],
+    Iterable<String> formation = const [],
     this.reserve = false,
     Iterable<String> deck = const [],
     Iterable<String> hand = const [],
     Iterable<String> secrets = const [],
     Iterable<String> discard = const [],
-  }) : deck = List.unmodifiable(deck),
+  }) : revealed = revealed.isEmpty ? const {} : Set.unmodifiable(revealed),
+       formation = formation.isEmpty ? const {} : Set.unmodifiable(formation),
+       deck = List.unmodifiable(deck),
        hand = List.unmodifiable(hand),
        secrets = List.unmodifiable(secrets),
        discard = List.unmodifiable(discard);
 
   final String faction;
-  final int credits, capacity, fatigue;
+  final int credits, capacity, fatigue, morale;
+  // 情报按手牌位置记录。同名的两张牌可有不同的可见性。
+  final Set<int> revealed;
+  final Set<String> formation;
   final bool reserve;
   final List<String> deck, hand, secrets, discard;
   // Activated counters stay reserved against the same nine-card limit.
   int get handSize => hand.length + secrets.length;
 
+  Commander withoutCard(int index) => copyWith(
+    hand: hand.toList()..removeAt(index),
+    revealed: revealed.isEmpty
+        ? const []
+        : [
+            for (final i in revealed)
+              if (i != index) i < index ? i : i - 1,
+          ],
+  );
+
   Commander copyWith({
     int? credits,
     int? capacity,
     int? fatigue,
+    int? morale,
+    Iterable<int>? revealed,
+    Iterable<String>? formation,
     bool? reserve,
     Iterable<String>? deck,
     Iterable<String>? hand,
@@ -296,6 +373,9 @@ final class Commander {
     credits: credits ?? this.credits,
     capacity: capacity ?? this.capacity,
     fatigue: fatigue ?? this.fatigue,
+    morale: morale ?? this.morale,
+    revealed: revealed ?? this.revealed,
+    formation: formation ?? this.formation,
     reserve: reserve ?? this.reserve,
     deck: deck ?? this.deck,
     hand: hand ?? this.hand,
@@ -308,6 +388,9 @@ final class Commander {
     credits: j['credits'] as int,
     capacity: j['capacity'] as int,
     fatigue: j['fatigue'] as int,
+    morale: j['morale'] as int? ?? 0,
+    revealed: (j['revealed'] as List<Object?>?)?.cast<int>() ?? const [],
+    formation: strings(j['formation'] ?? const <String>[]),
     reserve: j['reserve'] as bool? ?? false,
     deck: strings(j['deck']),
     hand: strings(j['hand']),
@@ -320,6 +403,9 @@ final class Commander {
     'credits': credits,
     'capacity': capacity,
     'fatigue': fatigue,
+    if (morale > 0) 'morale': morale,
+    if (revealed.isNotEmpty) 'revealed': revealed.toList()..sort(),
+    if (formation.isNotEmpty) 'formation': formation.toList()..sort(),
     'reserve': reserve,
     'deck': deck,
     'hand': hand,
@@ -355,6 +441,31 @@ final class MatchState {
   Piece? piece(int uid) => pieces.where((u) => u.uid == uid).firstOrNull;
   Side? get front =>
       pieces.where((u) => u.lane == Lane.front).firstOrNull?.owner;
+
+  /// 只记录可能打出协力的国家。没有此类牌的旧对局不增加任何存档字段。
+  Set<String> startingFormation(RuleBook rules, Side side) {
+    final p = player(side);
+    final present = <String>{};
+    for (final piece in pieces) {
+      if (piece.owner != side) continue;
+      final card = rules[piece.cardId];
+      if (card.kind.isUnit) present.add(card.faction);
+    }
+    if (present.isEmpty) return const {};
+    bool needed(String id) {
+      final card = rules[id];
+      return card.traits.contains(Trait.cooperation) &&
+          present.contains(card.faction);
+    }
+
+    // 在场单位可能退回原持有者手中。起始阵容在抽牌和回合开始触发前固定。
+    if (p.hand.any(needed) ||
+        p.deck.any(needed) ||
+        pieces.any((u) => u.origin == side && needed(u.cardId))) {
+      return present;
+    }
+    return const {};
+  }
 
   MatchState copyWith({
     Commander? a,

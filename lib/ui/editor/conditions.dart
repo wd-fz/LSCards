@@ -33,6 +33,7 @@ class _CheckDialogState extends State<_CheckDialog> {
   bool get _number =>
       _test == Predicate.unitCount ||
       _test == Predicate.hqHealth ||
+      _test == Predicate.knownCards ||
       _test == Predicate.health;
   bool get _team =>
       _test == Predicate.unitCount ||
@@ -61,6 +62,7 @@ class _CheckDialogState extends State<_CheckDialog> {
         name: (t) => context.tr('predicate.${t.name}'),
         onChanged: (t) => setState(() {
           _test = t;
+          if (t == Predicate.knownCards) _value = _value.clamp(0, handLimit);
           if (t == Predicate.hqHealth && _side == Allegiance.any) {
             _side = Allegiance.ally;
           }
@@ -91,12 +93,21 @@ class _CheckDialogState extends State<_CheckDialog> {
             name: (v) => context.tr('compare.${v.name}'),
             onChanged: (v) => setState(() => _compare = v),
           ),
-          StatField(
-            id: 'check-value',
-            label: context.tr('editor.value'),
-            value: _value,
-            onChanged: (v) => setState(() => _value = v),
-          ),
+          _test == Predicate.knownCards
+              ? PickField<int>(
+                  id: 'check-value',
+                  label: context.tr('editor.value'),
+                  options: [for (var n = 0; n <= handLimit; n++) n],
+                  value: _value,
+                  name: (n) => '$n',
+                  onChanged: (v) => setState(() => _value = v),
+                )
+              : StatField(
+                  id: 'check-value',
+                  label: context.tr('editor.value'),
+                  value: _value,
+                  onChanged: (v) => setState(() => _value = v),
+                ),
         ),
       if (_test == Predicate.kind)
         PickField<CardKind>(

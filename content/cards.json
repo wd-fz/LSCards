@@ -7047,5 +7047,426 @@
         }
       }
     ]
+  },
+  {
+    "id": "tide.listener",
+    "faction": "tide",
+    "kind": "infantry",
+    "cost": 2,
+    "rarity": "standard",
+    "attack": 1,
+    "health": 2,
+    "operation": 0,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tide.wade",
+    "faction": "tide",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "limited",
+    "attack": 3,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "covert"
+    ]
+  },
+  {
+    "id": "ridge.lantern",
+    "faction": "ridge",
+    "kind": "infantry",
+    "cost": 4,
+    "rarity": "limited",
+    "attack": 3,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "covert",
+      "ambush"
+    ]
+  },
+  {
+    "id": "ridge.transfer",
+    "faction": "ridge",
+    "kind": "order",
+    "cost": 6,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "control",
+            "selector": {
+              "target": "manual",
+              "kind": "infantry",
+              "side": "enemy"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "river.crossing",
+    "faction": "river",
+    "kind": "tank",
+    "cost": 3,
+    "rarity": "limited",
+    "attack": 4,
+    "health": 2,
+    "operation": 1,
+    "traits": [
+      "cooperation",
+      "blitz"
+    ]
+  },
+  {
+    "id": "river.dispatch",
+    "faction": "river",
+    "kind": "order",
+    "cost": 5,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "control",
+            "selector": {
+              "target": "manual",
+              "kind": "artillery",
+              "side": "enemy"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ember.spear",
+    "faction": "ember",
+    "kind": "tank",
+    "cost": 4,
+    "rarity": "limited",
+    "attack": 4,
+    "health": 4,
+    "operation": 1,
+    "traits": [
+      "cooperation",
+      "shock"
+    ]
+  },
+  {
+    "id": "ember.courier",
+    "faction": "ember",
+    "kind": "infantry",
+    "cost": 2,
+    "rarity": "standard",
+    "attack": 2,
+    "health": 1,
+    "operation": 0,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pine.photo",
+    "faction": "pine",
+    "kind": "fighter",
+    "cost": 3,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 3,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pine.blind",
+    "faction": "pine",
+    "kind": "infantry",
+    "cost": 2,
+    "rarity": "standard",
+    "attack": 2,
+    "health": 1,
+    "operation": 1,
+    "traits": [
+      "covert"
+    ],
+    "abilities": [
+      {
+        "trigger": "death",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dune.cipher",
+    "faction": "dune",
+    "kind": "order",
+    "cost": 1,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dune.caravan",
+    "faction": "dune",
+    "kind": "infantry",
+    "cost": 2,
+    "rarity": "limited",
+    "attack": 1,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "cooperation"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reef.frog",
+    "faction": "reef",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "standard",
+    "attack": 3,
+    "health": 2,
+    "operation": 1,
+    "traits": [
+      "covert",
+      "shock"
+    ]
+  },
+  {
+    "id": "reef.listen",
+    "faction": "reef",
+    "kind": "counter",
+    "cost": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "enemyAttack",
+        "effects": [
+          {
+            "type": "cancel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          },
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frost.wire",
+    "faction": "frost",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "standard",
+    "attack": 2,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "mountain"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frost.snowline",
+    "faction": "frost",
+    "kind": "tank",
+    "cost": 5,
+    "rarity": "limited",
+    "attack": 5,
+    "health": 5,
+    "operation": 1,
+    "traits": [
+      "cooperation",
+      "armor"
+    ],
+    "armor": 1
+  },
+  {
+    "id": "forge.turnout",
+    "faction": "forge",
+    "kind": "order",
+    "cost": 7,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "control",
+            "selector": {
+              "target": "manual",
+              "kind": "tank",
+              "side": "enemy"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "forge.train",
+    "faction": "forge",
+    "kind": "artillery",
+    "cost": 5,
+    "rarity": "limited",
+    "attack": 4,
+    "health": 5,
+    "operation": 2,
+    "traits": [
+      "cooperation",
+      "armor"
+    ],
+    "armor": 1
+  },
+  {
+    "id": "dusk.relay",
+    "faction": "dusk",
+    "kind": "order",
+    "cost": 2,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      },
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "enemyHq"
+            },
+            "amount": 3
+          }
+        ],
+        "condition": {
+          "test": "knownCards",
+          "value": 2
+        }
+      }
+    ]
+  },
+  {
+    "id": "dusk.falcon",
+    "faction": "dusk",
+    "kind": "fighter",
+    "cost": 4,
+    "rarity": "standard",
+    "attack": 4,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "cooperation",
+      "blitz"
+    ]
   }
 ]

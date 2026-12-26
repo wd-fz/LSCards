@@ -34,23 +34,50 @@ class FieldPrint extends StatelessWidget {
   const FieldPrint({
     super.key,
     required this.card,
+    this.live,
     required this.title,
     required this.description,
     required this.nation,
     required this.mountain,
+    required this.known,
+    required this.morale,
     required this.art,
     required this.tint,
   });
 
   final CardDef card;
+  final Piece? live;
   final String title, description, nation;
-  final int mountain;
+  final int mountain, morale;
+  final bool known;
   final Widget art;
   final Color tint;
+
+  Widget _signal(IconData icon, String text, Color color) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: const Color(0xf6122324),
+      border: Border.all(color: color),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: color, size: 16),
+          const SizedBox(width: 3),
+          Text(text, style: figures(15, color: color)),
+        ],
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final unit = card.kind.isUnit;
+    final stats = live;
+    final displayText = stats?.suppressed == true
+        ? context.tr('battle.suppressed')
+        : description;
     final hq = card.kind == CardKind.headquarters;
     final ink = fieldInk(card.faction, tint);
     final rarity = card.collectible ? card.rarity : null;
@@ -75,6 +102,37 @@ class FieldPrint extends StatelessWidget {
       Rarity.elite => const Color(0xffffd381),
       _ => _paper,
     };
+    // Complex mod cards may have several separate conditions and triggers.
+    // Lay out against the full text area first, then scale only if needed.
+    final body = displayText.trim().isEmpty
+        ? CustomPaint(
+            size: const Size(112, 46),
+            painter: _Seal(card.faction, ink.withValues(alpha: .75)),
+          )
+        : Text(
+            displayText,
+            textAlign: TextAlign.center,
+            maxLines: long ? 6 : 4,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: 'HarborSans',
+              color: stats?.suppressed == true
+                  ? const Color(0xff943822)
+                  : short
+                  ? ink
+                  : _black,
+              letterSpacing: short ? .6 : 0,
+              fontSize: size,
+              height: long ? 1.15 : 1.22,
+              fontWeight: FontWeight.w700,
+            ),
+          );
+    final legend = long
+        ? FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(width: 152, child: body),
+          )
+        : body;
     return ColoredBox(
       color: _paper,
       child: Stack(
@@ -143,27 +201,7 @@ class FieldPrint extends StatelessWidget {
             right: 11,
             top: 146,
             bottom: 35,
-            child: Center(
-              child: description.trim().isEmpty
-                  ? CustomPaint(
-                      size: const Size(112, 46),
-                      painter: _Seal(card.faction, ink.withValues(alpha: .75)),
-                    )
-                  : Text(
-                      description,
-                      textAlign: TextAlign.center,
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'HarborSans',
-                        color: short ? ink : _black,
-                        letterSpacing: short ? .6 : 0,
-                        fontSize: size,
-                        height: long ? 1.15 : 1.22,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-            ),
+            child: Center(child: legend),
           ),
           Positioned(
             left: margin,
@@ -185,36 +223,36 @@ class FieldPrint extends StatelessWidget {
               ),
             ),
           ),
-          if (mountain > 0)
+          if (mountain > 0 || known || morale > 0)
             Positioned(
               top: 6,
               left: 41,
               right: 39,
               child: Center(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: const Color(0xff10342d),
-                    border: Border.all(color: Tone.mint),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 2,
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.terrain, color: Tone.mint, size: 17),
-                          const SizedBox(width: 3),
-                          Text(
-                            '+$mountain/+$mountain',
-                            style: figures(16, color: Tone.mint),
-                          ),
-                        ],
-                      ),
-                    ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (known)
+                        _signal(
+                          Icons.visibility,
+                          context.tr('battle.known'),
+                          Tone.gold,
+                        ),
+                      if (mountain > 0)
+                        _signal(
+                          Icons.terrain,
+                          '+$mountain/+$mountain',
+                          Tone.mint,
+                        ),
+                      if (morale > 0)
+                        _signal(
+                          Icons.fort,
+                          context.tr('battle.morale', morale),
+                          Tone.red,
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -231,13 +269,22 @@ class FieldPrint extends StatelessWidget {
             Positioned(
               bottom: 4,
               left: 5,
-              child: FieldStat.attack(card.attack, size: 30),
+              child: FieldStat.attack(
+                stats?.attack ?? card.attack,
+                size: 30,
+                raised: stats != null && stats.attack > card.attack,
+              ),
             ),
           if (unit || hq)
             Positioned(
               bottom: 4,
               right: 5,
-              child: FieldStat.defense(card.health, size: 30),
+              child: FieldStat.defense(
+                stats?.health ?? card.health,
+                size: 30,
+                raised: stats != null && stats.health > card.health,
+                wounded: stats != null && stats.health < stats.maxHealth,
+              ),
             ),
         ],
       ),

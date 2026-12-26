@@ -68,6 +68,14 @@ final class CardLinter {
       error('rarity.allyElite');
     }
     if (card.token && !unit) error('token.kind');
+    if (card.traits.contains(Trait.cooperation) &&
+        (card.token || (!unit && card.kind != CardKind.order))) {
+      error('cooperation.invalid');
+    }
+    if (card.traits.contains(Trait.covert) &&
+        (!unit || card.traits.contains(Trait.smoke))) {
+      error('covert.invalid');
+    }
     if (card.traits.contains(Trait.smoke) &&
         (!unit ||
             card.kind == CardKind.fighter ||
@@ -91,7 +99,7 @@ final class CardLinter {
         (card.attack != 0 ||
             card.operation != 0 ||
             card.health != 0 ||
-            card.traits.isNotEmpty)) {
+            card.traits.any((trait) => trait != Trait.cooperation))) {
       error('spell.stats');
     }
     if (!unit && !isHq && card.abilities.isEmpty) error('spell.empty');
@@ -129,9 +137,14 @@ final class CardLinter {
             error('trait.missing');
           }
           if (c.value.abs() > 999) error('value.range');
+          if (c.test == Predicate.knownCards &&
+              (c.value < 0 || c.value > handLimit)) {
+            error('knownCards.range');
+          }
       }
     }
 
+    var intelTotal = 0;
     for (final (index, a) in card.abilities.indexed) {
       path = '${index + 1}';
       if ((card.kind == CardKind.counter) != a.trigger.isReaction ||
@@ -147,6 +160,30 @@ final class CardLinter {
         if (target == Target.manual &&
             (a.trigger != Trigger.deploy || isHq || card.token)) {
           error('manual.timing');
+        }
+        if (e.type == EffectType.intel) {
+          intelTotal += e.amount;
+          if (e.amount < 1 || intelTotal > 3 || target != Target.self) {
+            error('intel.invalid');
+          }
+        }
+        if (e.type == EffectType.control &&
+            (e.selector.includeHq ||
+                e.selector.kind == CardKind.headquarters ||
+                e.selector.side == Allegiance.ally ||
+                !const {
+                  Target.manual,
+                  Target.source,
+                  Target.randomEnemy,
+                  Target.allEnemies,
+                }.contains(target) ||
+                target == Target.manual &&
+                    e.selector.side != Allegiance.enemy)) {
+          error('control.invalid');
+        }
+        if ((e.type == EffectType.grant || e.type == EffectType.remove) &&
+            e.trait == Trait.cooperation) {
+          error('cooperation.invalid');
         }
         if (e.type == EffectType.link &&
             (!unit ||
@@ -191,6 +228,7 @@ final class CardLinter {
           EffectType.credits,
           EffectType.summon,
           EffectType.cancel,
+          EffectType.intel,
         }.contains(e.type);
         if (needsPiece &&
             (target == Target.self || target == Target.adjacent) &&

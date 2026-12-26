@@ -33,6 +33,43 @@ final class AnimationDirector extends ChangeNotifier {
   ) {
     final actor = pieces.where((p) => p.uid == e.source).firstOrNull;
     switch (e.type) {
+      case EventType.control:
+        if (actor == null || e.slot == null || e.side == null) return pieces;
+        return insertInLine(
+          pieces,
+          actor
+              .copyWith(
+                owner: e.side,
+                lane: e.code == Lane.front.name ? Lane.front : Lane.support,
+                slot: e.slot,
+                links: const {},
+                fresh: false,
+                moved: false,
+                attacks: 0,
+              )
+              .forViewer(next?.side ?? e.side!),
+        );
+      case EventType.unmask:
+        if (actor == null || rules == null || e.cardId == null) return pieces;
+        final shown =
+            e.exposed ??
+            (actor.masked
+                ? Piece.deploy(
+                    actor.uid,
+                    actor.owner,
+                    rules[e.cardId!],
+                    actor.slot,
+                    fresh: false,
+                  ).copyWith(lane: actor.lane)
+                : actor);
+        return [
+          for (final u in pieces)
+            u.uid == shown.uid
+                ? shown.copyWith(
+                    traits: shown.traits.difference({Trait.covert}),
+                  )
+                : u,
+        ];
       case EventType.advance:
       case EventType.retreat:
         if (actor == null || e.slot == null) return pieces;
@@ -44,20 +81,30 @@ final class AnimationDirector extends ChangeNotifier {
           ),
         );
       case EventType.deploy:
-        if (e.source == null ||
-            e.slot == null ||
-            e.side == null ||
-            e.cardId == null) {
+        if (e.source == null || e.slot == null || e.side == null) {
           return pieces;
         }
-        final unit = rules == null
-            ? next?.piece(e.source!)
-            : Piece.deploy(e.source!, e.side!, rules[e.cardId!], e.slot!);
+        // 不从本次动作结束后的明牌倒推部署时的身份。即使同一步内翻面
+        // 或离场，也要依照事件顺序先插入一张牌背。
+        final known =
+            e.cardId ??
+            (next?.side == e.side ? next?.piece(e.source!)?.cardId : null);
+        final unit = known == null || known == Piece.hiddenId
+            ? Piece.hidden(e.source!, e.side!, e.slot!)
+            : rules == null
+            ? next?.piece(e.source!)?.copyWith(slot: e.slot)
+            : Piece.deploy(e.source!, e.side!, rules[known], e.slot!);
         return unit == null ? pieces : insertInLine(pieces, unit);
       case EventType.death:
       case EventType.recall:
         final uid = e.type == EventType.recall ? e.target : e.source;
         return compactLines(pieces.where((p) => p.uid != uid));
+      case EventType.suppress:
+        if (rules == null) return pieces;
+        return [
+          for (final p in pieces)
+            p.uid == e.target && !p.masked ? p.suppress(rules[p.cardId]) : p,
+        ];
       case EventType.immunity:
         return [
           for (final p in pieces)
@@ -80,7 +127,7 @@ final class AnimationDirector extends ChangeNotifier {
         final value = e.value ?? 0;
         return [
           for (final p in pieces)
-            if (p.uid != e.target)
+            if (p.uid != e.target || p.masked)
               p
             else if (e.type == EventType.buff)
               p.boost(value, e.defense ?? 0)
@@ -96,6 +143,9 @@ final class AnimationDirector extends ChangeNotifier {
 
   static int duration(GameEvent e) => switch (e.type) {
     EventType.deploy => 195,
+    EventType.control => 365,
+    EventType.unmask => 260,
+    EventType.morale || EventType.intel => 575,
     EventType.advance || EventType.retreat => 275,
     EventType.attack => 245,
     EventType.retaliate => 160,

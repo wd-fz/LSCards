@@ -1,5 +1,49 @@
 part of 'kpack.dart';
 
+/// 1.4 的新卡不应改变 1.3 回放的初始牌库。去掉扩展后必须与当时
+/// 发布的整个规则摘要一致。改过规则的模组不继承本体存档。
+KPack? _beforeSignals(KPack pack) {
+  const prior =
+      '30cf9eb065faf660c53d2aebaaca8babec4431bf7f5e24bee1492495a82c9194';
+  const key = 'assets/signals.json';
+  final bytes = pack.files[key];
+  if (pack.id != 'harbor' || bytes == null || pack.rulesHash == prior) {
+    return null;
+  }
+  try {
+    final patch = asJson(readJson(bytes, limit: 32 * 1024));
+    if (patch['current'] != pack.rulesHash || patch['prior'] != prior) {
+      return null;
+    }
+    final added = strings(patch['added']).toSet();
+    final newLessons = strings(patch['training']).toSet();
+    final original = pack.files['assets/previous.json'];
+    final training = pack.files['assets/training.json'];
+    final old = _archiveVersion(pack, {
+      key: null,
+      // 回放携带原卡组。新版预组与新关卡可能引用旧版没有的牌。
+      'assets/presets.json': null,
+      if (training != null)
+        'assets/training.json': jsonBytes([
+          for (final lesson in readJson(training) as List)
+            if (!newLessons.contains(asJson(lesson)['id'])) lesson,
+        ]),
+      _cards: jsonBytes([
+        for (final c in pack.rules.cards.values)
+          if (!added.contains(c.id)) c.toJson(),
+      ]),
+      if (original != null)
+        'assets/previous.json': jsonBytes({
+          ...asJson(readJson(original)),
+          'current': prior,
+        }),
+    });
+    return old.rulesHash == prior ? old : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /// 只为已发布的岬湾战线牌包恢复上一版规则。校验版本、卡表和最终摘要。
 /// 编辑过规则的包、缺失或损坏的可选补丁不会影响当前对局。
 KPack? _readPredecessor(KPack pack) {
