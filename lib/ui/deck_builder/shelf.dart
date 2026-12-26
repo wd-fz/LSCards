@@ -11,6 +11,7 @@ import '../setup.dart';
 import '../share.dart';
 import '../style.dart';
 import '../words.dart';
+import 'builder.dart';
 
 class DeckShelf extends ConsumerStatefulWidget {
   const DeckShelf({super.key});

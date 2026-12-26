@@ -19,6 +19,16 @@ import '../manual.dart';
 import '../settings.dart';
 import '../style.dart';
 import '../words.dart';
+import 'aim_fallback.dart' if (dart.library.js_interop) 'aim_web.dart';
+import 'audio.dart';
+import 'board.dart';
+import 'dock.dart';
+import 'hand.dart';
+import 'handoff.dart';
+import 'intel.dart';
+import 'report.dart';
+import 'selection.dart';
+import 'status.dart';
 
 class BattleScreen extends ConsumerStatefulWidget {
   const BattleScreen({
