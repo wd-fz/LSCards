@@ -3,12 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/core.dart';
 import '../state/desk.dart';
+import '../state/friend_vault.dart';
 import '../state/match_controller.dart';
+import '../state/store.dart';
 import '../state/vault.dart';
 import 'battle/replay.dart';
 import 'friends/hub.dart';
-import '../state/store.dart';
-import '../state/friend_vault.dart';
 import 'share.dart';
 import 'style.dart';
 import 'words.dart';

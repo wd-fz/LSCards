@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:lscards/core/core.dart';
 
-/// Original short cue bank, synthesized entirely offline; no samples or codecs.
+/// Short synthesized accents. build_pack.dart adds the edited field effects.
 Map<String, Uint8List> soundBank() {
   const rate = 22050;
   Uint8List render(
@@ -81,6 +81,49 @@ Map<String, Uint8List> soundBank() {
     'assets/sfx/turn.wav': render(
       .4,
       (t, n) => .24 * note(t, 440, 9) + .27 * note(t - .1, 659, 9),
+    ),
+    'assets/sfx/repair.wav': render(
+      .72,
+      (t, n) =>
+          .33 * knock(t, 0, 170) +
+          .21 * note(t, 583, 6) +
+          .13 * note(t - .025, 1174, 8) +
+          .08 * note(t - .05, 1741, 11) +
+          .12 * n * exp(-16 * t),
+    ),
+    'assets/sfx/shield.wav': render(
+      .49,
+      (t, n) =>
+          .36 * note(t, 243, 9) +
+          .23 * note(t, 487, 8) +
+          .13 * note(t, 992, 8) +
+          .17 * n * exp(-17 * t),
+    ),
+    'assets/sfx/rally.wav': render(
+      .39,
+      (t, n) =>
+          .46 * note(t, 146 + t * 320, 10) +
+          .28 * note(t - .065, 312 + t * 490, 12) +
+          .18 * n * exp(-7 * t),
+    ),
+    'assets/sfx/link.wav': render(
+      .44,
+      (t, n) =>
+          .29 * note(t, 615, 19) +
+          .29 * note(t - .114, 615, 16) +
+          .16 * note(t - .126, 1234, 13),
+    ),
+    'assets/sfx/capture.wav': render(
+      .55,
+      (t, n) =>
+          .48 * knock(t, 0, 123) +
+          .49 * knock(t, .135, 125) +
+          .23 * note(t - .105, 310, 8) +
+          .15 * n * sin(16 * t) * exp(-3 * t),
+    ),
+    'assets/sfx/card.wav': render(
+      .17,
+      (t, n) => .36 * n * sin(18 * t) * exp(-5 * t) + .31 * knock(t, .072, 235),
     ),
     'assets/sfx/victory.wav': render(
       1.3,

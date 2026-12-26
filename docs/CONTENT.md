@@ -125,7 +125,7 @@ dart run tool/build_pack.dart
 dart run tool/verify.dart assets/harbor.kpack
 ```
 
-修改 [content](../content) 下的阵营、卡牌、文案或构图文件后再运行打包脚本。默认保留当前 `assets/harbor.kpack` 中的原始插画，由 [sound_bank.dart](../tool/sound_bank.dart) 合成 WAV 音效。传入一个目录可用其中的 WebP 文件替换整套插图。图集的行列数、图片引用和国家颜色来自 [appearance.json](../content/appearance.json)。`index` 从左上角 0 起按行递增。
+修改 [content](../content) 下的阵营、卡牌、文案或构图文件后再运行打包脚本。默认保留当前 `assets/harbor.kpack` 中的原始插画，把 [content/sfx](../content/sfx/) 中剪辑好的 16 个原创采样与 [sound_bank.dart](../tool/sound_bank.dart) 合成的 13 个提示音一同打包。传入一个目录可用其中的 WebP 文件替换整套插图。图集的行列数、图片引用和国家颜色来自 [appearance.json](../content/appearance.json)。`index` 从左上角 0 起按行递增。
 
 `dart run tool/build_pack.dart --no-art` 会用无插图版本覆盖输出文件。需要复原插图时再传入原始图片目录或恢复先前备份。
 
@@ -140,9 +140,11 @@ dart run tool/verify.dart assets/harbor.kpack
 | `assets/signals.json` | 内置包记载 1.4 新增牌和训练编号，移除扩展后重算 1.3 的原始规则摘要 |
 | `assets/previous.json` | 内置包用于验证上一版战报的牌表差异和哈希。自制包可省略，修改规则后不再套用内置包历史差异 |
 | `assets/rarity.json` | 专属盟国旧精英编号与原始规则哈希，供校验旧牌表使用。新建模组可省略 |
-| `assets/sfx/` | 部署、开火、阵亡、推进、回合、反制与胜利提示音 |
+| `assets/sfx/` | 兵种开火、冲击、移动、状态变化、指令、回合和胜负提示音 |
 
 `rulesHash` 对 `rules/` 各相对路径和解析后的 JSON 一起规范化并计算 SHA-256，数组顺序有意义。`cosmeticHash` 对 `locale/` 和 `assets/` 各文件的路径与字节摘要组成的对象计算 SHA-256。ZIP 时间戳与清单自身不参与这两项计算。改动插画不会让对局失效。存档和历史以本地模组槽位和规则哈希共同区分。只有在同一份本地模组中恢复原规则才能再次使用该存档。另行导入同一文件会创建独立副本。
+
+内置音效使用 22,050 Hz 单声道 16 位 PCM WAV。[BattleSound](../lib/state/battle_cue.dart) 定义可加载的文件名和旧版回退。例如 `rifle.wav` 用于步兵，`cannon.wav` 用于坦克，`howitzer.wav` 用于火炮，`strafe.wav` 和 `dive.wav` 分别用于战斗机和轰炸机。缺少这些声音时回退到 `attack.wav`。已有模组可以保留旧音效。替换音效只改变外观哈希。
 
 ## 效果定义
 

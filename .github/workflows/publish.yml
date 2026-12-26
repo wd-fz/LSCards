@@ -65,8 +65,8 @@ jobs:
         run: tool/with_worker.sh dart test -r expanded -j 2
       - name: Verify broadcasts and manual joins between two native clients with no Internet route
         run: tool/test_lan_offline.sh
-      - name: Check room UI, guest perspective, history and training
-        run: flutter test --no-pub test/widgets/{friends,seat_visibility,training,playthrough,interface}_test.dart
+      - name: Check combat effects, room UI, guest perspective, history and training
+        run: flutter test --no-pub test/widgets/{combat_fx,friends,seat_visibility,training,playthrough,interface}_test.dart
 
   web:
     name: GitHub Pages bundle and WSS browser interoperability
@@ -263,6 +263,8 @@ jobs:
 
           - 手机横屏增加右侧操作栏，支持键盘对战、训练撤回、卡组草稿和自定义能力模板。
           - 内置卡包更新了界面文案。新旧客户端可能提示「外观不同」，规则校验值不变，不影响对战。
+          - 五类兵种拥有不同的弹道、掠袭和开火声，修复、抵挡、击毁与占领前线也有专属反馈。
+          - 在设置或对局菜单里调节战场音量。回放自动播放时也能听到音效。
           - 在「好友联机」创建房间或输入邀请码，与网页和原生客户端跨平台对战。
           - 原生客户端支持离线局域网发现和手动地址加入，房主需保持应用开启。
           - 支持规则一致的自定义模组、断线重连、认输、再来一局和独立战绩回放。

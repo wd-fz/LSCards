@@ -2,6 +2,7 @@ import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/core.dart';
+import 'battle_cue.dart';
 
 /// Serializes presentation only. The legal state has already advanced on the
 /// controller. Skipping completes the same transaction without replaying it.
@@ -13,11 +14,12 @@ final class AnimationDirector extends ChangeNotifier {
       );
 
   final AnimationController _clock;
-  GameEvent? _event;
+  BattleCue? _cue;
   bool _locked = false, _skip = false, _disposed = false;
   List<Piece>? _from, _to;
 
-  GameEvent? get event => _event;
+  BattleCue? get cue => _cue;
+  GameEvent? get event => _cue?.event;
   bool get locked => _locked;
 
   /// The board rebuilds the card faces only at event boundaries. The ticker
@@ -144,27 +146,6 @@ final class AnimationDirector extends ChangeNotifier {
     }
   }
 
-  static int duration(GameEvent e) => switch (e.type) {
-    EventType.deploy => 195,
-    EventType.control => 365,
-    EventType.unmask => 260,
-    EventType.morale || EventType.intel => 575,
-    EventType.advance || EventType.retreat => 275,
-    EventType.attack => 245,
-    EventType.retaliate => 160,
-    EventType.damage || EventType.heal => 290,
-    EventType.death => 400,
-    EventType.reveal || EventType.order => 480,
-    EventType.recall || EventType.capture || EventType.cancel => 200,
-    EventType.turn => 145,
-    EventType.buff when e.code == 'mountain' || e.code == 'mobilize' => 470,
-    EventType.link || EventType.immunity => 370,
-    EventType.buff || EventType.suppress || EventType.pin => 240,
-    EventType.credits when (e.value ?? 0) > 0 => 360,
-    EventType.secretSet => 220,
-    _ => 0,
-  };
-
   Future<void> play(
     List<GameEvent> events,
     PlayerView? next, {
@@ -174,6 +155,7 @@ final class AnimationDirector extends ChangeNotifier {
     bool quick = false,
     bool reduce = false,
     void Function(GameEvent)? onCue,
+    void Function(BattleCue)? onEffect,
   }) async {
     if (_locked || _disposed) {
       throw StateError('Animation director unavailable');
@@ -183,29 +165,57 @@ final class AnimationDirector extends ChangeNotifier {
     _to = from?.pieces;
     _from = _to;
     try {
+      BattleCue? best;
       for (final e in events) {
         if (_skip || _disposed) break;
-        _event = e;
+        final previous = _cue;
+        final start = _from = _to;
+        final cue = _cue = BattleCue.visible(
+          e,
+          start ?? const [],
+          rules,
+          from?.side ?? next?.side,
+        );
         onCue?.call(e);
+        if (start != null && (!instant || onEffect != null)) {
+          _to = _stage(start, e, next, rules);
+        }
         final reveal =
             from != null &&
             e.side == from.side.other &&
-            (e.type == EventType.order || e.type == EventType.reveal) &&
-            e.cardId != null;
-        if (instant || reduce && !reveal || duration(e) == 0) continue;
-        final start = _from = _to;
-        if (start != null) _to = _stage(start, e, next, rules);
-        _clock.duration = Duration(
-          milliseconds: (reveal ? 900 : duration(e)) ~/ (quick ? 2 : 1),
-        );
+            ((e.type == EventType.order || e.type == EventType.reveal) &&
+                    e.cardId != null ||
+                e.type == EventType.secretSet);
+        if (instant || reduce) {
+          if (cue.priority > (best?.priority ?? 0)) best = cue;
+          // With reduced motion, still allow time to read the opposing card.
+          if (instant || !reveal) continue;
+        }
+        // Multi-target status changes show every value but sound like one
+        // action. Never coalesce damage, counterfire or separate actions.
+        final grouped = switch (e.type) {
+          EventType.heal ||
+          EventType.buff ||
+          EventType.draw ||
+          EventType.link ||
+          EventType.immunity ||
+          EventType.suppress =>
+            previous?.event.type == e.type && previous?.sound == cue.sound,
+          _ => false,
+        };
+        if (!reduce && !grouped) onEffect?.call(cue);
+        final duration = reveal ? 900 : cue.durationMs;
+        if (duration == 0) continue;
+        _clock.duration = Duration(milliseconds: duration ~/ (quick ? 2 : 1));
         _clock.value = 0;
         notifyListeners();
         await _clock.forward().orCancel;
       }
+      if (!_skip && !_disposed && best != null) onEffect?.call(best);
     } on TickerCanceled {
       // Explicit skip or route disposal.
     } finally {
-      _event = null;
+      _cue = null;
       _from = _to = null;
       _locked = false;
       if (!_disposed) notifyListeners();

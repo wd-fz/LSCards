@@ -96,12 +96,12 @@ typedef DisplayOptions = ({
 Future<DisplayOptions> readDisplay(LocalStore store, bool legacyFast) async {
   final speed = await store.get('animation');
   final scale = await store.get('textSize');
-  final volume = double.tryParse(await store.get('volume') ?? '');
+  final volume = int.tryParse(await store.get('fxVolume') ?? '') ?? 100;
   return (
     speed:
         Motion.values.where((m) => m.name == speed).firstOrNull ??
         (legacyFast ? Motion.instant : Motion.standard),
-    volume: volume != null && volume.isFinite ? volume.clamp(0.0, 1.0) : .55,
+    volume: volume.clamp(0, 100) / 100,
     scale: switch (scale) {
       '1.4' => 1.4,
       '2.0' => 2.0,
@@ -139,6 +139,7 @@ final class Desk {
   final PendingSummary? summary;
   final Map<String, dynamic>? lastSetup;
   final DisplayOptions display;
+  double get volume => display.volume;
   bool get fast => display.speed == Motion.instant;
 
   late final List<Deck> starters = List.unmodifiable([
@@ -199,7 +200,7 @@ final class Desk {
       sound,
       await or<DisplayOptions>(() => readDisplay(store, fast), (
         speed: fast ? Motion.instant : Motion.standard,
-        volume: .55,
+        volume: 1.0,
         scale: 1.0,
         reduce: null,
       )),
@@ -276,7 +277,12 @@ final class DeskController extends Notifier<Desk> {
       await _store.put('fast', speed == Motion.instant ? 'on' : 'off');
       await _store.put('animation', speed.name);
     }
-    if (volume != null) await _store.put('volume', volume.toString());
+    if (volume != null) {
+      await _store.put(
+        'fxVolume',
+        (volume.clamp(0, 1) * 100).round().toString(),
+      );
+    }
     if (scale != null) await _store.put('textSize', scale.toString());
     if (reduction != null) await _store.put('reduceMotion', reduction);
     await refresh();

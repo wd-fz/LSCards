@@ -2,7 +2,7 @@
 
 一款本地可玩的原创战术卡牌游戏。选择主国和盟国，编组部队争夺前线。可以与电脑交手、双人热座或邀请好友联机，也可以自建阵营、设计卡牌，把整个模组分享给朋友。
 
-[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.5.0 测试包](https://github.com/wd-fz/LSCards/releases/download/test-51899852277-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-51899852277-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-51899852277-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
+[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.5.1 测试包](https://github.com/wd-fz/LSCards/releases/download/test-51914619622-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-51914619622-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-51914619622-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
 
 **更新 Android 测试包前，请先[导出本机数据](#存档与备份)。** 不同运行器构建的 APK 使用独立测试签名，可能无法覆盖安装。请先在旧应用中导出模组、卡组码和回放码，再卸载旧版。卸载会清除本机对局、模组和训练进度。
 
@@ -14,6 +14,16 @@
 - 手机横屏将操作放在右侧，竖屏在手牌区查看详情。点牌可以查看费用缺口和无法行动的原因。战报按回合分组，回放可跳到回合起点或总部受损的位置。
 - 可在「设置」调节音量、文字大小和动画速度，或开启减少动态。在作战手册中可以搜索词条。
 - **联机兼容** 本次更新只改变内置卡包的界面文案，规则校验值不变。与旧客户端联机时可能提示「外观不同」，不影响对局。
+
+## 1.5.1 战场反馈
+
+[观看 18 秒有声演示 · MP4](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/images/battle-1.5.1.mp4)
+
+[![岬湾战线实战，轰炸机越过前线向坦克投弹](docs/images/air-raid.webp)](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/images/battle-1.5.1.mp4)
+
+步兵点射、坦克直射、火炮抛射，战斗机用机枪扫射，轰炸机投下两枚炸弹。反击使用反击方的武器。受击数字表示实际扣除的防御，完全抵消会显示「抵挡」或「免疫」。前线易手、修复、钳击、抑制和击毁也有各自的动画和音效。
+
+在 **设置** 或对局菜单中调节 **战场音效** 和音量。回放自动播放时沿用音量，手动跳转时保持安静。动画设为「瞬时」或开启减少动态效果后，每个动作只保留一声主要提示。29 个音效全部随卡包提供，离线可用。原有存档、回放和联机规则保持兼容。
 
 ## 1.5.0 好友联机
 
@@ -178,4 +188,4 @@ flutter test --dart-define=CAPTURE=true test/widgets
 
 ## 许可与素材
 
-代码使用 [GNU AGPL v3](LICENSE)。本项目为独立创作，阵营、卡牌、规则组合和界面均为本项目设计。场景与卡图由生成式工具为项目创作，音效由 [Dart 脚本](tool/sound_bank.dart) 合成。字体使用 [Noto CJK 子集](assets/fonts/OFL-Noto.txt) 和 [Barlow Condensed](assets/fonts/OFL-Barlow.txt)，各自遵循 SIL Open Font License。
+代码使用 [GNU AGPL v3](LICENSE)。本项目为独立创作，阵营、卡牌、规则组合和界面均为本项目设计。场景与卡图由生成式工具为项目创作，音效包含为本项目制作、经剪辑混音的 [Sound 原创采样](content/sfx/) 与 [Dart 合成提示音](tool/sound_bank.dart)。字体使用 [Noto CJK 子集](assets/fonts/OFL-Noto.txt) 和 [Barlow Condensed](assets/fonts/OFL-Barlow.txt)，各自遵循 SIL Open Font License。

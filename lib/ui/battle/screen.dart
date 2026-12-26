@@ -162,7 +162,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     );
     _input.guideLabel = browserLabel;
     if (widget.tutorial) _input.addListener(_trackLesson);
-    _sound = TableAudio(widget.pack)..enable(ref.read(deskProvider).sound);
+    final options = ref.read(deskProvider);
+    _sound = TableAudio(widget.pack)
+      ..volume = options.volume
+      ..enable(options.sound);
     if (game.online) _updates = game.changes.listen(_enqueue);
     if (game.botTurn) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -310,7 +313,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
               ref.read(deskProvider).fast,
           quick: ref.read(deskProvider).display.speed == Motion.quick,
           reduce: MediaQuery.disableAnimationsOf(context),
-          onCue: _sound.cue,
+          onEffect: _skip || _paused || _frames.length > 2 ? null : _sound.play,
         );
         if (mounted) _present(before, after);
       }
@@ -374,7 +377,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           instant: fast || _skip,
           quick: ref.read(deskProvider).display.speed == Motion.quick,
           reduce: MediaQuery.disableAnimationsOf(context),
-          onCue: _sound.cue,
+          onEffect: _skip || _paused ? null : _sound.play,
         );
         if (!mounted) return;
         _present(before, after);
@@ -386,6 +389,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
 
   void _skipQueue() {
     _skip = true;
+    _sound.hush();
     _director.skip();
   }
 
@@ -662,7 +666,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   Widget build(BuildContext context) {
     final v = _shown;
     final desk = ref.watch(deskProvider);
-    _sound.volume = desk.display.volume;
+    _sound.volume = desk.volume;
     _sound.enable(desk.sound);
     return ListenableBuilder(
       listenable: _input,

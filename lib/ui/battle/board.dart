@@ -9,8 +9,9 @@ import '../cards/battle_card.dart';
 import '../cards/card_back.dart';
 import '../style.dart';
 import '../words.dart';
-import 'selection.dart';
+import 'battle_effects.dart';
 import 'dock.dart';
+import 'selection.dart';
 import 'status.dart' show signedStat, statChange;
 
 class BattleBoard extends StatelessWidget {
@@ -39,7 +40,9 @@ class BattleBoard extends StatelessWidget {
         child: ListenableBuilder(
           listenable: Listenable.merge([director, input]),
           builder: (context, _) {
-            final event = director.event;
+            final event = MediaQuery.disableAnimationsOf(context)
+                ? null
+                : director.event;
             final start = director.before(view);
             final end = director.after(view);
             final from = grid.positions(start, view.side);
@@ -96,7 +99,17 @@ class BattleBoard extends StatelessWidget {
                 event.type == EventType.damage && (event.value ?? 0) > 0;
             final closing =
                 event.type == EventType.death || event.type == EventType.recall;
+            final cue = director.cue!;
             final focus = from[event.target]?.center;
+            final effects = BattleEffects(
+              cue: cue,
+              clock: director.clock,
+              origin: from[event.source],
+              destination: to[event.source],
+              target: from[event.target],
+              front: grid.lane(1),
+              height: grid.cardHeight,
+            );
             final buff =
                 event.type == EventType.buff || event.type == EventType.link;
             final notice = switch (event.type) {
@@ -118,6 +131,7 @@ class BattleBoard extends StatelessWidget {
               ),
               EventType.suppress => context.tr('effect.suppress'),
               EventType.heal => '+${event.value}',
+              EventType.damage when cue.blocked => context.tr('battle.blocked'),
               EventType.damage => '−${event.value}',
               _ => '',
             };
@@ -126,6 +140,7 @@ class BattleBoard extends StatelessWidget {
                 buff ||
                 event.type == EventType.pin ||
                 event.type == EventType.immunity ||
+                cue.blocked ||
                 event.code == 'immune' ||
                 event.type == EventType.suppress;
             final tint = switch (event.type) {
@@ -134,6 +149,7 @@ class BattleBoard extends StatelessWidget {
               EventType.link when (event.value ?? 0) < 0 => Tone.gold,
               EventType.immunity when event.value == 0 => Tone.gold,
               EventType.damage when hit => const Color(0xffffcc9e),
+              EventType.damage => Tone.cyan,
               EventType.buff
                   when (event.value ?? 0) < 0 || (event.defense ?? 0) < 0 =>
                 const Color(0xffffcc9e),
@@ -155,7 +171,11 @@ class BattleBoard extends StatelessWidget {
                       ],
                     ),
             );
-            final origin = from[event.source]?.center;
+            final overlay = Positioned.fill(
+              child: IgnorePointer(
+                child: RepaintBoundary(child: CustomPaint(painter: effects)),
+              ),
+            );
             return AnimatedBuilder(
               animation: director.clock,
               builder: (context, _) {
@@ -164,7 +184,12 @@ class BattleBoard extends StatelessWidget {
                   closing ? ((t - .44) / .56).clamp(0, 1).toDouble() : t,
                 );
                 final shake = hit
-                    ? Offset(math.sin(42 * t), math.cos(29 * t)) * (1 - t) * 4
+                    ? Offset(math.sin(38 * t), math.sin(27 * t)) *
+                          (1 - t) *
+                          (1 - t) *
+                          (cue.headquarters
+                              ? 9.0
+                              : 3.5 + (event.value ?? 0).clamp(0, 5))
                     : Offset.zero;
                 Widget position(Piece piece) {
                   final id = piece.uid;
@@ -174,8 +199,11 @@ class BattleBoard extends StatelessWidget {
                   var scale = 1.0;
                   if (shot && event.source == id && focus != null) {
                     final wave = math.sin(t * math.pi);
-                    rect = rect.shift((focus - a.center) * wave * .25);
-                    scale = 1 + .06 * wave;
+                    rect = rect.shift(effects.recoil(t));
+                    scale = 1 + (cue.air ? .02 : .06) * wave;
+                  } else if (hit && event.target == id) {
+                    rect = rect.shift(shake);
+                    scale = 1 - .07 * math.sin(math.pi * t) * (1 - t);
                   } else if (event.type == EventType.deploy &&
                       event.source == id) {
                     scale = .32 + .68 * Curves.easeOutBack.transform(t);
@@ -203,20 +231,13 @@ class BattleBoard extends StatelessWidget {
                 }
 
                 return Transform.translate(
-                  offset: shake,
+                  offset: cue.headquarters ? shake * .21 : Offset.zero,
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [
                       ...table,
                       for (final p in visible) position(p),
-                      if (shot && origin != null && focus != null)
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: CustomPaint(
-                              painter: _Tracer(origin, focus, t),
-                            ),
-                          ),
-                        ),
+                      overlay,
                       if (focus != null && notice.isNotEmpty)
                         Positioned(
                           left: (focus.dx - labelWidth / 2)
@@ -225,7 +246,8 @@ class BattleBoard extends StatelessWidget {
                                 math.max(0.0, c.maxWidth - labelWidth),
                               )
                               .toDouble(),
-                          top: focus.dy - 26 - t * grid.cardHeight * .44,
+                          top: (focus.dy - 26 - t * grid.cardHeight * .44)
+                              .clamp(0.0, math.max(0.0, c.maxHeight - 44)),
                           width: labelWidth,
                           child: IgnorePointer(
                             child: Opacity(
@@ -442,10 +464,14 @@ class BattleBoard extends StatelessWidget {
     final dest = selected?.match(view, at, piece);
     final highlight =
         interactive && dest != null && !selected!.untargeted(view);
-    final event = director.event;
+    final event = MediaQuery.disableAnimationsOf(context)
+        ? null
+        : director.event;
     final burn = event?.source == piece.uid && event?.type == EventType.death;
     final damaged =
-        event?.target == piece.uid && event?.type == EventType.damage;
+        event?.target == piece.uid &&
+        event?.type == EventType.damage &&
+        (event?.value ?? 0) > 0;
     final hitColor = dest is Attack || piece.owner != view.side
         ? Tone.red
         : Tone.mint;
@@ -879,40 +905,4 @@ class _InsertionState extends State<_Insertion> {
       ),
     );
   }
-}
-
-class _Tracer extends CustomPainter {
-  const _Tracer(this.start, this.end, this.t);
-  final Offset start, end;
-  final double t;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..moveTo(start.dx, start.dy)
-      ..quadraticBezierTo(
-        (start.dx + end.dx) / 2 + 18,
-        (start.dy + end.dy) / 2 - 28,
-        end.dx,
-        end.dy,
-      );
-    final line = path.computeMetrics().firstOrNull;
-    if (line == null) return;
-    final distance = line.length * t;
-    final stroke = line.extractPath(math.max(0, distance - 65), distance);
-    final pen = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..color = Tone.orange
-      ..strokeWidth = 6;
-    canvas.drawPath(stroke, pen);
-    canvas.drawPath(
-      stroke,
-      pen
-        ..color = Tone.paper
-        ..strokeWidth = 2.5,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_Tracer old) => true;
 }

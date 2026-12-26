@@ -330,8 +330,9 @@ class _SortieSetupState extends ConsumerState<SortieSetup> {
     final label = sideA
         ? (_local ? 'deckA' : 'yourDeck')
         : (_local ? 'deckB' : 'rivalDeck');
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     return SizedBox(
-      height: height,
+      height: height + 76 * (scale - 1).clamp(0.0, double.infinity),
       child: ClipRRect(
         borderRadius: corners,
         child: Stack(

@@ -420,7 +420,7 @@ class _Curve extends StatelessWidget {
   Widget build(BuildContext context) {
     final largest = math.max(1, values.reduce(math.max));
     return SizedBox(
-      height: 97,
+      height: 64 + 2.4 * MediaQuery.textScalerOf(context).scale(15),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [

@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../state/desk.dart';
 import '../state/store.dart';
-import 'share.dart';
-import 'history.dart';
 import 'deck_builder/shelf.dart';
 import 'editor/mod_workshop.dart';
+import 'history.dart';
+import 'share.dart';
 import 'style.dart';
 import 'words.dart';
 
@@ -67,10 +67,11 @@ class GameSettings extends ConsumerWidget {
                 value: desk.sound,
                 onChanged: (v) => apply(ctl.settings(sound: v)),
               ),
-              _Volume(
-                volume: display.volume,
-                save: (v) => apply(ctl.settings(volume: v)),
-              ),
+              if (desk.sound)
+                _Volume(
+                  volume: display.volume,
+                  save: (v) => apply(ctl.settings(volume: v)),
+                ),
               header('ui.motion'),
               options(Motion.values, display.speed, [
                 'standard',
@@ -239,6 +240,7 @@ class _VolumeState extends State<_Volume> {
       Text(context.tr('ui.volume')),
       Expanded(
         child: Slider(
+          key: const ValueKey('fx-volume'),
           value: v,
           divisions: 20,
           onChanged: (n) => setState(() => v = n),

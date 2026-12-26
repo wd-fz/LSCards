@@ -19,8 +19,8 @@ import 'manual.dart';
 import 'settings.dart';
 import 'setup.dart';
 import 'style.dart';
-import 'words.dart';
 import 'training.dart';
+import 'words.dart';
 
 class CommandHome extends ConsumerStatefulWidget {
   const CommandHome({super.key});

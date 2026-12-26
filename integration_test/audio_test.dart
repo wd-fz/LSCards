@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/pack/kpack.dart';
+import 'package:lscards/state/battle_cue.dart';
 import 'package:lscards/ui/battle/audio.dart';
 
 // ALSA's null sink can finish a short voice before play() returns. Check the
@@ -14,6 +15,7 @@ Future<void> _checkOutput(
   TableAudio table,
   EventType type, {
   bool muted = false,
+  CardKind? kind,
 }) async {
   final engine = SoLoud.instance;
   final output = engine.startMixerOutputStream(chunkPCMFrames: 4096);
@@ -29,7 +31,11 @@ Future<void> _checkOutput(
       return false;
     });
     // The mixer uses a broadcast stream. Subscribe before the short cue.
-    table.cue(GameEvent(type));
+    if (kind == null) {
+      table.cue(GameEvent(type));
+    } else {
+      table.play(BattleCue(GameEvent(type), kind: kind));
+    }
     expect(await signal.timeout(const Duration(seconds: 3)), !muted);
     if (muted) {
       expect(chunks, 4, reason: 'Capture four complete silent buffers.');
@@ -79,7 +85,16 @@ void main() {
         await second.enable(false);
         await _checkOutput(second, EventType.attack, muted: true);
         await second.enable(true);
-        await _checkOutput(second, EventType.attack);
+        second.volume = 0;
+        await _checkOutput(
+          second,
+          EventType.attack,
+          kind: CardKind.fighter,
+          muted: true,
+        );
+        second.volume = .7;
+        await _checkOutput(second, EventType.attack, kind: CardKind.fighter);
+        second.hush();
       } finally {
         engine.setAudioDeviceIdleTimeout(const Duration(milliseconds: 500));
       }
@@ -98,6 +113,9 @@ void main() {
       await engine.stopAudioDevice();
       expect(engine.getAudioDeviceState(), AudioDeviceState.stopped);
       await _checkOutput(fourth, EventType.advance);
+      fourth.hush();
+      await engine.stopAudioDevice();
+      await _checkOutput(fourth, EventType.attack, kind: CardKind.artillery);
       await fourth.close();
       expect(engine.activeSounds, isEmpty);
     },

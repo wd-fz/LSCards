@@ -34,6 +34,15 @@ void main(List<String> args) {
     }
   }
   files.addAll(soundBank());
+  final samples = Directory('content/sfx').listSync().whereType<File>().toList()
+    ..sort((a, b) => a.path.compareTo(b.path));
+  for (final file in samples) {
+    final name = file.uri.pathSegments.last;
+    if (!name.endsWith('.wav')) continue;
+    final key = 'assets/sfx/$name';
+    if (files.containsKey(key)) throw FormatException('Duplicate cue: $name');
+    files[key] = file.readAsBytesSync();
+  }
   Object? source(String name) =>
       readJson(File('content/$name.json').readAsBytesSync());
   files['assets/training.json'] = jsonBytes(source('training'));
