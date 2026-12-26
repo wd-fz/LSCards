@@ -307,7 +307,6 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
             p: unit,
             card: card,
             art: image,
-            title: title,
             tint: tint,
             burn: widget.burn,
           );
@@ -411,14 +410,12 @@ class _TableFace extends StatelessWidget {
     required this.p,
     required this.card,
     required this.art,
-    required this.title,
     required this.tint,
     required this.burn,
   });
   final Piece p;
   final CardDef card;
   final Widget art;
-  final String title;
   final Color tint;
   final double burn;
 
@@ -431,9 +428,6 @@ class _TableFace extends StatelessWidget {
           .min(w * (hq ? 0.35 : .29), h * (hq ? 0.38 : .32))
           .clamp(15.0, hq ? 40.0 : 34.0)
           .toDouble();
-      final showName = w > 88 && h > 58;
-      final caption = showName || (hq && w > 50);
-      final bandHeight = size * .78 + 3;
       final rim = fieldInk(card.faction, tint);
       final top = math.min(17.0, h * .21);
       final showTraits = w > 55 && h > 50;
@@ -459,9 +453,9 @@ class _TableFace extends StatelessWidget {
                         Colors.black.withValues(alpha: .32),
                         Colors.transparent,
                         Colors.transparent,
-                        const Color(0xf7101c1b),
+                        rim.withValues(alpha: .92),
                       ],
-                      stops: const [0, .29, .5, 1],
+                      stops: const [0, .29, .64, 1],
                     ),
                   ),
                 ),
@@ -554,19 +548,6 @@ class _TableFace extends StatelessWidget {
                       ),
                     ),
                   ),
-                if (caption)
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    height: bandHeight,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: rim.withValues(alpha: .95),
-                        border: Border(top: BorderSide(color: tint, width: .8)),
-                      ),
-                    ),
-                  ),
                 if (!hq)
                   Positioned(
                     bottom: 3,
@@ -587,30 +568,13 @@ class _TableFace extends StatelessWidget {
                     wounded: p.health < p.maxHealth,
                   ),
                 ),
-                if (caption)
+                if (hq && w > 96)
                   Positioned(
-                    bottom: 1,
-                    left: hq ? 5 : size + 6,
-                    right: size + (hq ? 10 : 6),
-                    height: bandHeight - 3,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (hq && w > 96) ...[
-                            CustomPaint(
-                              size: const Size.square(17),
-                              painter: NationSeal(card.faction, Tone.paper),
-                            ),
-                            const SizedBox(width: 4),
-                          ],
-                          Text(
-                            hq && w < 105 ? 'HQ' : title,
-                            style: heading(14, spacing: .4),
-                          ),
-                        ],
-                      ),
+                    bottom: 5,
+                    left: 5,
+                    child: CustomPaint(
+                      size: const Size.square(17),
+                      painter: NationSeal(card.faction, Tone.paper),
                     ),
                   ),
                 if (p.fresh && !p.has(Trait.blitz) && !hq && w > 50)
