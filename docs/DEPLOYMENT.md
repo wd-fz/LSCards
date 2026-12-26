@@ -52,7 +52,13 @@
 gh workflow run android-crossplay.yml --ref main -f release="$TAG"
 ```
 
-[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对 SHA-256、APK 签名、包名和 Pages 的版本号、构建号。然后在干净的 Android 11 模拟器安装原包，通过无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。[1.6.0+11 运行记录](https://github.com/wd-fz/LSCards/actions/runs/51946291031/job/160607910452)可用于对照各个步骤。
+[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对 SHA-256、APK 签名、包名和 Pages 的版本号、构建号。然后在干净的 Android 11 模拟器安装原包，通过无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。[1.6.2+13 运行记录](https://github.com/wd-fz/LSCards/actions/runs/51972178321/job/160689359002)可用于对照各个步骤。
+
+### Android 游戏分类与全屏
+
+安装包在清单中声明 `android:appCategory="game"` 和旧系统使用的 `android:isGame="true"`。这两个字段供 Android 识别应用类别，应用商店的分类需要单独设置。启动主题和日夜常规主题都启用全屏。Android 11 及以上由 `WindowInsetsController` 隐藏系统栏，旧系统使用沉浸式粘性模式。边缘滑动可以临时唤出系统栏，回到游戏或收起软键盘后恢复全屏。
+
+跨端验收先用 `aapt2` 检查 APK 清单，再在模拟器中对照应用窗口边界、屏幕尺寸和系统栏可见性。联机测试让后手先确认，验证另一端无需等候就能选牌，并在两条换牌都提交后开始战斗。
 
 ### 重新生成图标
 
@@ -88,6 +94,7 @@ python3 -m venv /tmp/lscards-qa
 /tmp/lscards-qa/bin/pip install playwright==1.62.0
 tool/with_worker.sh /tmp/lscards-qa/bin/python tool/test_web_pair.py
 tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/custom_room.py
+tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/opening_resume.py
 /tmp/lscards-qa/bin/python test/browser/faction_icon.py
 ```
 
@@ -104,6 +111,7 @@ curl -fsS https://lscards-api.wd-fz.org/health
 LSCARDS_WORKER=wss://lscards-api.wd-fz.org dart test -r expanded test/core/friends_test.dart --name 'real Worker'
 LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python tool/test_web_pair.py
 LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python test/browser/custom_room.py
+LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python test/browser/opening_resume.py
 ```
 
 ## 故障处理

@@ -2,6 +2,23 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.6.2 同时换牌、反制保密和 Android 全屏
+
+[发布工作流](https://github.com/wd-fz/LSCards/actions/runs/51970446329)使用 [8de1979](https://github.com/wd-fz/LSCards/commit/8de19795647a10b68f256af41603d0cb0175f9681ef913ec81731c3e2e278403)，版本为 `1.6.2+13`。
+
+- [引擎与界面回归](https://github.com/wd-fz/LSCards/actions/runs/51970446329/job/160684546752)通过 215 项 Dart 测试和 157 项 Flutter 界面测试。两台原生客户端在没有互联网路由的环境下分别通过自动发现、手动地址加入，完成六次操作、重连和认输，最终哈希相同。
+- [房间测试](../test/core/friends_test.dart)覆盖后手先确认、对手离线再接入、先手先确认、双方交换先后手和携带自定义模组。[故障注入](../test/core/friends_recovery.dart)在验算前丢失消息，又在恢复时丢弃本机提交回送并向另一端重复发送。重连后已提交的起手不会重发。
+- [反制与指挥点](../test/core/formation_test.dart)核对双方手牌总数、费用和事件。[情报](../test/core/signals_test.dart)覆盖五张已知牌里依次激活两张的全部 20 种顺序，包括抽牌、撤销一张和公开另一张。[战报](../test/widgets/crest_and_journal_test.dart)过滤旧激活事件，指令和触发的反制仍分别展示。
+- [词条排版](../test/widgets/print_test.dart)核对重甲数值、战斗词条和触发时机的粗体范围与效果正文。[战场](../test/widgets/battle_test.dart)核对横竖屏与桌面的总部防御、指挥点和行动提示。[训练](../test/widgets/training_test.dart)在四种尺寸下验证无可用行动时只出现一处提示。
+- [网页构建](https://github.com/wd-fz/LSCards/actions/runs/51970446329/job/160684546737)通过 14 项 Chrome 测试，Wasm 和 JavaScript 回退都与独立原生客户端完成 WSS 对战。另在部署后验证 HTTP 跳转 HTTPS、`version.json`、内置卡包及两个版本在训练中的音效。
+- [签名安装包](https://github.com/wd-fz/LSCards/releases/tag/test-51970446329-1)共 81,000,978 字节。下载后复验 SHA-256 和 v2、v3 签名，证书与 1.6.0、1.6.1 相同。包名 `org.wd_fz.lscards`，游戏类别为 `appCategory=0`，兼容字段为 `isGame=true`。昼夜启动及普通主题都含全屏标志，卡包和中文粗体字形与仓库内容一致。
+- APK 的 SHA-256 为 `a93e570fa431d43a030ce2bfd6e4bd2b408a58f258ca13fcd6ab694a060b7069`。
+- [正式站跨端验收](https://github.com/wd-fz/LSCards/actions/runs/51970446329/job/160688002242)使用实际 Pages 与公网 WSS 测试 Wasm、JavaScript 和独立原生客户端的重连、胜负、换卡组、再战及独立战绩。
+- [换牌时刷新网页](../test/browser/opening_resume.py)分别在本地 Worker 和正式域名验证。后手先换掉第一张，确认后整页刷新，重连时仍锁定且双方的对局版本均为 0。先手保留全部后，双方只收到两条换牌提交，第二条保留原选牌下标，状态哈希相同。
+- [正式站模组对战](../test/browser/custom_room.py)将 Wasm 与 JavaScript 分别用作房主和访客。不同卡包会被拒绝，导入相同的「海角防线」和主盟联合卡组后可后手先确认，完成对局、重连并读取战绩。
+- [正式 APK 与 Pages 跨端验收](https://github.com/wd-fz/LSCards/actions/runs/51972178321/job/160689359002)在 Android 11 模拟器安装原包，用系统窗口管理器核实游戏窗口为 `[0,0][720,1440]`，与显示区域一致。状态栏、导航栏都报告 `visible=false`。先前以无障碍节点边界代替窗口尺寸的测试无法准确判断全屏。测试改用实际窗口和系统栏状态，安装包未变。
+- 模拟器与线上网页建立公网 WSS 房间，后手先确认，双方确认后进入首回合。网页整页刷新后恢复相同对局哈希。第一局结束后 Android 留在房间换卡组，再战后联机记录为 1 胜 1 负。
+
 ## 1.6.1 操作优先、回房换卡和矢量图标
 
 [发布流水线](https://github.com/wd-fz/LSCards/actions/runs/51948962437)对应 [354f095](https://github.com/wd-fz/LSCards/commit/354f095e95a12b24e84c2badfce287c6883c56ba7f5750a0908c7d23195cd0ba)，客户端版本为 `1.6.1+12`。

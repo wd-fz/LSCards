@@ -21,8 +21,8 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 
 - [规则内核](lib/core/core.dart)只用 Dart。回合操作由 `Legality` 枚举，所有结算由 `GameEngine.apply` 完成。联机会话额外允许绑定座位在对方回合认输。每个操作共享一个深度 24、步数 1024 的预算。超限返回原状态及一条 `budget.depth` 或 `budget.steps` 错误，支付、随机数和事件一并回滚。
 - [指挥点](lib/core/engine/credits.dart)将已盖反制与结算中的反制费用计入占用。可用余额上限为容量减占用。列举动作、预备补给预测、实际支付、效果补给与退款共用这一计算。工具 [CreditAudit](tool/credit_audit.dart) 在引擎外按卡牌面值独立复算。
-- [投影视图](lib/core/engine/view.dart)只暴露己方手牌及反制、已揭示的敌方手牌、公共战场、弃牌、各区数量和可用操作。投影给对方的指挥点余额按撤回全部反制计算，公共事件不包含激活或撤回的金额。热座交接期间 `PlaySession.view` 为空。AI 也只读座位视图。对局每次确认后立即更新可操作的视图和战报。
-- [交火预览](lib/core/engine/exchange.dart)和结算共用反击、免疫与重甲判断。预览只使用公开视图，按直接交火估算双方损失。对方有盖牌或单位有可能影响结果的触发能力时显示问号。预览不执行效果树，也不推进随机状态。
+- [投影视图](lib/core/engine/view.dart)只暴露己方手牌及反制、已揭示的敌方手牌、公共战场、弃牌和可用操作。对手的手牌总数包含已激活的反制，指挥点按撤回全部反制计算。激活和撤回不产生公共事件。Commander 为情报保留公开位置，已知的牌从手中转入反制区或返回时不会突然消失或重排。位置映射由已验证的行动重建，不参与规则状态哈希。热座交接期间 `PlaySession.view` 为空。AI 也只读座位视图。对局每次确认后立即更新可操作的视图和战报。
+- [交火预览](lib/core/engine/exchange.dart)和结算共用反击、免疫与重甲判断。预览只使用公开视图，按直接交火估算双方损失。仅根据公开的单位能力标记结果不确定性，问号不透露是否有未触发的反制。预览不执行效果树，也不推进随机状态。
 - [回放](lib/state/replay.dart)逐步验证信封和终局哈希。[战况图](lib/state/report.dart)从完赛回放提取每步公开的总部防御、前线归属与累计事件，定位直接使用原始步号。只有已完赛对局的非终局帧可发起推演。新会话复用该帧不可变状态，使用独立本地回环，不附带后续动作、历史或存档引用。所有临时模式都不能作为正式开局或回放导入。
 - [战术训练](lib/state/training.dart)只从应用自带卡包读取局面，校验后创建独立的临时会话。得分取决于本回合的实际胜负和操作数。最佳记录按任务 ID、规则哈希和初始状态哈希分别保存。
 - [战场输入](lib/ui/battle/selection.dart)将点击交给详情页。拖动的来源和当前合法动作必须同时匹配才会提交。需要部署目标的卡先暂存插入序号，选定目标或确认单独部署后再发送唯一的 `Play`。取消、错误落点、查看详情均不发信封。
@@ -37,7 +37,9 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 
 [AnimationDirector](lib/state/animation_director.dart) 按公开事件顺序更新临时阵型。[BattleCue](lib/state/battle_cue.dart) 从当前事件发生前的可见单位读取兵种、声像和命中位置，隐蔽牌只使用通用反馈。翻面后才允许采用真实兵种。单机、联机和回放共用这条路径，不把视觉状态、音量或采样写入动作和存档。
 
-[CardShowcase](lib/ui/battle/showcase.dart) 在对战和回放中按事件顺序展示卡牌。指令在进入反制窗口前发出一次 `order`，反制实际触发时发出 `reveal`。战报按公开事件逐步更新单位身份，未公开的反制和隐蔽单位只显示牌背。对局摘要可选保存最近五张公开出牌的编号，本地对局与好友联机仍分开存储。
+[战场指引](lib/ui/battle/guide.dart)只根据当前座位的合法行动提示下一步手势。竖屏将回合和指引放在战场上方，横屏与桌面使用右侧栏，聚焦卡牌后让位给卡牌详情。卡面和详情共用 [词条排版](lib/ui/cards/rule_text.dart)，用局部粗体显示战斗词条及触发时机。模组文本、搜索和导出数据都保留原文。
+
+[CardShowcase](lib/ui/battle/showcase.dart) 在对战和回放中按事件顺序展示卡牌。指令在进入反制窗口前发出一次 `order`，反制实际触发时发出 `reveal`。战报按公开事件逐步更新单位身份，隐蔽单位显示牌背。未触发的反制不进入对方的战报、音效或播放队列。对局摘要可选保存最近五张公开出牌的编号，本地对局与好友联机仍分开存储。
 
 [BattleEffects](lib/ui/battle/battle_effects.dart) 以棋盘尺寸、卡牌矩形和同一动画时钟绘制弹道、冲击及状态提示。跳过时取消时钟和当前声音，快速结算每个动作只选最高优先级音效。回放定位和联机追赶积压时静音。[TableAudio](lib/ui/battle/audio.dart) 只解码允许的提示音，每个牌桌至多保留四个活动声部。缺少新版采样时可回退至旧版通用提示音，设备不可用时静音继续。
 
@@ -69,6 +71,8 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - 原生房主监听随机 TCP 端口，使用 UDP `42715` 回答空房查询，发现失败时保留手动连接。房间与确认日志保存在房主进程。局域网服务与客户端都可调用已有 [MatchController](lib/state/match_controller.dart) 检查动作。
 - [TypeScript Worker](worker/src/index.ts) 按邀请码摘要将升级请求路由到一个 SQLite-backed Durable Object。`lobby` 的单行记录保存座位凭据摘要、卡组和开局信息，`moves` 用整数主键记录每次确认。连接与临时提议使用 `acceptWebSocket` 和 `serializeAttachment`，休眠唤醒后只需读取大厅及最新提交即可继续。心跳使用自动响应，alarm 清理未登录连接和过期房间。
 - 每次入房先核对房间协议 1、[操作协议 2 和规则修订 4](lib/network/envelope.dart) 以及 `KPack.rulesHash`。外观哈希不同只产生提示。双方就绪后房主请求开战。服务器分配种子和先手，双方独立校验卡组并生成 `Lineup(mode: MatchMode.online)`。对局 ID 仍取规范化开局哈希的前 24 个十六进制字符。
+- 联机换牌时，双方在第 0 步就能通过各自的 `PlayerView.legal` 选择起手牌。`PlaySession` 复用 `Legality.openingChoices` 的结果验证选牌。后手先确认时，`MatchUpdate.queued` 表示已在本机锁定，控制器版本仍为 0。收到第一步回送后，后手自动发送带新哈希的第二步。两次提交仍共用原有的 `Mulligan` 结算、随机数次序和回放格式。
+- [RoomTicket](lib/network/room_protocol.dart) 在设备上保留待确认的换牌下标，按房间、座位、局号和对局 ID 区分。恢复时，只有经过握手且仍可合法换牌的座位才会再发。已经入账、已结束或属于上一局的选择直接清除。锁定选择不进入登录帧。
 - 初始局面和重连局面都经过 `MatchHello.compare`。对局 ID、规则、协议或状态不一致时不开放出牌。`PlaySession.online` 只提供本方 `PlayerView`，不触发陪练或热座交接。双方确认的事件进入同一动画队列，等待对方时可以查看卡牌。
 - [房间页面](lib/ui/friends/lobby.dart) 根据已确认的胜负直接切回选牌界面。局域网和公网都将下一局的卡组暂存于座位的 `nextDeck`，不修改已结束的 `Lineup` 和操作日志。双方确认后才换用所选卡组、交换先手并生成新种子。
 
