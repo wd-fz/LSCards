@@ -4,6 +4,12 @@
 
 ## 界面与交互回归
 
+本次界面更新沿用 `1.5.1+10`，对应提交 [35737b0](https://github.com/wd-fz/LSCards/commit/35737b0e744582c7d581ac98837cf804a557341bed690dad059e2f51e699a49f)。[发布流程](https://github.com/wd-fz/LSCards/actions/runs/51920926966) 的 8 个任务全部通过。正式站点的 WebAssembly 和 JavaScript 客户端均通过公网重连、再战和独立战绩检查。
+
+[Android 测试包 test-51920926966-1](https://github.com/wd-fz/LSCards/releases/tag/test-51920926966-1) 的 SHA-256 为 `be7502dfdcf521ec1d1ad3ac4fb58efa4555a4c83f1d028dd4c07104700dcc0c`。已从公开下载地址重新校验，APK 中的卡包与正式网页及该提交中的 `assets/harbor.kpack` 逐字节一致。
+
+[Android 与正式网页跨端验收](https://github.com/wd-fz/LSCards/actions/runs/51921966629/job/160531153047)使用公开下载的 APK 完成两局。网页刷新重连后双方已确认的对局状态一致，再战后 Android 端记录为 1 胜 1 负。
+
 - [局面与存档](../test/core/interface_test.dart)在五个随机种子下分别检查双方可见的手牌和单位，核对不可用原因与合法行动，单独验证隐蔽目标、撤回训练步骤、存档摘要和草稿恢复。24 张草稿不会走旧卡组补牌流程。
 - [战场与构筑器](../test/widgets/interface_test.dart)检查 360×640、390×844、844×390、1024×768 和 1280×800 的正常与双倍字号。点按查看时对局步数和战场几何位置保持不变，拖动部署后可在训练中撤回。另测键盘换牌、目标切换、整局人机、断线查看、菜单继续按钮、24 张草稿清空与撤销重做。按 100 毫秒的间隔连续点击跳过，检查回到己方回合后 500 毫秒内的指针和键盘保护。
 - [训练](../test/widgets/training_test.dart)在桌面完成 25 关，并在 390×844、844×390 上用拖动完成前四关。保留点按查看和单击结束回合。部署后需要指定目标时，仍可点已有的高亮目标。
