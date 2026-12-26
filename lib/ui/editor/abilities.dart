@@ -44,6 +44,16 @@ class Abilities extends StatelessWidget {
             ability: a,
             words: words,
             index: i,
+            arrange: (action) {
+              final next = abilities.toList();
+              if (action == 'copy') {
+                next.insert(i + 1, Ability.fromJson(a.toJson()));
+              } else {
+                next.removeAt(i);
+                next.insert(action == 'up' ? i - 1 : i + 1, a);
+              }
+              write(next);
+            },
             change: (value) {
               final next = abilities.toList();
               if (value == null) {
@@ -56,14 +66,37 @@ class Abilities extends StatelessWidget {
           ),
           gutter,
         ],
-        OutlinedButton.icon(
-          key: const ValueKey('ability-add'),
-          onPressed: abilities.length >= 16
-              ? null
-              : () =>
-                    write([...abilities, CardDraft.defaultAbility(card.kind)]),
-          icon: const Icon(Icons.add, color: Tone.gold),
-          label: Text(context.tr('editor.addAbility')),
+        Pair(
+          OutlinedButton.icon(
+            key: const ValueKey('ability-add'),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+            ),
+            onPressed: abilities.length >= 16
+                ? null
+                : () => write([
+                    ...abilities,
+                    CardDraft.defaultAbility(card.kind),
+                  ]),
+            icon: const Icon(Icons.add, color: Tone.gold, size: 18),
+            label: Text(context.tr('editor.addAbility')),
+          ),
+          FilledButton.icon(
+            key: const ValueKey('ability-quick'),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+            ),
+            onPressed: abilities.length >= 16
+                ? null
+                : () async {
+                    final chosen = await _chooseAbility(context, card, words);
+                    if (chosen != null && context.mounted) {
+                      write([...abilities, chosen]);
+                    }
+                  },
+            icon: const Icon(Icons.bolt, size: 18),
+            label: Text(context.tr('editor.quickAbilities')),
+          ),
         ),
         if (abilities.isNotEmpty) ...[
           gutter,
@@ -88,6 +121,7 @@ class _AbilityBlock extends StatelessWidget {
     required this.words,
     required this.index,
     required this.change,
+    required this.arrange,
   });
   final KPack pack;
   final CardDef card;
@@ -95,6 +129,7 @@ class _AbilityBlock extends StatelessWidget {
   final RuleText words;
   final int index;
   final ValueChanged<Ability?> change;
+  final ValueChanged<String> arrange;
 
   void _write(List<Effect> effects) =>
       change(Ability(ability.trigger, effects, condition: ability.condition));
@@ -113,6 +148,7 @@ class _AbilityBlock extends StatelessWidget {
       pack,
       effect: at == null ? null : effects[at],
       card: card,
+      trigger: ability.trigger,
     );
     if (!context.mounted || result == null) return;
     if (at == null) {
@@ -146,6 +182,29 @@ class _AbilityBlock extends StatelessWidget {
                   style: heading(15),
                 ),
               ),
+              PopupMenuButton<String>(
+                key: ValueKey('ability-tools-$index'),
+                tooltip: context.tr('editor.manageAbility'),
+                icon: const Icon(Icons.more_horiz, size: 20),
+                itemBuilder: (c) => [
+                  if (index > 0)
+                    PopupMenuItem(
+                      value: 'up',
+                      child: Text(context.tr('editor.up')),
+                    ),
+                  if (index + 1 < card.abilities.length)
+                    PopupMenuItem(
+                      value: 'down',
+                      child: Text(context.tr('editor.down')),
+                    ),
+                  if (card.abilities.length < 16)
+                    PopupMenuItem(
+                      value: 'copy',
+                      child: Text(context.tr('editor.copyAbility')),
+                    ),
+                ],
+                onSelected: arrange,
+              ),
               IconButton(
                 key: ValueKey('remove-ability-$index'),
                 tooltip: context.tr('editor.delete'),
@@ -163,6 +222,7 @@ class _AbilityBlock extends StatelessWidget {
             label: context.tr('editor.trigger'),
             value: ability.trigger,
             options: Trigger.values,
+            enabled: (trigger) => CardLinter.allowsTrigger(card.kind, trigger),
             name: (v) => context.tr('trigger.${v.name}'),
             onChanged: (t) =>
                 change(Ability(t, effects, condition: ability.condition)),
@@ -305,4 +365,105 @@ class _AbilityBlock extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Shortcuts create ordinary editable abilities. The engine and sharing
+/// format cannot distinguish them from abilities built one effect at a time.
+Future<Ability?> _chooseAbility(
+  BuildContext context,
+  CardDef card,
+  RuleText words,
+) {
+  final counter = card.kind == CardKind.counter;
+  final hq = card.kind == CardKind.headquarters;
+  final timing = hq ? Trigger.turnStart : Trigger.deploy;
+  const draw = Effect(EffectType.draw);
+  const cancel = Effect(EffectType.cancel);
+  const hit = Effect(
+    EffectType.damage,
+    amount: 2,
+    selector: Selector(Target.enemyHq),
+  );
+  const heal = Effect(
+    EffectType.heal,
+    amount: 2,
+    selector: Selector(Target.ownHq),
+  );
+  final intel = card.abilities
+      .expand((a) => a.effects)
+      .where((e) => e.type == EffectType.intel)
+      .fold(0, (n, e) => n + e.amount);
+  final choices = <String, (IconData, Ability)>{
+    if (counter) ...{
+      'play': (Icons.block, Ability(Trigger.enemyPlay, [cancel])),
+      'attack': (Icons.shield_outlined, Ability(Trigger.enemyAttack, [cancel])),
+      'intercept': (
+        Icons.style_outlined,
+        Ability(Trigger.enemyAttack, [cancel, draw]),
+      ),
+      'return': (Icons.gps_fixed, Ability(Trigger.enemyPlay, [hit])),
+    } else ...{
+      'draw': (Icons.style_outlined, Ability(timing, [draw])),
+      'hit': (Icons.gps_fixed, Ability(timing, [hit])),
+      'heal': (Icons.health_and_safety_outlined, Ability(timing, [heal])),
+      if (intel < 3)
+        'intel': (
+          Icons.visibility_outlined,
+          Ability(timing, [const Effect(EffectType.intel)]),
+        ),
+      if (card.kind.isUnit)
+        'last': (Icons.history, Ability(Trigger.death, [draw])),
+      if (!hq &&
+          !card.token &&
+          card.choices.every(
+            (s) => s.side != Allegiance.ally && s.kind != CardKind.headquarters,
+          ))
+        'aim': (
+          Icons.my_location,
+          Ability(timing, [
+            const Effect(
+              EffectType.damage,
+              amount: 2,
+              selector: Selector(Target.manual, side: Allegiance.enemy),
+            ),
+          ]),
+        ),
+    },
+  };
+  return showDialog<Ability>(
+    context: context,
+    builder: (c) => SimpleDialog(
+      insetPadding: const EdgeInsets.all(14),
+      title: Text(context.tr('editor.quickAbilities'), style: heading(18)),
+      children: [
+        for (final entry in choices.entries)
+          SimpleDialogOption(
+            key: ValueKey('quick-${entry.key}'),
+            onPressed: () => Navigator.pop(c, entry.value.$2),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+            child: Row(
+              children: [
+                Icon(entry.value.$1, size: 19, color: Tone.gold),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    words.ability(
+                      entry.value.$2,
+                      order: card.kind == CardKind.order,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: Text(c.tr('close')),
+          ),
+        ),
+      ],
+    ),
+  );
 }

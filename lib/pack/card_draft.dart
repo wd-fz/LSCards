@@ -23,6 +23,9 @@ final class CardDraft {
   final Appearance look;
   final Uint8List? image;
 
+  bool get invalidTitle => title.trim().isEmpty || title.length > 64;
+  bool get invalidDescription => !automatic && text.length > 2048;
+
   factory CardDraft.load(KPack pack, String id) => CardDraft(
     card: pack.rules[id],
     title: pack.name(id),
@@ -107,10 +110,77 @@ final class CardDraft {
     );
   }
 
+  /// Templates may refer to tokens. Only offer them when the destination
+  /// already has those units, so copying never adds other cards silently.
+  static bool canUseTemplate(KPack target, CardDef card) =>
+      card.collectible &&
+      card.abilities
+          .expand((a) => a.effects)
+          .every(
+            (effect) =>
+                effect.type != EffectType.summon ||
+                target.rules.cards[effect.token]?.token == true,
+          );
+
+  factory CardDraft.fromTemplate({
+    required KPack source,
+    required String id,
+    required KPack target,
+    required String faction,
+    required String title,
+    required bool builtIn,
+  }) {
+    final model = CardDraft.load(source, id);
+    if (!canUseTemplate(target, model.card)) {
+      throw const FormatException('Unsupported template');
+    }
+    final copy = model
+        .copyWith(
+          title: title,
+          card: model.card.copyWith(id: freeId(target)),
+          automatic: builtIn || model.automatic,
+          text: builtIn || model.automatic ? '' : model.text,
+        )
+        .forFaction(target, faction);
+    return copy.reuseArtwork(target, source, id);
+  }
+
+  /// Preserve the selected atlas cell and camera. Stage missing bytes in the
+  /// draft only, and never replace an unrelated atlas with the same filename.
+  CardDraft reuseArtwork(KPack target, KPack source, String id) {
+    var next = source
+        .style(id)
+        .copyWith(foil: look.foil, ink: look.ink, vignette: look.vignette);
+    final path = 'assets/art/${next.art}';
+    final local = target.files[path];
+    final bytes = source.files[path];
+    Uint8List? staged;
+    if (bytes != null && !identical(bytes, local)) {
+      if (local == null) {
+        staged = bytes;
+      } else {
+        final hash = hashBytes(bytes);
+        if (hash != hashBytes(local)) {
+          next = next.copyWith(art: 'custom-$hash.img');
+          staged = bytes;
+        }
+      }
+    }
+    return copyWith(look: next, image: staged, clearImage: staged == null);
+  }
+
+  // Identity distinguishes the editor's untouched starter from an authored
+  // or saved ability that happens to deal exactly one damage.
+  static final _starters = {
+    for (final kind in [CardKind.order, CardKind.counter])
+      kind: defaultAbility(kind),
+  };
+
   CardDraft kind(CardKind kind) {
     final isUnit = kind.isUnit;
     final ability = card.abilities;
-    final spell = kind == CardKind.counter || kind == CardKind.order;
+    final initial =
+        ability.length == 1 && identical(ability.single, _starters[card.kind]);
     return copyWith(
       card: card.copyWith(
         kind: kind,
@@ -120,7 +190,7 @@ final class CardDraft {
         operation: isUnit ? (card.kind.isUnit ? card.operation : 1) : 0,
         traits: isUnit ? card.traits : const [],
         armor: isUnit ? card.armor : 0,
-        abilities: ability.isEmpty && spell ? [defaultAbility(kind)] : ability,
+        abilities: initial || ability.isEmpty ? [?_starters[kind]] : ability,
       ),
     );
   }
@@ -142,8 +212,8 @@ final class CardDraft {
         id == pack.id) {
       error('id.duplicate');
     }
-    if (title.trim().isEmpty || title.length > 64) error('name.invalid');
-    if (!automatic && text.length > 2048) error('description.long');
+    if (invalidTitle) error('name.invalid');
+    if (invalidDescription) error('description.long');
     final draft = RuleBook(
       factions: pack.rules.factions.values,
       cards: {...pack.rules.cards, id: card}.values,

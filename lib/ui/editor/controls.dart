@@ -15,6 +15,7 @@ class PickField<T> extends StatelessWidget {
     required this.name,
     required this.onChanged,
     this.placeholder,
+    this.enabled,
   });
   final String id, label;
   final T value;
@@ -22,6 +23,7 @@ class PickField<T> extends StatelessWidget {
   final String Function(T) name;
   final ValueChanged<T> onChanged;
   final String? placeholder;
+  final bool Function(T option)? enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -35,12 +37,19 @@ class PickField<T> extends StatelessWidget {
         for (final (i, item) in options.indexed)
           PopupMenuItem(
             key: ValueKey('$id-$i'),
+            enabled: enabled?.call(item) ?? true,
             value: i,
             child: Text(
               name(item),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: item == value ? Tone.gold : Tone.paper),
+              style: TextStyle(
+                color: enabled?.call(item) == false
+                    ? Tone.dim
+                    : item == value
+                    ? Tone.gold
+                    : Tone.paper,
+              ),
             ),
           ),
       ],
