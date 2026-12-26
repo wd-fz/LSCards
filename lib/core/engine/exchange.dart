@@ -64,9 +64,6 @@ FireEstimate estimateFire(RuleBook rules, PlayerView view, Attack attack) {
   return (
     dealt: dealt,
     taken: taken,
-    conditional:
-        view.opponent.secretCount > 0 ||
-        mayTrigger(a, taken) ||
-        mayTrigger(d, dealt),
+    conditional: mayTrigger(a, taken) || mayTrigger(d, dealt),
   );
 }

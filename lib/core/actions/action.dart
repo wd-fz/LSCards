@@ -26,6 +26,10 @@ final class Mulligan extends GameAction {
   Mulligan([Iterable<int> indices = const []])
     : indices = List.unmodifiable(indices);
   final List<int> indices;
+  bool sameSelection(Mulligan other) =>
+      indices.length == other.indices.length &&
+      other.indices.toSet().length == other.indices.length &&
+      other.indices.every(indices.contains);
   @override
   Json toJson() => {'type': 'mulligan', 'indices': indices};
 }

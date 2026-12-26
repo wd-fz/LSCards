@@ -74,6 +74,28 @@ PlaySession table() {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(prepareUi);
+  for (final size in const [Size(390, 844), Size(844, 390), Size(1280, 800)]) {
+    testWidgets('battle priorities at $size', (t) async {
+      final game = table();
+      await mount(
+        t,
+        BattleScreen(session: game, pack: base),
+        viewport: size,
+      );
+      for (final id in [
+        'action-guide',
+        'hq-home',
+        'hq-away',
+        'credits-home',
+        'credits-away',
+      ]) {
+        expect(by(id), findsOneWidget, reason: id);
+      }
+      expect(game.view!.opponent.secretCount, 0);
+      await capture(t, 'priorities-${size.width.toInt()}');
+      expect(t.takeException(), isNull);
+    });
+  }
 
   testWidgets('real shader programs, atlas bounds and missing assets', (
     t,
@@ -344,7 +366,8 @@ void main() {
             of: by('estimate-3'),
             matching: find.byIcon(Icons.help_outline),
           ),
-          findsOneWidget,
+          findsNothing,
+          reason: '攻击估算不应暴露对方已经激活的反制',
         );
         await capture(t, 'exchange-${dimensions.width.round()}');
         await releaseOn(t, attack, 'unit-3');

@@ -101,7 +101,7 @@ void main() {
       expect(last.state.rng, next.state.rng);
       expect(last.events.where((e) => e.type == EventType.intel), isEmpty);
     });
-    test('同名牌分别标记。移除或盖放后，其他明牌跟随位置移动，新抽牌不继承', () {
+    test('同名牌分别标记。激活和撤回不移动公开位置，抽牌不继承标记', () {
       final start = arena(
         hqSlot: 0,
         hand: ['foot', 'foot', 'counter', 'shield'],
@@ -113,11 +113,14 @@ void main() {
         1: 'counter',
         2: 'shield',
       });
+      final seen = g.view(s, Side.b).opponent.revealed;
       s = go(s, const Play(1)).state;
-      expect(g.view(s, Side.b).opponent.revealed, {0: 'foot', 1: 'shield'});
+      expect(g.view(s, Side.b).opponent.revealed, seen);
+      expect(s.a.secrets, ['counter']);
       s = go(s, const Disarm(0)).state;
+      expect(g.view(s, Side.b).opponent.revealed, seen);
       s = go(go(s, const EndTurn()).state, const EndTurn()).state;
-      expect(g.view(s, Side.b).opponent.revealed, {0: 'foot', 1: 'shield'});
+      expect(g.view(s, Side.b).opponent.revealed, seen);
       expect(s.a.hand.last, 'foot');
       expect(s.a.hand, hasLength(4));
     });

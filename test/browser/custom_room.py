@@ -66,11 +66,18 @@ def exercise(browser):
             assert head == b.event(kind, sequence) and head[2]
             return a if head[3] == 'a' else b
 
-        active = position('live', 0)
-        for seq in (1, 2):
-            active.page.wait_for_timeout(1250)
-            active.button('保留全部')
-            active = position('commit', seq)
+        first = position('live', 0)
+        second = b if first is a else a
+        # Confirm in reverse play order. The second seat can select at once
+        # and cannot advance the state or force the first seat to click twice.
+        second.button('保留全部')
+        second.expect('起手已确认')
+        first.expect('保留全部')
+        assert not any(e[0] == 'commit' for e in first.events + second.events)
+        first.button('保留全部')
+        position('commit', 1)
+        active = position('commit', 2)
+        assert active is first
         active.page.wait_for_timeout(1500)
         active.expect('结束回合')
         active.page.bring_to_front()

@@ -35,6 +35,9 @@ jobs:
           "$tools" verify LSCards-test.apk
           "$(dirname "$tools")/aapt" dump badging LSCards-test.apk > apk.txt
           grep -F "package: name='org.wd_fz.lscards'" apk.txt
+          "$(dirname "$tools")/aapt2" dump xmltree --file AndroidManifest.xml LSCards-test.apk > manifest.txt
+          grep -E 'android:appCategory\(0x[0-9a-f]+\)=0$' manifest.txt
+          grep -E 'android:isGame\(0x[0-9a-f]+\)=true$' manifest.txt
           curl -fsS --max-time 15 https://cards.wd-fz.org/version.json -o web.json
           grep -F "versionName='$(jq -r .version web.json)'" apk.txt
           grep -F "versionCode='$(jq -r .build_number web.json)'" apk.txt

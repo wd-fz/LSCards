@@ -3,6 +3,7 @@ import 'package:lscards/core/core.dart';
 import 'package:lscards/ui/cards/battle_card.dart';
 import 'package:lscards/ui/cards/field_badge.dart';
 import 'package:lscards/ui/cards/insignia.dart';
+import 'package:lscards/ui/cards/rule_text.dart';
 import 'package:lscards/ui/style.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,6 +11,38 @@ import 'harness.dart';
 
 void main() {
   setUpAll(prepareUi);
+
+  testWidgets('战斗词条和触发时机用粗体，效果正文及导出内容保持原文', (t) async {
+    const sample = '闪击 · 重甲 2\n部署 · 一个友军获得守护。\n亡计 · 抽 1 张牌。';
+    await mount(
+      t,
+      Scaffold(
+        body: Builder(
+          builder: (context) => cardRules(
+            context,
+            sample,
+            style: const TextStyle(fontWeight: FontWeight.w400),
+          ),
+        ),
+      ),
+    );
+    final rich = t
+        .widgetList<Text>(find.byType(Text))
+        .singleWhere((t) => t.textSpan?.toPlainText() == sample);
+    final parts = (rich.textSpan! as TextSpan).children!.cast<TextSpan>();
+    expect(
+      parts
+          .where((s) => s.style?.fontWeight == FontWeight.w700)
+          .map((s) => s.text),
+      ['闪击', '重甲 2', '部署', '守护', '亡计'],
+    );
+    expect(
+      parts.where((s) => s.style == null).map((s) => s.text).join(),
+      contains('抽 1 张牌'),
+    );
+    expect(rich.textSpan!.toPlainText(), sample);
+    expect(t.takeException(), isNull);
+  });
 
   if (const bool.fromEnvironment('CAPTURE')) {
     for (final id in [

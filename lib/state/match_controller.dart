@@ -78,9 +78,12 @@ final class Lineup {
 
 /// Presentation receives public events and a revision, never a Transition.
 final class MatchUpdate {
-  MatchUpdate(this.revision, Iterable<GameEvent> events)
+  MatchUpdate(this.revision, Iterable<GameEvent> events, {this.queued = false})
     : events = List.unmodifiable(events);
   final int revision;
+  // A confirmed opening selection may be waiting for the first echo.
+  // Queuing a choice never increments revision or emits a match event.
+  final bool queued;
   final List<GameEvent> events;
   String? get error =>
       events.where((e) => e.type == EventType.error).firstOrNull?.code;
@@ -208,7 +211,8 @@ final class MatchController {
   Side? get winner => _state.winner;
   int get revision => _state.revision;
   String get stateHash => _state.hash;
-  PlayerView view(Side seat) => _engine.view(_state, seat);
+  PlayerView view(Side seat) =>
+      _engine.view(_state, seat, simultaneousOpening: _online);
   MatchHello get hello => MatchHello(
     matchId: matchId,
     rulesHash: _pack.rulesHash,

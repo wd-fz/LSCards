@@ -184,15 +184,22 @@ def run_browser(browser, executable, args, renderer):
         wait_for(lambda: sum(e[0]=='lobby' for e in events) >= 2, 'ready')
         state = command('start')
         wait_for(lambda: ('live', 1, state['hash']) in events, 'live')
-        if state['active'] == 'a':
-            state = command('act')
         page.wait_for_timeout(1100)
         shot('hand')
-        click('保留全部')
-        wait_for(lambda: sum(e[0]=='commit' for e in events) > state['seq'], 'mulligan')
-        state = command('ready')
-        if state['seq'] != 2:
+        # Both can confirm immediately. Always exercise second-seat-first,
+        # regardless of which platform won the coin toss.
+        native_first = state['active'] == 'a'
+        if not native_first:
             state = command('act')
+            assert state['seq'] == 0
+        click('保留全部')
+        if native_first:
+            wait_for(lambda: '起手已确认' in page.locator('body').aria_snapshot(), 'locked')
+            assert not any(e[0] == 'commit' for e in events)
+            state = command('act')
+        wait_for(lambda: sum(e[0]=='commit' for e in events) == 2, 'both mulligans')
+        while state['seq'] < 2:
+            state = command('ready')
         assert state['seq'] == 2
         if state['active'] == 'a':
             state = command('act')

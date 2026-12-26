@@ -305,8 +305,6 @@ class BattleBoard extends StatelessWidget {
                       if ((event.type == EventType.cancel ||
                           event.type == EventType.intel ||
                           event.type == EventType.morale ||
-                          (event.type == EventType.secretSet &&
-                              event.side == view.side) ||
                           (event.type == EventType.credits &&
                               (event.value ?? 0) > 0)))
                         Center(
@@ -343,13 +341,7 @@ class BattleBoard extends StatelessWidget {
                                           ),
                                           '+${event.value}',
                                         )
-                                      : event.cardId == null
-                                      ? context.tr(
-                                          event.type == EventType.cancel
-                                              ? 'event.cancel'
-                                              : 'battle.playCounter',
-                                        )
-                                      : pack.name(event.cardId!),
+                                      : context.tr('event.cancel'),
                                   style: heading(20, color: Tone.gold),
                                 ),
                               ),

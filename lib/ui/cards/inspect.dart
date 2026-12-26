@@ -8,6 +8,7 @@ import '../style.dart';
 import '../words.dart';
 import 'battle_card.dart';
 import 'card_back.dart';
+import 'rule_text.dart';
 
 String activeTraits(BuildContext c, Piece piece) {
   final labels = [
@@ -172,7 +173,8 @@ Future<void> inspectCard(
             (piece == null || (!piece.suppressed && card.abilities.isNotEmpty)))
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(
+            child: cardRules(
+              c,
               pack.description(id),
               style: const TextStyle(height: 1.52, color: Tone.paper),
             ),
@@ -185,7 +187,8 @@ Future<void> inspectCard(
                 card.traits.isNotEmpty))
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(
+            child: cardRules(
+              c,
               activeTraits(c, piece),
               style: const TextStyle(color: Tone.gold),
             ),

@@ -39,6 +39,7 @@ List<String> describeEvents(
       : context.tr(ids.containsKey(uid) ? 'event.concealed' : 'event.hidden');
   final lines = <String>[];
   for (final event in events) {
+    if (event.privateCounter) continue;
     final who = event.side != null && whoIs != null
         ? whoIs(event.side!)
         : context.tr('player.${event.side?.name}');
@@ -55,7 +56,6 @@ List<String> describeEvents(
         who,
       ),
       EventType.mulligan ||
-      EventType.secretSet ||
       EventType.turn ||
       EventType.victory ||
       EventType.draw => context.tr(key, who),
@@ -112,10 +112,6 @@ List<String> describeEvents(
       EventType.buff => context.tr('event.stats', target, statChange(event)),
       EventType.fatigue => context.tr(key, who, event.value),
       EventType.cancel => context.tr(key),
-      EventType.credits when event.code == 'disarm' => context.tr(
-        'event.disarm',
-        who,
-      ),
       EventType.credits when event.code == 'reserve' => context.tr(
         'event.reserve',
         who,
@@ -188,8 +184,7 @@ class JournalEntry {
   final KPack pack;
 
   bool get routine => type == EventType.draw || type == EventType.mulligan;
-  bool get hidden =>
-      type == EventType.secretSet || type == EventType.deploy && cards.isEmpty;
+  bool get hidden => type == EventType.deploy && cards.isEmpty;
 }
 
 class RecordRow extends StatelessWidget {
@@ -326,7 +321,15 @@ class FieldStats extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = mine ? view.me : view.opponent;
-    final color = factionColor(pack, p.faction);
+    final color = mine ? Tone.mint : Tone.red;
+    final hq = view.pieces
+        .where(
+          (u) =>
+              u.owner == (mine ? view.side : view.side.other) &&
+              !u.masked &&
+              pack.rules[u.cardId].kind == CardKind.headquarters,
+        )
+        .firstOrNull;
     void open(List<String> ids, String title) {
       showDialog<void>(
         context: context,
@@ -349,20 +352,37 @@ class FieldStats extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (!short) ...[
-            FactionMark(size: 28, pack: pack, faction: p.faction),
-            const SizedBox(width: 8),
+            FactionMark(size: 26, pack: pack, faction: p.faction),
+            const SizedBox(width: 7),
+            Text(
+              '$side · ${pack.name(p.faction)}',
+              style: heading(15, color: Tone.paper, spacing: .2),
+            ),
+            const SizedBox(width: 15),
           ],
-          Text(
-            short ? side : '$side  ·  ${pack.name(p.faction)}',
-            style: heading(short ? 14 : 16, color: color, spacing: .2),
-          ),
-          const SizedBox(width: 14),
-          _Count(
+          if (hq != null)
+            _Stat(
+              key: ValueKey(mine ? 'hq-home' : 'hq-away'),
+              compact: short,
+              icon: Icons.shield_outlined,
+              label: context.tr(
+                short
+                    ? (mine ? 'ui.homeHq' : 'ui.awayHq')
+                    : 'kind.headquarters',
+              ),
+              value: '${hq.health}',
+              color: hq.health <= 5 ? Tone.red : color,
+            ),
+          SizedBox(width: short ? 7 : 14),
+          _Stat(
+            key: ValueKey(mine ? 'credits-home' : 'credits-away'),
+            compact: short,
             icon: Icons.hexagon_rounded,
-            label: context.tr('battle.credits'),
-            text: '${p.credits}/${p.capacity}',
-            color: Tone.gold,
+            label: !mine && short ? '' : context.tr('battle.credits'),
+            value: '${p.credits}/${p.capacity}',
+            color: mine ? Tone.gold : Tone.secondary,
           ),
+          SizedBox(width: short ? 5 : 16),
           if (!mine || !short || p.revealed.isNotEmpty)
             _Count(
               key: ValueKey(mine ? 'intel-home' : 'intel-away'),
@@ -389,23 +409,24 @@ class FieldStats extends StatelessWidget {
                     )
                   : null,
             ),
-          _Count(
-            icon: Icons.layers_outlined,
-            label: context.tr('battle.deck'),
-            text: '${p.deckCount}',
-          ),
-          if (!short || mine || p.secretCount > 0)
+          if (!short)
             _Count(
-              key: mine ? const ValueKey('my-counters') : null,
+              icon: Icons.layers_outlined,
+              label: context.tr('battle.deck'),
+              text: '${p.deckCount}',
+            ),
+          if (mine && (!short || p.secretCount > 0))
+            _Count(
+              key: const ValueKey('my-counters'),
               icon: Icons.radar,
               label: context.tr('battle.secret'),
               text: '${p.secretCount}',
               color: p.secretCount > 0 ? Tone.gold : Tone.dim,
-              onTap: mine && showPiles
+              onTap: showPiles
                   ? () => open(view.secrets, 'battle.secrets')
                   : null,
             ),
-          if (!short || mine)
+          if (!short)
             _Count(
               icon: Icons.delete_outline,
               label: context.tr('battle.discard'),
@@ -416,6 +437,47 @@ class FieldStats extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({
+    super.key,
+    required this.compact,
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+  final bool compact;
+  final IconData icon;
+  final String label, value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '${label.isEmpty ? context.tr('battle.credits') : label} $value',
+    excludeSemantics: true,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!compact || label.isEmpty) ...[
+          Icon(icon, size: compact ? 14 : 18, color: color),
+          const SizedBox(width: 4),
+        ],
+        if (label.isNotEmpty) ...[
+          Text(
+            label,
+            style: heading(compact ? 13 : 14, color: color, spacing: 0),
+          ),
+          const SizedBox(width: 5),
+        ],
+        Text(
+          value,
+          style: figures(compact ? 21 : 24, color: color, spacing: 0),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Count extends StatelessWidget {
@@ -470,10 +532,10 @@ class TurnBanner extends StatelessWidget {
         : context.tr('turn', view.turn);
     final player = online
         ? context.tr(
-            view.active == view.side
+            opening
+                ? (view.canAct ? 'phase.mulligan' : 'ui.confirmed')
+                : view.canAct
                 ? 'room.myTurn'
-                : opening
-                ? 'room.waitCard'
                 : 'room.theirTurn',
           )
         : bot
@@ -530,8 +592,6 @@ class BattleJournal {
           cost = e.value!.abs();
           return;
         }
-        final secret = e.type == EventType.secretSet;
-        if (secret) cost = null;
         if (cost != null &&
             const {
               EventType.attack,

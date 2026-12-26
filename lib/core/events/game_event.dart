@@ -61,6 +61,12 @@ final class GameEvent {
   /// cannot be inferred from either the printed stats or the final board.
   final Piece? exposed;
 
+  // Old event streams may contain these markers. Neither belongs to the
+  // public journal, mixer or animation queue, even in a replay.
+  bool get privateCounter =>
+      type == EventType.secretSet ||
+      type == EventType.credits && code == 'disarm';
+
   factory GameEvent.fromJson(Json j) => GameEvent(
     EventType.values.byName(j['type'] as String),
     side: enumOrNull(Side.values, j['side']),

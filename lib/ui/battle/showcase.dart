@@ -6,7 +6,6 @@ import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../../state/animation_director.dart';
 import '../cards/battle_card.dart';
-import '../cards/card_back.dart';
 import '../style.dart';
 import '../words.dart';
 
@@ -29,12 +28,11 @@ class CardShowcase extends StatelessWidget {
     listenable: director,
     builder: (context, _) {
       final e = director.event;
-      if (e == null || !showCardEvent(e, viewer)) {
+      if (e == null || !showCardEvent(e)) {
         return const SizedBox.shrink();
       }
-      final secret = e.type == EventType.secretSet;
-      final card = secret ? null : pack.rules.cards[e.cardId];
-      if (!secret && card == null) return const SizedBox.shrink();
+      final card = pack.rules.cards[e.cardId];
+      if (card == null) return const SizedBox.shrink();
       final counter = e.type == EventType.reveal;
       final mine = e.side == viewer;
       final accent = counter
@@ -43,11 +41,7 @@ class CardShowcase extends StatelessWidget {
           ? Tone.mint
           : Tone.red;
       final title = context.tr(
-        secret
-            ? 'battle.playCounter'
-            : counter
-            ? 'battle.counterFired'
-            : 'battle.orderPlayed',
+        counter ? 'battle.counterFired' : 'battle.orderPlayed',
       );
       final instant = MediaQuery.disableAnimationsOf(context);
       return LayoutBuilder(
@@ -65,9 +59,7 @@ class CardShowcase extends StatelessWidget {
           return AnimatedBuilder(
             animation: director.clock,
             child: GestureDetector(
-              key: ValueKey(
-                'showcase-${e.type.name}-${secret ? 'back' : card!.id}',
-              ),
+              key: ValueKey('showcase-${e.type.name}-${card.id}'),
               behavior: HitTestBehavior.opaque,
               onTap: director.next,
               child: Column(
@@ -94,11 +86,7 @@ class CardShowcase extends StatelessWidget {
                       child: Row(
                         children: [
                           Icon(
-                            counter
-                                ? Icons.radar
-                                : secret
-                                ? Icons.lock_outline
-                                : Icons.description_outlined,
+                            counter ? Icons.radar : Icons.description_outlined,
                             color: accent,
                             size: 17,
                           ),
@@ -127,13 +115,11 @@ class CardShowcase extends StatelessWidget {
                         ),
                       ],
                     ),
-                    child: secret
-                        ? const CardBack()
-                        : BattleCardWidget(
-                            pack: pack,
-                            card: card!,
-                            tilt: false,
-                          ),
+                    child: BattleCardWidget(
+                      pack: pack,
+                      card: card,
+                      tilt: false,
+                    ),
                   ),
                 ],
               ),

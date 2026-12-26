@@ -104,9 +104,21 @@ final class GameEngine {
     );
   }
 
-  PlayerView view(MatchState state, Side side) {
+  PlayerView view(
+    MatchState state,
+    Side side, {
+    bool simultaneousOpening = false,
+  }) {
     final legality = Legality(rules, legacy: _legacy);
-    final legal = legality.choices(state, side).toList();
+    // Offer the other seat the same selection UI without changing the
+    // authoritative actor, RNG, or the order of actions in existing replays.
+    final legal =
+        simultaneousOpening &&
+            state.phase == Phase.mulligan &&
+            state.revision == 0 &&
+            side != state.active
+        ? <GameAction>[...legality.openingChoices(state.player(side))]
+        : legality.choices(state, side).toList();
     if (!legal.any((a) => a is CallReserve)) {
       return PlayerView.project(
         state,
@@ -276,7 +288,7 @@ final class _Resolution {
         events.add(
           GameEvent(EventType.mulligan, side: side, value: indices.length),
         );
-        // 两次换牌按先后手进行。第二次完成后由先手开始，不交换视角。
+        // 两份换牌选择按先后手顺序结算，双方确认后才开始第一回合。
         if (s.revision == 0) {
           s = s.copyWith(active: side.other);
         } else {
@@ -314,11 +326,7 @@ final class _Resolution {
           rules,
           legacy: legacy,
         ).change(rules[id].cost);
-        player(
-          side,
-          p.copyWith(hand: [...p.hand, id], secrets: secrets, credits: credits),
-        );
-        events.add(GameEvent(EventType.credits, side: side, code: 'disarm'));
+        player(side, p.disarm(index, credits));
       case CallReserve():
         // 只补回已花费的一点，不改变上限，也不能占用反制的预留槽。
         final p = s.player(side);
@@ -504,8 +512,9 @@ final class _Resolution {
     switch (card.kind) {
       case CardKind.counter:
         final now = s.player(side);
-        player(side, now.copyWith(secrets: [...now.secrets, card.id]));
-        events.add(GameEvent(EventType.secretSet, side: side));
+        // A private zone transfer produces no public event, including on
+        // disarm. Only a successful interrupt publishes the card.
+        player(side, now.armFrom(p, action.index));
       case CardKind.order:
         discard(side, card.id);
         execute(

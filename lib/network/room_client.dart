@@ -357,7 +357,15 @@ final class RoomClient {
     roundDeck = seat == Side.a ? lineup.a : lineup.b;
     different = data['different'] as bool;
     _choices(data);
-    session = PlaySession.online(pack, game, seat!);
+    session = PlaySession.online(
+      pack,
+      game,
+      seat!,
+      rememberOpening: (choice) {
+        if (!identical(_game, game)) return;
+        _storeOpening((round: round, matchId: game.matchId, choice: choice));
+      },
+    );
     _command('hello', {
       'hello': game.hello.toJson(),
       'sequence': game.revision,
@@ -365,6 +373,11 @@ final class RoomClient {
       'winner': game.winner?.name,
     });
     _archive();
+  }
+
+  void _storeOpening(OpeningLock? lock) {
+    final updated = ticket = ticket.withOpening(lock);
+    _save(() => vault.remember(updated));
   }
 
   void _live(Json data) {
@@ -383,6 +396,13 @@ final class RoomClient {
     _choices(data);
     status = RoomStatus.live;
     problem = null;
+    final lock = ticket.opening;
+    if (lock != null &&
+        (lock.round != round ||
+            lock.matchId != game.matchId ||
+            !session!.restoreOpening(lock.choice))) {
+      _storeOpening(null);
+    }
   }
 
   void _review(Json data) {
@@ -425,6 +445,10 @@ final class RoomClient {
     if (game.revision != envelope.sequence || game.stateHash != after.hash) {
       resync();
       return;
+    }
+    if (ticket.opening != null &&
+        (game.phase != Phase.mulligan || envelope.playerId == seat)) {
+      _storeOpening(null);
     }
     _archive();
   }

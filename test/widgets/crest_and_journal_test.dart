@@ -195,6 +195,7 @@ void main() {
     final log = BattleJournal();
     log.append(t.element(find.byType(Scaffold)), base, game.view!, null, const [
       GameEvent(EventType.secretSet, side: Side.b),
+      GameEvent(EventType.credits, side: Side.b, code: 'disarm'),
       GameEvent(EventType.deploy, side: Side.b, source: 99),
       GameEvent(
         EventType.unmask,
@@ -204,7 +205,8 @@ void main() {
       ),
     ], (s) => s.name);
     expect(log.records.first.cards, isEmpty);
-    expect(log.records[1].cards, isEmpty);
+    expect(log.records, hasLength(2));
+    expect(log.records.first.type, EventType.deploy);
     expect(log.records.last.cards, ['ridge.guard']);
     await t.runAsync(game.close);
   });

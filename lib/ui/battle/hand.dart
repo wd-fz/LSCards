@@ -197,11 +197,13 @@ class OpeningHand extends StatefulWidget {
     required this.pack,
     required this.view,
     required this.submit,
+    required this.confirmed,
     required this.busy,
   });
   final KPack pack;
   final PlayerView view;
   final void Function(Mulligan) submit;
+  final bool confirmed;
   final bool busy;
   @override
   State<OpeningHand> createState() => OpeningHandState();
@@ -312,6 +314,24 @@ class OpeningHandState extends State<OpeningHand> {
   @override
   Widget build(BuildContext context) {
     final v = widget.view;
+    if (widget.confirmed) {
+      return Center(
+        key: const ValueKey('opening-confirmed'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.check_circle_outline, color: Tone.gold, size: 46),
+            const SizedBox(height: 14),
+            Text(context.tr('ui.confirmed'), style: heading(23)),
+            const SizedBox(height: 10),
+            Text(
+              context.tr('ui.awaitBoth'),
+              style: const TextStyle(color: Tone.secondary),
+            ),
+          ],
+        ),
+      );
+    }
     final count = v.hand.length;
     return LayoutBuilder(
       builder: (context, c) {
@@ -347,9 +367,7 @@ class OpeningHandState extends State<OpeningHand> {
                   const SizedBox(height: 6),
                 ],
                 Text(
-                  context.tr(
-                    v.active != v.side ? 'room.waitCard' : 'mulligan.help',
-                  ),
+                  context.tr('ui.openingHelp'),
                   style: const TextStyle(color: Tone.secondary),
                 ),
                 SizedBox(height: compact ? 9 : 20),
@@ -371,11 +389,7 @@ class OpeningHandState extends State<OpeningHand> {
                   icon: Icon(_replaced.isEmpty ? Icons.done_all : Icons.sync),
                   label: Text(
                     context.tr(
-                      v.active != v.side
-                          ? 'room.waitCard'
-                          : _replaced.isEmpty
-                          ? 'keep'
-                          : 'swap',
+                      _replaced.isEmpty ? 'keep' : 'swap',
                       _replaced.length,
                     ),
                   ),

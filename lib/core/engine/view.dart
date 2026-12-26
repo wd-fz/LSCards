@@ -6,12 +6,14 @@ import 'credits.dart';
 
 /// Only public zones and pile sizes cross the projection boundary.
 final class PublicCommander {
-  PublicCommander._(Commander p, this.credits)
+  PublicCommander._(Commander p, this.credits, {bool opponent = false})
     : faction = p.faction,
       capacity = p.capacity,
       fatigue = p.fatigue,
       morale = p.morale,
-      revealed = p.revealed.isEmpty
+      revealed = opponent
+          ? p.publicIntel
+          : p.revealed.isEmpty
           ? const {}
           : Map.unmodifiable({
               for (final i in p.revealed)
@@ -19,8 +21,8 @@ final class PublicCommander {
             }),
       reserve = p.reserve,
       deckCount = p.deck.length,
-      handCount = p.hand.length,
-      secretCount = p.secrets.length,
+      handCount = opponent ? p.handSize : p.hand.length,
+      secretCount = opponent ? 0 : p.secrets.length,
       discard = p.discard;
 
   final String faction;
@@ -43,10 +45,11 @@ final class PlayerView {
          state.player(side),
          CreditBalance(state.player(side), rules, legacy: legacy).available,
        ),
-       // 对手可见反制区张数，但不能从余额变化反推出反制费用。
+       // 对手只看得到手牌总数及公开支出，不能区分手牌与已激活的反制。
        opponent = PublicCommander._(
          state.player(side.other),
          CreditBalance(state.player(side.other), rules, legacy: legacy).visible,
+         opponent: true,
        ),
        hand = state.player(side).hand,
        secrets = state.player(side).secrets,
@@ -81,7 +84,9 @@ final class PlayerView {
   final bool homeImmune;
   int moraleCost(CardDef card) => cooperationCost(card, _formation, me.morale);
 
-  bool get canAct => active == side && phase != Phase.finished;
+  bool get canAct => phase == Phase.mulligan
+      ? legal.any((a) => a is Mulligan)
+      : active == side && phase != Phase.finished;
   Piece? piece(int uid) => pieces.where((u) => u.uid == uid).firstOrNull;
   Piece? at(Side owner, Lane lane, int slot) => pieces
       .where((p) => p.owner == owner && p.lane == lane && p.slot == slot)

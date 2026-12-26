@@ -79,7 +79,28 @@ class IntelSheet extends StatelessWidget {
           ),
           style: heading(15, color: color),
         ),
-        const SizedBox(height: 10),
+        Wrap(
+          spacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              c.tr('ui.pileSize', p.deckCount),
+              style: const TextStyle(color: Tone.secondary),
+            ),
+            TextButton.icon(
+              icon: const Icon(Icons.delete_outline, size: 17),
+              onPressed: () => showDialog<void>(
+                context: c,
+                builder: (_) => PileStrip(
+                  pack: pack,
+                  ids: p.discard,
+                  title: c.tr('battle.discard'),
+                ),
+              ),
+              label: Text(c.tr('ui.discardSize', p.discard.length)),
+            ),
+          ],
+        ),
         if (p.handCount == 0)
           Text(
             c.tr('battle.intelNone'),

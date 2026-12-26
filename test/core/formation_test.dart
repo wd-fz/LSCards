@@ -67,7 +67,10 @@ void main() {
       cheap.events.map((e) => e.toJson()),
       dear.events.map((e) => e.toJson()),
     );
-    expect(dear.events.single.type, EventType.secretSet);
+    expect(dear.events, isEmpty);
+    expect(g.view(dear.state, Side.a).me.secretCount, 1);
+    expect(g.view(dear.state, Side.b).opponent.secretCount, 0);
+    expect(g.view(dear.state, Side.b).opponent.handCount, 3);
 
     final both = act(dear.state, const Play(0), game: g).state;
     final visible = act(both, const Play(0, slot: 0), game: g);
@@ -78,8 +81,9 @@ void main() {
     final undo = act(visible.state, const Disarm(0), game: g);
     expect(g.view(undo.state, Side.a).me.credits, 4);
     expect(g.view(undo.state, Side.b).opponent.credits, 5);
-    expect(undo.events.single.code, 'disarm');
-    expect(undo.events.single.value, isNull);
+    expect(undo.events, isEmpty);
+    expect(g.view(visible.state, Side.b).opponent.handCount, 2);
+    expect(g.view(undo.state, Side.b).opponent.handCount, 2);
     final next = act(undo.state, const EndTurn(), game: g).state;
     expect(g.view(next, Side.b).opponent.credits, 5);
     final fire = act(next, const Attack(3, 1), game: g);

@@ -311,7 +311,7 @@ class _SortieSetupState extends ConsumerState<SortieSetup> {
                   if (!tight) ...[
                     const SizedBox(height: 12),
                     Text(
-                      context.tr('setup.info'),
+                      context.tr('ui.sortieHelp'),
                       style: const TextStyle(color: Tone.dim, fontSize: 12),
                     ),
                   ],
@@ -361,7 +361,12 @@ class _SortieSetupState extends ConsumerState<SortieSetup> {
                 onTap: () => _pick(sideA),
                 child: Container(
                   decoration: BoxDecoration(
-                    border: Border.all(color: tint.withValues(alpha: .78)),
+                    border: Border.all(
+                      color: sideA && !_local
+                          ? Tone.gold
+                          : tint.withValues(alpha: .78),
+                      width: sideA && !_local ? 2 : 1,
+                    ),
                     borderRadius: corners,
                   ),
                   padding: const EdgeInsets.symmetric(
@@ -371,19 +376,48 @@ class _SortieSetupState extends ConsumerState<SortieSetup> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Tone.deep.withValues(alpha: .91),
-                          borderRadius: corners,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 5,
-                        ),
-                        child: Text(
-                          context.tr(label),
-                          style: heading(12, color: tint),
-                        ),
+                      Row(
+                        children: [
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Tone.deep.withValues(alpha: .93),
+                              borderRadius: corners,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 5,
+                              ),
+                              child: Text(
+                                context.tr(label),
+                                style: heading(
+                                  13,
+                                  color: sideA && !_local
+                                      ? Tone.gold
+                                      : Tone.paper,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          if (sideA && !_local)
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: Tone.deep.withValues(alpha: .85),
+                                borderRadius: corners,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 5,
+                                ),
+                                child: Text(
+                                  context.tr('ui.swapDeck'),
+                                  style: heading(12),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                       const Spacer(),
                       Row(

@@ -315,6 +315,10 @@ List<Piece> insertInLine(List<Piece> pieces, Piece unit) {
   ]);
 }
 
+// Display positions for the combined hand + reserved cards. Rebuilt by
+// replay, never used for targeting, random choices or the position hash.
+typedef _Slot = ({int position, bool known});
+
 final class Commander {
   Commander({
     required this.faction,
@@ -329,7 +333,11 @@ final class Commander {
     Iterable<String> hand = const [],
     Iterable<String> secrets = const [],
     Iterable<String> discard = const [],
-  }) : revealed = revealed.isEmpty ? const {} : Set.unmodifiable(revealed),
+    List<({int position, bool known})>? displaySlots,
+  }) : _displaySlots = displaySlots == null
+           ? null
+           : List.unmodifiable(displaySlots),
+       revealed = revealed.isEmpty ? const {} : Set.unmodifiable(revealed),
        formation = formation.isEmpty ? const {} : Set.unmodifiable(formation),
        deck = List.unmodifiable(deck),
        hand = List.unmodifiable(hand),
@@ -346,7 +354,73 @@ final class Commander {
   // Activated counters stay reserved against the same nine-card limit.
   int get handSize => hand.length + secrets.length;
 
+  final List<_Slot>? _displaySlots;
+  _Slot _slot(int i) {
+    final old = _displaySlots?[i];
+    return (
+      position: old?.position ?? i,
+      known: old?.known == true || revealed.contains(i),
+    );
+  }
+
+  // If intel had exposed a card, arming it must not cause that face or
+  // any other exposed card to disappear or move in the opponent's view.
+  Map<int, String> get publicIntel {
+    if (_displaySlots == null && revealed.isEmpty) return const {};
+    final result = <int, String>{};
+    for (var i = 0; i < handSize; i++) {
+      final slot = _slot(i);
+      if (slot.known) {
+        result[slot.position] = i < hand.length
+            ? hand[i]
+            : secrets[i - hand.length];
+      }
+    }
+    return Map.unmodifiable(result);
+  }
+
+  List<_Slot>? _removeSlot(int i) {
+    if (_displaySlots == null) return null;
+    final pos = _slot(i).position;
+    return [
+      for (var j = 0; j < handSize; j++)
+        if (j != i) _shift(_slot(j), pos, -1),
+    ];
+  }
+
+  static _Slot _shift(_Slot slot, int from, int delta) => slot.position < from
+      ? slot
+      : (position: slot.position + delta, known: slot.known);
+
+  Commander armFrom(Commander before, int index) {
+    final held = before._slot(index);
+    return copyWith(
+      secrets: [...secrets, before.hand[index]],
+      displaySlots: [
+        for (var j = 0; j < handSize; j++) _shift(_slot(j), held.position, 1),
+        held,
+      ],
+    );
+  }
+
+  Commander disarm(int index, int balance) {
+    final slots = List.generate(handSize, _slot);
+    slots.insert(hand.length, slots.removeAt(hand.length + index));
+    return copyWith(
+      hand: [...hand, secrets[index]],
+      secrets: secrets.toList()..removeAt(index),
+      credits: balance,
+      displaySlots: slots,
+    );
+  }
+
+  Commander revealCounter(int index) => copyWith(
+    secrets: secrets.toList()..removeAt(index),
+    displaySlots: _removeSlot(hand.length + index),
+  );
+
   Commander withoutCard(int index) => copyWith(
+    displaySlots: _removeSlot(index),
     hand: hand.toList()..removeAt(index),
     revealed: revealed.isEmpty
         ? const []
@@ -368,7 +442,9 @@ final class Commander {
     Iterable<String>? hand,
     Iterable<String>? secrets,
     Iterable<String>? discard,
+    List<({int position, bool known})>? displaySlots,
   }) => Commander(
+    displaySlots: displaySlots ?? _extendSlots(hand, secrets),
     faction: faction,
     credits: credits ?? this.credits,
     capacity: capacity ?? this.capacity,
@@ -382,6 +458,24 @@ final class Commander {
     secrets: secrets ?? this.secrets,
     discard: discard ?? this.discard,
   );
+
+  List<_Slot>? _extendSlots(
+    Iterable<String>? nextHand,
+    Iterable<String>? nextSecrets,
+  ) {
+    if (_displaySlots == null) return null;
+    final n =
+        (nextHand?.length ?? hand.length) +
+        (nextSecrets?.length ?? secrets.length);
+    if (n == handSize) return _displaySlots;
+    if (n < handSize) return null;
+    // Draw and recall append to the hand, before the private reserve.
+    return [
+      ..._displaySlots.take(hand.length),
+      for (var i = handSize; i < n; i++) (position: i, known: false),
+      ..._displaySlots.skip(hand.length),
+    ];
+  }
 
   factory Commander.fromJson(Json j) => Commander(
     faction: j['faction'] as String,

@@ -234,15 +234,15 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
                 ),
                 child: Column(
                   children: [
-                    _top(compact, portable),
+                    _top(compact, portable, base.name(base.id)),
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, space) {
                           final width = math.min(
                             portable
                                 ? 400.0
-                                : math.max(254.0, c.maxWidth * .317),
-                            404.0,
+                                : math.max(304.0, c.maxWidth * .331),
+                            430.0,
                           );
                           final left = portable
                               ? 0.0
@@ -261,12 +261,7 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
                               child: ConstrainedBox(
                                 constraints: BoxConstraints(maxWidth: width),
                                 child: SingleChildScrollView(
-                                  child: _menu(
-                                    desk,
-                                    base.name(base.id),
-                                    compact,
-                                    portable,
-                                  ),
+                                  child: _menu(desk, compact, portable),
                                 ),
                               ),
                             ),
@@ -285,19 +280,22 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
     );
   }
 
-  Widget _top(bool compact, bool portable) => Row(
+  Widget _top(bool compact, bool portable, String title) => Row(
     children: [
       CommandMark(size: compact ? 30 : 36),
       const SizedBox(width: 9),
-      Flexible(
-        child: FittedBox(
-          child: Text(
-            'TACTICAL CARDS',
-            style: figures(compact ? 19 : 23, spacing: 2.6),
+      Expanded(
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              context.tr('ui.edition', title),
+              style: heading(compact ? 14 : 16, spacing: 1.2),
+            ),
           ),
         ),
       ),
-      const Spacer(),
       if (portable)
         _icon(
           'manual',
@@ -337,7 +335,7 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
     icon: Icon(icon, size: 20),
   );
 
-  Widget _menu(Desk desk, String title, bool compact, bool portable) {
+  Widget _menu(Desk desk, bool compact, bool portable) {
     final first =
         !desk.pending &&
         desk.stats.wins + desk.stats.losses + desk.stats.hotseat + _progress ==
@@ -350,137 +348,165 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
         : small
         ? 48.0
         : 55.0;
-    final gap = compact ? 6.0 : 10.0;
+    final gap = compact ? 7.0 : 10.0;
+    final startLabel =
+        first ||
+            desk.pending ||
+            last == null ||
+            last['aNation'] is! String ||
+            last['bNation'] is! String
+        ? context.tr('ui.modeLocal')
+        : context.tr(
+            'ui.lastSetup',
+            desk.pack.name(last['aNation'] as String),
+            desk.pack.name(last['bNation'] as String),
+            context.tr(
+              last['mode'] == 'hotseat'
+                  ? 'hotseat'
+                  : 'difficulty.${last['level']}',
+            ),
+          );
+    Widget tile(String id, IconData icon, String note, VoidCallback action) =>
+        _MenuButton(
+          id: id,
+          icon: icon,
+          height: button + (compact ? 6 : 14),
+          onTap: action,
+          note: note,
+        );
+    Widget pair(Widget a, Widget b) => Row(
+      children: [
+        Expanded(child: a),
+        SizedBox(width: gap),
+        Expanded(child: b),
+      ],
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FittedBox(
-          fit: BoxFit.fitWidth,
-          child: Text(
-            'LSCards',
-            style: const TextStyle(
-              fontFamily: 'Barlow',
-              fontSize: 90,
-              fontWeight: FontWeight.w700,
-              height: 1.23,
-              letterSpacing: 4,
-              color: Tone.paper,
-              shadows: [
-                Shadow(
-                  offset: Offset(0, 4),
-                  color: Color(0x62051011),
-                  blurRadius: 10,
-                ),
-              ],
+        if (!compact)
+          FittedBox(
+            fit: BoxFit.fitWidth,
+            child: Text(
+              'LSCards',
+              style: const TextStyle(
+                fontFamily: 'Barlow',
+                fontSize: 90,
+                fontWeight: FontWeight.w700,
+                height: 1.15,
+                letterSpacing: 4,
+                color: Tone.paper,
+                shadows: [
+                  Shadow(
+                    offset: Offset(0, 4),
+                    color: Color(0x62051011),
+                    blurRadius: 10,
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
-        SizedBox(height: compact ? 0 : 6),
-        LayoutBuilder(
-          builder: (context, space) => Row(
+          )
+        else
+          Text('LSCards', style: figures(48, spacing: 2)),
+        if (!compact) ...[
+          const SizedBox(height: 6),
+          Row(
             children: [
-              const Expanded(child: Divider(color: Tone.brass, endIndent: 15)),
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: space.maxWidth * .86),
+              const SizedBox(
+                width: 30,
+                child: Divider(color: Tone.gold, thickness: 2),
+              ),
+              const SizedBox(width: 10),
+              Flexible(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    '版本代号  ·  $title',
-                    style: figures(
-                      compact ? 13 : 17,
-                      color: Tone.gold,
-                      spacing: compact ? 1.5 : 2.5,
-                    ),
+                    context.tr('ui.mission'),
+                    style: heading(16, spacing: .5),
                   ),
                 ),
               ),
-              const Expanded(child: Divider(color: Tone.brass, indent: 10)),
             ],
           ),
-        ),
+        ],
         SizedBox(
           height: compact
-              ? 15
+              ? 10
               : portable
-              ? 27
-              : 40,
+              ? 22
+              : 30,
         ),
-        if (first) ...[
-          _MenuButton(
-            id: 'ui.firstLesson',
-            note: context.tr('ui.intro'),
-            icon: Icons.school_outlined,
-            height: button + 12,
-            main: true,
-            onTap: () => _train(first: true),
-          ),
-          SizedBox(height: gap),
-        ],
-        if (desk.pending) ...[
-          _MenuButton(
-            id: 'resume',
-            note: saved == null
-                ? null
-                : context.tr(
-                    'ui.resume',
-                    desk.pack.name(saved.faction),
-                    saved.turn,
-                  ),
-            icon: Icons.play_arrow_rounded,
-            height: button + 8,
-            main: true,
-            onTap: () => _newOrResume(resume: true),
-          ),
-          SizedBox(height: gap),
-        ],
         _MenuButton(
-          id: 'start',
-          icon: Icons.flight_takeoff_rounded,
-          height: button + (desk.pending ? 0 : 10),
-          main: !desk.pending && !first,
-          note:
-              first ||
-                  desk.pending ||
-                  last == null ||
-                  last['aNation'] is! String ||
-                  last['bNation'] is! String
+          id: first
+              ? 'ui.firstLesson'
+              : desk.pending
+              ? 'resume'
+              : 'start',
+          note: first
+              ? context.tr('ui.intro')
+              : !desk.pending
+              ? startLabel
+              : saved == null
               ? null
               : context.tr(
-                  'ui.lastSetup',
-                  desk.pack.name(last['aNation'] as String),
-                  desk.pack.name(last['bNation'] as String),
-                  context.tr(
-                    last['mode'] == 'hotseat'
-                        ? 'hotseat'
-                        : 'difficulty.${last['level']}',
-                  ),
+                  'ui.resume',
+                  desk.pack.name(saved.faction),
+                  saved.turn,
                 ),
-          onTap: _newOrResume,
+          icon: first ? Icons.school_outlined : Icons.play_arrow_rounded,
+          height: button + (compact ? 12 : 21),
+          main: true,
+          onTap: first
+              ? () => _train(first: true)
+              : () => _newOrResume(resume: desk.pending),
         ),
         SizedBox(height: gap),
-        _MenuButton(
-          id: 'training.title',
-          icon: Icons.school_outlined,
-          height: button,
-          onTap: _train,
-          note: '$_progress / $_total',
+        pair(
+          (first || desk.pending)
+              ? tile(
+                  'start',
+                  Icons.smart_toy_outlined,
+                  startLabel,
+                  _newOrResume,
+                )
+              : tile(
+                  'training.title',
+                  Icons.track_changes_rounded,
+                  context.tr('ui.courseProgress', _progress, _total),
+                  _train,
+                ),
+          tile(
+            'room.title',
+            Icons.groups_outlined,
+            context.tr('ui.modeFriend'),
+            () => push<void>(context, const FriendHub()),
+          ),
         ),
         SizedBox(height: gap),
-        _MenuButton(
-          id: 'room.title',
-          icon: Icons.groups_outlined,
-          height: button,
-          onTap: () => push<void>(context, const FriendHub()),
-        ),
-        SizedBox(height: gap),
-        _MenuButton(
-          id: 'decks',
-          icon: Icons.style_outlined,
-          height: button,
-          onTap: () => push<void>(context, const DeckShelf()),
-        ),
-        SizedBox(height: gap),
+        if (first || desk.pending)
+          pair(
+            tile(
+              'training.title',
+              Icons.track_changes_rounded,
+              context.tr('ui.courseProgress', _progress, _total),
+              _train,
+            ),
+            tile(
+              'decks',
+              Icons.style_outlined,
+              context.tr('ui.modeBuild'),
+              () => push<void>(context, const DeckShelf()),
+            ),
+          )
+        else
+          tile(
+            'decks',
+            Icons.style_outlined,
+            context.tr('ui.modeBuild'),
+            () => push<void>(context, const DeckShelf()),
+          ),
+        SizedBox(height: gap * .6),
         Row(
           children: [
             for (final (id, icon, page) in [
@@ -491,7 +517,12 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
                 child: TextButton(
                   key: ValueKey('home-$id'),
                   onPressed: () => push<void>(context, page),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Tone.paper,
+                    backgroundColor: const Color(0x750d1b1d),
+                  ),
                   child: FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -589,7 +620,7 @@ class _MenuButton extends StatelessWidget {
           child: Row(
             children: [
               SizedBox(
-                width: 62,
+                width: main ? 60 : 41,
                 child: Icon(
                   icon,
                   color: main ? ink : Tone.gold,
@@ -608,17 +639,19 @@ class _MenuButton extends StatelessWidget {
                         Text(
                           context.tr(id),
                           style: heading(
-                            main ? 20 : 17,
+                            main ? 21 : 16,
                             color: ink,
-                            spacing: 2,
+                            spacing: main ? 2 : .6,
                           ),
                         ),
                         if (note != null)
-                          Text(
-                            note!,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: main ? ink : Tone.secondary,
+                          ExcludeSemantics(
+                            child: Text(
+                              note!,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: main ? ink : Tone.secondary,
+                              ),
                             ),
                           ),
                       ],
@@ -626,12 +659,8 @@ class _MenuButton extends StatelessWidget {
                   ),
                 ),
               ),
-              Icon(
-                main ? Icons.double_arrow : Icons.chevron_right,
-                color: main ? ink : Tone.secondary,
-                size: 21,
-              ),
-              const SizedBox(width: 18),
+              if (main) Icon(Icons.arrow_forward_rounded, color: ink, size: 24),
+              SizedBox(width: main ? 18 : 8),
             ],
           ),
         ),

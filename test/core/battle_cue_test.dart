@@ -59,7 +59,7 @@ void main() {
     expect(
       const BattleCue(GameEvent(EventType.secretSet, cardId: 'ridge.howitzer'))
           .sound,
-      BattleSound.lock,
+      isNull,
     );
   });
 

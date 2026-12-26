@@ -7,6 +7,7 @@ import '../style.dart';
 import '../words.dart';
 import 'card_frame.dart';
 import 'insignia.dart';
+import 'rule_text.dart';
 import 'field_badge.dart';
 
 const _black = Color(0xff142322);
@@ -119,7 +120,8 @@ class FieldPrint extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: SizedBox(
               width: frame.description.width,
-              child: Text(
+              child: cardRules(
+                context,
                 text,
                 textAlign: TextAlign.center,
                 maxLines: 6,
@@ -128,7 +130,7 @@ class FieldPrint extends StatelessWidget {
                   color: suppressed ? const Color(0xff943822) : _black,
                   fontSize: frame.isUnit && text.length > 16 ? 12 : 13,
                   height: 1.1,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w400,
                 ),
               ),
             ),

@@ -138,7 +138,6 @@ final class BattleCue {
     EventType.order => BattleSound.stamp,
     EventType.intel || EventType.reveal => BattleSound.dispatch,
     EventType.unmask => BattleSound.reveal,
-    EventType.secretSet => BattleSound.lock,
     EventType.draw || EventType.overdraw => BattleSound.card,
     EventType.turn => BattleSound.turn,
     EventType.victory =>
@@ -203,7 +202,6 @@ final class BattleCue {
       EventType.link || EventType.immunity => 370,
       EventType.buff || EventType.suppress || EventType.pin => 280,
       EventType.credits when (event.value ?? 0) > 0 => 360,
-      EventType.secretSet => 220,
       _ => 0,
     };
   }

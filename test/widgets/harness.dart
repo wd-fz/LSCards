@@ -28,6 +28,7 @@ Future<void> prepareUi() async {
   for (final entry in {
     'HarborSans': 'HarborSans.otf',
     'HarborTitle': 'HarborTitle.otf',
+    'HarborKeywords': 'HarborKeywords.otf',
     'Barlow': 'BarlowCondensed-Bold.ttf',
     'MaterialIcons': 'MaterialIcons-Regular.otf',
   }.entries) {

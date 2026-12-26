@@ -116,22 +116,22 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
         final initial = actor.stateHash;
 
         reviewer.disconnect = 'offer';
+        // The cached choice is submitted automatically on resync. Lose the
+        // sender's echo on that retry and duplicate it on the other seat.
+        sender.disconnect = 'commit';
+        reviewer.repeat = 'commit';
         final lost = await actor.session!.submit(Mulligan([0]));
         expect(lost.accepted, isFalse);
-        await waitFor(actor, () => actor.live && reviewer.connections == 2);
-        await waitFor(peer, () => peer.live);
         expect(actor.sequence, 0);
         expect(actor.stateHash, initial);
         expect(peer.stateHash, initial);
-
-        sender.disconnect = 'commit';
-        reviewer.repeat = 'commit';
-        final missed = await actor.session!.submit(Mulligan([0]));
-        expect(missed.accepted, isFalse);
+        expect(actor.ticket.opening?.choice.indices, [0]);
         await waitFor(peer, () => peer.sequence == 1);
         await waitFor(peer, () => peer.live && sender.connections == 2);
         await waitFor(actor, () => actor.live);
         expect(actor.sequence, 1);
+        expect(actor.session!.openingConfirmed, isTrue);
+        expect(actor.ticket.opening, isNull);
         expect(actor.stateHash, peer.stateHash);
         expect(reviewer.repeat, isNull);
 

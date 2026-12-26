@@ -1,4 +1,4 @@
-HarborSans · © 2014-2021 Adobe (http://www.adobe.com/).
+HarborSans and HarborKeywords · © 2014-2021 Adobe (http://www.adobe.com/).
 HarborTitle · © 2017-2024 Adobe (http://www.adobe.com/).
 Subsets of Noto Sans CJK SC and Noto Serif CJK SC, respectively.
 

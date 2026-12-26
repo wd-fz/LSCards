@@ -22,6 +22,7 @@ import 'audio.dart';
 import 'showcase.dart';
 import 'board.dart';
 import 'dock.dart';
+import 'guide.dart';
 import 'hand.dart';
 import 'handoff.dart';
 import 'intel.dart';
@@ -295,6 +296,11 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     final before = _shown!;
     final after = game.view!;
     if (after.revision <= before.revision) return;
+    // An opponent's private hand transfer should not even close a preview.
+    if (update.events.isEmpty && before.active != before.side) {
+      _shown = after;
+      return;
+    }
     _focus.value = null;
     _describe(before, after, update.events);
     _present(before, after);
@@ -307,6 +313,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     PlayerView after,
     List<GameEvent> events,
   ) async {
+    if (events.isEmpty) return;
     _frames.add((before, after, events));
     if (_playing) return;
     setState(() => _playing = true);
@@ -353,7 +360,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           (action != null || game.botTurn)) {
         final before = _shown!;
         final fast = ref.read(deskProvider).fast || _skip;
-        if (action == null && !fast) {
+        if (action == null && !fast && before.phase != Phase.mulligan) {
           _thought = Completer<void>();
           _thinking = Timer(const Duration(milliseconds: 270), _finishThinking);
           await _thought!.future;
@@ -817,7 +824,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           _sending ||
           game.botTurn ||
           !widget.connected ||
-          game.online && v.active != v.side;
+          game.online && (!v.canAct || game.openingConfirmed);
       _input.locked = locked;
       final height = short
           ? c.maxHeight * .22
@@ -825,8 +832,15 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           ? (c.maxHeight * .25).clamp(180.0, 224.0)
           : math.min(200.0, c.maxHeight * .23);
       final opening = v.phase == Phase.mulligan;
+      final first = v.revision == 0 ? v.active : v.active.other;
       final label = opening
-          ? context.tr('phase.mulligan')
+          ? context.tr(
+              game.mode == MatchMode.hotseat
+                  ? (first == Side.a
+                        ? 'setup.hotseat.first'
+                        : 'setup.hotseat.second')
+                  : (first == v.side ? 'setup.first' : 'setup.second'),
+            )
           : [
               if (_rehearsal && !narrow) context.tr('history.training'),
               if (v.active == v.side &&
@@ -837,6 +851,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                 context.tr('acting', _who(v, v.active)),
               context.tr('turn', v.turn),
             ].join(' · ');
+      final inlineTurn = narrow && !_training && !opening;
       final prev = _journal.summary(v.turn);
       final summary = prev.isEmpty ? '' : '${context.tr('ui.last')} · $prev';
       final board = BattleBoard(
@@ -901,28 +916,29 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                             caption: _who(v, v.side.other),
                           ),
                         ),
-                        Expanded(
-                          flex: 5,
-                          child: _training
-                              ? _lessonTitle(narrow, locked)
-                              : Semantics(
-                                  liveRegion: true,
-                                  label: '$label $summary',
-                                  excludeSemantics: true,
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      label,
-                                      style: heading(
-                                        15,
-                                        color: v.active == v.side
-                                            ? Tone.gold
-                                            : Tone.paper,
+                        if (!inlineTurn)
+                          Expanded(
+                            flex: 5,
+                            child: _training
+                                ? _lessonTitle(narrow, locked)
+                                : Semantics(
+                                    liveRegion: true,
+                                    label: '$label $summary',
+                                    excludeSemantics: true,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        label,
+                                        style: heading(
+                                          15,
+                                          color: v.active == v.side
+                                              ? Tone.gold
+                                              : Tone.paper,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                        ),
+                          ),
                         if (_busy || _playing)
                           TextButton(
                             key: const ValueKey('skip'),
@@ -964,24 +980,17 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                           color: Tone.high,
                           child: Text(context.tr('ui.disconnected')),
                         ),
-                  if (!rail && summary.isNotEmpty && !opening)
-                    InkWell(
-                      onTap: _showLog,
-                      child: Container(
-                        height: 26,
-                        width: double.infinity,
-                        color: Tone.high,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            summary,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ),
+                  if (!rail && !opening && widget.connected)
+                    ActionGuide(
+                      key: const ValueKey('action-guide'),
+                      prompt: actionPrompt(
+                        v,
+                        widget.pack.rules,
+                        training: _training,
                       ),
+                      active: v.canAct,
+                      inline: true,
+                      turn: inlineTurn ? label : null,
                     ),
                   if (opening)
                     Expanded(
@@ -990,6 +999,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                         view: v,
                         pack: widget.pack,
                         submit: _command,
+                        confirmed: game.openingConfirmed,
                         busy: locked,
                       ),
                     )
@@ -1128,16 +1138,50 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (summary.isNotEmpty)
-                    InkWell(
-                      onTap: _showLog,
-                      child: Text(
-                        summary,
-                        maxLines: short ? 1 : 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Tone.gold, fontSize: 14),
+                  if (widget.connected)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: short ? 86 : 156),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: SizedBox(
+                          width: short ? 184 : 256,
+                          child: ActionGuide(
+                            key: const ValueKey('action-guide'),
+                            prompt: actionPrompt(
+                              v,
+                              widget.pack.rules,
+                              training: _training,
+                            ),
+                            active: v.canAct,
+                            short: short,
+                          ),
+                        ),
                       ),
                     ),
+                  if (!short) ...[
+                    const SizedBox(height: 22),
+                    Text(
+                      context.tr('ui.recent'),
+                      style: heading(14, color: Tone.secondary),
+                    ),
+                    if (summary.isNotEmpty)
+                      InkWell(
+                        onTap: _showLog,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            summary,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Tone.secondary,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                   const Divider(),
                   Expanded(child: LogList(logs: _journal.records)),
                 ],

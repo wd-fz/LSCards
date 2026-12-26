@@ -39,52 +39,60 @@ void main() {
     });
   }
 
-  testWidgets('guest sees only their seat and waits without running a bot', (
-    t,
-  ) async {
-    Deck deck(String nation) =>
-        Deck.starter(base.rules, nation, base.name(nation));
-    final controller = MatchController.start(
-      base,
-      Lineup(
-        a: deck('tide'),
-        b: deck('ridge'),
-        seed: 107,
-        mode: MatchMode.online,
-      ),
-    );
-    addTearDown(controller.close);
-    final guest = PlaySession.online(base, controller, Side.b);
-    final store = MemoryStore();
-    await store.put('sound', 'off');
-    await mount(
-      t,
-      BattleScreen(session: guest, pack: base, rematch: const Text('下一场邀请')),
-      data: await GameResources.load(base, store),
-    );
-    expect(guest.view!.side, Side.b);
-    expect(controller.revision, 0);
-    expect(guest.botTurn, isFalse);
-    expect(t.widget<FilledButton>(by('mulligan-go')).onPressed, isNull);
-    expect((await controller.dispatch(Side.a, Mulligan([0]))).accepted, isTrue);
-    await t.pumpAndSettle();
-    expect(t.widget<FilledButton>(by('mulligan-go')).onPressed, isNotNull);
-    await click(t, 'mulligan-go');
-    expect(controller.revision, 2);
-    expect(by('friend-wait'), findsOneWidget);
-    await controller.dispatch(Side.a, const EndTurn());
-    await t.pump();
-    expect(by('end-turn'), findsOneWidget);
-    expect(by('skip'), findsOneWidget);
-    await t.tap(by('end-turn'));
-    await t.pump();
-    expect(controller.revision, 4);
-    expect(guest.active, Side.a);
-    await controller.dispatch(Side.a, const Resign());
-    await t.pumpAndSettle();
-    expect(find.text('胜利'), findsOneWidget);
-    expect(find.text('下一场邀请'), findsOneWidget);
-    expect(guest.review().winner, Side.b);
-    expect(t.takeException(), isNull);
-  });
+  testWidgets(
+    'guest confirms first and enters battle when both seats confirm',
+    (t) async {
+      Deck deck(String nation) =>
+          Deck.starter(base.rules, nation, base.name(nation));
+      final controller = MatchController.start(
+        base,
+        Lineup(
+          a: deck('tide'),
+          b: deck('ridge'),
+          seed: 107,
+          mode: MatchMode.online,
+        ),
+      );
+      addTearDown(controller.close);
+      final guest = PlaySession.online(base, controller, Side.b);
+      final store = MemoryStore();
+      await store.put('sound', 'off');
+      await mount(
+        t,
+        BattleScreen(session: guest, pack: base, rematch: const Text('下一场邀请')),
+        data: await GameResources.load(base, store),
+      );
+      expect(guest.view!.side, Side.b);
+      expect(controller.revision, 0);
+      expect(guest.botTurn, isFalse);
+      expect(t.widget<FilledButton>(by('mulligan-go')).onPressed, isNotNull);
+      await click(t, 'mulligan-toggle-0');
+      await click(t, 'mulligan-go');
+      expect(by('opening-confirmed'), findsOneWidget);
+      expect(by('mulligan-go'), findsNothing);
+      expect(controller.revision, 0);
+      expect(
+        (await controller.dispatch(Side.a, Mulligan([0]))).accepted,
+        isTrue,
+      );
+      await t.pumpAndSettle();
+      expect(by('opening-confirmed'), findsNothing);
+      expect(controller.revision, 2);
+      expect(by('friend-wait'), findsOneWidget);
+      await controller.dispatch(Side.a, const EndTurn());
+      await t.pump();
+      expect(by('end-turn'), findsOneWidget);
+      expect(by('skip'), findsOneWidget);
+      await t.tap(by('end-turn'));
+      await t.pump();
+      expect(controller.revision, 4);
+      expect(guest.active, Side.a);
+      await controller.dispatch(Side.a, const Resign());
+      await t.pumpAndSettle();
+      expect(find.text('胜利'), findsOneWidget);
+      expect(find.text('下一场邀请'), findsOneWidget);
+      expect(guest.review().winner, Side.b);
+      expect(t.takeException(), isNull);
+    },
+  );
 }

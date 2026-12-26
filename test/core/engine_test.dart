@@ -280,8 +280,9 @@ void main() {
       final v = e.view(s, Side.a);
       expect(v.hand, ['gun']);
       expect(v.secrets, isEmpty);
-      expect(v.opponent.secretCount, 1);
-      expect(v.opponent.handCount, 1);
+      expect(v.opponent.secretCount, 0);
+      expect(v.opponent.handCount, 2);
+      expect(e.view(s, Side.b).me.secretCount, 1);
       expect(v.opponent.deckCount, 2);
       final other = s.copyWith(
         b: s.b.copyWith(

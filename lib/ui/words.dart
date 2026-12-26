@@ -46,6 +46,7 @@ const _hostLabels = {
   'deck.noAllyElites',
   'lint.rarity.allyElite',
   'help.intro',
+  'help.counter',
   'help.battleBody',
   'help.deckBody',
   'help.link',

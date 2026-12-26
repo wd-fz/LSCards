@@ -65,10 +65,16 @@ String lanAddress(String input) {
 
 enum Admission { create, join, resume }
 
+typedef OpeningLock = ({int round, String matchId, Mulligan choice});
+
 /// A ticket belongs to the device. Only the short invitation may be shared.
 /// A LAN ticket never supplies a URL for a public connection (or vice versa).
 final class RoomTicket {
-  RoomTicket._(this.code, this._key, this.address, this.seat);
+  RoomTicket._(this.code, this._key, this.address, this.seat, [this.opening]);
+  final OpeningLock? opening;
+
+  RoomTicket withOpening(OpeningLock? value) =>
+      RoomTicket._(code, _key, address, seat, value);
   factory RoomTicket.fresh(String code, {String? address}) => RoomTicket._(
     invitation(code),
     newKey(),
@@ -88,7 +94,8 @@ final class RoomTicket {
         : Uri(scheme: 'wss', host: publicHost, path: path);
   }
 
-  RoomTicket bind(Side seat) => RoomTicket._(code, _key, address, seat);
+  RoomTicket bind(Side seat) =>
+      RoomTicket._(code, _key, address, seat, opening);
 
   Json authenticate(Admission op, KPack pack) => {
     't': 'open',
@@ -107,15 +114,36 @@ final class RoomTicket {
     'key': _key,
     'address': ?address,
     'seat': seat!.name,
+    if (opening case final lock?)
+      'opening': {
+        'round': lock.round,
+        'matchId': lock.matchId,
+        'indices': lock.choice.indices,
+      },
   };
   factory RoomTicket.restore(Json data) {
     final secret = data['key'] as String;
     if (!hexHash.hasMatch(secret)) throw const FormatException('key');
+    OpeningLock? lock;
+    if (data['opening']
+        case {
+          'round': int round,
+          'matchId': String matchId,
+          'indices': List<Object?> indices,
+        }
+        when indices.length <= 10 && indices.every((i) => i is int)) {
+      lock = (
+        round: round,
+        matchId: matchId,
+        choice: Mulligan(indices.cast<int>()),
+      );
+    }
     return RoomTicket._(
       invitation(data['code'] as String),
       secret,
       data['address'] == null ? null : lanAddress(data['address'] as String),
       Side.values.byName(data['seat'] as String),
+      lock,
     );
   }
 }

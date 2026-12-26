@@ -4,6 +4,7 @@ import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../cards/battle_card.dart';
 import '../cards/inspect.dart';
+import '../cards/rule_text.dart';
 import '../style.dart';
 import '../words.dart';
 import 'selection.dart';
@@ -179,7 +180,8 @@ class FocusDock extends StatelessWidget {
                 ),
             ],
             if (p?.suppressed != true && pack.description(id).isNotEmpty)
-              Text(
+              cardRules(
+                c,
                 pack.description(id),
                 style: const TextStyle(fontSize: 14, height: 1.5),
               ),

@@ -88,9 +88,17 @@ void main() {
       final lesson = lessons.singleWhere((e) => e.id == 'radar');
       final game = lesson.start();
       addTearDown(game.close);
-      expect(game.view!.opponent.secretCount, 1);
+      expect(game.view!.opponent.secretCount, 0);
       expect(game.view!.secrets, isEmpty);
-      await game.submit(const Attack(4, 2));
+      final before = game.view!.opponent.handCount;
+      final fired = await game.submit(const Attack(4, 2));
+      expect(
+        fired.events.where((e) => e.type == EventType.reveal),
+        hasLength(1),
+      );
+      // Radar replaces itself with a draw once it is revealed.
+      expect(fired.events.map((e) => e.type), contains(EventType.draw));
+      expect(game.view!.opponent.handCount, before);
       expect(game.view!.opponent.secretCount, 0);
       expect(game.view!.piece(2)!.health, 5);
       await game.submit(const Attack(3, 2));
@@ -98,7 +106,7 @@ void main() {
       expect(lesson.best, isNull);
       final reset = lesson.start();
       addTearDown(reset.close);
-      expect(reset.view!.opponent.secretCount, 1);
+      expect(reset.view!.opponent.secretCount, 0);
       expect(reset.view!.revision, 0);
       expect(reset.view!.me.credits, 3);
     },

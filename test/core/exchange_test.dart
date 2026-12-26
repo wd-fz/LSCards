@@ -66,12 +66,12 @@ void main() {
         rng: 44,
         b: a.b.copyWith(secrets: ['stop'], hand: ['counter']),
       );
-      for (final s in [a, b]) {
+      for (final s in [a, b, a.copyWith(b: a.b.copyWith(secrets: const []))]) {
         final v = e.view(s, Side.a);
         expect(estimateFire(e.rules, v, order), (
           dealt: 3,
           taken: 0,
-          conditional: true,
+          conditional: false,
         ));
       }
       expect(act(a, order).state.piece(2)!.health, 9);

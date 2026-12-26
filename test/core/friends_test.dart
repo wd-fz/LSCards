@@ -111,7 +111,7 @@ Future<void> exercise(
     final passive = offTurn ? acting() : waiting();
     final sequence = a.sequence;
     expect(waiting().session!.botTurn, isFalse);
-    expect(waiting().session!.canInput, isFalse);
+    expect(waiting().session!.canInput, sequence == 0);
     expect(acting().session!.canInput, isTrue);
     expect(player.session!.view!.side, player.seat);
     final pending = player.session!.submit(action);
@@ -128,8 +128,40 @@ Future<void> exercise(
   }
 
   expect(a.stateHash, b.stateHash);
-  await play(Mulligan([0]));
-  await play(Mulligan());
+  final other = waiting();
+  expect(other.session!.view!.canAct, isTrue);
+  expect(other.session!.view!.legal.whereType<Mulligan>(), isNotEmpty);
+  for (final illegal in [
+    Mulligan([0, 0]),
+    Mulligan([99]),
+    const EndTurn(),
+  ]) {
+    expect((await other.session!.submit(illegal)).accepted, isFalse);
+  }
+  final staged = await other.session!.submit(Mulligan([1, 3]));
+  expect(staged.queued, isTrue);
+  expect(other.session!.canInput, isFalse);
+  expect(other.session!.openingConfirmed, isTrue);
+  await expectLater(other.session!.submit(Mulligan()), throwsStateError);
+  expect(other.sequence, 0);
+  final beforeOpening = a.stateHash;
+  // Reconnect with the pending choice before either move was committed.
+  await b.close();
+  await waitFor(a, () => a.status == RoomStatus.waiting);
+  b = peer(art, bVault, (await bVault.tickets()).single, Admission.resume);
+  await waitFor(b, () => b.live);
+  await waitFor(a, () => a.live);
+  expect(waiting().session!.openingConfirmed, isTrue);
+  expect(acting().session!.canInput, isTrue);
+  expect(a.stateHash, beforeOpening);
+  expect(b.stateHash, beforeOpening);
+  expect((await acting().session!.submit(Mulligan([0]))).accepted, isTrue);
+  await waitFor(a, () => a.sequence == 2);
+  await waitFor(b, () => b.sequence == 2);
+  expect(a.ticket.opening, isNull);
+  expect(b.ticket.opening, isNull);
+  expect(a.stateHash, b.stateHash);
+  expect(acting().seat, first);
   final bad = await acting().session!.submit(const Play(999));
   expect(bad.accepted, isFalse);
   expect(a.sequence, 2);
@@ -185,6 +217,11 @@ Future<void> exercise(
   expect(a.selected, isNull);
   expect(a.votes, isEmpty);
   expect(b.sequence, 0);
+  expect(waiting().session!.openingConfirmed, isFalse);
+  await play(Mulligan());
+  expect(waiting().session!.openingConfirmed, isTrue);
+  expect(acting().session!.openingConfirmed, isFalse);
+  await play(Mulligan());
   await play(const Resign());
   await b.close(leave: true);
   await a.close(leave: true);

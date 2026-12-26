@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../ai/opponent.dart';
 import '../core/core.dart';
 import '../pack/kpack.dart';
@@ -77,15 +79,70 @@ final class PlaySession {
         log.setup.mode == MatchMode.hotseat,
       );
 
-  factory PlaySession.online(KPack pack, MatchController game, Side seat) =>
-      PlaySession._(
-        game,
-        MatchMode.online,
-        Opponent(pack.rules),
-        null,
-        false,
-        human: seat,
-      );
+  factory PlaySession.online(
+    KPack pack,
+    MatchController game,
+    Side seat, {
+    void Function(Mulligan)? rememberOpening,
+  }) {
+    final session = PlaySession._(
+      game,
+      MatchMode.online,
+      Opponent(pack.rules),
+      null,
+      false,
+      human: seat,
+    ).._rememberOpening = rememberOpening;
+    // Only the first commit can release a queued second selection.
+    // This stream also closes when a sync replaces the controller.
+    if (game.phase == Phase.mulligan &&
+        game.revision == 0 &&
+        game.active != seat) {
+      game.changes.where((u) => u.accepted).take(1).listen((_) {
+        // Let the dispatch that produced this echo release its pending slot
+        // before the next one, including on synchronous loopback transports.
+        scheduleMicrotask(session._flushOpening);
+      });
+    }
+    return session;
+  }
+
+  void Function(Mulligan)? _rememberOpening;
+  Mulligan? _opening;
+  bool get openingConfirmed =>
+      online &&
+      _game.phase == Phase.mulligan &&
+      (_opening != null || _game.revision == 1 && active != _human);
+
+  bool _validOpening(Mulligan action) =>
+      view!.legal.whereType<Mulligan>().any((m) => m.sameSelection(action));
+
+  // Called only after both peers have verified the resumed log and the
+  // transport is live. A previously committed choice cannot be sent twice.
+  bool restoreOpening(Mulligan choice) {
+    if (!online || _game.phase != Phase.mulligan || !_validOpening(choice)) {
+      return false;
+    }
+    _opening = choice;
+    _flushOpening();
+    return true;
+  }
+
+  void _flushOpening() {
+    final choice = _opening;
+    if (choice != null &&
+        !_busy &&
+        active == _human &&
+        _game.phase == Phase.mulligan) {
+      unawaited(_submitOpening(choice));
+    }
+  }
+
+  Future<MatchUpdate> _submitOpening(Mulligan action) async {
+    final update = await _send(action);
+    _opening = null;
+    return update;
+  }
 
   bool get online => mode == MatchMode.online;
   Stream<MatchUpdate> get changes => _game.changes;
@@ -127,7 +184,10 @@ final class PlaySession {
       !_busy &&
       !botTurn &&
       !finished &&
-      (!online || active == _human);
+      (!online ||
+          (!openingConfirmed &&
+              (active == _human ||
+                  _game.phase == Phase.mulligan && _game.revision == 0)));
 
   /// Verified events at the time of resume. New actions come via MatchUpdate.
   List<GameEvent> get restoredEvents =>
@@ -153,6 +213,19 @@ final class PlaySession {
   Future<MatchUpdate> submit(GameAction action) async {
     if (!canInput && !(online && !_busy && !finished && action is Resign)) {
       throw StateError('Seat locked');
+    }
+    if (online && _game.phase == Phase.mulligan && action is! Resign) {
+      if (action is! Mulligan || !_validOpening(action)) {
+        return MatchUpdate(_game.revision, [
+          GameEvent(EventType.error, code: 'illegal'),
+        ]);
+      }
+      _opening = action;
+      _rememberOpening?.call(action);
+      if (active != _human) {
+        return MatchUpdate(_game.revision, const [], queued: true);
+      }
+      return _submitOpening(action);
     }
     return _send(action);
   }

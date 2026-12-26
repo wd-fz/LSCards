@@ -1,7 +1,7 @@
 name: lscards
 description: LSCards · 战术卡牌、好友联机与模组工坊
 publish_to: none
-version: 1.6.1+12
+version: 1.6.2+13
 
 environment:
   sdk: ^3.14.0
@@ -39,6 +39,10 @@ flutter:
     - family: HarborSans
       fonts:
         - asset: assets/fonts/HarborSans.otf
+    - family: HarborKeywords
+      fonts:
+        - asset: assets/fonts/HarborKeywords.otf
+          weight: 700
     - family: HarborTitle
       fonts:
         - asset: assets/fonts/HarborTitle.otf

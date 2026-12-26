@@ -144,18 +144,22 @@ final class Legality {
     );
   }
 
+  Iterable<Mulligan> openingChoices(Commander p) sync* {
+    for (var mask = 0; mask < 1 << p.hand.length; mask++) {
+      final indices = [
+        for (var i = 0; i < p.hand.length; i++)
+          if ((mask & (1 << i)) != 0) i,
+      ];
+      if (indices.length <= p.deck.length) yield Mulligan(indices);
+    }
+  }
+
   Iterable<GameAction> choices(MatchState s, Side actor) sync* {
     if (s.phase == Phase.finished || s.active != actor) return;
     yield const Resign();
     final p = s.player(actor);
     if (s.phase == Phase.mulligan) {
-      for (var mask = 0; mask < 1 << p.hand.length; mask++) {
-        final indices = [
-          for (var i = 0; i < p.hand.length; i++)
-            if ((mask & (1 << i)) != 0) i,
-        ];
-        if (indices.length <= p.deck.length) yield Mulligan(indices);
-      }
+      yield* openingChoices(p);
       return;
     }
     yield const EndTurn();
@@ -215,10 +219,7 @@ final class Legality {
   bool accepts(MatchState state, Side actor, GameAction action) =>
       choices(state, actor).any(
         (candidate) => switch ((candidate, action)) {
-          (Mulligan a, Mulligan b) =>
-            a.indices.length == b.indices.length &&
-                b.indices.toSet().length == b.indices.length &&
-                b.indices.every(a.indices.contains),
+          (Mulligan a, Mulligan b) => a.sameSelection(b),
           (Play a, Play b) =>
             a.index == b.index && a.slot == b.slot && a.target == b.target,
           (Advance a, Advance b) => a.unit == b.unit && a.slot == b.slot,

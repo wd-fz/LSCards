@@ -60,9 +60,37 @@ def tap(label):
     print('Android', label, flush=True)
 
 
+def verify_fullscreen():
+    # API 30 emulator. Check the real app window as well as the two system
+    # bars. An edge-to-edge window alone could still have bars drawn over it.
+    sizes = re.findall(rb'(\d+)x(\d+)', adb('shell', 'wm', 'size'))
+    width, height = (int(i) for i in sizes[-1])
+    bounds = f'[0,0][{width},{height}]'
+    dump = adb('exec-out', 'uiautomator', 'dump', '/dev/tty')
+    root = ElementTree.fromstring(dump[dump.index(b'<hierarchy'):dump.index(b'</hierarchy>') + 12])
+    assert any(node.get('bounds') == bounds and node.get('package') == 'org.wd_fz.lscards'
+               for node in root.iter('node')), 'app does not cover the display'
+    state = adb('shell', 'dumpsys', 'window', 'displays').decode()
+    for kind in ('STATUS', 'NAVIGATION'):
+        sources = [line.strip() for line in state.splitlines()
+                   if 'ITYPE_' + kind + '_BAR ' in line and 'visible=' in line.lower()]
+        if sources:
+            assert any('visible=false' in line.lower() for line in sources), sources[:1]
+        else:
+            windows = adb('shell', 'dumpsys', 'window', 'windows').decode()
+            name = 'StatusBar' if kind == 'STATUS' else 'NavigationBar'
+            bars = [block for block in re.split(r'Window #\d+ Window\{', windows)
+                    if name + '}' in block.splitlines()[0]]
+            assert any('isVisible=false' in bar or 'isOnScreen=false' in bar
+                       for bar in bars), name + ' still visible'
+    print('Verified immersive fullscreen and hidden status/navigation bars', flush=True)
+
+
 def run(browser):
     web = Tab(browser, 'wasm')
     web.home()
+    find('好友联机')
+    verify_fullscreen()
     tap('好友联机')
     find('局域网')
     tap('创建房间')
@@ -76,7 +104,22 @@ def run(browser):
     web.expect('等待房主开始对战')
     tap('进入战场')
     state = web.event('live', 0)
-    for step, action in enumerate(('保留全部', '保留全部', '结束回合', '结束回合'), 1):
+    # Neither platform should be waiting for the first seat to pick.
+    find('保留全部', interactive=True)
+    web.expect('保留全部')
+    if state[3] == 'a':
+        web.button('保留全部')
+        web.expect('起手已确认')
+        tap('保留全部')
+    else:
+        tap('保留全部')
+        find('起手已确认')
+        web.button('保留全部')
+    web.event('commit', 1)
+    state = web.event('commit', 2)
+    print('Both openings confirmed in reverse order', flush=True)
+    for step in (3, 4):
+        action = '结束回合'
         web.page.wait_for_timeout(1500)
         if state[3] == 'a':
             tap(action)

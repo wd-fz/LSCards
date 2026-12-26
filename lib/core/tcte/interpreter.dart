@@ -71,10 +71,7 @@ extension _Interpreter on _Resolution {
         if (a.trigger == trigger && passes(a.condition, ctx, 1)) matches.add(a);
       }
       if (matches.isEmpty) continue;
-      player(
-        side,
-        playerNow.copyWith(secrets: playerNow.secrets.toList()..removeAt(i)),
-      );
+      player(side, playerNow.revealCounter(i));
       discard(side, secret.id);
       events.add(
         GameEvent(

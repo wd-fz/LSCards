@@ -7,6 +7,7 @@ import '../../deck/draft.dart';
 import '../../pack/kpack.dart';
 import '../cards/battle_card.dart';
 import '../cards/inspect.dart';
+import '../cards/rule_text.dart';
 import '../style.dart';
 import '../words.dart';
 
@@ -284,7 +285,8 @@ class _DraftScreenState extends State<DraftScreen> {
                         ),
                       ),
                       const SizedBox(height: 5),
-                      Text(
+                      cardRules(
+                        context,
                         pack.description(id),
                         maxLines: 4,
                         overflow: TextOverflow.ellipsis,

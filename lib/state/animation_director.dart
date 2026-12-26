@@ -4,9 +4,8 @@ import 'package:flutter/foundation.dart';
 import '../core/core.dart';
 import 'battle_cue.dart';
 
-bool showCardEvent(GameEvent event, Side viewer) => switch (event.type) {
+bool showCardEvent(GameEvent event) => switch (event.type) {
   EventType.reveal || EventType.order => event.cardId != null,
-  EventType.secretSet => event.side == viewer.other,
   _ => false,
 };
 
@@ -174,6 +173,7 @@ final class AnimationDirector extends ChangeNotifier {
       BattleCue? best;
       for (final e in events) {
         if (_skip || _disposed) break;
+        if (e.privateCounter) continue;
         final previous = _cue;
         final start = _from = _to;
         final cue = _cue = BattleCue.visible(
@@ -186,7 +186,7 @@ final class AnimationDirector extends ChangeNotifier {
         if (start != null && (!instant || onEffect != null)) {
           _to = _stage(start, e, next, rules);
         }
-        final reveal = from != null && showCardEvent(e, from.side);
+        final reveal = from != null && showCardEvent(e);
         if (instant || reduce) {
           if (cue.priority > (best?.priority ?? 0)) best = cue;
           // Reduced motion keeps a static, readable card.
@@ -207,8 +207,6 @@ final class AnimationDirector extends ChangeNotifier {
         if (!reduce && !grouped) onEffect?.call(cue);
         final duration = !reveal
             ? cue.durationMs
-            : e.type == EventType.secretSet
-            ? 700
             : e.type == EventType.reveal
             ? 1900
             : 1750;
