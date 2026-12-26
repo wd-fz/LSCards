@@ -1,0 +1,110 @@
+import 'dart:convert';
+
+import '../core/core.dart';
+import '../network/room_protocol.dart';
+import '../pack/kpack.dart';
+import 'match_controller.dart';
+import 'store.dart';
+
+final class FriendRecord {
+  const FriendRecord(this.seat, this.winner, this.turns, this.local, this.code);
+  final Side seat, winner;
+  final bool local;
+  final int turns;
+  final String code;
+  bool get won => seat == winner;
+
+  factory FriendRecord._fromJson(Json value) => FriendRecord(
+    Side.values.byName(value['seat'] as String),
+    Side.values.byName(value['winner'] as String),
+    value['turns'] as int,
+    value['local'] as bool,
+    value['code'] as String,
+  );
+  Json _toJson() => {
+    'seat': seat.name,
+    'winner': winner.name,
+    'turns': turns,
+    'local': local,
+    'code': code,
+  };
+}
+
+typedef FriendStats = ({int wins, int losses, List<FriendRecord> recent});
+
+/// Scoped by mod slot *and* rules. No local campaign checkpoint is ever
+/// cleared or modified. Resume tickets do not go into a replay or a backup.
+final class FriendVault {
+  FriendVault(this._store, KPack pack)
+    : _prefix = 'friends.v1.${pack.rulesHash}';
+  final LocalStore _store;
+  final String _prefix;
+  Future<List<RoomTicket>> tickets() async {
+    final raw = await _store.get('$_prefix.tickets');
+    if (raw == null) return [];
+    try {
+      return readList(jsonDecode(raw), RoomTicket.restore).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> remember(RoomTicket ticket, {bool forget = false}) async {
+    // A native host only lives for this process. It has no external server
+    // to reconnect to once the listener is closed.
+    if (ticket.local && ticket.seat == Side.a) return;
+    final items = await tickets();
+    items.removeWhere((t) => ticket.local == t.local && ticket.code == t.code);
+    if (!forget) items.insert(0, ticket);
+    if (items.isEmpty) {
+      await _store.remove('$_prefix.tickets');
+    } else {
+      await _store.put(
+        '$_prefix.tickets',
+        jsonEncode(items.take(6).map((t) => t.forLocalStorage()).toList()),
+      );
+    }
+  }
+
+  Future<FriendStats> stats() async {
+    final data = await _store.get('$_prefix.results');
+    if (data == null) return (wins: 0, losses: 0, recent: <FriendRecord>[]);
+    final j = asJson(jsonDecode(data));
+    return (
+      wins: j['wins'] as int,
+      losses: j['losses'] as int,
+      recent: readList(j['recent'], FriendRecord._fromJson).toList(),
+    );
+  }
+
+  Future<void> finish(MatchController game, RoomTicket ticket) async {
+    final log = game.log;
+    if (log.setup.mode != MatchMode.online || game.winner == null) {
+      throw StateError('Expected a finished friend match');
+    }
+    final sheet = await stats();
+    if (sheet.recent.any(
+      (r) => MatchLog.decode(r.code).setup.matchId == game.matchId,
+    )) {
+      return;
+    }
+    final entry = FriendRecord(
+      ticket.seat!,
+      game.winner!,
+      game.view(ticket.seat!).turn,
+      ticket.local,
+      log.code,
+    );
+    await _store.put(
+      '$_prefix.results',
+      jsonEncode({
+        'wins': sheet.wins + (entry.won ? 1 : 0),
+        'losses': sheet.losses + (entry.won ? 0 : 1),
+        'recent': [
+          entry,
+          ...sheet.recent.take(9),
+        ].map((r) => r._toJson()).toList(),
+      }),
+    );
+  }
+}

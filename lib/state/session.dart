@@ -49,6 +49,20 @@ final class PlaySession {
         log.setup.mode == MatchMode.hotseat,
       );
 
+  factory PlaySession.online(KPack pack, MatchController game, Side seat) =>
+      PlaySession._(
+        game,
+        MatchMode.online,
+        Opponent(pack.rules),
+        null,
+        false,
+        human: seat,
+      );
+
+  bool get online => mode == MatchMode.online;
+  Stream<MatchUpdate> get changes => _game.changes;
+  Side get seat => _human;
+
   factory PlaySession.sandbox(KPack pack, MatchState position) => PlaySession._(
     MatchController.sandbox(pack, position),
     MatchMode.sandbox,
@@ -79,8 +93,13 @@ final class PlaySession {
   bool get solved =>
       lesson != null && active == _human && _game.winner == _human;
   bool get botTurn =>
-      !finished && mode != MatchMode.hotseat && active != _human;
-  bool get canInput => !_covered && !_busy && !botTurn && !finished;
+      !finished && !online && mode != MatchMode.hotseat && active != _human;
+  bool get canInput =>
+      !_covered &&
+      !_busy &&
+      !botTurn &&
+      !finished &&
+      (!online || active == _human);
 
   /// Verified events at the time of resume. New actions come via MatchUpdate.
   List<GameEvent> get restoredEvents =>
@@ -104,7 +123,9 @@ final class PlaySession {
   }
 
   Future<MatchUpdate> submit(GameAction action) async {
-    if (!canInput) throw StateError('Seat locked');
+    if (!canInput && !(online && !_busy && !finished && action is Resign)) {
+      throw StateError('Seat locked');
+    }
     return _send(action);
   }
 
@@ -137,7 +158,7 @@ final class PlaySession {
   Future<MatchUpdate> _send(GameAction action) async {
     _busy = true;
     try {
-      final seat = active;
+      final seat = online ? _human : active;
       final update = await _game.dispatch(seat, action);
       if (!update.accepted) return update;
       if (seat != active) {
@@ -155,7 +176,7 @@ final class PlaySession {
   ReplayTimeline review() => _game.review();
 
   Future<PlaySession> rematch(KPack pack, int seed) async {
-    if (!finished || mode.temporary) throw StateError('No rematch');
+    if (!finished || mode.temporary || online) throw StateError('No rematch');
     final previous = _game.log.setup;
     final next = PlaySession.start(
       pack,

@@ -1,0 +1,315 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:lscards/core/core.dart';
+import 'package:lscards/deck/deck.dart';
+import 'package:lscards/network/lan.dart';
+import 'package:lscards/network/room_client.dart';
+import 'package:lscards/network/room_protocol.dart';
+import 'package:lscards/pack/kpack.dart';
+import 'package:lscards/state/friend_vault.dart';
+import 'package:lscards/state/match_controller.dart';
+import 'package:lscards/state/store.dart';
+import 'package:lscards/state/vault.dart';
+import 'package:test/test.dart';
+import 'package:web_socket_channel/io.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+Future<void> waitFor(RoomClient c, bool Function() done) async {
+  if (!done()) {
+    await c.changes
+        .firstWhere(
+          (_) =>
+              done() ||
+              c.status == RoomStatus.failed ||
+              c.status == RoomStatus.offline,
+        )
+        .timeout(
+          const Duration(seconds: 8),
+          onTimeout: () => fail('Timed out at ${c.status} / ${c.problem}'),
+        );
+  }
+  expect(done(), isTrue, reason: '${c.status} / ${c.problem}');
+}
+
+Future<void> exercise(
+  KPack pack,
+  RoomTicket aTicket,
+  RoomTicket bTicket,
+  WebSocketChannel Function(Uri)? dial,
+) async {
+  final storage = MemoryStore();
+  final isolated = BattleVault(storage, pack);
+  Deck deck(String id) {
+    final faction = pack.rules.factions.containsKey(id)
+        ? id
+        : pack.rules.mainFactions.first.id;
+    return Deck.starter(pack.rules, faction, pack.name(faction));
+  }
+
+  final local = MatchController.start(
+    pack,
+    Lineup(a: deck('tide'), b: deck('ridge'), seed: 9),
+  );
+  await isolated.save(local);
+  addTearDown(local.close);
+  final aVault = FriendVault(storage, pack);
+  final bVault = FriendVault(MemoryStore(), pack);
+  final art = pack.change({
+    for (final path in pack.files.keys.where(
+      (p) => p.startsWith('assets/art/'),
+    ))
+      path: null,
+  });
+
+  RoomClient peer(KPack p, FriendVault v, RoomTicket ticket, Admission op) {
+    final c = RoomClient(p, v, ticket, op, dial: dial, autoRetry: false);
+    addTearDown(() => c.close(leave: true));
+    unawaited(c.connect());
+    return c;
+  }
+
+  final a = peer(pack, aVault, aTicket, Admission.create);
+  await waitFor(a, () => a.status == RoomStatus.lobby);
+  if (aTicket.local) {
+    final rooms = await discoverRooms();
+    expect(
+      rooms.any(
+        (r) =>
+            r.code == aTicket.code &&
+            r.rules == pack.rulesHash &&
+            r.address.split(':').last == aTicket.uri.port.toString(),
+      ),
+      isTrue,
+    );
+  }
+  var b = peer(art, bVault, bTicket, Admission.join);
+  await waitFor(b, () => b.status == RoomStatus.lobby);
+  expect(a.seat, Side.a);
+  expect(b.seat, Side.b);
+  expect(b.different, isTrue);
+  a.setReady(deck('tide'));
+  b.setReady(deck('ridge'));
+  await waitFor(a, () => a.canStart);
+  b.setReady(null);
+  await waitFor(a, () => !a.canStart);
+  b.setReady(deck('ridge'));
+  await waitFor(a, () => a.canStart);
+  a.start();
+  await waitFor(a, () => a.live);
+  await waitFor(b, () => b.live);
+  final first = a.session!.active;
+  RoomClient acting() => a.session!.active == Side.a ? a : b;
+  RoomClient waiting() => a.session!.active == Side.b ? a : b;
+  Future<void> play(GameAction action, {bool offTurn = false}) async {
+    final player = offTurn ? waiting() : acting();
+    final passive = offTurn ? acting() : waiting();
+    final sequence = a.sequence;
+    expect(waiting().session!.botTurn, isFalse);
+    expect(waiting().session!.canInput, isFalse);
+    expect(acting().session!.canInput, isTrue);
+    expect(player.session!.view!.side, player.seat);
+    final pending = player.session!.submit(action);
+    expect(player.sequence, sequence);
+    final update = await pending.timeout(const Duration(seconds: 6));
+    expect(
+      update.accepted,
+      isTrue,
+      reason: '${update.error} ${player.problem}',
+    );
+    await waitFor(passive, () => passive.sequence == sequence + 1);
+    expect(a.stateHash, b.stateHash);
+    expect(a.sequence, b.sequence);
+  }
+
+  expect(a.stateHash, b.stateHash);
+  await play(Mulligan([0]));
+  await play(Mulligan());
+  final bad = await acting().session!.submit(const Play(999));
+  expect(bad.accepted, isFalse);
+  expect(a.sequence, 2);
+  for (var turn = 0; turn < 4; turn++) {
+    final hand = acting().session!.view!.legal.whereType<Play>();
+    if (hand.isNotEmpty) await play(hand.first);
+    await play(const EndTurn());
+  }
+  final saved = b.stateHash;
+  await b.close();
+  await waitFor(a, () => a.status == RoomStatus.waiting);
+  final ticket = (await bVault.tickets()).single;
+  b = peer(art, bVault, ticket, Admission.resume);
+  await waitFor(b, () => b.live);
+  await waitFor(a, () => a.live);
+  expect(a.stateHash, saved);
+  expect(b.stateHash, saved);
+  final winner = acting().seat;
+  await play(const Resign(), offTurn: true);
+  expect(a.session!.review().winner, winner);
+  expect(b.session!.review().winner, winner);
+  await waitFor(a, () => a.session!.finished);
+  a.again(true);
+  await waitFor(b, () => b.votes.contains(Side.a));
+  b.again(true);
+  await waitFor(a, () => a.live && a.round == 2);
+  await waitFor(b, () => b.live && b.round == 2);
+  expect(b.session!.active, first.other);
+  expect(b.sequence, 0);
+  await play(const Resign());
+  await b.close(leave: true);
+  await a.close(leave: true);
+  final sheet = await aVault.stats();
+  expect(sheet.recent.length, 2);
+  expect((await bVault.stats()).wins, sheet.losses);
+  final replay = ReplayTimeline.verify(
+    pack,
+    MatchLog.decode(sheet.recent.last.code),
+  );
+  expect(replay.winner, winner);
+  expect((await isolated.pending())!.finalHash, local.stateHash);
+  expect((await isolated.stats()).recent, isEmpty);
+  expect(await aVault.tickets(), isEmpty);
+  expect(await bVault.tickets(), isEmpty);
+}
+
+void main() {
+  late KPack pack;
+  setUpAll(() {
+    pack = KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
+  });
+  test(
+    'public room has a WSS-only URL without the invitation or credential',
+    () {
+      final code = newInvitation();
+      final fresh = RoomTicket.fresh(displayCode(code).toLowerCase());
+      expect(fresh.uri.scheme, 'wss');
+      expect(fresh.uri.host, publicHost);
+      expect(fresh.uri.toString(), isNot(contains(code)));
+      expect(fresh.uri.hasQuery, isFalse);
+      expect(fresh.code, code);
+      for (final bad in [
+        'https://test.org',
+        '1.2.3.4:6789',
+        '127.0.0.1:0',
+        '10.0.0.1:80/suffix',
+        '192.168.1.256:80',
+        '10.1.1.02:22',
+        '127.0.0.1:99999',
+      ]) {
+        expect(
+          () => RoomTicket.fresh(code, address: bad),
+          throwsFormatException,
+        );
+      }
+    },
+  );
+  test(
+    'offline LAN • discovery, manual address, reconnect and rematch',
+    () async {
+      final host = await LanHost.start(pack);
+      addTearDown(host.close);
+      expect(host.discoverable, isTrue);
+      final ticket = RoomTicket.fresh(
+        host.ticket.code,
+        address: host.ticket.address,
+      );
+      await exercise(pack, host.ticket, ticket, null);
+    },
+  );
+  late final mod = KPack.decode(
+    pack
+        .newMod(
+          const ModProfile(id: 'seas', title: '临海行动'),
+          const FactionProfile(
+            id: 'cape',
+            title: '群岛',
+            color: 0x218683,
+            headquarters: '晨曦港',
+          ),
+          template: 'tide',
+          starter: true,
+        )
+        .encode(),
+  );
+  test('custom faction • different rules blocked and matching mod can play over LAN', () async {
+    final host = await LanHost.start(mod);
+    addTearDown(host.close);
+    final guest = RoomTicket.fresh(
+      host.ticket.code,
+      address: host.ticket.address,
+    );
+    final wrong = RoomClient(
+      pack,
+      FriendVault(MemoryStore(), pack),
+      guest,
+      Admission.join,
+      autoRetry: false,
+    );
+    addTearDown(wrong.close);
+    await wrong.connect();
+    await waitFor(wrong, () => wrong.status == RoomStatus.failed);
+    expect(wrong.problem, 'pack');
+    await exercise(mod, host.ticket, guest, null);
+  });
+  test(
+    'failed public upgrade leaves offline modes usable and saves untouched',
+    () async {
+      final store = MemoryStore();
+      final journal = FriendVault(store, pack);
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((req) {
+        req.response.statusCode = 503;
+        unawaited(req.response.close());
+      });
+      final cloud = RoomClient(
+        pack,
+        journal,
+        RoomTicket.fresh(newInvitation()),
+        Admission.create,
+        dial: (uri) => IOWebSocketChannel.connect(
+          uri.replace(scheme: 'ws', host: '127.0.0.1', port: server.port),
+        ),
+      );
+      addTearDown(cloud.close);
+      await cloud.connect();
+      await waitFor(cloud, () => cloud.status == RoomStatus.offline);
+      expect(await journal.tickets(), isEmpty);
+      final local = BattleVault(store, pack);
+      final deck = Deck.starter(pack.rules, 'tide', '本地');
+      final game = MatchController.start(
+        pack,
+        Lineup(a: deck, b: deck, seed: 12),
+      );
+      addTearDown(game.close);
+      expect((await game.dispatch(game.active, Mulligan())).accepted, isTrue);
+      await local.save(game);
+      expect((await local.pending())!.finalHash, game.stateHash);
+      final server2 = await LanHost.start(pack);
+      addTearDown(server2.close);
+      final room = RoomClient(pack, journal, server2.ticket, Admission.create);
+      addTearDown(room.close);
+      await room.connect();
+      await waitFor(room, () => room.status == RoomStatus.lobby);
+    },
+  );
+  final url = Platform.environment['LSCARDS_WORKER'];
+  if (url != null) {
+    for (final custom in [false, true]) {
+      test(
+        'real Worker • ${custom ? 'custom faction' : 'base pack'} with two independent engines',
+        () async {
+          final id = newInvitation();
+          final base = Uri.parse(url);
+          expect(base.scheme == 'wss' || base.host == '127.0.0.1', isTrue);
+          await exercise(
+            custom ? mod : pack,
+            RoomTicket.fresh(id),
+            RoomTicket.fresh(id),
+            (uri) => IOWebSocketChannel.connect(base.replace(path: uri.path)),
+          );
+        },
+        timeout: const Timeout(Duration(seconds: 90)),
+      );
+    }
+  }
+}

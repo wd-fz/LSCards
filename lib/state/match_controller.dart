@@ -17,7 +17,8 @@ enum MatchMode {
   hotseat,
   sandbox,
   rehearsal,
-  training;
+  training,
+  online;
 
   bool get temporary =>
       this == sandbox || this == rehearsal || this == training;
@@ -86,10 +87,17 @@ final class MatchUpdate {
   bool get accepted => error == null;
 }
 
-String? _envelopeError(ActionEnvelope e, String matchId, MatchState state) {
+String? _envelopeError(
+  ActionEnvelope e,
+  String matchId,
+  MatchState state, {
+  required bool online,
+}) {
   if (e.matchId != matchId) return 'match';
   if (e.sequence != state.revision + 1) return 'sequence';
-  if (e.playerId != state.active) return 'actor';
+  if (e.playerId != state.active && !(online && e.action is Resign)) {
+    return 'actor';
+  }
   if (e.beforeHash != state.hash) return 'hash';
   return null;
 }
@@ -251,14 +259,37 @@ final class MatchController {
     }
   }
 
+  bool get _online => _lineup?.mode == MatchMode.online;
+
+  /// Validate without publishing events, advancing the RNG or changing history.
+  /// Both peers do this before the room can release an ordered echo.
+  ({String hash, Side active, Side? winner})? preview(ActionEnvelope envelope) {
+    if (_closed ||
+        _ended ||
+        _envelopeError(envelope, matchId, _state, online: _online) != null) {
+      return null;
+    }
+    final result = _resolve(envelope);
+    if (!result.accepted) return null;
+    final next = result.state;
+    return (hash: next.hash, active: next.active, winner: next.winner);
+  }
+
+  Transition _resolve(ActionEnvelope envelope) => _engine.apply(
+    _state,
+    envelope.playerId,
+    envelope.action,
+    allowOffTurnResign: _online,
+  );
+
   void _receive(ActionEnvelope envelope) {
     if (_closed) return;
-    final error = _envelopeError(envelope, matchId, _state);
+    final error = _envelopeError(envelope, matchId, _state, online: _online);
     final MatchUpdate update;
     if (error != null) {
       update = _reject(error);
     } else {
-      final result = _engine.apply(_state, envelope.playerId, envelope.action);
+      final result = _resolve(envelope);
       if (result.accepted) {
         _state = result.state;
         _history.add(envelope);

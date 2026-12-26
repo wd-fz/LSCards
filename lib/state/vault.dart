@@ -99,6 +99,9 @@ final class BattleVault {
 
   Future<void> save(MatchController controller) async {
     final log = controller.log;
+    if (log.setup.mode == MatchMode.online) {
+      throw StateError('Online matches have a separate archive');
+    }
     final winner = controller.winner;
     if (winner == null) {
       // Short-lived local checkpoints need no per-move gzip on web.

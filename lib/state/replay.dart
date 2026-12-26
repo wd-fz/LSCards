@@ -171,12 +171,23 @@ final class ReplayTimeline {
     final states = [state];
     final events = <List<GameEvent>>[const []];
     for (final envelope in log.actions) {
-      final error = _envelopeError(envelope, log.setup.matchId, state);
+      final online = log.setup.mode == MatchMode.online;
+      final error = _envelopeError(
+        envelope,
+        log.setup.matchId,
+        state,
+        online: online,
+      );
       if (error != null) {
         throw FormatException('Replay ${envelope.sequence}: $error');
       }
       final resolving = state.revision < count ? original! : engine;
-      final result = resolving.apply(state, envelope.playerId, envelope.action);
+      final result = resolving.apply(
+        state,
+        envelope.playerId,
+        envelope.action,
+        allowOffTurnResign: online,
+      );
       if (!result.accepted) {
         throw FormatException('Illegal action ${envelope.sequence}');
       }

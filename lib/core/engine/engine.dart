@@ -134,12 +134,24 @@ final class GameEngine {
     );
   }
 
-  Transition apply(MatchState state, Side actor, GameAction action) {
+  Transition apply(
+    MatchState state,
+    Side actor,
+    GameAction action, {
+    bool allowOffTurnResign = false,
+  }) {
     Transition rejected(String code) => Transition(state, [
       GameEvent(EventType.error, side: actor, code: code),
     ]);
 
-    if (!Legality(rules, legacy: _legacy).accepts(state, actor, action)) {
+    // Only an authenticated friend match can concede from the waiting seat.
+    final concede =
+        allowOffTurnResign &&
+        actor != state.active &&
+        state.phase != Phase.finished &&
+        action is Resign;
+    if (!concede &&
+        !Legality(rules, legacy: _legacy).accepts(state, actor, action)) {
       return rejected('illegal');
     }
     final resolution = _Resolution(
@@ -149,7 +161,11 @@ final class GameEngine {
       _legacy,
     );
     try {
-      resolution.run(action);
+      if (concede) {
+        resolution.win(actor.other);
+      } else {
+        resolution.run(action);
+      }
       return Transition(
         resolution.s.copyWith(revision: state.revision + 1),
         resolution.events,
