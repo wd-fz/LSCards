@@ -26,6 +26,9 @@ void main() {
       final initial = _current(t);
       await press(t, 'new-from-template');
       await capture(t, 'studio-templates');
+      final guard = t.semantics.find(control('template-tide.guard'));
+      expect(guard.label, '灯塔守卫');
+      expect(guard.hint, contains('部署费用 2，行动费用 1，攻击力 2，防御力 4'));
       await enter(t, 'source-search', '海岬 情报 listener');
       await press(t, 'template-tide.listener');
       final draft = _current(t);
@@ -123,6 +126,9 @@ void main() {
     await enter(t, 'source-search', 'tide 海岬');
     await capture(t, 'studio-phone-art');
     await enter(t, 'source-search', 'tide.guard');
+    final art = t.semantics.find(control('art-tide.guard'));
+    expect(art.label, '灯塔守卫');
+    expect(art.hint, '海岬卫队，步兵');
     await press(t, 'art-tide.guard');
     final selected = _current(t);
     expect(selected.card, same(original.card));

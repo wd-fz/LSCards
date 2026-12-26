@@ -231,66 +231,8 @@ class _SourcePickerState extends State<_SourcePicker> {
                               : illustrationRatio,
                         ),
                         itemCount: results.length,
-                        itemBuilder: (context, index) {
-                          final card = results[index], id = card.id;
-                          return Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              if (templates)
-                                BattleCardWidget(
-                                  key: ValueKey((bundled, id)),
-                                  pack: source,
-                                  card: card,
-                                  tilt: false,
-                                  look: source.style(id).copyWith(foil: false),
-                                )
-                              else
-                                ClipRRect(
-                                  borderRadius: corners,
-                                  child: CardArt(
-                                    bytes: source.artwork(id),
-                                    look: source.style(id),
-                                    kind: card.kind,
-                                    tint: factionColor(source, card.faction),
-                                  ),
-                                ),
-                              if (!templates)
-                                Align(
-                                  alignment: Alignment.bottomCenter,
-                                  child: Container(
-                                    width: double.infinity,
-                                    color: Colors.black54,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 4,
-                                    ),
-                                    child: Text(
-                                      source.name(id),
-                                      style: heading(12),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ),
-                              Material(
-                                color: Colors.transparent,
-                                child: Semantics(
-                                  label: source.name(id),
-                                  button: true,
-                                  child: InkWell(
-                                    key: ValueKey(
-                                      templates ? 'template-$id' : 'art-$id',
-                                    ),
-                                    onTap: () => Navigator.pop(context, (
-                                      pack: source,
-                                      id: id,
-                                    )),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          );
-                        },
+                        itemBuilder: (context, index) =>
+                            _sourceTile(context, source, results[index]),
                       ),
                     ),
                 ],
@@ -299,6 +241,84 @@ class _SourcePickerState extends State<_SourcePicker> {
           },
         ),
       ),
+    );
+  }
+
+  Widget _sourceTile(BuildContext context, KPack source, CardDef card) {
+    final id = card.id;
+    final name = source.name(id);
+    final details = [
+      source.name(card.faction),
+      context.tr('kind.${card.kind.name}'),
+      if (templates) ...[
+        context.tr('rarity.${card.rarity.name}'),
+        '${context.tr('editor.cost')} ${card.cost}',
+        if (card.kind.isUnit) ...[
+          '${context.tr('editor.operation')} ${card.operation}',
+          '${context.tr('editor.attack')} ${card.attack}',
+          '${context.tr('editor.health')} ${card.health}',
+        ],
+        source.description(id),
+      ],
+    ].where((s) => s.isNotEmpty).join('，');
+    final face = templates
+        ? BattleCardWidget(
+            key: ValueKey((bundled, id)),
+            pack: source,
+            card: card,
+            tilt: false,
+            look: source.style(id).copyWith(foil: false),
+          )
+        : ClipRRect(
+            borderRadius: corners,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                CardArt(
+                  bytes: source.artwork(id),
+                  look: source.style(id),
+                  kind: card.kind,
+                  tint: factionColor(source, card.faction),
+                ),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    width: double.infinity,
+                    color: Colors.black54,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      name,
+                      style: heading(12),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+    // A single accessible button owns the title. Raw numbers read in paint
+    // order would not tell the listener which value is attack or defence.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ExcludeSemantics(child: face),
+        Material(
+          color: Colors.transparent,
+          child: Semantics(
+            label: name,
+            hint: details,
+            button: true,
+            child: InkWell(
+              key: ValueKey(templates ? 'template-$id' : 'art-$id'),
+              onTap: () => Navigator.pop(context, (pack: source, id: id)),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
