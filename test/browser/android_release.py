@@ -61,28 +61,35 @@ def tap(label):
 
 
 def verify_fullscreen():
-    # API 30 emulator. Check the real app window as well as the two system
-    # bars. An edge-to-edge window alone could still have bars drawn over it.
+    # Accessibility bounds can be clipped to Display.getSize() on Android 11.
+    # Use WindowManager for both the actual app frame and the system bars.
     sizes = re.findall(rb'(\d+)x(\d+)', adb('shell', 'wm', 'size'))
     width, height = (int(i) for i in sizes[-1])
-    bounds = f'[0,0][{width},{height}]'
-    dump = adb('exec-out', 'uiautomator', 'dump', '/dev/tty')
-    root = ElementTree.fromstring(dump[dump.index(b'<hierarchy'):dump.index(b'</hierarchy>') + 12])
-    assert any(node.get('bounds') == bounds and node.get('package') == 'org.wd_fz.lscards'
-               for node in root.iter('node')), 'app does not cover the display'
+    full = f'[0,0][{width},{height}]'
     state = adb('shell', 'dumpsys', 'window', 'displays').decode()
+    windows = adb('shell', 'dumpsys', 'window', 'windows').decode()
+    blocks = re.split(r'Window #\d+ Window\{', windows)[1:]
+    app = next(block for block in blocks if 'org.wd_fz.lscards/' in block.splitlines()[0])
+    frames = re.findall(r'\b(?:mFrame|frame)=(\[\d+,\d+\]\[\d+,\d+\])', app)
+    print('WindowManager display', full, 'app frames', frames[:4], flush=True)
+    for line in app.splitlines():
+        if any(s in line for s in ('Frames:', 'mFrame=', 'isOnScreen=', 'isVisible=',
+                                   'mSystemUiVisibility=', 'RequestedVisibilities')):
+            print('Game window', line.strip()[:220], flush=True)
+    hidden = {}
     for kind in ('STATUS', 'NAVIGATION'):
         sources = [line.strip() for line in state.splitlines()
-                   if 'ITYPE_' + kind + '_BAR ' in line and 'visible=' in line.lower()]
-        if sources:
-            assert any('visible=false' in line.lower() for line in sources), sources[:1]
-        else:
-            windows = adb('shell', 'dumpsys', 'window', 'windows').decode()
-            name = 'StatusBar' if kind == 'STATUS' else 'NavigationBar'
-            bars = [block for block in re.split(r'Window #\d+ Window\{', windows)
-                    if name + '}' in block.splitlines()[0]]
-            assert any('isVisible=false' in bar or 'isOnScreen=false' in bar
-                       for bar in bars), name + ' still visible'
+                   if 'ITYPE_' + kind + '_BAR' in line and 'visible=' in line.lower()]
+        name = 'StatusBar' if kind == 'STATUS' else 'NavigationBar'
+        bars = [block for block in blocks if name + '}' in block.splitlines()[0]]
+        flags = [line.strip() for bar in bars for line in bar.splitlines()
+                 if 'isVisible=' in line or 'isOnScreen=' in line or 'mHasSurface=' in line]
+        print(name, 'insets', sources[:3], 'window', flags[:4], flush=True)
+        hidden[name] = (all('visible=false' in line.lower() for line in sources)
+                        if sources else any('isVisible=false' in bar or 'isOnScreen=false' in bar
+                                            for bar in bars))
+    assert full in frames, 'app does not cover the display'
+    assert all(hidden.values()), hidden
     print('Verified immersive fullscreen and hidden status/navigation bars', flush=True)
 
 
