@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lscards/ai/opponent.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/deck/deck.dart';
 import 'package:lscards/deck/drafts.dart';
@@ -83,6 +85,83 @@ void main() {
       expect(game.view!.revision, previous + 1);
     },
   );
+
+  testWidgets('play an entire practice match using keys only', (t) async {
+    final game = newGame(seed: 311);
+    final ai = Opponent(base.rules);
+    await mount(t, BattleScreen(pack: base, session: game));
+    Future<void> key(LogicalKeyboardKey k) async {
+      await t.sendKeyEvent(k);
+      await t.pump();
+    }
+
+    const right = LogicalKeyboardKey.arrowRight;
+    const enter = LogicalKeyboardKey.enter;
+    const numbers = [
+      LogicalKeyboardKey.digit1,
+      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit3,
+      LogicalKeyboardKey.digit4,
+      LogicalKeyboardKey.digit5,
+      LogicalKeyboardKey.digit6,
+      LogicalKeyboardKey.digit7,
+      LogicalKeyboardKey.digit8,
+      LogicalKeyboardKey.digit9,
+    ];
+    final seen = <Type>{};
+    while (!game.finished) {
+      final view = game.view!;
+      expect(view.revision, lessThan(512));
+      final action = ai.choose(view);
+      seen.add(action.runtimeType);
+      if (action is Mulligan) {
+        for (final index in action.indices) {
+          await key(numbers[index]);
+        }
+        await key(enter);
+      } else if (action is EndTurn) {
+        await key(LogicalKeyboardKey.keyE);
+      } else {
+        final source = switch (action) {
+          Play play => Selection.hand(play.index),
+          Attack attack => Selection.unit(attack.unit),
+          Advance move => Selection.unit(move.unit),
+          _ => throw StateError('Unexpected action $action'),
+        };
+        final hand = source.hand;
+        if (hand != null && hand < numbers.length) {
+          await key(numbers[hand]);
+        } else {
+          final index =
+              hand ??
+              view.hand.length +
+                  view.pieces.indexWhere((p) => p.uid == source.unit);
+          for (var i = 0; i <= index; i++) {
+            await key(right);
+          }
+          await key(enter);
+        }
+        final offset = source
+            .options(view)
+            .toList()
+            .indexWhere((a) => mapEquals(a.toJson(), action.toJson()));
+        expect(offset, greaterThanOrEqualTo(0));
+        for (var i = 0; i < offset; i++) {
+          await key(right);
+        }
+        await key(enter);
+      }
+      await t.pumpAndSettle();
+      expect(
+        game.view!.revision,
+        greaterThan(view.revision),
+        reason: '${action.toJson()} at ${view.revision}',
+      );
+      expect(t.takeException(), isNull);
+    }
+    expect(seen, containsAll([Mulligan, Play, EndTurn, Attack]));
+    expect(by('final-result'), findsOneWidget);
+  }, timeout: const Timeout(Duration(minutes: 6)));
 
   testWidgets('disconnected table can inspect and read log but cannot submit', (
     t,

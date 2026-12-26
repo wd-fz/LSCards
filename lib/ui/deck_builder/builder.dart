@@ -186,9 +186,15 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
     }
   }
 
+  void _showRoster(bool visible) {
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    setState(() => _list = visible);
+  }
+
   void _step(bool forward) {
     final from = forward ? _redo : _undo;
     if (from.isEmpty || _saving) return;
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
     setState(() {
       (forward ? _undo : _redo).add(_deck);
       _deck = from.removeLast();
@@ -547,7 +553,7 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
       onPopInvokedWithResult: (popped, _) async {
         if (popped || _saving) return;
         if (!wide && _list) {
-          setState(() => _list = false);
+          _showRoster(false);
           return;
         }
         await _leave();
@@ -627,12 +633,12 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
                     ),
                     GestureDetector(
                       onVerticalDragEnd: (d) =>
-                          setState(() => _list = d.primaryVelocity! < 0),
+                          _showRoster((d.primaryVelocity ?? 0) < 0),
                       child: Material(
                         color: Tone.high,
                         child: InkWell(
                           key: ValueKey('choice-${!_list}'),
-                          onTap: () => setState(() => _list = !_list),
+                          onTap: () => _showRoster(!_list),
                           child: SizedBox(
                             height: 52,
                             child: Row(

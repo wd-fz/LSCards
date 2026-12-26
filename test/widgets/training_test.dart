@@ -50,13 +50,20 @@ void main() {
             expect(t.takeException(), isNull);
           }
           expect(find.text('训练完成'), findsOneWidget);
-          if (viewport.width < 1000 || entry.key == solutions.keys.last) break;
+          if ((w == 320 && entry.key == 'breakout') ||
+              (w < 1000 && entry.key == 'radar') ||
+              entry.key == solutions.keys.last)
+            break;
           await tapText(t, '下一关');
           if (entry.key == 'breakout') await capture(t, 'training-reach');
           if (entry.key == 'wings') await capture(t, 'training-iron');
         }
         await click(t, 'return-home');
-        final count = w < 1000 ? 1 : solutions.length;
+        final count = w == 320
+            ? 1
+            : w < 1000
+            ? 4
+            : solutions.length;
         expect(find.text('已完成 $count / ${solutions.length}'), findsOneWidget);
         await capture(t, 'completed-$w');
         await back(t);

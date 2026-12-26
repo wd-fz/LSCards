@@ -37,6 +37,9 @@ class _DeckShelfState extends ConsumerState<DeckShelf> {
   }
 
   Future<void> open({Deck? deck, DeckDraft? draft, String? action}) async {
+    // A draft-saved message from the preceding visit must not cover the
+    // persistent mobile roster control when re-entering immediately.
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
     await push<void>(
       context,
       DeckBuilderScreen(

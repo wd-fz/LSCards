@@ -158,6 +158,7 @@ void main() {
         if (w < 855) await press(t, 'choice-false');
         await enter(t, 'find-card', '海角巡逻兵');
         await press(t, 'more-custom.1');
+        expect(t.widget<IconButton>(by('more-custom.1')).onPressed, isNotNull);
         await press(t, 'more-custom.1');
         expect(t.widget<IconButton>(by('more-custom.1')).onPressed, isNull);
         if (w < 855) await press(t, 'choice-true');
