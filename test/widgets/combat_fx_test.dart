@@ -85,6 +85,21 @@ void main() {
         viewport: viewport,
       );
       await capture(t, 'unit-types-${viewport.width.round()}');
+      for (final piece in game.view!.pieces) {
+        final tile = by('unit-${piece.uid}');
+        expect(tile, findsOneWidget);
+        expect(
+          find.descendant(
+            of: tile,
+            matching: find.text(base.name(piece.cardId)),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(of: tile, matching: find.text('HQ')),
+          findsNothing,
+        );
+      }
       for (final (id, kind) in [
         (4, '火炮'),
         (5, '坦克'),
@@ -119,6 +134,20 @@ void main() {
         lessThanOrEqualTo(t.getTopLeft(attack).dy),
       );
       await click(t, 'unit-9');
+      expect(
+        find.descendant(
+          of: by('inspect-dialog-tide.tern'),
+          matching: find.text(base.name('tide.tern')),
+        ),
+        findsWidgets,
+      );
+      expect(
+        find.descendant(
+          of: by('unit-9'),
+          matching: find.text(base.name('tide.tern')),
+        ),
+        findsNothing,
+      );
       expect(
         find.descendant(of: by('unit-9'), matching: find.text('战斗机')),
         findsOneWidget,
