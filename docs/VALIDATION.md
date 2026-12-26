@@ -46,6 +46,34 @@ done
 dart run tool/check_drafts.dart 1000
 ```
 
+## 发布版实测
+
+[GitHub Pages](https://wd-fz.github.io/LSCards/) 的版本文件为 1.4.0，构建号 7。下载的内置卡包、WebAssembly 程序、启动页和模组存储脚本都与本地发行构建一致。[构建日志](https://github.com/wd-fz/LSCards/actions/runs/51878464245)对应提交 [26e34a6](https://github.com/wd-fz/LSCards/commit/26e34a63128c2ce9ff5e01bd0332949c3f3b5595aca151532760a4f4a9ecd7b9)。
+
+- 代码格式检查通过，静态分析无问题。单独运行纯 Dart 测试 183 项，完整 Flutter 测试 285 项，后者包含前者。Chrome 浏览器测试 9 项，覆盖手牌交互、图片解码与文件选择。
+- Linux 发行版编译成功，内置卡包一致。桌面端通过模组编辑、沙盒试牌、导出和恢复的集成测试。
+- Chromium 使用 JavaScript 后备版本访问正式站点，导入并保存[听潮纵队](examples/listening-column.txt)和[雪岭截击](examples/bridge-intercept.txt)，核对每副的 12 张盟军牌以及四张同名普通牌。刷新后两副卡组都在。
+- 同一浏览器导入[示范回放](replays/v1.4.0.txt)。从第 15 步接手乙方，点按断桥行动只打开详情。拖到守卫上后，指挥点从 4 变为 1。最近行动从下往上依次记载支付、打出指令、抑制、承受 1 点实际伤害和阵亡。返回原回放，仍为第 15 步，守卫仍有 1 防。
+
+[![接手第 15 步，受伤守卫还有 1 防](images/replay-before.png)](images/replay-before.png)
+
+[![第二次抑制后，守卫受到剩余的 1 点实际伤害并阵亡](images/replay-after.png)](images/replay-after.png)
+
+### Android 测试包
+
+[发布页](https://github.com/wd-fz/LSCards/releases/tag/test-51878464245-1) · [LSCards-test.apk](https://github.com/wd-fz/LSCards/releases/download/test-51878464245-1/LSCards-test.apk) · [SHA256SUMS.txt](https://github.com/wd-fz/LSCards/releases/download/test-51878464245-1/SHA256SUMS.txt)
+
+| 项目 | 下载后的验证结果 |
+| --- | --- |
+| 包名与版本 | `org.wdfz.lscards`，1.4.0，版本号 7 |
+| 文件大小 | 76,812,771 字节 |
+| SHA-256 | `f88a6ed82ba47673d4a0b6f924f76d6486497291a2ac418ef3f3f071b8c292ec` |
+| 最低与目标 Android API | 24 和 36 |
+| 架构 | armeabi-v7a、arm64-v8a、x86_64 均包含 Flutter、游戏逻辑和 SoLoud 动态库 |
+| 内置卡库 | APK 内卡库、Pages 公开卡库与仓库文件一致，均为 6,771,939 字节 |
+
+已核对 GitHub 发布资产的文件摘要、本地下载文件和随包校验清单。完整性检查与 `apksigner verify` 均通过。1.4.0 和 1.3.1 的测试证书不同，无法直接覆盖安装。卸载前请先[备份可导出的内容](../README.md#存档与备份)。
+
 ## 回放兼容性
 
 [命令行验证器](../tool/verify.dart)逐步重放 233 份旧版本记录，涵盖 3 个对战规则修订，合计 22,611 步。另用 1.4.0 的[模拟工具](../tool/simulate.dart)生成 100 份完整对局，共 10,168 步。加上本版的 104 步示范回放，合计 334 份文件，32,883 步，均通过校验。不同存档可能采用相同种子和开局。
