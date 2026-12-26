@@ -13,6 +13,9 @@ final class Diagnostic {
 
 final class CardLinter {
   const CardLinter();
+  static bool allowsTrigger(CardKind kind, Trigger trigger) =>
+      (kind == CardKind.counter) == trigger.isReaction &&
+      (kind != CardKind.order || trigger == Trigger.deploy);
   static final identifier = RegExp(r'^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$');
 
   List<Diagnostic> check(RuleBook rules) {
@@ -147,8 +150,7 @@ final class CardLinter {
     var intelTotal = 0;
     for (final (index, a) in card.abilities.indexed) {
       path = '${index + 1}';
-      if ((card.kind == CardKind.counter) != a.trigger.isReaction ||
-          (card.kind == CardKind.order && a.trigger != Trigger.deploy)) {
+      if (!allowsTrigger(card.kind, a.trigger)) {
         error('trigger.invalid');
       }
       condition(a.condition, 1);

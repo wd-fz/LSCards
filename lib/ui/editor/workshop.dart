@@ -19,10 +19,12 @@ import '../share.dart';
 import '../style.dart';
 import '../words.dart';
 import 'abilities.dart';
+import 'card_sources.dart';
 import 'art_controls.dart';
 import 'art_templates.dart';
 import 'library.dart';
 import 'preview.dart';
+import 'print_export.dart';
 import 'properties.dart';
 
 part 'workspace_actions.dart';
@@ -69,6 +71,7 @@ class _WorkshopState extends ConsumerState<Workshop> {
   String? _faction;
   bool _busy = false;
   String _pane = 'list', _tab = 'basic';
+  CardLibrary? _library;
   KPack get pack => _bench.pack;
   CardDraft get draft => _bench.current;
   GameResources get data => ref.read(resourcesProvider);
@@ -160,9 +163,34 @@ class _WorkshopState extends ConsumerState<Workshop> {
     _replace(
       Workbench.newCard(
         pack,
-        CardDraft.newUnit(pack, context.tr('editor.blank'), faction: _faction),
+        CardDraft.newUnit(
+          pack,
+          context.tr('editor.blank'),
+          faction: _faction ?? draft.card.faction,
+        ),
       ),
     );
+  }
+
+  Future<void> _fromTemplate() async {
+    final faction = _faction ?? draft.card.faction;
+    final choice = await chooseCardSource(context, pack, forFaction: faction);
+    if (choice == null || !mounted) return;
+    if (!await _allowDiscard() || !mounted) return;
+    final name = choice.pack.name(choice.id);
+    final title = context.tr('editor.copyTitle', name);
+    final next = CardDraft.fromTemplate(
+      source: choice.pack,
+      id: choice.id,
+      target: pack,
+      faction: faction,
+      builtIn: identical(choice.pack, data.base),
+      title: title.length <= 64 ? title : name,
+    );
+    _replace(Workbench.newCard(pack, next));
+    if (next.card.rarity != choice.pack.rules[choice.id].rarity) {
+      notice(context, context.tr('mod.demote'));
+    }
   }
 
   Future<void> _select(String id) async {
@@ -184,6 +212,31 @@ class _WorkshopState extends ConsumerState<Workshop> {
     notice(context, context.tr('editor.fix'));
   }
 
+  Future<void> _print() => _run(
+    'editor.fileFail',
+    () => exportCardPrint(context, pack, draft, description, files),
+  );
+
+  // Keep the catalogue out of per-frame camera and typing updates.
+  CardLibrary _cardList() {
+    final previous = _library;
+    if (previous != null &&
+        identical(previous.pack, pack) &&
+        previous.id == _bench.source &&
+        previous.faction == _faction) {
+      return previous;
+    }
+    return _library = CardLibrary(
+      pack: pack,
+      id: _bench.source,
+      select: _select,
+      create: _create,
+      fromTemplate: _fromTemplate,
+      faction: _faction,
+      filter: _filter,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final issues = _bench.diagnostics;
@@ -197,6 +250,7 @@ class _WorkshopState extends ConsumerState<Workshop> {
       },
       if (draft.card.kind != CardKind.headquarters)
         'duplicate': (Icons.copy_all_rounded, _copy),
+      'print': (Icons.image_outlined, _print),
       'share': (Icons.share_outlined, () => _share(false)),
       'shareFile': (Icons.save_alt_outlined, () => _share(true)),
       'importCard': (Icons.content_paste_rounded, () => _importCard(false)),
@@ -294,20 +348,12 @@ class _WorkshopState extends ConsumerState<Workshop> {
             ],
             body: LayoutBuilder(
               builder: (context, c) {
-                final list = CardLibrary(
-                  pack: pack,
-                  id: _bench.source,
-                  select: _select,
-                  create: _create,
-                  faction: _faction,
-                  filter: _filter,
-                );
                 if (wide) {
                   return Row(
                     children: [
                       SizedBox(
                         width: (c.maxWidth * .204).clamp(222.0, 288.0),
-                        child: list,
+                        child: _cardList(),
                       ),
                       Expanded(child: _preview(issues)),
                       SizedBox(
@@ -335,7 +381,7 @@ class _WorkshopState extends ConsumerState<Workshop> {
                     ),
                     Expanded(
                       child: switch (_pane) {
-                        'list' => list,
+                        'list' => _cardList(),
                         'preview' => _preview(issues),
                         _ => _properties(issues),
                       },
@@ -388,11 +434,29 @@ class _WorkshopState extends ConsumerState<Workshop> {
                   description: description,
                   onCamera: (look) => _update(draft.copyWith(look: look)),
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  context.tr('editor.pan'),
-                  style: const TextStyle(color: Tone.secondary, fontSize: 12),
-                  textAlign: TextAlign.center,
+                const SizedBox(height: 10),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  children: [
+                    if (draft.image != null ||
+                        pack.files.containsKey('assets/art/${draft.look.art}'))
+                      Text(
+                        context.tr('editor.pan'),
+                        style: const TextStyle(
+                          color: Tone.secondary,
+                          fontSize: 12,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    OutlinedButton.icon(
+                      key: const ValueKey('export-print'),
+                      onPressed: _print,
+                      icon: const Icon(Icons.image_outlined, size: 18),
+                      label: Text(context.tr('editor.print')),
+                    ),
+                  ],
                 ),
                 if (description.isNotEmpty) ...[
                   const SizedBox(height: 9),

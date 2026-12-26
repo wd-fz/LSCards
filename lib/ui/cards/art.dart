@@ -11,6 +11,12 @@ import 'artwork_image.dart';
 
 const illustrationRatio = 4 / 3;
 
+Future<Uint8List> encodePng(ui.Image image) async {
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  if (data == null) throw const FormatException('PNG encoding failed');
+  return Uint8List.sublistView(data);
+}
+
 /// Paint at a fixed output resolution, independent of the preview's size,
 /// device pixel ratio, and whether the user has scrolled the preview offscreen.
 Future<Uint8List> paintPng(CustomPainter painter, Size size) async {
@@ -23,9 +29,7 @@ Future<Uint8List> paintPng(CustomPainter painter, Size size) async {
       size.height.round(),
     );
     try {
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (data == null) throw const FormatException('PNG encoding failed');
-      return Uint8List.sublistView(data);
+      return await encodePng(image);
     } finally {
       image.dispose();
     }

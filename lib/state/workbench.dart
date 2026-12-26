@@ -22,7 +22,22 @@ final class Workbench {
   bool get canUndo => _past.isNotEmpty;
   bool get canRedo => _future.isNotEmpty;
   String get id => current.card.id;
-  List<Diagnostic> get diagnostics => current.inspect(pack, replacing: source);
+  // RuleBook and CardDef are immutable. A camera movement, an image upload or
+  // a change between two valid titles does not change any rule diagnostics.
+  (CardDef, bool, bool)? _checked;
+  late List<Diagnostic> _issues;
+  List<Diagnostic> get diagnostics {
+    final key = (
+      current.card,
+      current.invalidTitle,
+      current.invalidDescription,
+    );
+    if (key != _checked) {
+      _issues = List.unmodifiable(current.inspect(pack, replacing: source));
+      _checked = key;
+    }
+    return _issues;
+  }
 
   void change(CardDraft next) {
     final group = next.title != current.title
@@ -32,7 +47,11 @@ final class Workbench {
         : next.card.id != current.card.id
         ? 'id'
         : next.look != current.look &&
+              identical(current.image, next.image) &&
               next.look.art == current.look.art &&
+              next.look.index == current.look.index &&
+              next.look.columns == current.look.columns &&
+              next.look.rows == current.look.rows &&
               next.look.foil == current.look.foil
         ? 'camera'
         : null;

@@ -11,9 +11,11 @@ Future<Effect?> editEffect(
   KPack pack, {
   Effect? effect,
   required CardDef card,
+  required Trigger trigger,
 }) => showDialog<Effect>(
   context: context,
-  builder: (_) => _EffectDialog(pack: pack, card: card, initial: effect),
+  builder: (_) =>
+      _EffectDialog(pack: pack, card: card, trigger: trigger, initial: effect),
 );
 
 class _EffectDialog extends StatefulWidget {
@@ -21,10 +23,12 @@ class _EffectDialog extends StatefulWidget {
     required this.initial,
     required this.pack,
     required this.card,
+    required this.trigger,
   });
   final Effect? initial;
   final KPack pack;
   final CardDef card;
+  final Trigger trigger;
   @override
   State<_EffectDialog> createState() => _EffectDialogState();
 }
@@ -45,6 +49,10 @@ class _EffectDialogState extends State<_EffectDialog> {
   late int _amount = widget.initial?.amount ?? 1;
   late int _defense = widget.initial?.defense ?? 0;
   late String? _token = widget.initial?.token ?? _tokens.firstOrNull;
+  bool get _manual =>
+      widget.trigger == Trigger.deploy &&
+      !widget.card.token &&
+      widget.card.kind != CardKind.headquarters;
 
   bool get _traitAction =>
       _type == EffectType.grant || _type == EffectType.remove;
@@ -93,9 +101,10 @@ class _EffectDialogState extends State<_EffectDialog> {
         EffectType.remove => Allegiance.enemy,
         _ => Allegiance.any,
       };
-      if (type == EffectType.control &&
-          (widget.card.kind == CardKind.counter || widget.card.token)) {
-        _target = Target.randomEnemy;
+      if (_target == Target.manual && !_manual) {
+        _target = _side == Allegiance.ally
+            ? Target.randomAlly
+            : Target.randomEnemy;
       }
       _hq = false;
       _amount = 1;
@@ -147,6 +156,12 @@ class _EffectDialogState extends State<_EffectDialog> {
           id: 'effect-type',
           label: context.tr('editor.effect'),
           options: EffectType.values,
+          enabled: (type) => switch (type) {
+            EffectType.cancel => widget.trigger.isReaction,
+            EffectType.link => _manual && widget.card.kind.isUnit,
+            EffectType.summon => _tokens.isNotEmpty,
+            _ => true,
+          },
           value: _type,
           name: (t) => context.tr('effect.${t.name}'),
           onChanged: _choose,
@@ -177,6 +192,7 @@ class _EffectDialogState extends State<_EffectDialog> {
                     ]
                   : Target.values,
               value: _target,
+              enabled: (target) => target != Target.manual || _manual,
               name: (t) => t == Target.self && _sideAction
                   ? context.tr('side.ally')
                   : context.tr('target.${t.name}'),

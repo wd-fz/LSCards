@@ -2,10 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../pack/card_draft.dart';
 import '../../pack/kpack.dart';
-import '../cards/art.dart';
-import '../cards/battle_card.dart';
 import '../style.dart';
 import '../words.dart';
+import 'card_sources.dart';
 import 'controls.dart';
 
 class ArtControls extends StatelessWidget {
@@ -23,97 +22,9 @@ class ArtControls extends StatelessWidget {
   final VoidCallback pick, templates;
 
   Future<void> _browse(BuildContext context) async {
-    final pool = pack.rules.cards.values
-        .where((c) => pack.artwork(c.id) != null)
-        .toList();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (c) => Dialog(
-        insetPadding: const EdgeInsets.all(15),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 710, maxHeight: 570),
-          child: Column(
-            children: [
-              ListTile(
-                title: Text(context.tr('editor.reuse'), style: heading(17)),
-                trailing: IconButton(
-                  onPressed: () => Navigator.pop(c),
-                  icon: const Icon(Icons.close),
-                ),
-              ),
-              Expanded(
-                child: GridView.builder(
-                  itemCount: pool.length,
-                  padding: const EdgeInsets.all(12),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 200,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    childAspectRatio: illustrationRatio,
-                  ),
-                  itemBuilder: (_, i) {
-                    final card = pool[i];
-                    final id = card.id;
-                    return ClipRRect(
-                      borderRadius: corners,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          CardArt(
-                            bytes: pack.artwork(id),
-                            look: pack.style(id),
-                            kind: card.kind,
-                            tint: factionColor(pack, card.faction),
-                          ),
-                          Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 4,
-                                horizontal: 6,
-                              ),
-                              color: Colors.black54,
-                              child: Text(
-                                pack.name(id),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: heading(12, spacing: 0),
-                              ),
-                            ),
-                          ),
-                          Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              key: ValueKey('art-$id'),
-                              onTap: () => Navigator.pop(c, id),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (result == null || !context.mounted) return;
-    final previous = draft.look;
-    onChanged(
-      draft.copyWith(
-        clearImage: true,
-        look: pack
-            .style(result)
-            .copyWith(
-              ink: previous.ink,
-              vignette: previous.vignette,
-              foil: previous.foil,
-            ),
-      ),
-    );
+    final choice = await chooseCardSource(context, pack);
+    if (choice == null || !context.mounted) return;
+    onChanged(draft.reuseArtwork(pack, choice.pack, choice.id));
   }
 
   @override
@@ -171,9 +82,7 @@ class ArtControls extends StatelessWidget {
         const SizedBox(height: 8),
         OutlinedButton.icon(
           key: const ValueKey('reuse-art'),
-          onPressed: pack.rules.cards.keys.any((id) => pack.artwork(id) != null)
-              ? () => _browse(context)
-              : null,
+          onPressed: () => _browse(context),
           icon: const Icon(Icons.photo_library_outlined),
           label: Text(context.tr('editor.reuse')),
         ),
