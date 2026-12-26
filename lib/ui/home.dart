@@ -377,19 +377,27 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
           ),
         ),
         SizedBox(height: compact ? 0 : 6),
-        Row(
-          children: [
-            const Expanded(child: Divider(color: Tone.brass, endIndent: 15)),
-            Text(
-              '版本代号  ·  $title',
-              style: figures(
-                compact ? 13 : 17,
-                color: Tone.gold,
-                spacing: compact ? 1.5 : 2.5,
+        LayoutBuilder(
+          builder: (context, space) => Row(
+            children: [
+              const Expanded(child: Divider(color: Tone.brass, endIndent: 15)),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: space.maxWidth * .86),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '版本代号  ·  $title',
+                    style: figures(
+                      compact ? 13 : 17,
+                      color: Tone.gold,
+                      spacing: compact ? 1.5 : 2.5,
+                    ),
+                  ),
+                ),
               ),
-            ),
-            const Expanded(child: Divider(color: Tone.brass, indent: 10)),
-          ],
+              const Expanded(child: Divider(color: Tone.brass, indent: 10)),
+            ],
+          ),
         ),
         SizedBox(
           height: compact

@@ -98,7 +98,17 @@ void main() {
     await mount(t, null, data: data, files: disk);
     await workshopFlow(t, disk, screenshot: capture);
     await back(t);
-    expect(find.textContaining('副本 2'), findsOneWidget);
+    // The same local title identifies the imported row and the editing
+    // destination. The original row must keep its own display name.
+    final duplicate = find.textContaining('副本 2');
+    expect(data.repository.mods, hasLength(2));
+    for (final key in ['open-mod-0', 'mod-destination']) {
+      expect(find.descendant(of: by(key), matching: duplicate), findsOneWidget);
+    }
+    expect(
+      find.descendant(of: by('open-mod-1'), matching: duplicate),
+      findsNothing,
+    );
     final recovered = await GameResources.load(
       base,
       store,

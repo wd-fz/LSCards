@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +20,26 @@ void main() {
   test('decode an in-memory PNG with the platform image codec', () async {
     await validateArtwork(png);
   });
+
+  test(
+    'faction icon keeps its aspect ratio and fits a 256 pixel square',
+    () async {
+      for (final (w, h) in [(512, 320), (320, 512)]) {
+        final recorder = ui.PictureRecorder();
+        ui.Canvas(recorder)
+            .drawColor(const ui.Color(0x994488ff), ui.BlendMode.src);
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(w, h);
+        picture.dispose();
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        image.dispose();
+        final icon = await encodeFactionIcon(Uint8List.sublistView(bytes!));
+        final data = ByteData.sublistView(icon);
+        expect((data.getUint32(16), data.getUint32(20)), (w ~/ 2, h ~/ 2));
+        await validateArtwork(icon);
+      }
+    },
+  );
 
   test(
     'read-only atlas slices decode once and retain their cache key',
