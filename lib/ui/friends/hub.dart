@@ -542,7 +542,7 @@ class _Panel extends StatelessWidget {
           padding: EdgeInsets.all(
             MediaQuery.sizeOf(context).width < 580 ? 16 : 23,
           ),
-          child: child,
+          child: Material(type: MaterialType.transparency, child: child),
         ),
       ],
     ),

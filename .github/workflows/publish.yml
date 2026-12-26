@@ -65,8 +65,8 @@ jobs:
         run: tool/with_worker.sh dart test -r expanded -j 2
       - name: Verify broadcasts and manual joins between two native clients with no Internet route
         run: tool/test_lan_offline.sh
-      - name: Check combat effects, room UI, guest perspective, history and training
-        run: flutter test --no-pub test/widgets/{combat_fx,friends,seat_visibility,training,playthrough,interface}_test.dart
+      - name: Check combat effects, input, editor, deck builder, rooms, history and training
+        run: flutter test --no-pub --concurrency=3 test/widgets
 
   web:
     name: GitHub Pages bundle and WSS browser interoperability
