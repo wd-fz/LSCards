@@ -88,6 +88,7 @@ Future<void> workshopFlow(
 
   await press(t, 'choice-effects');
   await press(t, 'ability-add');
+  await press(t, 'quick-custom');
   await press(t, 'add-group-a0');
   await press(t, 'add-subgroup-a0');
   await press(t, 'effect-0-0');

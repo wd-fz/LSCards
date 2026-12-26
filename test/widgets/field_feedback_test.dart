@@ -124,14 +124,14 @@ void main() {
     expect(game.view!.piece(3)!.health, 4);
   });
 
-  testWidgets('作战记录分别展示出牌支出和补给入账', (t) async {
+  testWidgets('作战记录合并出牌费用，保留补给入账', (t) async {
     final game = await open(t, 'supply', phone: true);
     await issue(t, const Play(0, slot: 1));
     expect(game.view!.me.credits, 2);
     await issue(t, const Play(0));
     expect(game.view!.me.credits, 4);
     await click(t, 'battle-log');
-    for (final text in ['支付 · 指挥点 −5', '支付 · 指挥点 −2', '补给 · 指挥点 +4']) {
+    for (final text in ['（5 费）', '（2 费）', '补给 · 指挥点 +4']) {
       expect(find.textContaining(text), findsOneWidget);
     }
     await capture(t, 'supply-log');

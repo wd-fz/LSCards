@@ -34,15 +34,31 @@ class FieldStat extends StatelessWidget {
   Widget build(BuildContext context) {
     final cut = _cut;
     final side = size;
-    final color = raised
-        ? const Color(0xff2c6e38)
-        : wounded
-        ? const Color(0xff8f3226)
-        : switch (cut) {
-            null => Tone.deep,
-            _Cut.attack => const Color(0xffa43c26),
-            _Cut.defense => const Color(0xff18504b),
-          };
+    final color = switch (cut) {
+      null => Tone.deep,
+      _Cut.attack => const Color(0xffa43c26),
+      _Cut.defense => const Color(0xff18504b),
+    };
+    Widget mark(Widget value) => !raised && !wounded
+        ? value
+        : Stack(
+            fit: StackFit.expand,
+            clipBehavior: Clip.none,
+            children: [
+              value,
+              Positioned(
+                top: wounded ? null : -4,
+                bottom: wounded ? -4 : null,
+                right: -3,
+                child: Icon(
+                  wounded ? Icons.arrow_drop_down : Icons.arrow_drop_up,
+                  size: 16,
+                  color: wounded ? Tone.gold : Tone.mint,
+                  shadows: const [Shadow(color: Colors.black, blurRadius: 2)],
+                ),
+              ),
+            ],
+          );
     if (side == null || cut == null) {
       return Padding(
         padding: const EdgeInsets.all(3),
@@ -51,10 +67,12 @@ class FieldStat extends StatelessWidget {
             shape: BoxShape.circle,
             color: raised || wounded ? color : null,
           ),
-          child: _FrameValue(
-            number,
-            cut == null ? 26 : 22,
-            cut == null ? Tone.deep : Colors.white,
+          child: mark(
+            _FrameValue(
+              number,
+              cut == null ? 26 : 22,
+              cut == null ? Tone.deep : Colors.white,
+            ),
           ),
         ),
       );
@@ -69,7 +87,7 @@ class FieldStat extends StatelessWidget {
             right: side * .11,
             bottom: cut == _Cut.defense ? side * .08 : 0,
           ),
-          child: _FrameValue(number, side * .8, Colors.white),
+          child: mark(_FrameValue(number, side * .8, Colors.white)),
         ),
       ),
     );

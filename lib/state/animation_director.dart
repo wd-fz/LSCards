@@ -8,7 +8,10 @@ import 'battle_cue.dart';
 /// controller. Skipping completes the same transaction without replaying it.
 final class AnimationDirector extends ChangeNotifier {
   AnimationDirector(TickerProvider vsync)
-    : _clock = AnimationController(vsync: vsync);
+    : _clock = AnimationController(
+        vsync: vsync,
+        animationBehavior: AnimationBehavior.preserve,
+      );
 
   final AnimationController _clock;
   BattleCue? _cue;
@@ -149,6 +152,8 @@ final class AnimationDirector extends ChangeNotifier {
     PlayerView? from,
     RuleBook? rules,
     bool instant = false,
+    bool quick = false,
+    bool reduce = false,
     void Function(GameEvent)? onCue,
     void Function(BattleCue)? onEffect,
   }) async {
@@ -175,9 +180,16 @@ final class AnimationDirector extends ChangeNotifier {
         if (start != null && (!instant || onEffect != null)) {
           _to = _stage(start, e, next, rules);
         }
-        if (instant) {
+        final reveal =
+            from != null &&
+            e.side == from.side.other &&
+            ((e.type == EventType.order || e.type == EventType.reveal) &&
+                    e.cardId != null ||
+                e.type == EventType.secretSet);
+        if (instant || reduce) {
           if (cue.priority > (best?.priority ?? 0)) best = cue;
-          continue;
+          // With reduced motion, still allow time to read the opposing card.
+          if (instant || !reveal) continue;
         }
         // Multi-target status changes show every value but sound like one
         // action. Never coalesce damage, counterfire or separate actions.
@@ -191,9 +203,10 @@ final class AnimationDirector extends ChangeNotifier {
             previous?.event.type == e.type && previous?.sound == cue.sound,
           _ => false,
         };
-        if (!grouped) onEffect?.call(cue);
-        if (cue.durationMs == 0) continue;
-        _clock.duration = Duration(milliseconds: cue.durationMs);
+        if (!reduce && !grouped) onEffect?.call(cue);
+        final duration = reveal ? 900 : cue.durationMs;
+        if (duration == 0) continue;
+        _clock.duration = Duration(milliseconds: duration ~/ (quick ? 2 : 1));
         _clock.value = 0;
         notifyListeners();
         await _clock.forward().orCancel;
@@ -207,6 +220,10 @@ final class AnimationDirector extends ChangeNotifier {
       _locked = false;
       if (!_disposed) notifyListeners();
     }
+  }
+
+  void next() {
+    if (_clock.isAnimating) _clock.stop(canceled: false);
   }
 
   void skip() {

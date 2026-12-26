@@ -66,37 +66,18 @@ class Abilities extends StatelessWidget {
           ),
           gutter,
         ],
-        Pair(
-          OutlinedButton.icon(
-            key: const ValueKey('ability-add'),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-            ),
-            onPressed: abilities.length >= 16
-                ? null
-                : () => write([
-                    ...abilities,
-                    CardDraft.defaultAbility(card.kind),
-                  ]),
-            icon: const Icon(Icons.add, color: Tone.gold, size: 18),
-            label: Text(context.tr('editor.addAbility')),
-          ),
-          FilledButton.icon(
-            key: const ValueKey('ability-quick'),
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-            ),
-            onPressed: abilities.length >= 16
-                ? null
-                : () async {
-                    final chosen = await _chooseAbility(context, card, words);
-                    if (chosen != null && context.mounted) {
-                      write([...abilities, chosen]);
-                    }
-                  },
-            icon: const Icon(Icons.bolt, size: 18),
-            label: Text(context.tr('editor.quickAbilities')),
-          ),
+        FilledButton.icon(
+          key: const ValueKey('ability-add'),
+          icon: const Icon(Icons.add),
+          label: Text(context.tr('editor.addAbility')),
+          onPressed: abilities.length >= 16
+              ? null
+              : () async {
+                  final chosen = await _chooseAbility(context, card, words);
+                  if (chosen != null && context.mounted) {
+                    write([...abilities, chosen]);
+                  }
+                },
         ),
         if (abilities.isNotEmpty) ...[
           gutter,
@@ -412,6 +393,8 @@ Future<Ability?> _chooseAbility(
           Ability(timing, [const Effect(EffectType.intel)]),
         ),
       if (card.kind.isUnit)
+        'deathHit': (Icons.gps_fixed, Ability(Trigger.death, [hit])),
+      if (card.kind.isUnit)
         'last': (Icons.history, Ability(Trigger.death, [draw])),
       if (!hq &&
           !card.token &&
@@ -456,6 +439,12 @@ Future<Ability?> _chooseAbility(
               ],
             ),
           ),
+        SimpleDialogOption(
+          key: const ValueKey('quick-custom'),
+          onPressed: () =>
+              Navigator.pop(c, CardDraft.defaultAbility(card.kind)),
+          child: Text(c.tr('ui.ability')),
+        ),
         Align(
           alignment: Alignment.centerRight,
           child: TextButton(

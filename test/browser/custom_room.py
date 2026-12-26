@@ -29,7 +29,7 @@ class Player(Tab):
         self.type_text(DECK)
         self.button('确认')
         self.expect('盟国 12 / 12')
-        self.button('保存卡组')
+        self.button('完成')
         self.page.wait_for_timeout(700)
         self.home()
         print(self.renderer, 'sample mod and allied deck loaded', flush=True)

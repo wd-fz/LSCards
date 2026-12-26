@@ -3,43 +3,141 @@ import 'package:material_ui/material_ui.dart';
 
 import '../state/desk.dart';
 import '../state/store.dart';
+import 'deck_builder/shelf.dart';
+import 'editor/mod_workshop.dart';
+import 'history.dart';
 import 'share.dart';
 import 'style.dart';
 import 'words.dart';
 
-const appVersion = '1.5.1';
 const _repository = 'https://github.com/wd-fz/LSCards';
 
 class GameSettings extends ConsumerWidget {
-  const GameSettings({super.key});
+  const GameSettings({super.key, this.inBattle = false});
+  final bool inBattle;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(resourcesProvider);
     final pack = ref.watch(deskProvider).pack;
-    return Dialog(
-      insetPadding: const EdgeInsets.all(18),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 445),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final desk = ref.watch(deskProvider);
+    final display = desk.display;
+    final ctl = ref.read(deskProvider.notifier);
+    Future<void> apply(Future<void> change) async {
+      try {
+        await change;
+      } catch (_) {
+        if (context.mounted) notice(context, context.tr('settings.fail'));
+      }
+    }
+
+    Widget header(String key) => Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 8),
+      child: Text(context.tr(key), style: heading(18, color: Tone.gold)),
+    );
+    Widget options<T>(
+      List<T> values,
+      T current,
+      List<String> labels,
+      ValueChanged<T> change,
+    ) => Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        for (final (i, value) in values.indexed)
+          ChoiceChip(
+            label: Text(context.tr('ui.${labels[i]}')),
+            selected: current == value,
+            onSelected: (_) => change(value),
+          ),
+      ],
+    );
+    return FieldPage(
+      title: context.tr('settings'),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 660),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(context.tr('settings'), style: heading(21)),
-                  ),
-                  IconButton(
-                    tooltip: context.tr('close'),
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
+              header('ui.sound'),
+              SwitchListTile(
+                key: const ValueKey('switch-sound'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(context.tr('sound')),
+                value: desk.sound,
+                onChanged: (v) => apply(ctl.settings(sound: v)),
               ),
-              const PlayOptions(),
-              const Divider(height: 24),
+              if (desk.sound)
+                _Volume(
+                  volume: display.volume,
+                  save: (v) => apply(ctl.settings(volume: v)),
+                ),
+              header('ui.motion'),
+              options(Motion.values, display.speed, [
+                'standard',
+                'quick',
+                'instant',
+              ], (v) => apply(ctl.settings(speed: v))),
+              const SizedBox(height: 12),
+              Text(context.tr('ui.reduce')),
+              options(
+                ['system', 'on', 'off'],
+                display.reduce == null
+                    ? 'system'
+                    : display.reduce!
+                    ? 'on'
+                    : 'off',
+                ['system', 'on', 'off'],
+                (v) => apply(ctl.settings(reduction: v)),
+              ),
+              header('ui.display'),
+              options(
+                [1.0, 1.4, 2.0],
+                display.scale,
+                ['standard', 'bigText', 'hugeText'],
+                (v) => apply(ctl.settings(scale: v)),
+              ),
+              const SizedBox(height: 12),
+              ExpansionTile(
+                title: Text(context.tr('ui.keys')),
+                children: [Text(context.tr('ui.keyHelp'))],
+              ),
+              TextButton.icon(
+                icon: const Icon(Icons.school_outlined),
+                label: Text(context.tr('ui.reteach')),
+                onPressed: () async {
+                  try {
+                    await data.store.remove('coach.v1');
+                    if (context.mounted) {
+                      notice(context, context.tr('ui.coached'));
+                    }
+                  } catch (_) {
+                    if (context.mounted) {
+                      notice(context, context.tr('settings.fail'));
+                    }
+                  }
+                },
+              ),
+              header('ui.data'),
+              Text(
+                context.tr('ui.backup'),
+                style: const TextStyle(height: 1.5),
+              ),
+              if (!inBattle)
+                Wrap(
+                  children: [
+                    for (final (key, page) in [
+                      ('decks', const DeckShelf()),
+                      ('record', const BattleHistory()),
+                      ('editor', const ModWorkshop()),
+                    ])
+                      TextButton(
+                        onPressed: () => push<void>(context, page),
+                        child: Text(context.tr(key)),
+                      ),
+                  ],
+                ),
+              header('ui.about'),
               Text(
                 '${pack.name(pack.id)}    /    ${pack.id}',
                 style: heading(15, color: Tone.gold),
@@ -126,83 +224,30 @@ class GameSettings extends ConsumerWidget {
   }
 }
 
-class PlayOptions extends ConsumerStatefulWidget {
-  const PlayOptions({super.key, this.onSound, this.onVolume});
-  final ValueChanged<double>? onVolume;
-  final ValueChanged<bool>? onSound;
+class _Volume extends StatefulWidget {
+  const _Volume({required this.volume, required this.save});
+  final double volume;
+  final ValueChanged<double> save;
   @override
-  ConsumerState<PlayOptions> createState() => _PlayOptionsState();
+  State<_Volume> createState() => _VolumeState();
 }
 
-class _PlayOptionsState extends ConsumerState<PlayOptions> {
-  double? _drag;
+class _VolumeState extends State<_Volume> {
+  late double v = widget.volume;
   @override
-  Widget build(BuildContext context) {
-    final desk = ref.watch(deskProvider);
-    final volume = _drag ?? desk.volume;
-    Future<void> apply({bool? sound, bool? fast, double? level}) async {
-      try {
-        await ref
-            .read(deskProvider.notifier)
-            .settings(sound: sound, fast: fast, volume: level);
-        if (sound != null && mounted) widget.onSound?.call(sound);
-        if (level != null && mounted) widget.onVolume?.call(level);
-      } catch (_) {
-        if (context.mounted) notice(context, context.tr('settings.fail'));
-      }
-    }
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SwitchListTile(
-          key: const ValueKey('switch-sound'),
-          contentPadding: EdgeInsets.zero,
-          title: Text(context.tr('sound')),
-          value: desk.sound,
-          onChanged: (v) => apply(sound: v),
+  Widget build(BuildContext context) => Row(
+    children: [
+      Text(context.tr('ui.volume')),
+      Expanded(
+        child: Slider(
+          key: const ValueKey('fx-volume'),
+          value: v,
+          divisions: 20,
+          onChanged: (n) => setState(() => v = n),
+          onChangeEnd: widget.save,
         ),
-        if (desk.sound)
-          Row(
-            children: [
-              Text(
-                context.tr('settings.volume'),
-                style: const TextStyle(color: Tone.secondary),
-              ),
-              Expanded(
-                child: Slider(
-                  key: const ValueKey('fx-volume'),
-                  value: volume,
-                  divisions: 20,
-                  onChanged: (v) => setState(() => _drag = v),
-                  onChangeEnd: (v) async {
-                    await apply(level: v);
-                    if (mounted && _drag == v) setState(() => _drag = null);
-                  },
-                ),
-              ),
-              SizedBox(
-                width: 44,
-                child: Text(
-                  '${(volume * 100).round()}%',
-                  textAlign: TextAlign.end,
-                  style: figures(13, color: Tone.gold),
-                ),
-              ),
-            ],
-          ),
-        SwitchListTile(
-          key: const ValueKey('switch-fast'),
-          contentPadding: EdgeInsets.zero,
-          title: Text(context.tr('fast')),
-          subtitle: Text(
-            context.tr('settings.fastHelp'),
-            style: const TextStyle(fontSize: 12, color: Tone.secondary),
-          ),
-          value: desk.fast,
-          onChanged: (v) => apply(fast: v),
-        ),
-      ],
-    );
-  }
+      ),
+      Text('${(v * 100).round()}%'),
+    ],
+  );
 }

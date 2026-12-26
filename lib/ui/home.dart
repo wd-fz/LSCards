@@ -11,7 +11,7 @@ import '../state/session.dart';
 import 'battle/replay.dart';
 import 'battle/screen.dart';
 import 'cards/artwork_image.dart';
-import 'deck_builder/builder.dart';
+import 'deck_builder/shelf.dart';
 import 'editor/mod_workshop.dart';
 import 'friends/hub.dart';
 import 'history.dart';
@@ -19,6 +19,7 @@ import 'manual.dart';
 import 'settings.dart';
 import 'setup.dart';
 import 'style.dart';
+import 'training.dart';
 import 'words.dart';
 
 class CommandHome extends ConsumerStatefulWidget {
@@ -29,10 +30,37 @@ class CommandHome extends ConsumerStatefulWidget {
 
 class _CommandHomeState extends ConsumerState<CommandHome> {
   bool _starting = false;
+  int _progress = 0;
+  int _total = 25;
+  Future<void> _progressOfCourse() async {
+    final r = ref.read(resourcesProvider);
+    try {
+      final course = await TrainingLesson.load(r.base, r.store);
+      if (mounted) {
+        setState(() {
+          _progress = course.where((l) => l.best != null).length;
+          _total = course.length;
+        });
+      }
+    } on FormatException {
+      return;
+    }
+  }
+
+  Future<void> _train({bool first = false}) async {
+    await push<void>(context, TrainingScreen(first: first));
+    if (mounted) await _progressOfCourse();
+  }
 
   @override
   void initState() {
     super.initState();
+    _progressOfCourse();
+    if (Uri.base.fragment.startsWith('join=')) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) push<void>(context, const FriendHub());
+      });
+    }
     if (ref.read(resourcesProvider).restoreFailed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) notice(context, context.tr('editor.restoreFailed'));
@@ -69,23 +97,19 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
         }
         final setup = await push<Lineup>(context, SortieSetup(desk: desk));
         if (!mounted || setup == null) return;
-        if (desk.pending &&
-            !await ask(
-              context,
-              context.tr('replaceGame'),
-              context.tr('replaceHint'),
-            )) {
-          return;
-        }
-        if (!mounted) return;
         session = await controller.start(setup);
       }
       while (true) {
         if (!mounted) break;
+        bool change = false;
         final again = await push<bool>(
           context,
           BattleScreen(
             session: session,
+            onNewDeck: () {
+              change = true;
+              Navigator.pop(context, false);
+            },
             pack: desk.pack,
             openReplay: (timeline, frame) => push<void>(
               context,
@@ -93,6 +117,17 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
             ),
           ),
         );
+        if (change && mounted) {
+          await controller.refresh();
+          if (!mounted) break;
+          final setup = await push<Lineup>(
+            context,
+            SortieSetup(desk: ref.read(deskProvider)),
+          );
+          if (!mounted || setup == null) break;
+          session = await controller.start(setup);
+          continue;
+        }
         if (again != true || !mounted) break;
         session = await session.rematch(
           desk.pack,
@@ -250,7 +285,14 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
     children: [
       CommandMark(size: compact ? 30 : 36),
       const SizedBox(width: 9),
-      Text('LSCARDS', style: figures(compact ? 19 : 23, spacing: 2.6)),
+      Flexible(
+        child: FittedBox(
+          child: Text(
+            'LSCARDS',
+            style: figures(compact ? 19 : 23, spacing: 2.6),
+          ),
+        ),
+      ),
       const Spacer(),
       if (portable)
         _icon(
@@ -274,10 +316,7 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
       _icon(
         'settings',
         Icons.settings_outlined,
-        () => showDialog<void>(
-          context: context,
-          builder: (_) => const GameSettings(),
-        ),
+        () => push<void>(context, const GameSettings()),
       ),
     ],
   );
@@ -295,6 +334,12 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
   );
 
   Widget _menu(Desk desk, String title, bool compact, bool portable) {
+    final first =
+        !desk.pending &&
+        desk.stats.wins + desk.stats.losses + desk.stats.hotseat + _progress ==
+            0;
+    final last = desk.lastSetup;
+    final saved = desk.summary;
     final small = MediaQuery.sizeOf(context).height < 700;
     final button = compact
         ? 43.0
@@ -349,9 +394,27 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
               ? 27
               : 40,
         ),
+        if (first) ...[
+          _MenuButton(
+            id: 'ui.firstLesson',
+            note: context.tr('ui.intro'),
+            icon: Icons.school_outlined,
+            height: button + 12,
+            main: true,
+            onTap: () => _train(first: true),
+          ),
+          SizedBox(height: gap),
+        ],
         if (desk.pending) ...[
           _MenuButton(
             id: 'resume',
+            note: saved == null
+                ? null
+                : context.tr(
+                    'ui.resume',
+                    desk.pack.name(saved.faction),
+                    saved.turn,
+                  ),
             icon: Icons.play_arrow_rounded,
             height: button + 8,
             main: true,
@@ -363,8 +426,33 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
           id: 'start',
           icon: Icons.flight_takeoff_rounded,
           height: button + (desk.pending ? 0 : 10),
-          main: !desk.pending,
+          main: !desk.pending && !first,
+          note:
+              first ||
+                  desk.pending ||
+                  last == null ||
+                  last['aNation'] is! String ||
+                  last['bNation'] is! String
+              ? null
+              : context.tr(
+                  'ui.lastSetup',
+                  desk.pack.name(last['aNation'] as String),
+                  desk.pack.name(last['bNation'] as String),
+                  context.tr(
+                    last['mode'] == 'hotseat'
+                        ? 'hotseat'
+                        : 'difficulty.${last['level']}',
+                  ),
+                ),
           onTap: _newOrResume,
+        ),
+        SizedBox(height: gap),
+        _MenuButton(
+          id: 'training.title',
+          icon: Icons.school_outlined,
+          height: button,
+          onTap: _train,
+          note: '$_progress / $_total',
         ),
         SizedBox(height: gap),
         _MenuButton(
@@ -378,21 +466,32 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
           id: 'decks',
           icon: Icons.style_outlined,
           height: button,
-          onTap: () => push<void>(context, const DeckBuilderScreen()),
+          onTap: () => push<void>(context, const DeckShelf()),
         ),
         SizedBox(height: gap),
-        _MenuButton(
-          id: 'editor',
-          icon: Icons.inventory_2_outlined,
-          height: button,
-          onTap: () => push<void>(context, const ModWorkshop()),
-        ),
-        SizedBox(height: gap),
-        _MenuButton(
-          id: 'record',
-          icon: Icons.history_rounded,
-          height: button,
-          onTap: () => push<void>(context, const BattleHistory()),
+        Row(
+          children: [
+            for (final (id, icon, page) in [
+              ('editor', Icons.inventory_2_outlined, const ModWorkshop()),
+              ('record', Icons.history_rounded, const BattleHistory()),
+            ])
+              Expanded(
+                child: TextButton(
+                  key: ValueKey('home-$id'),
+                  onPressed: () => push<void>(context, page),
+                  child: FittedBox(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(icon, size: 18),
+                        const SizedBox(width: 6),
+                        Text(context.tr(id)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ],
     );
@@ -424,15 +523,14 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
           Text('${context.tr('wins')}  ${desk.stats.wins}', style: heading(13)),
         ],
         Expanded(
-          child: Text(
-            '${desk.pack.name(desk.pack.id)}  ·  ${context.tr('battle.pile', desk.pack.rules.cards.length)}',
-            textAlign: TextAlign.end,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Tone.secondary,
-              fontSize: 12,
-              letterSpacing: .6,
+          child: InkWell(
+            onTap: () => push<void>(context, const ModWorkshop()),
+            child: Text(
+              '${desk.pack.name(desk.pack.id)} · ${context.tr('ui.change')}',
+              textAlign: TextAlign.end,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Tone.secondary, fontSize: 12),
             ),
           ),
         ),
@@ -448,8 +546,10 @@ class _MenuButton extends StatelessWidget {
     required this.height,
     required this.onTap,
     this.main = false,
+    this.note,
   });
   final String id;
+  final String? note;
   final IconData icon;
   final double height;
   final VoidCallback onTap;
@@ -485,9 +585,33 @@ class _MenuButton extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: Text(
-                  context.tr(id),
-                  style: heading(main ? 20 : 17, color: ink, spacing: 2),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          context.tr(id),
+                          style: heading(
+                            main ? 20 : 17,
+                            color: ink,
+                            spacing: 2,
+                          ),
+                        ),
+                        if (note != null)
+                          Text(
+                            note!,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: main ? ink : Tone.secondary,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               Icon(

@@ -1,8 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ai/opponent.dart';
 import '../core/core.dart';
 import '../deck/deck.dart';
+import '../deck/edit.dart';
 import '../state/desk.dart';
 import '../state/match_controller.dart';
 import 'cards/art.dart';
@@ -32,14 +34,14 @@ Lineup freshLineup(
 
 enum _Opening { first, random, second }
 
-class SortieSetup extends StatefulWidget {
+class SortieSetup extends ConsumerStatefulWidget {
   const SortieSetup({super.key, required this.desk});
   final Desk desk;
   @override
-  State<SortieSetup> createState() => _SortieSetupState();
+  ConsumerState<SortieSetup> createState() => _SortieSetupState();
 }
 
-class _SortieSetupState extends State<SortieSetup> {
+class _SortieSetupState extends ConsumerState<SortieSetup> {
   Desk get desk => widget.desk;
   late final _pool = desk.playable;
   late Deck _a = _pool.first;
@@ -48,6 +50,70 @@ class _SortieSetupState extends State<SortieSetup> {
   MatchMode _mode = MatchMode.practice;
   Difficulty _level = Difficulty.officer;
   _Opening _opening = _Opening.first;
+  @override
+  void initState() {
+    super.initState();
+    final setup = desk.lastSetup;
+    if (setup == null) return;
+    _mode = setup['mode'] == 'hotseat' ? MatchMode.hotseat : MatchMode.practice;
+    _level =
+        Difficulty.values.where((v) => v.name == setup['level']).firstOrNull ??
+        _level;
+    _opening =
+        _Opening.values.where((v) => v.name == setup['opening']).firstOrNull ??
+        _opening;
+    Deck? restore(String seat) => _pool
+        .where(
+          (d) =>
+              d.name == setup[seat] &&
+              d.faction == setup['${seat}Nation'] &&
+              desk.saved.contains(d) == setup['${seat}Saved'],
+        )
+        .firstOrNull;
+    final a = restore('a'), b = restore('b');
+    if (a == null || b == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) notice(context, context.tr('ui.fallback'));
+      });
+    }
+    _a = a ?? _a;
+    _b = b ?? _b;
+  }
+
+  Future<void> _start() async {
+    try {
+      await ref.read(deskProvider.notifier).remember({
+        'mode': _mode.name,
+        'level': _level.name,
+        'opening': _opening.name,
+        'a': _a.name,
+        'aNation': _a.faction,
+        'aSaved': desk.saved.contains(_a),
+        'b': _b.name,
+        'bNation': _b.faction,
+        'bSaved': desk.saved.contains(_b),
+      });
+    } catch (_) {
+      if (mounted) notice(context, context.tr('settings.fail'));
+    }
+    if (mounted) {
+      Navigator.pop(
+        context,
+        freshLineup(
+          _a,
+          _b,
+          _mode,
+          _level,
+          first: switch (_opening) {
+            _Opening.first => Side.a,
+            _Opening.second => Side.b,
+            _Opening.random => null,
+          },
+        ),
+      );
+    }
+  }
+
   bool get _local => _mode == MatchMode.hotseat;
 
   @override
@@ -92,30 +158,17 @@ class _SortieSetupState extends State<SortieSetup> {
     );
     final enter = FilledButton.icon(
       key: const ValueKey('enter-battle'),
-      onPressed: () => Navigator.pop(
-        context,
-        freshLineup(
-          _a,
-          _b,
-          _mode,
-          _level,
-          first: switch (_opening) {
-            _Opening.first => Side.a,
-            _Opening.second => Side.b,
-            _Opening.random => null,
-          },
-        ),
+      onPressed: _start,
+      label: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(context.tr(desk.pending ? 'ui.abandon' : 'battle.enter')),
       ),
       icon: const Icon(Icons.double_arrow_rounded),
-      label: Text(
-        context.tr('battle.enter'),
-        style: const TextStyle(fontSize: 17, letterSpacing: 2),
-      ),
     );
     final size = MediaQuery.sizeOf(context);
-    final short = size.height < 530 && size.width >= 500;
+    final short = ScreenSize.of(size) == ScreenSize.short && size.width >= 500;
     final tight = size.height < 650;
-    final compact = !short && size.width < 640;
+    final compact = !short && size.width < 600;
     final info = Text(
       context.tr(_local ? 'setup.two' : 'setup.ai'),
       style: const TextStyle(color: Tone.secondary),
@@ -141,6 +194,17 @@ class _SortieSetupState extends State<SortieSetup> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (desk.pending)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      desk.summary == null
+                          ? context.tr('ui.replaceLegacy')
+                          : context.tr('ui.replace', desk.summary!.turn),
+                      style: heading(15, color: Tone.gold),
+                    ),
+                  ),
+
                 ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: short ? 620 : 470),
                   child: short
@@ -195,6 +259,14 @@ class _SortieSetupState extends State<SortieSetup> {
                       ),
                     ],
                   ),
+                  if (!_local)
+                    Text(
+                      context.tr('ui.${_level.name}'),
+                      style: const TextStyle(
+                        color: Tone.secondary,
+                        fontSize: 13,
+                      ),
+                    ),
                 ] else ...[
                   if (!_local) ...[
                     SizedBox(height: tight ? 10 : 20),
@@ -208,6 +280,14 @@ class _SortieSetupState extends State<SortieSetup> {
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 360),
                       child: level,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      context.tr('ui.${_level.name}'),
+                      style: const TextStyle(
+                        color: Tone.secondary,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                   SizedBox(
@@ -250,8 +330,9 @@ class _SortieSetupState extends State<SortieSetup> {
     final label = sideA
         ? (_local ? 'deckA' : 'yourDeck')
         : (_local ? 'deckB' : 'rivalDeck');
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     return SizedBox(
-      height: height,
+      height: height + 76 * (scale - 1).clamp(0.0, double.infinity),
       child: ClipRRect(
         borderRadius: corners,
         child: Stack(
@@ -388,22 +469,35 @@ Future<Deck?> pickDeck(
     child: ListView(
       shrinkWrap: true,
       children: [
-        for (final deck in pool)
-          ListTile(
-            key: ValueKey('choose-deck-${pool.indexOf(deck)}'),
-            leading: CommandMark(
-              color: factionColor(desk.pack, deck.faction),
-              size: 27,
+        for (final saved in [true, false])
+          if (pool.any((d) => desk.saved.contains(d) == saved)) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Text(
+                c.tr(saved ? 'decks' : 'ui.starters'),
+                style: heading(15, color: Tone.gold),
+              ),
             ),
-            title: Text(deckTitle(context, desk, deck)),
-            subtitle: Text(
-              '${coalition(context, desk, deck)}  ·  ${context.tr('deck.startSize')}',
-            ),
-            trailing: chosen == deck
-                ? const Icon(Icons.done, color: Tone.gold)
-                : null,
-            onTap: () => Navigator.pop(c, deck),
-          ),
+            for (final deck in pool.where(
+              (d) => desk.saved.contains(d) == saved,
+            ))
+              ListTile(
+                key: ValueKey('choose-deck-${pool.indexOf(deck)}'),
+                leading: CommandMark(
+                  color: factionColor(desk.pack, deck.faction),
+                  size: 27,
+                ),
+                title: Text(deckTitle(context, desk, deck)),
+                subtitle: Text(
+                  '${coalition(context, desk, deck)}  ·  ${deckTip(c, desk, deck)}',
+                ),
+                trailing: DeckCurve(
+                  deck.curve(desk.pack.rules),
+                  selected: chosen == deck,
+                ),
+                onTap: () => Navigator.pop(c, deck),
+              ),
+          ],
       ],
     ),
   ),
@@ -475,4 +569,46 @@ class ChoiceStrip<T> extends StatelessWidget {
       ),
     ),
   );
+}
+
+String deckTip(BuildContext c, Desk desk, Deck deck) {
+  final costs = deck.curve(desk.pack.rules);
+  final cheap = costs.take(3).fold<int>(0, (a, b) => a + b);
+  return c.tr(
+    cheap >= 18
+        ? 'ui.rush'
+        : costs[5] + costs[6] >= 12
+        ? 'ui.heavy'
+        : 'ui.balance',
+  );
+}
+
+class DeckCurve extends StatelessWidget {
+  const DeckCurve(this.values, {super.key, this.selected = false});
+  final List<int> values;
+  final bool selected;
+  @override
+  Widget build(BuildContext context) {
+    final top = values.fold<int>(1, (a, b) => b > a ? b : a);
+    return Tooltip(
+      message: values.join(' / '),
+      child: SizedBox(
+        height: 32,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final n in values)
+              Container(
+                width: 5,
+                height: 2 + 28 * n / top,
+                margin: const EdgeInsets.only(right: 2),
+                color: selected ? Tone.gold : Tone.mint,
+              ),
+            if (selected) const Icon(Icons.check, size: 18, color: Tone.gold),
+          ],
+        ),
+      ),
+    );
+  }
 }

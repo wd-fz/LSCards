@@ -8,6 +8,12 @@ external _Guide? get _guide;
 extension type _Guide(JSObject _) implements JSObject {
   external void draw(double x, double y, double u, double v);
   external void clear();
+  external JSFunction? get caption;
+}
+
+void browserLabel(String text) {
+  final guide = _guide;
+  guide?.caption?.callAsFunction(guide, text.toJS);
 }
 
 /// Old cached pages and embedded Flutter builds may not have the SVG layer.

@@ -7,7 +7,17 @@ import 'match_controller.dart';
 import 'store.dart';
 
 final class FriendRecord {
-  const FriendRecord(this.seat, this.winner, this.turns, this.local, this.code);
+  const FriendRecord(
+    this.seat,
+    this.winner,
+    this.turns,
+    this.local,
+    this.code, {
+    this.a,
+    this.b,
+    this.date,
+  });
+  final String? a, b, date;
   final Side seat, winner;
   final bool local;
   final int turns;
@@ -20,6 +30,9 @@ final class FriendRecord {
     value['turns'] as int,
     value['local'] as bool,
     value['code'] as String,
+    a: value['a'] as String?,
+    b: value['b'] as String?,
+    date: value['date'] as String?,
   );
   Json _toJson() => {
     'seat': seat.name,
@@ -27,6 +40,9 @@ final class FriendRecord {
     'turns': turns,
     'local': local,
     'code': code,
+    if (a != null) 'a': a,
+    if (b != null) 'b': b,
+    if (date != null) 'date': date,
   };
 }
 
@@ -94,6 +110,9 @@ final class FriendVault {
       game.view(ticket.seat!).turn,
       ticket.local,
       log.code,
+      a: log.setup.a.faction,
+      b: log.setup.b.faction,
+      date: DateTime.now().toIso8601String().substring(0, 10),
     );
     await _store.put(
       '$_prefix.results',

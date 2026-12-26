@@ -43,7 +43,7 @@ def run(tab):
         box = page.get_by_role('button', name=label).first.bounding_box()
         return box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
 
-    for label in ('开始对战', '战术训练', '越过哨线'):
+    for label in ('战术训练', '越过哨线'):
         page.get_by_role('button', name=label).first.click(force=True, timeout=60000)
         page.wait_for_timeout(1000)
 

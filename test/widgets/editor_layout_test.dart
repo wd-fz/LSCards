@@ -35,6 +35,7 @@ void main() {
       await enter(t, 'stat-armor', '2');
       await press(t, 'choice-effects');
       await press(t, 'ability-add');
+      await press(t, 'quick-custom');
       await press(t, 'add-check-a0');
       await press(t, 'apply-block');
       await press(t, 'effect-add-0');

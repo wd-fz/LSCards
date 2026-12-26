@@ -101,7 +101,13 @@ class _HandFanState extends State<HandFan> {
     return LayoutBuilder(
       builder: (context, c) {
         final height = math.min(204.0, c.maxHeight * .914);
-        final w = math.min(height * BattleCardWidget.ratio, c.maxWidth * .54);
+        final w = math.min(
+          height * BattleCardWidget.ratio,
+          math.min(
+            c.maxWidth * .54,
+            (c.maxWidth - 24) / (1 + .55 * (hand.length - 1)),
+          ),
+        );
         final step = math.min(
           w + 5.0,
           math.max(0.0, c.maxWidth - w - 22) / math.max(1, hand.length - 1),
@@ -121,7 +127,9 @@ class _HandFanState extends State<HandFan> {
             for (final i in order)
               AnimatedPositioned(
                 key: ValueKey('hand-$i'),
-                duration: const Duration(milliseconds: 135),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 135),
                 curve: Curves.easeOut,
                 width: w,
                 height: w / BattleCardWidget.ratio,
@@ -140,7 +148,9 @@ class _HandFanState extends State<HandFan> {
                     }
                   },
                   child: Transform.rotate(
-                    angle: i == focus ? 0 : (i - center) * .028,
+                    angle: i == focus || MediaQuery.disableAnimationsOf(context)
+                        ? 0
+                        : (i - center) * .028,
                     child: _card(i),
                   ),
                 ),
@@ -158,15 +168,17 @@ class _HandFanState extends State<HandFan> {
     final v = widget.view, pack = widget.pack, input = widget.input;
     final id = v.hand[i];
     return PickSource(
+      pack: pack,
       source: source,
       input: input,
       view: v,
       id: id,
       enabled: widget.interactive,
-      onTap: () => input.inspect(id),
+      onTap: () => input.read(v, source),
       child: BattleCardWidget(
         pack: pack,
         card: pack.rules[id],
+        hand: true,
         known: v.me.revealed.containsKey(i),
         morale: v.homeImmune ? 0 : v.moraleCost(pack.rules[id]),
         mountain: mountainBonus(pack.rules, v.pieces, v.side, pack.rules[id]),
@@ -192,13 +204,24 @@ class OpeningHand extends StatefulWidget {
   final void Function(Mulligan) submit;
   final bool busy;
   @override
-  State<OpeningHand> createState() => _OpeningHandState();
+  State<OpeningHand> createState() => OpeningHandState();
 }
 
-class _OpeningHandState extends State<OpeningHand> {
+class OpeningHandState extends State<OpeningHand> {
   final _replaced = <int>{};
 
-  void _toggle(int i) {
+  void confirm() {
+    if (!widget.busy &&
+        widget.view.legal.whereType<Mulligan>().any(
+          (a) =>
+              a.indices.length == _replaced.length &&
+              a.indices.every(_replaced.contains),
+        )) {
+      widget.submit(Mulligan(_replaced));
+    }
+  }
+
+  void toggle(int i) {
     if (!mounted || widget.busy) return;
     setState(() {
       if (!_replaced.add(i)) _replaced.remove(i);
@@ -219,7 +242,7 @@ class _OpeningHandState extends State<OpeningHand> {
             ? null
             : () {
                 Navigator.pop(c);
-                _toggle(i);
+                toggle(i);
               },
         child: Text(label),
       ),
@@ -231,7 +254,7 @@ class _OpeningHandState extends State<OpeningHand> {
         children: [
           InkWell(
             key: ValueKey('mulligan-$i'),
-            onTap: details,
+            onTap: widget.busy ? null : () => toggle(i),
             onLongPress: details,
             child: SizedBox(
               height: height,
@@ -242,6 +265,16 @@ class _OpeningHandState extends State<OpeningHand> {
                     pack: widget.pack,
                     card: widget.pack.rules[id],
                     selected: marked,
+                  ),
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    child: IconButton.filledTonal(
+                      key: ValueKey('mulligan-zoom-$i'),
+                      onPressed: details,
+                      tooltip: context.tr('ui.big'),
+                      icon: const Icon(Icons.zoom_in, size: 18),
+                    ),
                   ),
                   if (marked)
                     ColoredBox(
@@ -267,7 +300,7 @@ class _OpeningHandState extends State<OpeningHand> {
                 padding: const EdgeInsets.symmetric(horizontal: 5),
                 minimumSize: const Size(70, 36),
               ),
-              onPressed: widget.busy ? null : () => _toggle(i),
+              onPressed: widget.busy ? null : () => toggle(i),
               child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
             ),
           ),
@@ -283,7 +316,9 @@ class _OpeningHandState extends State<OpeningHand> {
     return LayoutBuilder(
       builder: (context, c) {
         final compact = c.maxHeight < 420;
-        final columns = c.maxWidth < 550 && c.maxHeight > 450 ? 3 : count;
+        final columns = c.maxWidth < 550 && c.maxHeight > 450
+            ? (count == 4 ? 2 : 3)
+            : count;
         final rows = (count / columns).ceil();
         final height = math
             .min(

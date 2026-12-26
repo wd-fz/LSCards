@@ -30,9 +30,27 @@ class Collection extends StatefulWidget {
 class _CollectionState extends State<Collection> {
   final _search = TextEditingController();
   String? _faction;
-  CardKind? _kind;
-  Rarity? _rarity;
-  int? _cost;
+  final _kinds = <CardKind>{};
+  final _rarities = <Rarity>{};
+  final _costs = <int>{};
+  bool _added = false;
+  int _sort = 0;
+  void _clear() => setState(() {
+    _search.clear();
+    _faction = null;
+    _kinds.clear();
+    _rarities.clear();
+    _costs.clear();
+    _added = false;
+  });
+  void _toggle<T>(Set<T> set, T? v) {
+    if (v == null) {
+      set.clear();
+    } else if (!set.add(v)) {
+      set.remove(v);
+    }
+  }
+
   final _searchText = <String, String>{};
   @override
   void didChangeDependencies() {
@@ -68,9 +86,10 @@ class _CollectionState extends State<Collection> {
   bool _visible(CardDef card) {
     if (card.eliteOutside(widget.deck.faction) ||
         _faction != null && _faction != card.faction ||
-        _kind != null && _kind != card.kind ||
-        _rarity != null && _rarity != card.rarity ||
-        _cost != null && _cost != math.min(card.cost, 6)) {
+        _kinds.isNotEmpty && !_kinds.contains(card.kind) ||
+        _rarities.isNotEmpty && !_rarities.contains(card.rarity) ||
+        _added && !widget.deck.counts.containsKey(card.id) ||
+        _costs.isNotEmpty && !_costs.contains(math.min(card.cost, 6))) {
       return false;
     }
     final query = _search.text.trim().toLowerCase();
@@ -101,6 +120,15 @@ class _CollectionState extends State<Collection> {
             (c) => c.faction != widget.deck.faction && c.faction != partner,
           ),
       ];
+      if (_sort != 0) {
+        cards.sort((a, b) {
+          if (_sort == 1) {
+            return widget.pack.name(a.id).compareTo(widget.pack.name(b.id));
+          }
+          final cmp = b.rarity.index.compareTo(a.rarity.index);
+          return cmp != 0 ? cmp : a.cost.compareTo(b.cost);
+        });
+      }
       final counts = widget.deck.counts;
       final field = TextField(
         key: const ValueKey('find-card'),
@@ -135,10 +163,10 @@ class _CollectionState extends State<Collection> {
             flex: 10,
             child: _filter<CardKind>(
               'kind',
-              _kind,
+              _kinds.lastOrNull,
               CardKind.values.where((k) => k != CardKind.headquarters),
               (k) => context.tr('kind.${k.name}'),
-              (v) => _kind = v,
+              (v) => _toggle(_kinds, v),
             ),
           ),
           const SizedBox(width: 7),
@@ -146,50 +174,161 @@ class _CollectionState extends State<Collection> {
             flex: 10,
             child: _filter<Rarity>(
               'rarity',
-              _rarity,
+              _rarities.lastOrNull,
               Rarity.values,
               (r) => context.tr('rarity.${r.name}'),
-              (v) => _rarity = v,
+              (v) => _toggle(_rarities, v),
             ),
           ),
           const SizedBox(width: 7),
           Expanded(
             flex: 8,
-            child: _filter<int>(
-              'cost',
-              _cost,
-              List.generate(7, (i) => i),
-              (n) => n == 6 ? '6+' : '$n',
-              (v) => _cost = v,
+            child: PopupMenuButton<int>(
+              tooltip: context.tr('ui.sort'),
+              onSelected: (v) => setState(() => _sort = v),
+              itemBuilder: (_) => [
+                for (final (i, id) in ['byCost', 'byName', 'byRarity'].indexed)
+                  CheckedPopupMenuItem(
+                    value: i,
+                    checked: i == _sort,
+                    child: Text(context.tr('ui.$id')),
+                  ),
+              ],
+              child: SizedBox(
+                height: 44,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(context.tr('ui.sort')),
+                ),
+              ),
             ),
           ),
         ],
       );
       final pad = c.maxWidth < 500 ? 12.0 : 21.0;
-      const spacing = 14.0, controls = 35.0;
+      const spacing = 14.0, controls = 46.0;
       final span = c.maxWidth - pad * 2 + spacing;
-      final columns = math.max(2, (span / 182).round());
+      final columns = math.max(
+        1,
+        math.min((span / 136).floor(), math.max(2, (span / 182).round())),
+      );
       final cardWidth = span / columns - spacing;
+      final hasFilter =
+          _costs.isNotEmpty ||
+          _kinds.isNotEmpty ||
+          _rarities.isNotEmpty ||
+          _faction != null ||
+          _search.text.isNotEmpty ||
+          _added;
+      Widget chip(String name, VoidCallback remove) => Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: InputChip(label: Text(name), onDeleted: () => setState(remove)),
+      );
+      final choices = SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (var i = 0; i <= 6; i++)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: FilterChip(
+                  key: ValueKey('cost-$i'),
+                  showCheckmark: false,
+                  label: Text(i == 6 ? '6+' : '$i'),
+                  onSelected: (_) => setState(() => _toggle(_costs, i)),
+                  selected: _costs.contains(i),
+                ),
+              ),
+            FilterChip(
+              label: Text(context.tr('ui.inDeck')),
+              selected: _added,
+              onSelected: (v) => setState(() => _added = v),
+            ),
+          ],
+        ),
+      );
       return Column(
         children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(pad, 12, pad, 9),
-            child: wide
-                ? Row(
-                    children: [
-                      Expanded(child: field),
-                      const SizedBox(width: 12),
-                      SizedBox(width: 470, child: filters),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: c.maxHeight * .48),
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(pad, 6, pad, 4),
+                child: Column(
+                  children: [
+                    if (wide || c.maxHeight < 420)
+                      Row(
+                        children: [
+                          Expanded(flex: 3, child: field),
+                          const SizedBox(width: 8),
+                          Expanded(flex: 5, child: filters),
+                        ],
+                      )
+                    else ...[
+                      field,
+                      const SizedBox(height: 6),
+                      filters,
                     ],
-                  )
-                : Column(children: [field, const SizedBox(height: 7), filters]),
+                    choices,
+                    Row(
+                      children: [
+                        Text(
+                          context.tr('ui.results', cards.length),
+                          style: const TextStyle(
+                            color: Tone.secondary,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final n in _costs)
+                                  chip(
+                                    '$n${n == 6 ? '+' : ''}',
+                                    () => _costs.remove(n),
+                                  ),
+                                for (final k in _kinds)
+                                  chip(
+                                    context.tr('kind.${k.name}'),
+                                    () => _kinds.remove(k),
+                                  ),
+                                for (final r in _rarities)
+                                  chip(
+                                    context.tr('rarity.${r.name}'),
+                                    () => _rarities.remove(r),
+                                  ),
+                                if (_faction != null)
+                                  chip(
+                                    widget.pack.name(_faction!),
+                                    () => _faction = null,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (hasFilter)
+                          TextButton(
+                            key: const ValueKey('clear-filters'),
+                            onPressed: _clear,
+                            child: Text(context.tr('ui.clear')),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
           Expanded(
             child: cards.isEmpty
                 ? Center(
                     child: Text(
                       context.tr(
-                        _rarity == Rarity.elite &&
+                        _rarities.length == 1 &&
+                                _rarities.contains(Rarity.elite) &&
                                 _faction != null &&
                                 _faction != widget.deck.faction
                             ? 'deck.noAllyElites'
@@ -199,7 +338,9 @@ class _CollectionState extends State<Collection> {
                     ),
                   )
                 : GridView.builder(
-                    key: PageStorageKey('pool-$_faction-$_kind-$_cost'),
+                    key: ValueKey(
+                      'pool-$_faction-$_kinds-$_costs-$_rarities-$_sort-$_added-${_search.text}',
+                    ),
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: EdgeInsets.fromLTRB(pad, 8, pad, 25),
@@ -243,24 +384,21 @@ class _CollectionState extends State<Collection> {
                             child: Row(
                               children: [
                                 _pill(
-                                  'details-${card.id}',
-                                  Icons.zoom_in,
-                                  context.tr('deck.chooseCard'),
-                                  () => widget.inspect(card.id),
+                                  'less-${card.id}',
+                                  Icons.remove,
+                                  context.tr('deck.less'),
+                                  qty > 0 ? () => widget.remove(card.id) : null,
                                 ),
-                                const Spacer(),
-                                if (qty > 0)
-                                  _pill(
-                                    'less-${card.id}',
-                                    Icons.remove,
-                                    context.tr('deck.less'),
-                                    () => widget.remove(card.id),
-                                  ),
-                                Text(
-                                  '$qty/${card.copyLimit}',
-                                  style: figures(
-                                    15,
-                                    color: qty > 0 ? Tone.gold : Tone.dim,
+                                Expanded(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      '$qty/${card.copyLimit}',
+                                      style: figures(
+                                        15,
+                                        color: qty > 0 ? Tone.gold : Tone.dim,
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 _pill(
@@ -289,7 +427,7 @@ class _CollectionState extends State<Collection> {
         padding: EdgeInsets.zero,
         tooltip: label,
         icon: Icon(icon, size: 18),
-        constraints: const BoxConstraints.tightFor(width: 33, height: 34),
+        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
         style: IconButton.styleFrom(
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
@@ -345,7 +483,9 @@ class _CollectionState extends State<Collection> {
         padding: const EdgeInsets.only(left: 10, right: 5),
         decoration: BoxDecoration(
           color: Tone.ground,
-          border: Border.all(color: current == null ? Tone.stroke : Tone.brass),
+          border: Border.all(
+            color: current == null ? Tone.outline : Tone.brass,
+          ),
           borderRadius: corners,
         ),
         child: Row(

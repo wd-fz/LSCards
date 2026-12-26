@@ -21,7 +21,31 @@ final class PlaySession {
   });
   final TrainingLesson? lesson;
   final Side _human;
-  final MatchController _game;
+  MatchController _game;
+  final _lessonSteps = <GameAction>[];
+  bool get canUndoLesson => lesson != null && !_busy && _lessonSteps.isNotEmpty;
+  Future<List<GameEvent>> undoLesson() async {
+    if (!canUndoLesson) return const [];
+    _busy = true;
+    final previous = _game;
+    final restored = MatchController.sandbox(lesson!._pack, lesson!._start);
+    final events = <GameEvent>[];
+    try {
+      for (final step in _lessonSteps.take(_lessonSteps.length - 1)) {
+        final result = await restored.dispatch(_human, step);
+        if (!result.accepted) throw StateError('Invalid training replay');
+        events.addAll(result.events);
+      }
+      _game = restored;
+      _lessonSteps.removeLast();
+      await previous.close();
+      return events;
+    } finally {
+      if (!identical(restored, _game)) await restored.close();
+      _busy = false;
+    }
+  }
+
   final MatchMode mode;
   final Opponent _bot;
   final BattleVault? _vault;
@@ -161,6 +185,7 @@ final class PlaySession {
       final seat = online ? _human : active;
       final update = await _game.dispatch(seat, action);
       if (!update.accepted) return update;
+      if (lesson != null) _lessonSteps.add(action);
       if (seat != active) {
         _covered = mode == MatchMode.hotseat && !finished;
         _botActions = 0;

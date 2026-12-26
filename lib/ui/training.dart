@@ -22,7 +22,8 @@ class TrainingLink extends StatelessWidget {
 }
 
 class TrainingScreen extends ConsumerStatefulWidget {
-  const TrainingScreen({super.key});
+  const TrainingScreen({super.key, this.first = false});
+  final bool first;
 
   @override
   ConsumerState<TrainingScreen> createState() => _TrainingScreenState();
@@ -32,13 +33,32 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
   late final resources = ref.read(resourcesProvider);
   late final course = TrainingLesson.load(resources.base, resources.store);
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.first) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final lessons = await course;
+        if (mounted && lessons.isNotEmpty) await _play(lessons, 0);
+      });
+    }
+  }
+
   Future<void> _play(List<TrainingLesson> lessons, int index) async {
     while (mounted) {
       final lesson = lessons[index];
+      var tutorial = false;
+      if (index == 0) {
+        try {
+          tutorial = await resources.store.get('coach.v1') == null;
+          if (tutorial) await resources.store.put('coach.v1', 'seen');
+        } catch (_) {}
+      }
+      if (!mounted) return;
       final game = lesson.start();
       final go = await push<bool>(
         context,
-        BattleScreen(pack: resources.base, session: game),
+        BattleScreen(pack: resources.base, session: game, tutorial: tutorial),
       );
       if (!mounted) return;
       setState(() {});
@@ -70,74 +90,115 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
             ? Center(child: Text(context.tr('training.badData')))
             : !snapshot.hasData
             ? const Center(child: CircularProgressIndicator())
-            : Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1160),
-                  child: LayoutBuilder(
-                    builder: (context, c) {
-                      final wide = c.maxWidth >= 928;
-                      final compact = c.maxWidth < 530 || c.maxHeight < 450;
-                      final gap = compact ? 10.0 : 18.0;
-                      return ListView(
-                        shrinkWrap: true,
-                        padding: EdgeInsets.all(gap),
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.gps_fixed_rounded,
-                                color: Tone.gold,
-                                size: 23,
-                              ),
-                              const SizedBox(width: 10),
-                              Flexible(
-                                child: Text(
-                                  context.tr('training.goal'),
-                                  style: heading(compact ? 17 : 22),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 7),
-                          Text(
-                            context.tr('training.intro'),
-                            style: TextStyle(
-                              color: Tone.secondary,
-                              fontSize: compact ? 12 : 14,
-                            ),
-                          ),
-                          SizedBox(height: gap + 5),
-                          GridView.count(
-                            primary: false,
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            crossAxisCount: wide ? 4 : 2,
-                            crossAxisSpacing: gap,
-                            mainAxisSpacing: gap,
-                            mainAxisExtent: compact
-                                ? 164
-                                : wide
-                                ? (c.maxHeight * .37).clamp(192.0, 258.0)
-                                : 216,
-                            children: [
-                              for (final (i, lesson) in lessons.indexed)
-                                _item(
-                                  lesson,
-                                  i,
-                                  compact,
-                                  () => _play(lessons, i),
-                                ),
-                            ],
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ),
+            : _course(lessons),
       );
     },
   );
+
+  Widget _course(List<TrainingLesson> lessons) {
+    if (lessons.isEmpty) {
+      return Center(child: Text(context.tr('training.badData')));
+    }
+    const chapters = [
+      [1, 2, 3, 4],
+      [5, 6, 7, 8, 10, 13],
+      [9, 11, 12, 14, 15, 16, 17, 18],
+      [19, 20, 21, 22, 23, 24, 25],
+    ];
+    final next = chapters
+        .expand((x) => x)
+        .firstWhere(
+          (i) => i <= lessons.length && lessons[i - 1].best == null,
+          orElse: () => 1,
+        );
+    final title = context.tr('training.${lessons[next - 1].id}.title');
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1160),
+        child: LayoutBuilder(
+          builder: (_, c) {
+            final compact = c.maxWidth < 600 || c.maxHeight < 450;
+            final large = MediaQuery.textScalerOf(context).scale(14) > 19;
+            final columns = large
+                ? (c.maxWidth < 640 ? 1 : 2)
+                : (c.maxWidth >= 1024
+                      ? 4
+                      : c.maxWidth >= 600
+                      ? 3
+                      : 2);
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 8,
+                    horizontal: 12,
+                  ),
+                  child: FilledButton.icon(
+                    key: const ValueKey('training-continue'),
+                    icon: const Icon(Icons.play_arrow),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        context.tr(
+                          'ui.recommend',
+                          next.toString().padLeft(2, '0'),
+                          title,
+                        ),
+                      ),
+                    ),
+                    onPressed: () => _play(lessons, next - 1),
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    children: [
+                      Text(
+                        context.tr('training.goal'),
+                        style: heading(16, color: Tone.secondary),
+                      ),
+                      for (final (chapter, numbers) in chapters.indexed) ...[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Text(
+                            context.tr('ui.ch$chapter'),
+                            style: heading(19, color: Tone.gold),
+                          ),
+                        ),
+                        GridView.count(
+                          shrinkWrap: true,
+                          primary: false,
+                          physics: const NeverScrollableScrollPhysics(),
+                          crossAxisCount: columns,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                          mainAxisExtent: large
+                              ? 278
+                              : compact
+                              ? 164
+                              : 214,
+                          children: [
+                            for (final i in numbers)
+                              if (i <= lessons.length)
+                                _item(
+                                  lessons[i - 1],
+                                  i - 1,
+                                  compact,
+                                  () => _play(lessons, i - 1),
+                                ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
 
   Widget _item(
     TrainingLesson lesson,

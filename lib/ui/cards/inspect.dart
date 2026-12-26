@@ -177,6 +177,7 @@ Future<void> inspectCard(
               style: const TextStyle(height: 1.52, color: Tone.paper),
             ),
           ),
+        TraitGlossary(card: card, piece: piece),
         if (piece != null &&
             (piece.immune ||
                 piece.links.isNotEmpty ||
@@ -295,4 +296,54 @@ class PileStrip extends StatelessWidget {
       ),
     ],
   );
+}
+
+class TraitGlossary extends StatelessWidget {
+  const TraitGlossary({super.key, required this.card, this.piece});
+  final CardDef card;
+  final Piece? piece;
+  @override
+  Widget build(BuildContext context) {
+    final labels = <String, String>{
+      for (final t in piece?.traits ?? card.traits)
+        context.tr('trait.${t.name}'): context.tr(
+          t == Trait.armor ? 'help.armorGeneral' : 'help.${t.name}',
+        ),
+      if (piece?.suppressed != true)
+        for (final a in card.abilities)
+          for (final e in a.effects)
+            if (const {
+              EffectType.intel,
+              EffectType.link,
+              EffectType.suppress,
+              EffectType.pin,
+              EffectType.control,
+              EffectType.immunity,
+            }.contains(e.type))
+              context.tr('effect.${e.type.name}'): context.tr(
+                'help.${e.type.name}',
+              ),
+    };
+    return Column(
+      children: [
+        for (final e in labels.entries)
+          if (!e.value.startsWith('help.'))
+            ExpansionTile(
+              dense: true,
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 8),
+              title: Text(
+                e.key,
+                style: const TextStyle(color: Tone.gold, fontSize: 14),
+              ),
+              children: [
+                Text(
+                  e.value,
+                  style: const TextStyle(fontSize: 14, height: 1.5),
+                ),
+              ],
+            ),
+      ],
+    );
+  }
 }

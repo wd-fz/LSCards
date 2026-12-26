@@ -3,15 +3,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/core.dart';
 import '../state/desk.dart';
+import '../state/friend_vault.dart';
 import '../state/match_controller.dart';
+import '../state/store.dart';
 import '../state/vault.dart';
 import 'battle/replay.dart';
+import 'friends/hub.dart';
 import 'share.dart';
 import 'style.dart';
 import 'words.dart';
 
 class BattleHistory extends ConsumerWidget {
-  const BattleHistory({super.key});
+  const BattleHistory({super.key, this.online = false});
+  final bool online;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,46 +52,86 @@ class BattleHistory extends ConsumerWidget {
           label: Text(context.tr('history.import')),
         ),
       ],
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 850),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 22, 16, 30),
-            children: [
-              Row(
+      body: DefaultTabController(
+        length: 2,
+        initialIndex: online ? 1 : 0,
+        child: Column(
+          children: [
+            TabBar(
+              tabs: [
+                Tab(text: context.tr('ui.history')),
+                Tab(text: context.tr('ui.online')),
+              ],
+            ),
+            Expanded(
+              child: TabBarView(
                 children: [
-                  _count(context, 'wins', stats.wins, Tone.mint),
-                  _count(context, 'losses', stats.losses, Tone.red),
-                  _count(context, 'hotGames', stats.hotseat, Tone.gold),
+                  Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 850),
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 22, 16, 30),
+                        children: [
+                          Row(
+                            children: [
+                              _count(context, 'wins', stats.wins, Tone.mint),
+                              _count(context, 'losses', stats.losses, Tone.red),
+                              _count(
+                                context,
+                                'hotGames',
+                                stats.hotseat,
+                                Tone.gold,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 19),
+                          Text(
+                            context.tr('history.recent'),
+                            style: heading(18),
+                          ),
+                          const SizedBox(height: 14),
+                          if (stats.recent.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 36),
+                              child: Column(
+                                children: [
+                                  const Icon(
+                                    Icons.history_toggle_off_outlined,
+                                    size: 48,
+                                    color: Tone.stroke,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    context.tr('history.empty'),
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Tone.secondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          for (final (i, r) in stats.recent.indexed)
+                            _record(context, desk, r, i, () => open(r.code)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  FriendRecords(
+                    desk: desk,
+                    vault: FriendVault(
+                      ModStore.scope(
+                        ref.read(resourcesProvider).store,
+                        desk.slot,
+                      ),
+                      desk.pack,
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 19),
-              Text(context.tr('history.recent'), style: heading(18)),
-              const SizedBox(height: 14),
-              if (stats.recent.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 36),
-                  child: Column(
-                    children: [
-                      const Icon(
-                        Icons.history_toggle_off_outlined,
-                        size: 48,
-                        color: Tone.stroke,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        context.tr('history.empty'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Tone.secondary),
-                      ),
-                    ],
-                  ),
-                ),
-              for (final (i, r) in stats.recent.indexed)
-                _record(context, desk, r, i, () => open(r.code)),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -165,7 +209,7 @@ class BattleHistory extends ConsumerWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${context.tr(r.mode.name)}    ·    ${context.tr('turn', r.turns)}',
+                        '${context.tr(r.mode.name)}    ·    ${context.tr('turn', r.turns)}  ${r.date ?? ''}',
                         style: const TextStyle(
                           color: Tone.secondary,
                           fontSize: 12,

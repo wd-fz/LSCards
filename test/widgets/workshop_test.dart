@@ -27,6 +27,7 @@ void main() {
     await press(t, 'trait-cooperation');
     await press(t, 'choice-effects');
     await press(t, 'ability-add');
+    await press(t, 'quick-custom');
     await press(t, 'effect-0-0');
     await press(t, 'effect-type');
     await press(t, 'effect-type-${EffectType.intel.index}');
@@ -34,6 +35,7 @@ void main() {
     await press(t, 'effect-intel-1');
     await press(t, 'apply-block');
     await press(t, 'ability-add');
+    await press(t, 'quick-custom');
     await press(t, 'add-check-a1');
     await press(t, 'predicate');
     await press(t, 'predicate-${Predicate.knownCards.index}');
