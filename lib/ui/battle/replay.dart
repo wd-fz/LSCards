@@ -24,8 +24,10 @@ class ReplayScreen extends StatefulWidget {
     required this.pack,
     required this.timeline,
     this.startAt = 0,
+    this.initialSide = Side.a,
   });
   final int startAt;
+  final Side initialSide;
   final KPack pack;
   final ReplayTimeline timeline;
   @override
@@ -42,7 +44,7 @@ class _ReplayScreenState extends State<ReplayScreen>
   late int _frame = widget.startAt;
   KPack get _displayPack =>
       widget.timeline.historicalPack(_frame) ?? widget.pack;
-  Side _side = Side.a;
+  late Side _side = widget.initialSide;
   Timer? _timer;
   int get _last => widget.timeline.length - 1;
 

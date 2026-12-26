@@ -13,6 +13,7 @@ import 'battle/screen.dart';
 import 'cards/artwork_image.dart';
 import 'deck_builder/builder.dart';
 import 'editor/mod_workshop.dart';
+import 'friends/hub.dart';
 import 'history.dart';
 import 'manual.dart';
 import 'settings.dart';
@@ -367,6 +368,13 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
         ),
         SizedBox(height: gap),
         _MenuButton(
+          id: 'room.title',
+          icon: Icons.groups_outlined,
+          height: button,
+          onTap: () => push<void>(context, const FriendHub()),
+        ),
+        SizedBox(height: gap),
+        _MenuButton(
           id: 'decks',
           icon: Icons.style_outlined,
           height: button,
@@ -405,7 +413,7 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
           ),
         ),
         const SizedBox(width: 12),
-        Text('V.1.4.1', style: figures(13, color: Tone.dim, spacing: 1.3)),
+        Text('V.1.5.0', style: figures(13, color: Tone.dim, spacing: 1.3)),
         const SizedBox(width: 15),
         if (!portable && desk.stats.wins + desk.stats.losses > 0) ...[
           const Icon(Icons.military_tech_outlined, color: Tone.gold, size: 19),

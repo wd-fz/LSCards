@@ -312,7 +312,9 @@ class _OpeningHandState extends State<OpeningHand> {
                   const SizedBox(height: 6),
                 ],
                 Text(
-                  context.tr('mulligan.help'),
+                  context.tr(
+                    v.active != v.side ? 'room.waitCard' : 'mulligan.help',
+                  ),
                   style: const TextStyle(color: Tone.secondary),
                 ),
                 SizedBox(height: compact ? 9 : 20),
@@ -334,7 +336,11 @@ class _OpeningHandState extends State<OpeningHand> {
                   icon: Icon(_replaced.isEmpty ? Icons.done_all : Icons.sync),
                   label: Text(
                     context.tr(
-                      _replaced.isEmpty ? 'keep' : 'swap',
+                      v.active != v.side
+                          ? 'room.waitCard'
+                          : _replaced.isEmpty
+                          ? 'keep'
+                          : 'swap',
                       _replaced.length,
                     ),
                   ),

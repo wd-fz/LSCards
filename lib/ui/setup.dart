@@ -243,17 +243,6 @@ class _SortieSetupState extends State<SortieSetup> {
     );
   }
 
-  String _deckTitle(Deck d) =>
-      desk.starters.contains(d) ? context.tr('starter.label', d.name) : d.name;
-
-  String _coalition(Deck deck) {
-    final ally = deck.partner(desk.pack.rules);
-    final home = desk.pack.name(deck.faction);
-    return ally == null
-        ? home
-        : context.tr('deck.coalition', home, desk.pack.name(ally));
-  }
-
   Widget _banner(bool sideA, double height) {
     final deck = sideA ? _a : _b;
     final faction = deck.faction;
@@ -321,7 +310,7 @@ class _SortieSetupState extends State<SortieSetup> {
                           const SizedBox(width: 7),
                           Expanded(
                             child: Text(
-                              _coalition(deck),
+                              coalition(context, desk, deck),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: heading(
@@ -347,7 +336,7 @@ class _SortieSetupState extends State<SortieSetup> {
                         ),
                       const SizedBox(height: 4),
                       Text(
-                        _deckTitle(deck),
+                        deckTitle(context, desk, deck),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Tone.paper, fontSize: 13),
@@ -364,33 +353,7 @@ class _SortieSetupState extends State<SortieSetup> {
   }
 
   Future<void> _pick(bool sideA) async {
-    final selected = await showModalBottomSheet<Deck>(
-      context: context,
-      showDragHandle: true,
-      builder: (c) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final deck in _pool)
-              ListTile(
-                key: ValueKey('choose-deck-${_pool.indexOf(deck)}'),
-                leading: CommandMark(
-                  color: factionColor(desk.pack, deck.faction),
-                  size: 27,
-                ),
-                title: Text(_deckTitle(deck)),
-                subtitle: Text(
-                  '${_coalition(deck)}  ·  ${context.tr('deck.startSize')}',
-                ),
-                trailing: (sideA ? _a : _b) == deck
-                    ? const Icon(Icons.done, color: Tone.gold)
-                    : null,
-                onTap: () => Navigator.pop(c, deck),
-              ),
-          ],
-        ),
-      ),
-    );
+    final selected = await pickDeck(context, desk, _pool, sideA ? _a : _b);
     if (!mounted || selected == null) return;
     setState(() {
       if (sideA) {
@@ -401,6 +364,50 @@ class _SortieSetupState extends State<SortieSetup> {
     });
   }
 }
+
+String deckTitle(BuildContext context, Desk desk, Deck d) =>
+    desk.starters.contains(d) ? context.tr('starter.label', d.name) : d.name;
+
+String coalition(BuildContext context, Desk desk, Deck deck) {
+  final ally = deck.partner(desk.pack.rules);
+  final home = desk.pack.name(deck.faction);
+  return ally == null
+      ? home
+      : context.tr('deck.coalition', home, desk.pack.name(ally));
+}
+
+Future<Deck?> pickDeck(
+  BuildContext context,
+  Desk desk,
+  List<Deck> pool,
+  Deck chosen,
+) => showModalBottomSheet<Deck>(
+  context: context,
+  showDragHandle: true,
+  builder: (c) => SafeArea(
+    child: ListView(
+      shrinkWrap: true,
+      children: [
+        for (final deck in pool)
+          ListTile(
+            key: ValueKey('choose-deck-${pool.indexOf(deck)}'),
+            leading: CommandMark(
+              color: factionColor(desk.pack, deck.faction),
+              size: 27,
+            ),
+            title: Text(deckTitle(context, desk, deck)),
+            subtitle: Text(
+              '${coalition(context, desk, deck)}  ·  ${context.tr('deck.startSize')}',
+            ),
+            trailing: chosen == deck
+                ? const Icon(Icons.done, color: Tone.gold)
+                : null,
+            onTap: () => Navigator.pop(c, deck),
+          ),
+      ],
+    ),
+  ),
+);
 
 class ChoiceStrip<T> extends StatelessWidget {
   const ChoiceStrip({

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,7 +30,13 @@ class BattleScreen extends ConsumerStatefulWidget {
     required this.session,
     required this.pack,
     this.openReplay,
+    this.rematch,
+    this.connected = true,
+    this.localHost = false,
+    this.friendLan = false,
   });
+  final Widget? rematch;
+  final bool connected, localHost, friendLan;
   final void Function(ReplayTimeline, int)? openReplay;
   final PlaySession session;
   final KPack pack;
@@ -54,6 +61,9 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   final _focus = ValueNotifier<({String id, int? uid})?>(null);
   PlayerView? _shown;
   bool _busy = false, _paused = false, _skip = false;
+  bool _sending = false;
+  StreamSubscription<MatchUpdate>? _updates;
+  final _frames = Queue<(MatchUpdate, PlayerView)>();
   PlaySession get game => widget.session;
   bool get _sandbox => game.mode == MatchMode.sandbox;
   bool get _training => game.lesson != null;
@@ -64,6 +74,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     MatchMode.training => 'training.back',
     MatchMode.rehearsal => 'history.back',
     MatchMode.sandbox => 'battle.restore',
+    MatchMode.online => 'room.back',
     _ => 'exit',
   };
   String get _nextLabel => switch (game.mode) {
@@ -98,6 +109,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       );
     }, guide: browserAim);
     _sound = TableAudio(widget.pack)..enable(ref.read(deskProvider).sound);
+    if (game.online) _updates = game.changes.listen(_enqueue);
     if (game.botTurn) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _run();
@@ -107,20 +119,86 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
 
   @override
   void dispose() {
+    unawaited(_updates?.cancel());
+    _frames.clear();
     _director.dispose();
     _input.dispose();
     _focus.dispose();
     unawaited(_sound.close());
-    unawaited(game.close());
+    if (!game.online) unawaited(game.close());
     super.dispose();
   }
 
   void _command(GameAction action) {
-    if (_busy || !game.canInput || _paused) return;
+    final surrender = game.online && action is Resign && !game.finished;
+    if (_sending ||
+        _paused ||
+        !widget.connected ||
+        !surrender && (_busy || !game.canInput)) {
+      return;
+    }
     _input.stop();
     _input.choose(null);
     _focus.value = null;
-    unawaited(_run(action));
+    unawaited(game.online ? _sendOnline(action) : _run(action));
+  }
+
+  Future<void> _sendOnline(GameAction action) async {
+    setState(() => _sending = true);
+    try {
+      final result = await game.submit(action);
+      if (mounted && !result.accepted && widget.connected) {
+        notice(context, context.tr('room.error'));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  // Local and remote commits enter the same presentation queue. A second
+  // command may reach the network while the first animation is still playing.
+  void _enqueue(MatchUpdate update) {
+    if (!mounted || !update.accepted) return;
+    final after = game.view!;
+    if (after.revision <= _shown!.revision ||
+        _frames.isNotEmpty && after.revision <= _frames.last.$2.revision) {
+      return;
+    }
+    _frames.add((update, after));
+    if (!_busy) unawaited(_animateOnline());
+  }
+
+  Future<void> _animateOnline() async {
+    setState(() => _busy = true);
+    _skip = false;
+    try {
+      while (_frames.isNotEmpty) {
+        if (!mounted) return;
+        final (update, after) = _frames.removeFirst();
+        final before = _shown!;
+        _input.stop();
+        _input.choose(null);
+        _focus.value = null;
+        _logs.addAll(
+          describeEvents(context, widget.pack, before, after, update.events),
+        );
+        await _director.play(
+          update.events,
+          after,
+          from: before,
+          rules: widget.pack.rules,
+          instant:
+              _skip ||
+              _paused ||
+              _frames.length > 2 ||
+              ref.read(deskProvider).fast,
+          onCue: _sound.cue,
+        );
+        if (mounted) setState(() => _shown = after);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _run([GameAction? action]) async {
@@ -209,6 +287,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           ctx.tr(switch (game.mode) {
             MatchMode.training => '$_lesson.title',
             MatchMode.rehearsal => 'history.training',
+            MatchMode.online => 'room.onlineMenu',
             _ => 'paused',
           }),
         ),
@@ -217,6 +296,23 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (game.online) ...[
+                Text(
+                  ctx.tr('room.menuHint'),
+                  style: const TextStyle(color: Tone.secondary),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  ctx.tr(
+                    widget.localHost
+                        ? 'room.closedMenu'
+                        : widget.friendLan
+                        ? 'room.disconnectLan'
+                        : 'room.disconnect',
+                  ),
+                  style: const TextStyle(color: Tone.secondary),
+                ),
+              ],
               PlayOptions(onSound: _sound.enable),
               const Divider(),
               if (_rehearsal)
@@ -226,7 +322,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                   icon: const Icon(Icons.replay_rounded),
                   label: Text(ctx.tr('history.retry')),
                 ),
-              if (!game.mode.temporary && game.canInput)
+              if (!game.mode.temporary &&
+                  widget.connected &&
+                  !_sending &&
+                  (game.canInput || game.online && !game.finished))
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, 'resign'),
                   child: Text(
@@ -238,7 +337,11 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                 onPressed: () => Navigator.pop(ctx, 'leave'),
                 child: Text(
                   ctx.tr(
-                    game.mode.temporary
+                    game.online
+                        ? widget.localHost
+                              ? 'room.closeHost'
+                              : 'room.saveExit'
+                        : game.mode.temporary
                         ? _returnLabel
                         : game.saveFailed
                         ? 'leave.noSave'
@@ -258,6 +361,16 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     );
     if (!mounted) return;
     if (result == 'leave' || result == 'retry') {
+      if (widget.localHost &&
+          !await ask(
+            context,
+            context.tr('room.closeHost'),
+            context.tr('room.closeBody'),
+          )) {
+        _paused = false;
+        return;
+      }
+      if (!mounted) return;
       Navigator.pop(context, result == 'retry' ? true : null);
       return;
     }
@@ -392,7 +505,11 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       final short = c.maxHeight < 520;
       final narrow = c.maxWidth < 720;
       final rail = c.maxWidth >= 1080 && c.maxHeight >= 605;
-      final locked = _busy || game.botTurn;
+      final blockGestures =
+          _busy || _sending || game.botTurn || game.online && !widget.connected;
+      // A waiting player can inspect cards. The inactive seat has no legal
+      // drag sources and the command controls remain locked.
+      final locked = blockGestures || game.online && v.active != v.side;
       final handHeight = short
           ? c.maxHeight * .234
           : math.min(c.maxHeight * .215, 199.0);
@@ -431,6 +548,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                               view: v,
                               short: narrow,
                               bot: game.botTurn,
+                              online: game.online,
                             ),
                     ),
                     if (!narrow) const Spacer(flex: 2),
@@ -471,7 +589,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
               if (v.phase == Phase.mulligan)
                 Expanded(
                   child: OpeningHand(
-                    key: ValueKey(v.side),
+                    key: game.online ? ValueKey(v.revision) : ValueKey(v.side),
                     view: v,
                     pack: widget.pack,
                     submit: _command,
@@ -484,13 +602,13 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                     children: [
                       Expanded(
                         child: AbsorbPointer(
-                          absorbing: locked,
+                          absorbing: blockGestures,
                           child: BattleBoard(
                             pack: widget.pack,
                             view: v,
                             input: _input,
                             director: _director,
-                            interactive: !locked,
+                            interactive: !blockGestures,
                             onFocus: rail
                                 ? (p) => _focus.value = p == null
                                       ? null
@@ -534,14 +652,14 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                               SizedBox(width: 155, child: _indicators(v)),
                             Expanded(
                               child: AbsorbPointer(
-                                absorbing: locked,
+                                absorbing: blockGestures,
                                 child: _training && v.hand.isEmpty
                                     ? _emptyBrief(v)
                                     : HandFan(
                                         pack: widget.pack,
                                         view: v,
                                         input: _input,
-                                        interactive: !locked,
+                                        interactive: !blockGestures,
                                         onFocus: rail
                                             ? (id) => _focus.value = id == null
                                                   ? null
@@ -660,6 +778,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         choice?.slot != null && choice?.unselectedTarget(v) != null;
     final cp = v.legal.any((a) => a is CallReserve);
     final hint = switch (choice) {
+      _ when _sending => 'room.sending',
+      _ when game.online && !_busy && v.active != v.side => 'room.theirTurn',
       _ when locked => 'battle.wait',
       null when _training && v.hand.isEmpty => 'training.units',
       null when _training => _hasAction(v) ? 'training.goal' : 'training.stuck',
@@ -781,6 +901,11 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
 
   Widget _endButton(PlayerView v, bool locked, bool compact) {
     final (key, label, VoidCallback? action) = switch ((locked, _training)) {
+      (true, _) when game.online && !_busy => (
+        'friend-wait',
+        _sending ? 'room.sending' : 'room.theirTurn',
+        null,
+      ),
       (true, _) => ('skip', 'skip', _skipQueue),
       (_, true) => (
         'training-reset',
@@ -826,7 +951,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   }
 
   Widget _result(PlayerView v) {
-    final won = v.winner == (_rehearsal ? v.side : Side.a);
+    final won = v.winner == (_rehearsal || game.online ? v.side : Side.a);
     final label = _training
         ? context.tr(game.solved ? 'training.clear' : 'training.failed')
         : game.mode == MatchMode.hotseat
@@ -880,7 +1005,9 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                   onPressed: () => Navigator.pop(context, false),
                   child: Text(context.tr(_returnLabel)),
                 ),
-                if (!_sandbox)
+                if (widget.rematch != null)
+                  widget.rematch!
+                else if (!_sandbox && !game.online)
                   FilledButton(
                     onPressed: () => Navigator.pop(context, true),
                     child: Text(context.tr(_nextLabel)),

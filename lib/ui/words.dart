@@ -70,7 +70,10 @@ const _hostLabels = {
 extension Translate on BuildContext {
   String tr(String key, [Object? a, Object? b, Object? c]) {
     final words = Words.of(this);
-    final host = key.startsWith('mod.') || _hostLabels.contains(key);
+    final host =
+        key.startsWith('mod.') ||
+        key.startsWith('room.') ||
+        _hostLabels.contains(key);
     final text =
         (host ? words.base.lookup(key) : null) ??
         words.pack.lookup(key) ??

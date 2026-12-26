@@ -486,22 +486,31 @@ class TurnBanner extends StatelessWidget {
     required this.view,
     required this.short,
     this.bot = false,
+    this.online = false,
   });
   final PlayerView view;
-  final bool short, bot;
+  final bool short, bot, online;
   @override
   Widget build(BuildContext context) {
     final opening = view.phase == Phase.mulligan;
     final status = opening
         ? context.tr('phase.mulligan')
         : context.tr('turn', view.turn);
-    final player = bot
+    final player = online
+        ? context.tr(
+            view.active == view.side
+                ? 'room.myTurn'
+                : opening
+                ? 'room.waitCard'
+                : 'room.theirTurn',
+          )
+        : bot
         ? context.tr('aiTurn')
         : context.tr('acting', context.tr('player.${view.active.name}'));
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Text(
-        short ? (bot ? player : status) : '$status    /    $player',
+        short ? (bot || online ? player : status) : '$status    /    $player',
         style: heading(14, color: bot ? Tone.red : Tone.gold, spacing: .5),
       ),
     );
