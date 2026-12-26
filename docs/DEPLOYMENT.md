@@ -38,6 +38,16 @@
 
 修改 Durable Object 类时保留已部署的迁移标签，新增迁移使用新标签。变更消息结构时保持已发行客户端兼容，破坏性变化要单独提升房间协议版本。不要为更新服务端重写历史回放。
 
+### 用已发布的 APK 复测正式网页
+
+在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写测试标签，例如 `test-51899852277-1`。也可从仓库目录手动运行以下命令。
+
+```sh
+gh workflow run android-crossplay.yml --ref main -f release=test-51899852277-1
+```
+
+[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对 SHA-256、APK 签名、包名和 Pages 的版本号、构建号。然后在干净的 Android 11 模拟器安装原包，通过无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。[1.5.0+9 运行记录](https://github.com/wd-fz/LSCards/actions/runs/51905011246)可用于对照各个步骤。
+
 ## 本地复现
 
 使用 Flutter 3.50.4、Node.js 24、Linux 和 Chromium。仅本地开发和测试时无需 Cloudflare 登录。命令从仓库根目录运行。
@@ -67,14 +77,22 @@ sed -i 's|<base href="/">|<base href="./">|' build/web/index.html
 python3 -m venv /tmp/lscards-qa
 /tmp/lscards-qa/bin/pip install playwright==1.62.0
 tool/with_worker.sh /tmp/lscards-qa/bin/python tool/test_web_pair.py
+tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/custom_room.py
 ```
 
-浏览器脚本还需要 OpenSSL 与系统安装的 Chromium 或 Chrome。可设置 `CHROME_EXECUTABLE`。脚本仅在自己的临时浏览器进程里将测试域名映射到回环接口，使用专用证书公钥指纹。结束后删除临时目录。生产客户端测试使用系统信任链。
+第二个脚本让两个独立浏览器会话分别从模组工坊导入示例包和联合卡组，检查规则不一致时的拒绝、恢复房间和独立战绩。需要验证同站点升级时，传入已构建的 1.4.1 网页目录。脚本在临时目录中切换静态资源，旧构建和开发者个人浏览器数据均保持原样。
+
+```sh
+tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/upgrade.py /path/to/1.4.1/build/web
+```
+
+浏览器脚本还需要 Python 3.11 及以上版本、OpenSSL 与系统安装的 Chromium 或 Chrome。可设置 `CHROME_EXECUTABLE`。脚本仅在自己的临时浏览器进程里将测试域名映射到回环接口，使用专用证书公钥指纹。结束后删除临时目录。生产客户端测试使用系统信任链。
 
 ```sh
 curl -fsS https://lscards-api.wd-fz.org/health
 LSCARDS_WORKER=wss://lscards-api.wd-fz.org dart test -r expanded test/core/friends_test.dart --name 'real Worker'
 LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python tool/test_web_pair.py
+LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python test/browser/custom_room.py
 ```
 
 ## 故障处理

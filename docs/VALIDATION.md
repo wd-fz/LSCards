@@ -22,12 +22,48 @@
 | 公网 | 使用 `wss://lscards-api.wd-fz.org` 实测内置卡包与自建阵营。另开一局由两个客户端按各自可见行动打到正常胜负 | 两种卡包均能重连与再战。完整对战逐步哈希一致，终局回放码相同，双方胜负相反 |
 | 数据隔离和故障 | 两份规则相同的模组分别写入重连信息和战绩，移除其中一份。另模拟公网升级请求返回 503 | 另一份不受影响。重连密钥未进入回放。原有单机存档仍可读取，局域网仍可开房 |
 
+### 网页升级与模组联机
+
+- [同站点升级](../test/browser/upgrade.py)在 1.4.1 的网页中打开人机演习，换牌后保存并离开。在相同站点切换到 1.5.0 构建，重新请求缓存的资源，保留站点数据。完成一场好友对局并打开联机战绩后，原单机存档与升级前逐字节一致。再次加载首页，点击「继续对战」可回到原牌桌。
+- [模组对战](../test/browser/custom_room.py)用 Wasm 作为房主，在模组工坊导入[海角防线](examples/cape-defense.kpack)和[海崖驰援](examples/cape-defense.txt)。先让仍用内置卡包的 JavaScript 客户端尝试加入，收到 `pack` 拒绝。再导入相同模组和带 12 张盟国牌的卡组，使用原邀请码入座。双方准备、换牌并结束回合，房主刷新后恢复到第 3 步，随后认输。两端第 4 步终局哈希一致，访客记录 1 胜 0 负。整段流程已通过正式站点和公网 WSS 实测。
+- 使用 `flutter build web --release --no-web-resources-cdn` 单独构建 JavaScript 版，完成与原生客户端的 WSS 联机、重连与再战。另用 `dart run tool/verify.dart assets/harbor.kpack docs/replays/*.txt` 复验 4 份历史回放的 360 次操作。
+
 ### 公网发布核验
 
-- [GitHub Pages](https://cards.wd-fz.org/) 强制 HTTPS，HTTP 返回 301。线上 `version.json` 为 `1.5.0+9`。下载核对了主程序 Wasm、游戏包和输入脚本，与本地发行构建逐字节相同。JavaScript 两份构建的声明和注册顺序有差异，分别在浏览器执行通过。
+- [GitHub Pages](https://cards.wd-fz.org/) 强制 HTTPS，HTTP 返回 301。线上 `version.json` 为 `1.5.0+9`。核对了发布流水线的 Pages 压缩包摘要，逐个通过 HTTPS 下载了对应的 59 个文件。解压 HTTP 内容编码后，全部文件与发布产物的 SHA-256 一致，包括 Wasm、JavaScript 回退、启动脚本和卡包。单独在开发机重编译的 JavaScript 声明和注册顺序有差异，两份均在浏览器执行通过。
 - [房间服务](https://lscards-api.wd-fz.org/health) 通过 TLS 检查，返回房间层 1、操作协议 2 和规则版本 4。首次绑定域名期间有两次 DNS 查询未成功，部署任务自动重试，随后完成正式 WSS 验收。
 - [线上浏览器测试](https://github.com/wd-fz/LSCards/actions/runs/51899852277/job/160464924048) 使用系统信任链和正式域名。Chrome 的 Wasm 和 JavaScript 回退分别联机，均完成换牌、结束回合、重载页面、重连、认输、再战和独立战绩检查。开发环境另行复测了两条线上路径。
 - 从 [Android 预发布页](https://github.com/wd-fz/LSCards/releases/tag/test-51899852277-1) 下载 `LSCards-test.apk` 及校验文件。APK 大小 79,048,723 字节，SHA-256 为 `d40befda43cc75628164f96f306005d57590b56633d7768e126aee5c5d9cfbf7`。包名 `org.wdfz.lscards`，版本 `1.5.0`，版本代码 9，最低 API 24，目标 API 36。v2 签名、ZIP 完整性、三套原生库和内置卡包均通过核对。
+
+### 正式网页与 Android 客户端互通
+
+[独立运行的 Android 互通验收](https://github.com/wd-fz/LSCards/actions/runs/51905011246/job/160476996238)直接从预发布页下载 1.5.0+9 测试包，与线上版本、校验文件、包名和签名核对后安装到 Android 11 模拟器。原生端通过真实域名创建公网房间，Chromium 加载正式 GitHub Pages 的 Wasm 客户端并加入。两端完成准备、换牌并各自结束一次回合。
+
+网页在第 4 步重新加载并用原身份重连。恢复后局面哈希和行动方均一致。网页认输，Android 显示胜利。随后 Android 接受再战并在新局认输。双方都收到了相反的胜负，Android 从大厅进入联机战绩后显示 1 胜 1 负。详见[复测方法](DEPLOYMENT.md#用已发布的-apk-复测正式网页)和[验收脚本](../test/browser/android_release.py)。
+
+### Android 发行包与原生局域网
+
+在临时 Android 7.0（API 24）和 Android 11（API 30）模拟器安装从预发布页下载的 APK。两台设备均运行 `org.wdfz.lscards` 的 1.5.0 版本，分别读回安装后的 `base.apk` 并计算 SHA-256，与发布文件一致。两套模拟器均为 x86_64。测试包使用不同的临时签名，这里做了全新安装，不代表可以覆盖安装旧测试版。
+
+1. 用 Android 7.0 的「局域网」创建房间。Linux 原生客户端经 ADB 端口转发连接 APK 内置的 WebSocket 服务，选择不同阵营并准备。第 4 步访客断开，房主界面显示等待重连。访客以原座位重连并再次同步，序号仍为 4，三次核对的状态哈希前缀都是 `a1b13ad2e8`。
+2. 访客推进前线，房主拖动「近海齐射」消灭该单位。重新同步到第 8 步后访客认输，房主第 4 回合获胜，共 9 步。双方同意再战，从访客先手改为房主先手。房主在新局换牌阶段认输。两端各记录 1 胜 1 负。
+3. 房主返回大厅后房间关闭。从「联机战绩」打开第一局并自动播放至 9 / 9，第 4 步还原了重连时的盘面，终局前线及费用也与实战一致。ADB 转发只用于跨出模拟器网络。无互联网时的 UDP 自动发现与手动加入由上表中的双网络命名空间测试独立覆盖。
+
+<p>
+  <a href="images/friends-wait.png"><img src="images/friends-wait.png" alt="访客断线后房主暂停操作" width="31%"></a>
+  <a href="images/friends-resume.png"><img src="images/friends-resume.png" alt="访客恢复后房主继续原对局" width="31%"></a>
+  <a href="images/friends-score.png"><img src="images/friends-score.png" alt="两局各一胜一负的独立局域网战绩" width="31%"></a>
+</p>
+
+### 公网不可用时的 Android 11 回退
+
+本地的 Android 11 模拟器可解析公网域名，但无法直接访问公网。在应用中创建公网房间后提示连接中断。保持进程运行，返回大厅切到局域网，Linux 客户端通过 ADB 转发连入。双方完成换牌，Android 拖动部署 1 费单位并结束回合，Linux 也成功出牌。第 5 步同步前后状态哈希一致，第 6 步 Linux 认输。同一进程返回首页后还能开启人机演习并打到第 3 回合。
+
+<p>
+  <a href="images/friends-outage.png"><img src="images/friends-outage.png" alt="外网不可用时能返回大厅" width="31%"></a>
+  <a href="images/friends-offline.png"><img src="images/friends-offline.png" alt="两个原生客户端在局域网各部署一个单位" width="31%"></a>
+  <a href="images/friends-local-win.png"><img src="images/friends-local-win.png" alt="Android 在第 2 回合获胜" width="31%"></a>
+</p>
 
 这些检查验证了协议和正常客户端的一致性。好友联机仍把完整牌组和随机种子发到双方设备，不能阻止修改客户端读取隐藏信息。本地隔离网络覆盖 IPv4 广播与手动连接，未覆盖所有热点、无线隔离策略或 Apple 设备的网络权限。
 
