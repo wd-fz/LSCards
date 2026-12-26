@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      ANDROID_SERIAL: emulator-5580
+      ANDROID_SERIAL: emulator-5554
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,6 +44,7 @@ jobs:
           test -c /dev/kvm
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
           python3 -m venv "$RUNNER_TEMP/qa"
           "$RUNNER_TEMP/qa/bin/pip" install -q playwright==1.62.0
           image='system-images;android-30;google_apis;x86_64'
@@ -54,20 +55,33 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          emulator_bin="$ANDROID_HOME/emulator/emulator"
+          "$emulator_bin" -accel-check
+          "$emulator_bin" -list-avds | grep -Fx lscards
+          df -h "$HOME"
           adb start-server
-          "$ANDROID_HOME/emulator/emulator" -avd lscards -port 5580 \
-            -no-window -no-boot-anim -no-audio -no-snapshot -no-metrics \
+          "$emulator_bin" -avd lscards -port 5554 \
+            -no-window -no-boot-anim -no-audio -no-snapshot -no-snapshot-save \
             -gpu swiftshader -feature -Vulkan -accel on -camera-back none -camera-front none \
+            -memory 2048 -partition-size 2048 \
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emulator=$!
           trap 'adb emu kill >/dev/null 2>&1 || kill "$emulator" 2>/dev/null || true' EXIT
-          timeout 180 adb wait-for-device
           for attempt in {1..120}; do
-            kill -0 "$emulator"
-            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            if ! kill -0 "$emulator" 2>/dev/null; then break; fi
+            if timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then
+              echo 'Android is ready'
+              break
+            fi
             sleep 2
           done
-          adb shell getprop sys.boot_completed | grep -q 1
+          if ! timeout 8 adb shell getprop sys.boot_completed | grep -q 1; then
+            echo '::error::Android boot failed. Emulator diagnostics follow.'
+            adb devices
+            grep -Ei 'error|panic|fatal|unknown option|failed|missing|not found|not enough|space|accel|emulator version' \
+              "$RUNNER_TEMP/emulator.log" | grep -Eiv 'key|token|authorization|secret' | tail -n 20 || true
+            exit 1
+          fi
           adb shell wm size 720x1440
           adb shell wm density 240
           adb shell input keyevent 82
