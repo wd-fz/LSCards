@@ -190,7 +190,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
                     color: available ? Tone.gold : Tone.deep,
                     border: Border.all(color: Tone.paper),
                   ),
-                  child: Center(child: cost),
+                  child: FittedBox(fit: BoxFit.scaleDown, child: cost),
                 ),
               ),
               if (widget.known)
@@ -437,6 +437,10 @@ class _TableFace extends StatelessWidget {
       final rim = fieldInk(card.faction, tint);
       final top = math.min(17.0, h * .21);
       final showTraits = w > 55 && h > 50;
+      final header = (h * .30).clamp(16.0, 22.0);
+      // Reserve room for the longest aircraft labels, even at five cards across.
+      final costWidth = w > 48 ? math.min(w * .29, header * 1.5) : 0.0;
+      final statusHeight = math.max(0.0, h - header - size - 8);
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -472,19 +476,43 @@ class _TableFace extends StatelessWidget {
                       shadows: kIsWeb ? null : const [Shadow(blurRadius: 3)],
                     ),
                   )
-                else if (w > 48)
-                  Positioned(
-                    top: 3,
-                    right: 3,
-                    child: OperationBadge(card.operation, scale: top / 18),
-                  ),
-                if (showTraits && !hq)
+                else ...[
                   Positioned(
                     top: 3,
                     left: 3,
-                    right: top * 2.1,
+                    right: costWidth > 0 ? costWidth + 5 : 3,
+                    height: header,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.topLeft,
+                      child: _BranchBadge(
+                        card.kind,
+                        size: math.min(w * .17, header * .7).clamp(12.0, 16.0),
+                        showMark: w >= 88,
+                      ),
+                    ),
+                  ),
+                  if (costWidth > 0)
+                    Positioned(
+                      top: 3,
+                      right: 3,
+                      width: costWidth,
+                      height: header,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.topRight,
+                        child: OperationBadge(card.operation, scale: top / 18),
+                      ),
+                    ),
+                ],
+                if (showTraits && !hq)
+                  Positioned(
+                    top: header + 5,
+                    left: 3,
+                    right: top + 7,
+                    height: statusHeight,
                     child: Align(
-                      alignment: Alignment.centerLeft,
+                      alignment: Alignment.topLeft,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Row(
@@ -570,12 +598,10 @@ class _TableFace extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (w >= 130 || hq && w > 96) ...[
+                          if (hq && w > 96) ...[
                             CustomPaint(
                               size: const Size.square(17),
-                              painter: hq
-                                  ? NationSeal(card.faction, Tone.paper)
-                                  : BranchMark(card.kind, Tone.paper),
+                              painter: NationSeal(card.faction, Tone.paper),
                             ),
                             const SizedBox(width: 4),
                           ],
@@ -589,12 +615,12 @@ class _TableFace extends StatelessWidget {
                   ),
                 if (p.fresh && !p.has(Trait.blitz) && !hq && w > 50)
                   Positioned(
-                    top: top + 6,
+                    top: header + 5,
                     right: 5,
                     child: Icon(
                       Icons.bedtime_rounded,
                       color: Tone.paper,
-                      size: top,
+                      size: math.min(top, statusHeight),
                       shadows: kIsWeb ? null : const [Shadow(blurRadius: 3)],
                     ),
                   ),
@@ -605,4 +631,47 @@ class _TableFace extends StatelessWidget {
       );
     },
   );
+}
+
+class _BranchBadge extends StatelessWidget {
+  const _BranchBadge(this.kind, {required this.size, required this.showMark});
+  final CardKind kind;
+  final double size;
+  final bool showMark;
+
+  @override
+  Widget build(BuildContext context) {
+    final background = switch (kind) {
+      CardKind.tank => const Color(0xffc4d79b),
+      CardKind.artillery => const Color(0xffffcc88),
+      CardKind.fighter => const Color(0xffa4def4),
+      CardKind.bomber => const Color(0xffd9c7f1),
+      _ => Tone.paper,
+    };
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: showMark ? 3 : 1, vertical: 1),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(3),
+        border: Border.all(color: Tone.deep),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (showMark) ...[
+            CustomPaint(
+              size: Size.square(size * 1.15),
+              painter: BranchMark(kind, Tone.deep),
+            ),
+            const SizedBox(width: 2),
+          ],
+          Text(
+            context.tr('kind.${kind.name}'),
+            maxLines: 1,
+            style: heading(size, color: Tone.deep, spacing: 0),
+          ),
+        ],
+      ),
+    );
+  }
 }

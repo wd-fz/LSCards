@@ -9,6 +9,7 @@ import 'package:lscards/ui/battle/battle_effects.dart';
 import 'package:lscards/ui/battle/board.dart';
 import 'package:lscards/ui/battle/screen.dart';
 import 'package:lscards/ui/battle/selection.dart';
+import 'package:lscards/ui/cards/field_badge.dart';
 import 'package:lscards/ui/settings.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -67,6 +68,66 @@ BattleEffects currentEffect(WidgetTester t) => t
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(prepareUi);
+  for (final (viewport, scale) in const [
+    (Size(320, 568), 1.0),
+    (Size(360, 640), 2.0),
+    (Size(390, 844), 1.0),
+    (Size(844, 390), 1.0),
+    (Size(1280, 800), 1.0),
+  ]) {
+    testWidgets('战场常驻显示双方兵种全名，和行动费用互不遮挡 · $viewport × $scale', (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final game = formation();
+      await mount(
+        t,
+        BattleScreen(session: game, pack: base),
+        viewport: viewport,
+      );
+      await capture(t, 'unit-types-${viewport.width.round()}');
+      for (final (id, kind) in [
+        (4, '火炮'),
+        (5, '坦克'),
+        (6, '步兵'),
+        (7, '坦克'),
+        (8, '火炮'),
+        (9, '战斗机'),
+        (10, '轰炸机'),
+      ]) {
+        final unit = by('unit-$id');
+        final label = find.descendant(of: unit, matching: find.text(kind));
+        final cost = find.descendant(
+          of: unit,
+          matching: find.byType(OperationBadge),
+        );
+        expect(label, findsOneWidget);
+        final rect = t.getRect(label);
+        expect(rect.height, greaterThanOrEqualTo(12));
+        expect(rect.intersect(t.getRect(unit)), rect);
+        expect(rect.overlaps(t.getRect(cost)), isFalse);
+      }
+      final tank = by('unit-5');
+      final armor = find.descendant(
+        of: tank,
+        matching: find.byIcon(Icons.security),
+      );
+      final attack = find
+          .descendant(of: tank, matching: find.byType(FieldStat))
+          .first;
+      expect(
+        t.getBottomLeft(armor).dy,
+        lessThanOrEqualTo(t.getTopLeft(attack).dy),
+      );
+      await click(t, 'unit-9');
+      expect(
+        find.descendant(of: by('unit-9'), matching: find.text('战斗机')),
+        findsOneWidget,
+      );
+      await capture(t, 'unit-focus-${viewport.width.round()}');
+      expect(t.takeException(), isNull);
+    });
+  }
+
   for (final phone in [false, true]) {
     testWidgets('五种兵种通过实际拖放触发对应弹道和音效 · ${phone ? '手机' : '桌面'}', (t) async {
       final store = MemoryStore();

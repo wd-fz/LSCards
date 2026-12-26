@@ -323,6 +323,14 @@ void main() {
           reason: 'guard blocks attacks on HQ',
         );
         expect(by('estimate-3'), findsOneWidget);
+        final kind = find.descendant(
+          of: by('unit-3'),
+          matching: find.text('步兵'),
+        );
+        expect(
+          t.getBottomLeft(kind).dy,
+          lessThanOrEqualTo(t.getTopLeft(by('estimate-3')).dy),
+        );
         expect(
           find.descendant(of: by('estimate-3'), matching: find.text('-3')),
           findsOneWidget,

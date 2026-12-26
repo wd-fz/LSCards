@@ -537,10 +537,15 @@ class BattleBoard extends StatelessWidget {
                           ),
                         ),
                       )
-                    : _ExchangeTag(
-                        key: ValueKey('estimate-${piece.uid}'),
-                        compact: grid.cardWidth < 96,
-                        estimate: estimateFire(pack.rules, view, dest),
+                    : FractionallySizedBox(
+                        // Keep the estimate between the unit label and stats
+                        // on short landscape tiles as well as portrait ones.
+                        heightFactor: .32,
+                        child: _ExchangeTag(
+                          key: ValueKey('estimate-${piece.uid}'),
+                          compact: grid.cardWidth < 96 || grid.cardHeight < 80,
+                          estimate: estimateFire(pack.rules, view, dest),
+                        ),
                       ),
               ),
           ],
@@ -597,7 +602,7 @@ class _ExchangeTag extends StatelessWidget {
             child: Container(
               padding: EdgeInsets.symmetric(
                 horizontal: compact ? 3 : 7,
-                vertical: 3,
+                vertical: compact ? 1 : 3,
               ),
               decoration: const BoxDecoration(
                 color: Color(0xf5091518),
@@ -791,13 +796,18 @@ class _Lane extends StatelessWidget {
                       color: color.withValues(alpha: .45),
                     ),
                     const SizedBox(width: 10),
-                    Text(
-                      label,
-                      style: TextStyle(
-                        color: color,
-                        fontSize: grid.labelHeight > 18 ? 12 : 10,
-                        letterSpacing: 1.5,
-                        fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            color: color,
+                            fontSize: grid.labelHeight > 18 ? 12 : 10,
+                            letterSpacing: 1.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
