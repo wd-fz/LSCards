@@ -113,14 +113,29 @@ void main() {
     );
     expect(guest.stateHash, position);
     expect(guest.sequence, 2);
+    // The peer can resign while a modal covers our table.
+    await press(key('battle-menu'));
+    expect(key('battle-continue'), findsOneWidget);
     expect((await guest.session!.submit(const Resign())).accepted, isTrue);
     final again = key('friend-rematch');
     await until(() => again.evaluate().isNotEmpty, 'result');
     expect(find.text('胜利'), findsOneWidget);
     expect(find.byType(BattleScreen), findsNothing);
     expect(invitation(t.widget<Text>(invitationText).data!), code);
+    expect(key('battle-continue'), findsNothing);
+    await press(find.text('战报'));
+    await press(find.text('关闭'));
+    await press(key('result-report'));
+    await press(find.byTooltip('关闭'));
     final lastFaction = guest.session!.view!.opponent.faction;
+    await press(again);
+    await until(() => guest.votes.contains(Side.a), 'first invite');
+    expect(guest.ready[Side.a], lastFaction);
     await press(key('friend-deck'));
+    await until(
+      () => guest.votes.isEmpty,
+      'changing decks cancels the invitation',
+    );
     await press(key('choose-deck-1'));
     guest.again(true);
     await press(again);

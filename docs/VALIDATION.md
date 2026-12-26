@@ -2,6 +2,20 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.6.1 操作优先、回房换卡和矢量图标
+
+[发布流水线](https://github.com/wd-fz/LSCards/actions/runs/51948962437)对应 [354f095](https://github.com/wd-fz/LSCards/commit/354f095e95a12b24e84c2badfce287c6883c56ba7f5750a0908c7d23195cd0ba)，客户端版本为 `1.6.1+12`。
+
+- [兼容性验证](https://github.com/wd-fz/LSCards/actions/runs/51948962437/job/160616309298)通过 214 项 Dart 测试和 153 项 Flutter 界面测试。无互联网路由的两个原生客户端均通过自动发现和手动加入验证。
+- [亮牌与输入](../test/widgets/crest_and_journal_test.dart)在指令和反制仍然可见时，分别用第一次拖动出牌、一次点击结束回合。[连续拖动](../test/widgets/playthrough_test.dart)覆盖部署后立即推进再攻击。[联机回合](../test/widgets/friends_test.dart)覆盖接到对方结束回合的首帧就能操作。
+- 桌面 Chromium 的两种发布构建均在「断桥突围」用三次拖动通关。记录前一次松开和下一次按下的浏览器时间戳，Wasm 两段间隔为 809、1279 毫秒，JavaScript 为 792、551 毫秒。测试使用 1280 × 800 视口，未开启快速结算。这些数据记录的是输入间隔，无法推算网络延迟或帧率。
+- [原生房间测试](../integration_test/friends_test.dart)从菜单创建局域网房间，重连后在菜单打开时由对手认输。自动回房后确认邀请码相同、战报和战况图都能打开。发出邀请再点换卡组，验证邀请自动撤销。改用另一个阵营再战后，两场胜负分别入账。
+- [房间协议测试](../test/core/friends_test.dart)在局域网和 Worker 对局中用新卡组确认再战、重新同步、撤回和再次确认。终局哈希与首局回放均保持不变。[Worker 测试](../worker/test/room.test.mjs)还覆盖非法卡组、重复确认、投票期间暂存卡组的可见范围及休眠唤醒。
+- [正式站验收](https://github.com/wd-fz/LSCards/actions/runs/51948962437/job/160619606755)用 Chromium 的 Wasm 和 JavaScript 两种构建分别与独立原生客户端公网对战，刷新重连后认输，自动回房，换用岩岭军团。第二局检查房间下发的主国与选择一致。正式域名从 HTTP 301 跳转到 HTTPS，卡包和网页 SVG 与发布提交逐字节一致，两种构建在「越过哨线」中都有音效输出。
+- [正式站自定义模组](../test/browser/custom_room.py)使用 Wasm 房主和 JavaScript 访客。不同规则的卡包被拒绝入座，双方导入「海角防线」和联合卡组后可开局、刷新重连并结算。
+- 从 [GitHub Releases](https://github.com/wd-fz/LSCards/releases/tag/test-51948962437-1) 下载 80,853,423 字节的 `LSCards-test.apk`，校验 SHA-256、包名、版本号和内置卡包。v2、v3 签名均通过，签名证书 SHA-256 与 1.6.0 完全相同。用 `aapt2 dump resources` 和 `dump xmltree` 验证了普通矢量图标、自适应图标和单色主题图层。
+- [Android 与正式网页跨端验收](https://github.com/wd-fz/LSCards/actions/runs/51950051538/job/160619728439)用 Android 11 模拟器安装发布页 APK，在公网创建房间。网页加入、换牌并刷新重连后，双方状态一致。网页认输后，Android 回到原房间换成「岩岭军团 · 初始」，接受再战。第二局由 Android 认输，终局核对一胜一负。
+
 ## 1.6.0 正式签名与战斗展示
 
 [发布流水线](https://github.com/wd-fz/LSCards/actions/runs/51944880557)对应 [7f2eacf](https://github.com/wd-fz/LSCards/commit/7f2eacf68c6a872a9b69fb1dc4b04b99b6ceb9ef1d465d9941e994b8bdc534b3)，8 项作业全部通过。

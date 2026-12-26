@@ -2,9 +2,9 @@
 
 一款本地可玩的原创战术卡牌游戏。选择主国和盟国，编组部队争夺前线。可以与电脑交手、双人热座或邀请好友联机，也可以自建阵营、设计卡牌，把整个模组分享给朋友。
 
-[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.6.0 正式签名测试包](https://github.com/wd-fz/LSCards/releases/download/test-51944880557-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-51944880557-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-51944880557-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
+[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.6.1 正式签名测试包](https://github.com/wd-fz/LSCards/releases/download/test-51948962437-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-51948962437-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-51948962437-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
 
-**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。可以与旧测试包并存，两边的存档各自独立，不迁移数据。
+**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。1.6.1 可以覆盖安装 1.6.0。1.5.1 及更早的旧包可单独保留，两边的存档各自独立，不迁移数据。
 
 ![LSCards 的指挥部与黄昏海岸](docs/images/home.png)
 
@@ -13,6 +13,11 @@
 - **操作优先**。轮到你后，直接拖牌、攻击、查看详情或结束回合。输入会打断剩下的特效，同一次操作立即生效。正常速度下，指令展示 1.75 秒，反制翻开后展示 1.90 秒。漏看的牌可以在战报中点开。
 - **留在房间**。对局结束自动回到原房间。点自己的座位或「更换卡组」重新选牌，也可以沿用原卡组。双方确认再战后自动开局。
 - **新版图标**。卡牌和战机组成新的 [LSCards 应用图标](web/icons/LSCards.svg)。Android 使用矢量图标，支持自适应外形和系统主题配色。
+
+
+<img src="docs/images/launcher.png" width="400" alt="新版图标在 Android 圆形遮罩、单色主题和网页中的效果">
+
+### 其他功能
 
 - 增强内置包[全部 23 张反制](docs/COUNTERS.md)，保留费用、触发时机和稀有度。打出的指令先亮牌，再展示触发的反制。
 - 战报里能点开公开的指令、反制、单位和目标。对局记录保留最近五张公开出牌，旧记录仍可查看和回放。
