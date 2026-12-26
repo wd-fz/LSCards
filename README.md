@@ -2,9 +2,9 @@
 
 一款本地可玩的原创战术卡牌游戏。选择主国和盟国，编组部队争夺前线。可以与电脑交手、和朋友共用一台设备，也可以自建阵营、设计卡牌，把整个模组分享给朋友。
 
-[在浏览器中开局](https://wd-fz.github.io/LSCards/) · [下载 Android 1.3.1 测试包](https://github.com/wd-fz/LSCards/releases/download/test-51513584802-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-51513584802-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-51513584802-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
+[在浏览器中开局](https://wd-fz.github.io/LSCards/) · [下载 Android 1.4.0 测试包](https://github.com/wd-fz/LSCards/releases/download/test-51878464245-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-51878464245-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-51878464245-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
 
-**更新 Android 测试包前，请先[导出本机数据](#存档与备份)。** 1.3.1 的签名与 1.2.0、1.3.0 不同。卸载旧版会清除本机对局、模组和训练进度。
+**更新 Android 测试包前，请先[导出本机数据](#存档与备份)。** 1.4.0 使用新的测试签名，无法覆盖安装 1.3.1。请先在旧应用中导出模组、卡组码和回放码，再卸载旧版。卸载会清除本机对局、模组和训练进度。
 
 ![岬湾战线的指挥部与黄昏海岸](docs/images/home.png)
 
@@ -17,6 +17,8 @@
 在 **战术训练 → 第 25 关「断桥追击」** 验证抑制。把两张「断桥行动」依次拖到同一名灯塔守卫上。第一张将 4 防打到 1，第二次抑制保留伤势，随后伤害使其阵亡。点击单位可对照卡面当前值与基础值。[查看逐步示例](docs/RULES.md#抑制保留伤势)
 
 [打开 1.4 实战回放码](docs/replays/v1.4.0.txt)，复制整行到「战斗记录 → 导入回放」。第 12 步至第 16 步可以看到受伤和阵亡。第 14 步切换双方视角，可以对照同一名隐蔽单位的正反面。第 22 步前线易主。
+
+想自己试这场对局，可以用「卡组构筑 → 导入卡组」分别载入[听潮纵队](docs/examples/listening-column.txt)和[雪岭截击](docs/examples/bridge-intercept.txt)。两副都使用 1.4 内置牌库。新开局会重新洗牌，要重现原来的牌序，可以从回放里点「接手此步」。
 
 ## 第一局
 
