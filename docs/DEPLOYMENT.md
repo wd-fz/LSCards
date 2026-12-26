@@ -34,6 +34,7 @@
 3. Android 在独立运行器上构建、验签，生成 `SHA256SUMS.txt`，并保留 7 天 Actions 构建产物。签名来自临时测试密钥。换包前先导出本机内容，旧包可能需要卸载。
 4. 兼容性和 Web 测试通过后，部署作业从 `worker/` 执行 `wrangler deploy`。Wrangler 自动创建或更新 Worker、类迁移及 Custom Domain。部署输出只暂存于运行器，错误按权限、域名或部署失败分类。GitHub 日志不输出原始令牌、账户 ID 或 Wrangler 调试日志。
 5. 等待 HTTPS 证书就绪，检查 `/health` 后，通过真实域名创建临时公网房间，运行内置卡包和自定义模组双端对局。全部成功后才部署 Pages 产物，并从同一运行的已验签产物创建 Android 预发布。缺少密钥、域名未就绪或真实 WSS 验证失败都会阻止客户端发布。临时构建产物和公开 Release 的用途不同。
+6. Pages 部署后，再由独立运行器确认线上版本，使用系统证书信任链加载正式站点，分别用 Wasm 和 JavaScript 客户端与原生端完成 WSS 对战、刷新重连和再战。该步骤不接触部署凭据。
 
 修改 Durable Object 类时保留已部署的迁移标签，新增迁移使用新标签。变更消息结构时保持已发行客户端兼容，破坏性变化要单独提升房间协议版本。不要为更新服务端重写历史回放。
 
@@ -68,6 +69,7 @@ tool/with_worker.sh /tmp/lscards-qa/bin/python tool/test_web_pair.py
 ```sh
 curl -fsS https://lscards-api.wd-fz.org/health
 LSCARDS_WORKER=wss://lscards-api.wd-fz.org dart test -r expanded test/core/friends_test.dart --name 'real Worker'
+LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python tool/test_web_pair.py
 ```
 
 ## 故障处理

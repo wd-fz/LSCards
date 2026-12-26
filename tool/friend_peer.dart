@@ -61,6 +61,7 @@ Future<void> main(List<String> args) async {
     await until(() => room.status == RoomStatus.lobby);
     room.setReady(Deck.starter(pack.rules, 'ridge', pack.name('ridge')));
     stdout.writeln(ticket.code);
+    var lastReported = 0;
     await for (final command
         in stdin.transform(utf8.decoder).transform(const LineSplitter())) {
       switch (command) {
@@ -69,7 +70,8 @@ Future<void> main(List<String> args) async {
           room.start();
           await until(() => room.live);
         case 'ready':
-          await until(() => room.live);
+          // The browser may see a commit before the native TCP connection.
+          await until(() => room.live && room.sequence > lastReported);
         case 'act':
           await until(() => room.live && room.session!.canInput);
           final action = room.sequence < 2 ? Mulligan([0]) : const EndTurn();
@@ -92,6 +94,7 @@ Future<void> main(List<String> args) async {
         default:
           throw StateError('Unknown probe instruction');
       }
+      lastReported = room.sequence;
       stdout.writeln(
         jsonEncode({
           'round': room.round,

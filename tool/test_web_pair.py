@@ -1,11 +1,12 @@
-"""Release smoke. Local TLS only, no Cloudflare credentials or invitations in logs.
+"""Release smoke. Local TLS by default. No Cloudflare credentials or invitations in logs.
 
 Run from the repository root after flutter build web --wasm and npm run dev.
+Set LSCARDS_PUBLISHED=1 to use the live Pages site and WSS with normal TLS.
 Needs Python 3.11+, playwright, openssl, and Chromium or Google Chrome.
 """
 import asyncio
 import base64
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from functools import partial
 import hashlib
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -79,7 +80,7 @@ def local_servers(tmp):
     web.socket = tls.wrap_socket(web.socket, server_side=True)
     site = threading.Thread(target=web.serve_forever, daemon=True)
     site.start()
-    args = [f'--ignore-certificate-errors-spki-list={pin}',
+    args = ['--no-proxy-server', f'--ignore-certificate-errors-spki-list={pin}',
             '--host-resolver-rules='
             f'MAP {HOST} 127.0.0.1:{web.server_port},MAP {API} 127.0.0.1:{api_port}']
     try:
@@ -253,10 +254,12 @@ def main():
         native = Path(os.environ.get('NATIVE_PEER', tmp / 'peer'))
         if not native.exists():
             sp.run(['dart', 'compile', 'exe', 'tool/friend_peer.dart', '-o', native], check=True)
-        with local_servers(tmp) as (flags, args), sync_playwright() as play:
+        live = os.environ.get('LSCARDS_PUBLISHED') == '1'
+        endpoints = nullcontext(([], [])) if live else local_servers(tmp)
+        with endpoints as (flags, args), sync_playwright() as play:
             browser = play.chromium.launch(headless=True, executable_path=executable, args=[
                 '--disable-dev-shm-usage', '--enable-unsafe-swiftshader',
-                '--disable-background-timer-throttling', '--no-proxy-server', *flags])
+                '--disable-background-timer-throttling', *flags])
             try:
                 for renderer in os.environ.get('RENDERERS', 'wasm js').split():
                     run_browser(browser, native, args, renderer)
