@@ -62,8 +62,8 @@ jobs:
         with:
           flutter-version: '3.50.4'
       - run: flutter pub get --enforce-lockfile
-      - name: Check touch interactions, hidden units, wounds and mod imports
-        run: flutter test --no-pub test/widgets/{signals,workshop_files}_test.dart test/core/example_mod_test.dart
+      - name: Check card frames, image exports, hidden units, wounds and mod imports
+        run: flutter test --no-pub test/widgets/{signals,card_frame,workshop_files}_test.dart test/core/example_mod_test.dart
       - run: flutter build apk --release
       - name: Verify and publish test APK
         env:
@@ -77,15 +77,15 @@ jobs:
           cat > test-notes.md <<'NOTES'
           [直接在浏览器中游玩](https://wd-fz.github.io/LSCards/) · [作战手册](https://github.com/wd-fz/LSCards/blob/main/docs/RULES.md)
 
-          - 战术训练新增第 21 到 25 关。「断桥追击」演示连续抑制不会补回伤势，点开场上单位能对照当前攻防和基础攻防。[查看示例](https://github.com/wd-fz/LSCards/blob/main/docs/RULES.md#抑制保留伤势)
-          - 新增 20 张原创插画卡牌，10 个阵营共 300 张可构筑牌，5 套联合预组都可以试用新牌。精英仍只限主国。
-          - 新增情报、隐蔽、控制和协力。点手牌数量查看双方明牌。伏兵在攻击或被攻击时翻开，打出缺少支援的协力牌前会提示士气风险。
-          - 重绘卡框、阵营印记、兵种标记和攻防数字。点按看详情，拖动才会部署、出牌或攻击。
-          - [模组工坊](https://github.com/wd-fz/LSCards/blob/main/docs/CONTENT.md#先侦察再检查明牌数)支持新效果。可导入[侦听中队单卡](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/signal-team.lscard)在沙盒接管前线，也可导入[示例模组](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/cape-defense.kpack)和[配套卡组码](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/cape-defense.txt)。
-          - 复制[示范回放码](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/replays/v1.4.0.txt)，在战斗记录里导入。第 14 步切换视角能查看隐蔽和受伤，第 16 步同一名守军再次被抑制，随后阵亡。
-          - 保留原卡组选牌，支持校验内置包 1.1.x、1.2.0 和 1.3.x 的历史战报与续局。
+          **从 1.4.0 或更早的测试包升级前，请先[导出模组、卡组码和回放码](https://github.com/wd-fz/LSCards/blob/main/README.md#存档与备份)。** 本次使用独立的临时测试签名。卸载旧包会清除本机对局和训练进度。
 
-          下载 `LSCards-test.apk`，可用 `SHA256SUMS.txt` 核对文件。此包使用临时测试签名。更新前请先[备份模组、卡组和战报](https://github.com/wd-fz/LSCards/blob/main/README.md#存档与备份)。若无法覆盖安装，再卸载旧测试版。卸载会清除本机存档和训练进度。
+          - 采用两种 5:7 原创牌面。单位左上角依次显示出牌和行动费用，左右下角显示当前攻防。指令、反制与总部留出更大的说明区域。
+          - 在「模组工坊 → 卡牌编辑 → 构图 → 卡框与插画模板」可保存 1100 × 1540 空白卡框和 1200 × 900 插画，也能复制并编辑绘图提示词。[操作指南](https://github.com/wd-fz/LSCards/blob/main/docs/CONTENT.md#导出卡框和插画)
+          - 点按看详情，拖动才会部署、打出或攻击。网页版改为独立绘制瞄准线。
+          - 战术训练第 25 关「断桥追击」演示抑制不会补回已损失的防御。连续拖两张「断桥行动」到同一名守卫上，中间点开守卫可见当前 2/1、基础 2/4。
+          - 保留 1.4.0 的对战规则和 300 张可构筑牌。支持[原有回放码](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/replays/v1.4.0.txt)、[听潮纵队](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/listening-column.txt)和[雪岭截击](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/bridge-intercept.txt)。
+
+          下载 `LSCards-test.apk` 后，可用 `SHA256SUMS.txt` 核对文件。
           NOTES
           gh release create "test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
             --target "$GITHUB_SHA" --prerelease \

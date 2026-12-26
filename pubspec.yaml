@@ -1,7 +1,7 @@
 name: lscards
 description: 岬湾战线 · 本地战术卡牌对战与模组工坊
 publish_to: none
-version: 1.4.0+7
+version: 1.4.1+8
 
 environment:
   sdk: ^3.14.0

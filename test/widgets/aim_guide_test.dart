@@ -158,8 +158,10 @@ void main() {
     final to = area.bottomLeft + const Offset(10, -42);
     final touch = await t.startGesture(from);
     await touch.moveTo(to);
-    expect(guides.single?.from, from);
-    expect((guides.single!.to - to).distance, lessThan(.001));
+    // The fan transform and the child's localToGlobal round independently.
+    final guide = guides.single!;
+    expect(guide.from, offsetMoreOrLessEquals(from));
+    expect(guide.to, offsetMoreOrLessEquals(to));
     expect(actions, isEmpty);
     await touch.up();
     await t.pumpAndSettle();
