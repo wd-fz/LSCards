@@ -2,19 +2,21 @@
 
 一款本地可玩的原创战术卡牌游戏。选择主国和盟国，编组部队争夺前线。可以与电脑交手、和朋友共用一台设备，也可以自建阵营、设计卡牌，把整个模组分享给朋友。
 
-[在浏览器中开局](https://wd-fz.github.io/LSCards/) · [下载 Android 1.4.0 测试包](https://github.com/wd-fz/LSCards/releases/download/test-51878464245-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-51878464245-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-51878464245-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
+[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.4.1 测试包](https://github.com/wd-fz/LSCards/releases/download/test-51889523085-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-51889523085-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-51889523085-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
 
-**更新 Android 测试包前，请先[导出本机数据](#存档与备份)。** 1.4.0 使用新的测试签名，无法覆盖安装 1.3.1。请先在旧应用中导出模组、卡组码和回放码，再卸载旧版。卸载会清除本机对局、模组和训练进度。
+**更新 Android 测试包前，请先[导出本机数据](#存档与备份)。** 1.4.1 使用独立的测试签名，无法覆盖安装 1.4.0 和 1.3.1。请先在旧应用中导出模组、卡组码和回放码，再卸载旧版。卸载会清除本机对局、模组和训练进度。
 
 ![岬湾战线的指挥部与黄昏海岸](docs/images/home.png)
 
-## 1.4 新内容
+## 1.4 系列更新
+
+**1.4.1** 采用两种 5:7 原创卡面。单位卡左上方标出出牌费，下方紧跟行动费，左右下角显示实时攻防。点牌看详情，拖动才出牌。网页独立绘制瞄准线。模组工坊可分别[保存空白卡框与 4:3 插画](docs/CONTENT.md#导出卡框和插画)。
 
 新增 20 张带独立插画的卡牌。每套联合预组都收录了主国和盟国各两张新牌。「蓝色航道」适合尝试情报与隐蔽，「钢铁壁垒」可以夺取敌军单位。想试试自制牌，可以在 1.4 版模组工坊导入[侦听中队](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/signal-team.lscard)，用沙盒体验[连续部署效果](docs/CONTENT.md#先侦察再检查明牌数)。
 
 ![全新卡面，包括步兵、火炮、战斗机、轰炸机、坦克、指令、反制与总部](docs/images/field-prints.png)
 
-在 **战术训练 → 第 25 关「断桥追击」** 验证抑制。把两张「断桥行动」依次拖到同一名灯塔守卫上。第一张将 4 防打到 1，第二次抑制保留伤势，随后伤害使其阵亡。点击单位可对照卡面当前值与基础值。[查看逐步示例](docs/RULES.md#抑制保留伤势)
+在 **战术训练 → 第 25 关「断桥追击」** 验证抑制。把两张「断桥行动」依次拖到同一名灯塔守卫上。第一张将 4 防打到 1，第二次抑制保留伤势，随后伤害使其阵亡。点击单位可对照卡面当前值与基础值。[查看逐步示例](docs/RULES.md#抑制保留伤势) · [查看第二次抑制的连续截图](docs/VALIDATION.md#android-11-实测)
 
 [打开 1.4 实战回放码](docs/replays/v1.4.0.txt)，复制整行到「战斗记录 → 导入回放」。第 12 步至第 16 步可以看到受伤和阵亡。第 14 步切换双方视角，可以对照同一名隐蔽单位的正反面。第 22 步前线易主。
 
@@ -102,7 +104,7 @@ flutter build web --wasm --release --no-web-resources-cdn
 python3 -m http.server 8080 --bind 127.0.0.1 --directory build/web
 ```
 
-Linux 分发时请保留整个 `bundle` 目录及可执行权限。Web 分发时将 `build/web` 作为站点根目录，在浏览器访问 [本地站点](http://127.0.0.1:8080/)。支持 WasmGC 的浏览器优先使用 WebAssembly，旧浏览器可回退至 JavaScript。两种渲染器随站点一同分发。部署在子目录时请为构建命令指定对应的 `--base-href`。
+Linux 分发时请保留整个 `bundle` 目录及可执行权限。Web 分发时将 `build/web` 作为站点根目录，在浏览器访问 [本地站点](http://127.0.0.1:8080/)。支持 WasmGC 的浏览器优先使用 WebAssembly，旧浏览器可回退至 JavaScript。两种渲染器随站点一同分发。手动部署到子目录时，请使用相应的 `--base-href`。本仓库的 Pages 工作流在构建后改用相对路径，同一份文件能从项目目录和自定义域名根目录加载。
 
 在 GitHub Actions 中手动运行 [Publish test builds](https://github.com/wd-fz/LSCards/actions/workflows/publish.yml)，可部署 Pages 并发布测试 APK。推送到 `main` 时，只有改动包含[发布工作流](.github/workflows/publish.yml)的推送才会触发发布。在这次推送的最后一条提交信息里加入 `[skip apk]`，就能只更新网页，保留已有的 Android 包及签名。
 
@@ -110,11 +112,15 @@ Linux 分发时请保留整个 `bundle` 目录及可执行权限。Web 分发时
 
 每次正式对局操作后自动存档。每个模组有独立的卡组、对局和战报。选「恢复内置」只切换当前内容。再次启用原模组可继续游戏。修改卡牌数值、效果或阵营组成会改变规则，建议先完成对局，或在模组列表用「创建副本」继续设计。
 
-网页版在同一浏览器、同一站点下会识别旧版工坊保存的内容。旧版专属盟国的精英调整为特殊。旧卡组若带有盟国精英牌，原选牌会保留。打开「卡组构筑」，找到[标红的违规牌](docs/images/ally-repair.png)，按减号移除，补齐并保存后就能开新局。1.1.x、1.2.0 与 1.3.x 内置包旧战报可回放，未完成的对局可以续玩。
+**网页版换了域名。** 当前入口是 [cards.wd-fz.org](https://cards.wd-fz.org/)。浏览器按域名和协议分别保存数据。若旧站的游戏标签页仍然开着，先在旧标签页导出模组、卡组码和回放码，再到新站导入。旧站战绩、训练进度和进行中的对局不会自动迁移。
+
+在同一浏览器、同一站点下，网页版会识别旧版工坊保存的内容。旧版专属盟国的精英调整为特殊。旧卡组若带有盟国精英牌，原选牌会保留。打开「卡组构筑」，找到[标红的违规牌](docs/images/ally-repair.png)，按减号移除，补齐并保存后就能开新局。1.1.x、1.2.0、1.3.x 与 1.4.0 的内置包旧战报可回放，未完成的对局可以[在原站点续玩](docs/VALIDATION.md#网页跨版本续局)。
 
 **换设备或卸载前**，请把每个模组分别导出为 `.kpack`，在构筑器复制卡组码，在战斗记录中复制需要的回放码，保存到应用外。测试包使用临时签名。若无法覆盖安装，确认备份可用后再卸载旧版。模组文件不含个人卡组、对局存档、战绩和训练进度。
 
 ## 开发与验证
+
+[分阶段提交和测试记录](docs/VALIDATION.md#最初七个里程碑) · [网页版与 Android 验证](docs/VALIDATION.md#发布版实测)
 
 ```sh
 dart test
