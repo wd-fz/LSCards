@@ -9,13 +9,8 @@ on:
       android_api:
         type: choice
         description: 'Emulator system image'
-        options: ['35', '34', '31', '30']
+        options: ['35', '34']
         default: '35'
-      image_type:
-        type: choice
-        description: 'Official Android system image'
-        options: [google_apis, google_apis_playstore]
-        default: google_apis
 
 permissions:
   contents: read
@@ -28,7 +23,6 @@ jobs:
     env:
       ANDROID_SERIAL: emulator-5554
       ANDROID_API: ${{ inputs.android_api }}
-      IMAGE_TYPE: ${{ inputs.image_type }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -64,9 +58,8 @@ jobs:
           test -r /dev/kvm && test -w /dev/kvm
           python3 -m venv "$RUNNER_TEMP/qa"
           "$RUNNER_TEMP/qa/bin/pip" install -q playwright==1.62.0
-          [[ "$ANDROID_API" =~ ^(30|31|34|35)$ ]]
-          [[ "$IMAGE_TYPE" =~ ^google_apis(_playstore)?$ ]]
-          image="system-images;android-$ANDROID_API;$IMAGE_TYPE;x86_64"
+          [[ "$ANDROID_API" =~ ^(34|35)$ ]]
+          image="system-images;android-$ANDROID_API;google_apis;x86_64"
           echo "Using $image"
           bin="$ANDROID_HOME/cmdline-tools/latest/bin"
           "$bin/sdkmanager" --install 'platform-tools' 'emulator' "$image" > "$RUNNER_TEMP/sdk.log"
@@ -117,7 +110,13 @@ jobs:
           fi
           adb shell wm size 720x1440
           adb shell wm density 240
-          adb shell input keyevent 82
+          # The clean test device should stay awake without the first-run
+          # Android immersive-mode tutorial obscuring the game.
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell input keyevent KEYCODE_HOME
           # Google APIs images on x86_64 use the Android native bridge for arm64.
           abis=$(adb shell getprop ro.product.cpu.abilist)
           echo "Supported ABIs $abis"

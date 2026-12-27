@@ -20,12 +20,20 @@ def adb(*args):
     return subprocess.check_output(['adb', '-s', serial, *args], timeout=45)
 
 
-def screen():
-    data = adb('exec-out', 'uiautomator', 'dump', '/dev/tty')
+def screen(*, diagnostics=False):
+    # Some emulator builds do not provide a tty to adb exec-out. Use an
+    # ephemeral file under the shell user's private test directory.
+    data = adb('exec-out', 'f=$(mktemp /data/local/tmp/lscards.XXXXXX) || exit 1; '
+               'trap \'rm -f "$f"\' EXIT; uiautomator dump "$f" && cat "$f"')
     first, last = data.find(b'<hierarchy'), data.find(b'</hierarchy>')
     if first < 0 or last < 0:
+        if diagnostics:
+            print('No UI hierarchy, idle timeout', b'idle state' in data)
         return []
     tree = ElementTree.fromstring(data[first:last + len(b'</hierarchy>')])
+    if diagnostics:
+        packages = {node.get('package', '') for node in tree.iter('node')}
+        print('Visible packages', sorted(p for p in packages if re.fullmatch(r'[\w.]+', p)))
     nodes = []
     for node in tree.iter('node'):
         if node.get('package') != 'org.wd_fz.lscards':
@@ -79,8 +87,8 @@ def check_startup():
             r'\b(?:SIGILL|SIGSEGV|SIGABRT|SIGBUS|SIGTRAP)\b',
             r'(?:\[ERROR|\[FATAL):[\w./_-]+\(\d+\)',
         )
-        print('Application running', running(), 'accessible nodes', len(screen()))
-        focus = adb('shell', 'dumpsys', 'window', 'windows')
+        print('Application running', running(), 'accessible nodes', len(screen(diagnostics=True)))
+        focus = adb('shell', 'dumpsys', 'window', 'displays')
         print('Game focused', bool(re.search(rb'mCurrentFocus=.*org\.wd_fz\.lscards', focus)))
         evidence = [line for line in logs.splitlines()
                     if re.search('flutter|lscards|AndroidRuntime|F/libc|F/DEBUG|translation', line, re.I)]
