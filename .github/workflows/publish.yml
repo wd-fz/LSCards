@@ -63,6 +63,8 @@ jobs:
       - run: npm test --prefix worker
       - name: Test protocol, saved games, custom packs and the complete rule suite
         run: tool/with_worker.sh dart test -r expanded -j 2
+      - name: Validate the built-in pack and replay every recorded rules revision
+        run: dart tool/verify.dart assets/harbor.kpack docs/replays/*.txt
       - name: Verify broadcasts and manual joins between two native clients with no Internet route
         run: tool/test_lan_offline.sh
       - name: Check combat effects, input, editor, deck builder, rooms, history and training

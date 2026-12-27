@@ -224,7 +224,15 @@ void main() {
       await menu(t, 'openCardFile');
       expect(currentPack(t), same(base));
       await press(t, 'new-card');
-      await enter(t, 'stat-cost', '13');
+      for (final cost in [13, 24]) {
+        await enter(t, 'stat-cost', '$cost');
+        expect(control('lint-cost.range'), findsNothing);
+        expect(
+          t.widget<CardPreview>(find.byType(CardPreview)).draft.card.cost,
+          cost,
+        );
+      }
+      await enter(t, 'stat-cost', '25');
       expect(control('lint-cost.range'), findsOneWidget);
       await press(t, 'save-card');
       await press(t, 'sandbox');
@@ -234,7 +242,7 @@ void main() {
       await tapText(t, '取消');
       expect(
         t.widget<CardPreview>(find.byType(CardPreview)).draft.card.cost,
-        13,
+        25,
       );
       expect(t.takeException(), isNull);
     },
