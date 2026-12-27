@@ -98,6 +98,22 @@ def check_startup():
     print('Android home screen ready', flush=True)
 
 
+def bar_hidden(kind, state, blocks):
+    # Android 14 names the navigation window NavigationBar0. On Android
+    # 15 the same space can be owned by Taskbar. mInitiallyVisible is
+    # the start of the transition, not current window visibility.
+    names = r'StatusBar' if kind == 'status' else r'(?:NavigationBar|Taskbar)'
+    bars = [block for block in blocks
+            if re.search(r'\b' + names + r'\d*\}', block.splitlines()[0])]
+    windows = [re.search(r'\bisVisible=(true|false)\b', bar) for bar in bars]
+    source = re.compile(r'\b(?:mType|type)=' + kind + r'Bars\b')
+    values = [match.group(1) for line in state.splitlines() if source.search(line)
+              for match in re.finditer(r'\b(?:mVisible|visible)=(true|false)\b', line)]
+    flags = [match.group(1) if match else 'unknown' for match in windows]
+    print(kind, 'bar visibility', flags, 'insets', values, flush=True)
+    return bool(flags or values) and all(value == 'false' for value in flags + values)
+
+
 def verify_fullscreen():
     # Accessibility bounds can be clipped to Display.getSize() on Android 11.
     # Use WindowManager for both the actual app frame and the system bars.
@@ -114,20 +130,7 @@ def verify_fullscreen():
         if any(s in line for s in ('Frames:', 'mFrame=', 'isOnScreen=', 'isVisible=',
                                    'mSystemUiVisibility=', 'RequestedVisibilities')):
             print('Game window', line.strip()[:220], flush=True)
-    hidden = {}
-    for kind in ('STATUS', 'NAVIGATION'):
-        sources = [line.strip() for line in state.splitlines()
-                   if ('ITYPE_' + kind + '_BAR' in line or
-                       'mType=' + kind.lower() + 'Bars' in line)
-                   and 'visible=' in line.lower()]
-        name = 'StatusBar' if kind == 'STATUS' else 'NavigationBar'
-        bars = [block for block in blocks if name + '}' in block.splitlines()[0]]
-        flags = [line.strip() for bar in bars for line in bar.splitlines()
-                 if 'isVisible=' in line or 'isOnScreen=' in line or 'mHasSurface=' in line]
-        print(name, 'insets', sources[:3], 'window', flags[:4], flush=True)
-        hidden[name] = (all('visible=false' in line.lower() for line in sources)
-                        if sources else any('isVisible=false' in bar or 'isOnScreen=false' in bar
-                                            for bar in bars))
+    hidden = {kind: bar_hidden(kind, state, blocks) for kind in ('status', 'navigation')}
     assert full in frames, 'app does not cover the display'
     assert all(hidden.values()), hidden
     print('Verified immersive fullscreen and hidden status/navigation bars', flush=True)
