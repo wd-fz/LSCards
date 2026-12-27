@@ -2,6 +2,16 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.7.0 卡面与战场更新
+
+[发布流程](https://github.com/wd-fz/LSCards/actions/runs/52068715028)对应合并提交 [f772ac4](https://github.com/wd-fz/LSCards/commit/f772ac490a1f5f081ed14c167bb490be94a7ef5563f7499518109fd71c574f17)。版本沿用 `1.7.0+14`，本次 Android 下载标签为 [`test-52068715028-1`](https://github.com/wd-fz/LSCards/releases/tag/test-52068715028-1)。
+
+- [核心和界面测试](https://github.com/wd-fz/LSCards/actions/runs/52068715028/job/160998314973)通过 232 项 Dart 测试、164 项 Flutter 界面测试和 5 项 Worker 测试。覆盖[四档军衔和效果词条加粗](../test/widgets/print_test.dart)、[兵种剪影与长按查看详情](../test/widgets/combat_fx_test.dart)、隐蔽单位揭示和工坊导出。
+- [Chrome](https://github.com/wd-fz/LSCards/actions/runs/52068715028/job/160998314929)通过 14 项测试。WebAssembly 和 JavaScript 两个版本均通过[正式站联机验证](https://github.com/wd-fz/LSCards/actions/runs/52068715028/job/161001263691)，包括重连、换卡组再战和独立战绩。
+- 在正式站的「破浪出击」中部署鳗式轻型坦克，以 1280 × 800、390 × 844 和 844 × 390 三种浏览器视口核对阵线、费用和兵种剪影。两种网页构建均通过[第 26、27 关的转换操作](../test/browser/conversion.py)。
+- 重新下载 APK 并核对 SHA-256、APK v2 和 v3 签名。证书与上一个 1.7.0 包一致。网页与 APK 中的战场地图和卡包均与合并提交逐字节相同。APK 的 SHA-256 为 `a26b701c4b9f7509f4bf9899ad320c9d31e2aa2576a451c9c2dded7c24211cc7`。
+- [Android 与正式网页联机验证](https://github.com/wd-fz/LSCards/actions/runs/52069879357/job/161002026119)在 Android 11 模拟器中安装公开下载的 APK，检查全屏显示、后手先确认换牌、网页刷新重连、再战和双方战绩。
+
 ## 1.7.0 转换与两关训练
 
 [版本 1.7.0+14 的发布工作流](https://github.com/wd-fz/LSCards/actions/runs/52031989052)使用 [938bcdf](https://github.com/wd-fz/LSCards/commit/938bcdf8492f1133b2de0a0ee9d7d8ca1c668c2bfd33073de37d5f746b268641)。内置卡包有 305 张可构筑牌、11 张衍生牌、5 个总部。[卡面预览](images/conversion-cards.webp)与[手牌选择](images/conversion-hand.webp)由游戏组件生成。
