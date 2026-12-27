@@ -78,7 +78,12 @@ Future<void> main(List<String> args) async {
         if (units.length != after.pieces.length) problem('missing owner view');
         if (action is Attack) {
           final preview = estimateFire(pack.rules, v, action);
-          if (!preview.conditional) {
+          // The estimate uses the public board only. Check a direct exchange
+          // against final damage only when no hidden counter actually fired.
+          final interrupted = transition.events.any(
+            (event) => event.type == EventType.reveal,
+          );
+          if (!preview.conditional && !interrupted) {
             int loss(int uid) =>
                 v.piece(uid)!.health - (after.piece(uid)?.health ?? 0);
             if (preview.dealt != loss(action.target) ||
@@ -111,6 +116,15 @@ Future<void> main(List<String> args) async {
               problem('mountain bonus');
             }
             mountainGains++;
+          } else if (event.type == EventType.convert && event.code == 'unit') {
+            // Conversion keeps the same uid but replaces printed traits.
+            // It does not count as a deployment or award a mountain bonus.
+            final uid = event.source!;
+            if (id != null && pack.rules[id].traits.contains(Trait.mountain)) {
+              mountains[uid] = event.side!;
+            } else {
+              mountains.remove(uid);
+            }
           } else if (event.type == EventType.trait &&
               event.code == 'mountain') {
             if (event.value! > 0) {
@@ -162,7 +176,9 @@ Future<void> main(List<String> args) async {
             problem('invalid smoke');
           }
           if (mountains.containsKey(u.uid) != u.has(Trait.mountain)) {
-            problem('mountain trait');
+            problem(
+              'mountain trait ${u.cardId}, ${transition.events.map((e) => e.type.name)}',
+            );
           }
           for (final link in u.links.entries) {
             final partner = units[link.key];
@@ -184,8 +200,18 @@ Future<void> main(List<String> args) async {
             problem('gap in formation');
           }
         }
-        for (final p in [after.me, after.opponent]) {
-          if (p.handCount + p.secretCount > handLimit ||
+        // Armed cards still occupy their original slots and already count
+        // towards the public hand size. Only their owner sees which are armed.
+        for (final (view, rival) in [
+          (after, otherAfter),
+          (otherAfter, after),
+        ]) {
+          final p = view.me;
+          if (p.handCount != view.hand.length + view.secrets.length ||
+              p.secretCount != view.secrets.length ||
+              rival.opponent.handCount != p.handCount ||
+              rival.opponent.secretCount != 0 ||
+              p.handCount > handLimit ||
               p.secretCount > secretLimit ||
               p.credits < 0 ||
               p.credits > creditLimit ||

@@ -2,9 +2,9 @@
 
 一款本地可玩的原创战术卡牌游戏。选择主国和盟国，编组部队争夺前线。可以与电脑交手、双人热座或邀请好友联机，也可以自建阵营、设计卡牌，把整个模组分享给朋友。
 
-[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.8.1 正式签名测试包](https://github.com/wd-fz/LSCards/releases/download/test-52083597683-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-52083597683-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-52083597683-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
+[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.9.0 正式签名测试包](https://github.com/wd-fz/LSCards/releases/download/test-52088985940-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-52088985940-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-52088985940-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
 
-**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。1.8.1 构建 19 可以覆盖安装正式签名的 1.6.x、1.7.x 和 1.8.0。1.5.1 及更早的旧包可单独保留，两边的存档各自独立，不迁移数据。
+**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。1.9.0 构建 20 可以覆盖安装正式签名的 1.6.x、1.7.x 和 1.8.x。1.5.1 及更早的旧包可单独保留，两边的存档各自独立，不迁移数据。
 
 ![LSCards 的指挥部与黄昏海岸](docs/images/home.png)
 

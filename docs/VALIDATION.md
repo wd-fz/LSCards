@@ -4,12 +4,17 @@
 
 ## 1.9.0 补给、跳费与反制
 
-[构建 20](https://github.com/wd-fz/LSCards/commit/f92b5645958b546387b724387c9c80818de94aa609d6b4ccd58a930965d14843)采用规则修订 5，内置包包含 387 张牌，其中 370 张可构筑。规则摘要为 `42798884271a5100185075e8d5b3fa685d044dccb0354d9d4bdbef53295f4946`。
+[构建 20](https://github.com/wd-fz/LSCards/commit/4a7b4803d4675f9d3236f8359201db1ec2a30443ae4eee4bf51687c91d8f334b)采用规则修订 5，内置包包含 387 张牌，其中 370 张可构筑。规则摘要为 `42798884271a5100185075e8d5b3fa685d044dccb0354d9d4bdbef53295f4946`。
 
 - [资源测试](../test/core/supply_test.dart)覆盖从 0 到 24 的所有起始槽数，以及扩槽跨过 12 和接近 24 时的取值。11 槽获得 2 个空槽，下一回合回满 13/13。23 槽获得 2 个已填充的槽，只增加 1 槽和 1 点。补给可以超过槽数，临时余额不结转。
 - [手牌操作](../test/widgets/battle_test.dart)验证同时激活两张同名反制后，点击高亮费用、按回车和部署其他牌都不能解除反制。[联机测试](../test/core/friends_recovery.dart)在局域网和 Worker 分别核对重复提交、重连及对方回合结束时的状态。旧版手动撤回动作仅用于核验旧记录。
 - 1.8.1 和 1.9.0 各用五套预组完成 50 场老兵难度电脑对战，合计 9,043 步。每局从第 12 步恢复存档并比对状态，结束后复核完整回放。新版 50 场覆盖全部十张跳费牌，触发 68 次扩槽。七份示范回放共 687 步均通过校验。
 - [实战回放](replays/v1.9.0.txt)的第 83 和 85 步分别通过「高炉投产」与「冰湖运输队」的亡计各加 1 槽。乙方在第 87、98、106 和 115 步都回满 14/14。第 86 步甲方激活「雪夜断轨」，没有触发，第 95 步自动解除。
+- 每档人机用 10 套卡组做 36 轮双向循环对战。[费用检查](../tool/credit_audit.dart)与[战场检查](../tool/field_audit.dart)共复核 9,720 局、810,141 步，包含 21,599 次反制激活。另用 `dart run tool/check_drafts.dart 1000` 核验 1,000 局随机征召与回放，涉及 90,878 步、871 次反制触发和 509 次扩槽。对照伤害时只使用没有公开条件效果且实际未触发反制的 20,340 次直接交火。
+- [核心与界面](https://github.com/wd-fz/LSCards/actions/runs/52088985940/job/161063357762)通过 272 项 Dart 测试、184 项 Flutter 界面测试、6 项 Worker 测试和断网局域网检查。[网页构建](https://github.com/wd-fz/LSCards/actions/runs/52088985940/job/161063357868)通过 14 项 Chrome 测试。Wasm 与 JavaScript 回退版分别连接原生客户端完成了两局对战，验证了断线重连、换卡组、再战和独立战绩。
+- [公网 Worker](https://github.com/wd-fz/LSCards/actions/runs/52088985940/job/161065356295)通过四项 WSS 实测，包括跳费与反制锁定、手选转换、内置卡包和自定义阵营。正式站的卡包与仓库文件逐字节一致。用 `python3 -B test/browser/supply.py --published` 在[两种网页构建](../test/browser/supply.py)中分别拖牌打通「港口扩建」，检查了 3/3、5/3、3/4 和终局。接手第 85 步后拖出反制，[单击详情与回车](images/counter-locked.webp)均保留 8/12 的余额，[对手仅看到 11/12](images/counter-opponent.webp)，[下回合自动解除](images/counter-expired.webp)。
+- [正式站公网测试](https://github.com/wd-fz/LSCards/actions/runs/52088985940/job/161066381830)中，Wasm 和 JavaScript 各与原生客户端完成两局，验证刷新后重连、换卡组再战和联机战绩。[正式签名测试包](https://github.com/wd-fz/LSCards/releases/tag/test-52088985940-1)经下载并核验 SHA-256、APK v2 和 v3 签名，证书与 1.8.1 相同，包名为 `org.wd_fz.lscards`。APK 的 SHA-256 为 `d2cdbc4765d7d133a42ef1668a630f2d9e939b5671645135bfb2d02a7bf13551`。
+- [Android 11 模拟器与正式站](https://github.com/wd-fz/LSCards/actions/runs/52090383457/job/161067545270)安装发布的 APK 并通过公网 WSS 连续打了两局。后手先确认起手牌，刷新网页后双方状态与刷新前一致。Android 在房间里换用岩岭军团，接受再战，结束后联机战绩为 1 胜 1 负。测试还核对了沉浸式全屏显示。
 
 ## 1.8.1 单击查看详情
 
