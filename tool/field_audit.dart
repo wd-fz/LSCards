@@ -58,7 +58,8 @@ final class FieldAudit {
       if (p.lane == Lane.front && p.owner != state.front) fail('split front');
       if (!ids.add(p.uid) || !lines[row].add(p.slot)) fail('duplicate piece');
       if (before.piece(p.uid) case final old?) {
-        final changed = old.cardId != p.cardId;
+        final changed =
+            RuleBook.printId(old.cardId) != RuleBook.printId(p.cardId);
         if (old.origin != p.origin ||
             changed &&
                 !next.events.any(

@@ -13,6 +13,7 @@ final class Diagnostic {
 
 final class CardLinter {
   const CardLinter();
+  static const cardLimit = 768;
   static bool allowsTrigger(CardKind kind, Trigger trigger) =>
       (kind == CardKind.counter) == trigger.isReaction &&
       (kind != CardKind.order || trigger == Trigger.deploy);
@@ -22,7 +23,7 @@ final class CardLinter {
     final issues = <Diagnostic>[];
     if (rules.mainFactions.isEmpty ||
         rules.factions.length > 32 ||
-        rules.cards.length > 512) {
+        rules.cards.length > cardLimit) {
       issues.add(const Diagnostic('pack', 'pack.size', Severity.error));
     }
     for (final faction in rules.factions.values) {
@@ -62,7 +63,21 @@ final class CardLinter {
       error('exile.invalid');
     }
     if (card.traits.any((t) => t.runtimeOnly)) error('trait.runtime');
-    if (card.cost < 0 || card.cost > creditLimit) error('cost.range');
+    if (card.maneuver case final m?) {
+      if (!rules.cards.containsKey('china.hq') ||
+          !m.dependencies.every(rules.cards.containsKey)) {
+        error('token.missing');
+      }
+      if (card.choosesHand || !m.accepts(card.kind)) error('trigger.invalid');
+    }
+    final unusable =
+        card.token &&
+        card.kind == CardKind.order &&
+        card.maneuver == Maneuver.sphere &&
+        card.cost == 60;
+    if (card.cost < 0 || card.cost > creditLimit && !unusable) {
+      error('cost.range');
+    }
     if (card.operation < 0 || card.operation > creditLimit) {
       error('operation.range');
     }
@@ -102,6 +117,12 @@ final class CardLinter {
         1) {
       error('link.duplicate');
     }
+    if (card.resistance < 0 ||
+        card.resistance > 99 ||
+        (card.resistance > 0) != card.traits.contains(Trait.resistance) ||
+        (card.resistance != 0 && !unit)) {
+      error('resistance.invalid');
+    }
     if (card.armor < 0 ||
         card.armor > 3 ||
         (card.armor > 0) != card.traits.contains(Trait.armor)) {
@@ -119,7 +140,9 @@ final class CardLinter {
             ))) {
       error('spell.stats');
     }
-    if (!unit && !isHq && card.abilities.isEmpty) error('spell.empty');
+    if (!unit && !isHq && card.abilities.isEmpty && card.maneuver == null) {
+      error('spell.empty');
+    }
     if (card.cost == 0 && !card.token && !isHq) warn('cost.free');
     if (unit &&
         !card.token &&
@@ -290,8 +313,8 @@ final class CardLinter {
                 }.contains(e.type) &&
                 e.amount < 1) ||
             (e.type == EffectType.grant &&
-                e.trait == Trait.armor &&
-                (e.amount < 1 || e.amount > 3))) {
+                e.trait?.stacked == true &&
+                (e.amount < 1 || (e.trait == Trait.armor && e.amount > 3)))) {
           error('value.range');
         }
         final needsPiece =

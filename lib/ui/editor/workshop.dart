@@ -239,7 +239,12 @@ class _WorkshopState extends ConsumerState<Workshop> {
       'name' => 'edit-title',
       'description' => 'edit-text',
       'id' || 'rarity' || 'faction' || 'token' => 'edit-$name',
-      'cost' || 'health' || 'operation' || 'attack' || 'armor' => 'stat-$name',
+      'cost' ||
+      'health' ||
+      'operation' ||
+      'attack' ||
+      'armor' ||
+      'resistance' => 'stat-$name',
       'smoke' || 'covert' || 'cooperation' => 'trait-$name',
       'stats' => 'stat-attack',
       'art' => 'upload-art',

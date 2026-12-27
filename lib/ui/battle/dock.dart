@@ -67,6 +67,9 @@ class FocusDock extends StatelessWidget {
     final mountain = p == null && card != null
         ? mountainBonus(pack.rules, view.pieces, view.side, card)
         : 0;
+    final resistance = p == null && card != null && card.resistance > 0
+        ? resistanceEntry(view.pieces, view.side, card)
+        : null;
     final reserved = i != null && view.reserved(i);
     final why = reserved
         ? null
@@ -112,6 +115,7 @@ class FocusDock extends StatelessWidget {
                 inspected: p,
                 reserved: reserved,
                 mountain: mountain,
+                resistance: resistance,
                 tilt: false,
                 look: pack.style(id).copyWith(foil: false),
               ),
@@ -168,13 +172,20 @@ class FocusDock extends StatelessWidget {
               if (p.immune || p.links.isNotEmpty || p.traits.isNotEmpty)
                 Text(activeTraits(c, p)),
             ] else ...[
+              if (resistance != null)
+                Text(
+                  resistance.defense > 0
+                      ? c.tr('battle.resistanceDefense', resistance.defense)
+                      : c.tr('battle.resistanceDamage', resistance.damage),
+                ),
               if (mountain > 0)
                 Text(
                   c.tr(
                     'battle.mountainPreview',
                     mountain,
                     card.attack + mountain,
-                    card.health + mountain,
+                    (resistance?.healthAfter(card.health + mountain) ??
+                        card.health + mountain),
                   ),
                 ),
               if (card.traits.contains(Trait.cooperation))

@@ -28,7 +28,7 @@ void main() {
     expect(additions, hasLength(16));
     expect(additions.singleWhere((c) => !c.collectible).id, 'neutral.launch');
     final decks = presets(pack, strict: true);
-    for (final f in pack.rules.factions.values) {
+    for (final f in pack.beforeManuscript!.rules.factions.values) {
       final pool = pack.rules.cards.values.where(
         (c) => c.collectible && c.faction == f.id && converts(c),
       );
@@ -59,6 +59,7 @@ void main() {
       );
       for (final reinforcement in [false, true]) {
         final s = arena(
+          enemyHand: ['foot'],
           pieces: [
             troop(c.id),
             if (reinforcement)
@@ -86,6 +87,8 @@ void main() {
             EffectType.capacity ||
             EffectType.filledCapacity => EventType.capacity,
             EffectType.draw => EventType.draw,
+            EffectType.grant => EventType.trait,
+            EffectType.intel => EventType.intel,
             EffectType.damage => EventType.damage,
             EffectType.buff => EventType.buff,
             EffectType.summon => EventType.deploy,

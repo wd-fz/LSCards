@@ -311,7 +311,9 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     _coach = 3;
     _input.clear();
     _focus.value = null;
-    if (action is Play && action.handTarget != null && !confirmed) {
+    if (action is Play &&
+        (action.handTarget != null || action.option != null) &&
+        !confirmed) {
       unawaited(_chooseHand(action));
       return;
     }

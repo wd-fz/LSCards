@@ -41,8 +41,10 @@ enum Trait {
   cooperation,
   salvage,
   captured,
-  veteran;
+  veteran,
+  resistance;
 
+  bool get stacked => this == armor || this == resistance;
   bool get runtimeOnly => this == captured || this == veteran;
 }
 

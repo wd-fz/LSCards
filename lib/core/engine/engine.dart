@@ -8,12 +8,18 @@ import '../models/types.dart';
 import '../tcte/budget.dart';
 import '../tcte/nodes.dart';
 import 'credits.dart';
+import 'development.dart';
+import '../models/maneuver.dart';
 import 'exchange.dart';
 import 'legal.dart';
 import 'random.dart';
 import 'view.dart';
 
 part 'combat.dart';
+part 'campaign.dart';
+part 'orders.dart';
+part 'battalion.dart';
+part 'operations.dart';
 part 'signals.dart';
 part 'conversion.dart';
 part '../tcte/interpreter.dart';
@@ -197,6 +203,8 @@ final class GameEngine {
         resolution.win(actor.other);
       } else {
         resolution.run(action);
+        resolution.checkReinforcements();
+        resolution.publicCards();
       }
       return Transition(
         resolution.s.copyWith(revision: state.revision + 1),
@@ -335,10 +343,13 @@ final class _Resolution {
         if (capture) {
           events.add(GameEvent(EventType.capture, side: side, source: unit));
         }
+        if (u.has(Trait.smoke)) smokeLifted(moved);
+        onMarch(moved);
+        if (finished || s.piece(unit) == null) return;
         // Only the advancing unit entered the line. A change of command or
         // an in-place conversion may change ownership or identity, not lane.
         fire(
-          moved,
+          s.piece(unit)!,
           capture ? Trigger.capture : Trigger.enterFront,
           source: moved,
         );
@@ -370,6 +381,7 @@ final class _Resolution {
             GameEvent(EventType.pin, side: side, target: u.uid, value: 0),
           );
         }
+        closeCampaignTurn(side);
         begin(side.other);
       case Resign():
         win(side.other);
@@ -396,6 +408,12 @@ final class _Resolution {
   }
 
   void begin(Side side) {
+    // Skipped turns do not refresh cards, slots or actions. Use the actual
+    // active seat instead of relying on global turn parity.
+    while (s.player(side).count('skip') > 0) {
+      increment(side, 'skip', -1);
+      side = side.other;
+    }
     final p = s.player(side);
     final capacity = nextTurnCapacity(p.capacity);
     // A counter protects the next opposing turn only. Return untriggered
@@ -431,6 +449,8 @@ final class _Resolution {
         GameEvent(EventType.immunity, side: side, target: u.uid, value: 0),
       );
     }
+    openCampaignTurn(side, grew: capacity > p.capacity);
+    if (finished) return;
     if (s.turn > 2) draw(side, 1, 0);
     if (finished) return;
     for (final u in s.pieces.where(
@@ -442,7 +462,10 @@ final class _Resolution {
   }
 
   Piece boost(Piece unit, int power, int defense, {String? code}) {
-    final changed = unit.boost(power, defense);
+    final changed = unit.boost(
+      activeRule(rules, unit, Maneuver.puppet) ? 0 : power,
+      defense,
+    );
     replace(changed);
     final attackDelta = changed.attack - unit.attack;
     final defenseDelta = changed.health - unit.health;
@@ -462,6 +485,7 @@ final class _Resolution {
   }
 
   void draw(Side side, int count, int depth) {
+    if (s.player(side).count("noDraw") != 0) return;
     for (var i = 0; i < count && !finished; i++) {
       budget.spend(depth);
       final p = s.player(side);
@@ -471,6 +495,7 @@ final class _Resolution {
         events.add(GameEvent(EventType.fatigue, side: side, value: penalty));
         hits([(hq(side), penalty, null)], depth, ignoreArmor: true);
       } else {
+        if (onDraw(side, p.deck.first, depth)) continue;
         final overflow = p.handSize >= handLimit;
         player(
           side,
@@ -511,7 +536,14 @@ final class _Resolution {
         : selected;
     player(side, p.withoutCard(action.index));
     // 反制的扣费与退款不写入公共事件。己方从自己的视角读取余额。
-    pay(side, card.cost, concealed: card.kind == CardKind.counter);
+    pay(
+      side,
+      inHand(rules, s, side, card.id).cost,
+      concealed: card.kind == CardKind.counter,
+    );
+    if (card.kind == CardKind.order && p.count('discount') > 0) {
+      track(side, 'discount', 0);
+    }
     // 协力是手牌打出时的代价。援军、复制及其他召唤不计入，先于反制结算。
     final cost = cooperationCost(card, p.formation, p.morale);
     if (cost > 0) {
@@ -558,6 +590,7 @@ final class _Resolution {
             order: true,
             held: held,
             orderCard: card,
+            option: action.option,
           ),
           0,
         );
@@ -573,11 +606,12 @@ final class _Resolution {
     int depth, {
     int? chosen,
     int? held,
+    Lane lane = Lane.support,
   }) {
     budget.spend(depth);
     // A counter may change the formation between selection and resolution.
     final count = s.pieces
-        .where((p) => p.owner == side && p.lane == Lane.support)
+        .where((p) => p.owner == side && p.lane == lane)
         .length;
     if (count >= laneSize) {
       discard(side, card.id);
@@ -585,7 +619,14 @@ final class _Resolution {
     }
     slot = min(slot, count);
     var unit = Piece.deploy(s.nextUid, side, card, slot, legacy: legacy);
+    if (lane == Lane.front) {
+      if (s.front == null) {
+        events.add(GameEvent(EventType.capture, side: side, source: unit.uid));
+      }
+      unit = unit.copyWith(lane: lane);
+    }
     // 召唤多个单位时依次入场。前一个已在队形中，后一个可以计入它。
+    final resistance = resistanceEntry(s.pieces, side, card);
     final n = legacy && unit.has(Trait.mountain)
         ? s.pieces.where((p) => p.owner == side && p.has(Trait.mountain)).length
         : mountainBonus(rules, s.pieces, side, card);
@@ -599,10 +640,31 @@ final class _Resolution {
         side: side,
         source: unit.uid,
         slot: slot,
+        code: lane == Lane.front ? "front" : null,
         cardId: unit.has(Trait.covert) ? null : unit.cardId,
       ),
     );
     if (n > 0) unit = boost(unit, n, n, code: Trait.mountain.name);
+    if (resistance.defense > 0) {
+      unit = boost(unit, 0, resistance.defense, code: Trait.resistance.name);
+    } else if (resistance.damage > 0) {
+      // 抵抗自伤按能力伤害结算，和受伤、亡计、死亡补位共用一次事务。
+      hits(
+        [(unit, resistance.damage, unit)],
+        depth + 1,
+        ignoreArmor: true,
+        fixed: true,
+      );
+      if (finished) return;
+      final live = s.piece(unit.uid);
+      if (live == null || live.cardId != card.id) return;
+      unit = live;
+    }
+    if (card.resistance > 0) {
+      onResistance(side, depth + 1);
+      if (finished || s.piece(unit.uid) == null) return;
+      unit = s.piece(unit.uid)!;
+    }
     fire(
       unit,
       Trigger.deploy,

@@ -11,7 +11,10 @@ extension _Combat on _Resolution {
       traits: original.traits.difference({Trait.smoke}),
     );
     replace(declared);
-    if (original.has(Trait.smoke)) traitEvent(original, Trait.smoke, -1);
+    if (original.has(Trait.smoke)) {
+      traitEvent(original, Trait.smoke, -1);
+      smokeLifted(declared);
+    }
 
     // 宣告攻击即消耗行动次数并暴露烟幕。先反制，再结算攻击前能力。
     if (interrupt(
@@ -39,6 +42,17 @@ extension _Combat on _Resolution {
         d.owner == a.owner) {
       return;
     }
+    exchange(a, d, 0);
+  }
+
+  int power(Piece from, Piece to) => combatPower(
+    rules,
+    from,
+    to,
+    bonus: activeRule(rules, from, Maneuver.katyusha) ? 1 + roll(2) : 1,
+  );
+
+  void exchange(Piece a, Piece d, int depth) {
     final reaction = returnFire(rules, a, d);
 
     if (a.has(Trait.shock)) {
@@ -49,14 +63,14 @@ extension _Combat on _Resolution {
     if (reaction == ReturnFire.ambush) {
       replace(d.copyWith(ambushUsed: true));
       events.add(GameEvent(EventType.retaliate, source: d.uid, target: a.uid));
-      hits([(a, d.attack, d)], 0);
+      hits([(a, power(d, a), d)], depth);
     }
     final attacker = s.piece(a.uid);
     final target = s.piece(d.uid);
     if (attacker == null ||
         target == null ||
         finished ||
-        attacker.owner != original.owner ||
+        attacker.owner != a.owner ||
         attacker.owner == target.owner) {
       return;
     }
@@ -67,21 +81,44 @@ extension _Combat on _Resolution {
     }
     // 普通交火同时扣血，致命一击不能抹去对方已经产生的反击。
     hits([
-      (target, attacker.attack, attacker),
-      if (strikeBack) (attacker, target.attack, target),
-    ], 0);
+      (target, power(attacker, target), attacker),
+      if (strikeBack) (attacker, power(target, attacker), target),
+    ], depth);
   }
 
   void hits(
     List<(Piece, int, Piece?)> batch,
     int depth, {
     bool ignoreArmor = false,
+    bool fixed = false,
     CardDef? order,
   }) {
     final damaged = <(Piece, Piece?)>[];
-    for (final (target, raw, source) in batch) {
+    final responses = <(Side, int)>[];
+    for (final (original, raw, source) in batch) {
+      var target = s.piece(original.uid);
+      if (target == null) continue;
+      if (tracking &&
+          raw > 0 &&
+          !target.immune &&
+          rules[target.cardId].kind == CardKind.headquarters &&
+          reveal(target.owner, Maneuver.tooth, source: source)) {
+        target = hq(target.owner.other);
+      }
       budget.spend(depth);
-      final amount = damageAfterArmor(target, raw, ignoreArmor: ignoreArmor);
+      final amount = fixed
+          ? raw
+          : effectiveDamage(rules, target, raw, ignoreArmor: ignoreArmor);
+      if (tracking &&
+          amount > 0 &&
+          rules[target.cardId].kind == CardKind.headquarters) {
+        if (reveal(target.owner, Maneuver.alliance, source: source)) {
+          responses.add((target.owner, amount * 2));
+        }
+        if (amount >= 3 && s.player(target.owner.other).count('victory') > 0) {
+          responses.add((target.owner.other, -3));
+        }
+      }
       final after = target.copyWith(
         health: max(0, target.health - amount),
         traits: amount > 0 ? target.traits.difference({Trait.mobilize}) : null,
@@ -99,10 +136,19 @@ extension _Combat on _Resolution {
       );
       if (amount > 0) {
         if (target.has(Trait.mobilize)) traitEvent(target, Trait.mobilize, -1);
+        damaged.removeWhere((entry) => entry.$1.uid == after.uid);
         damaged.add((after, source));
       }
     }
     settle(damaged, depth, order: order);
+    for (final (side, amount) in responses) {
+      if (finished) return;
+      if (amount < 0) {
+        boost(hq(side), 0, -amount);
+      } else {
+        strikeAll(side.other, amount, depth + 1);
+      }
+    }
   }
 
   void settle(List<(Piece, Piece?)> damaged, int depth, {CardDef? order}) {
@@ -114,6 +160,13 @@ extension _Combat on _Resolution {
         return;
       }
       dead.add(piece.uid);
+      if (tracking) {
+        increment(piece.owner, 'casualties', 1);
+        player(
+          piece.owner,
+          s.player(piece.owner).copyWith(lastLoss: piece.cardId),
+        );
+      }
       discard(piece.origin, piece.cardId);
       events.add(
         GameEvent(
@@ -152,6 +205,7 @@ extension _Combat on _Resolution {
           depth: depth + 1,
           neighbours: {for (final p in formation.where(piece.adjacent)) p.uid},
         );
+        if (!finished && piece.marks.isNotEmpty) lastWords(piece, depth + 1);
       } else {
         final alive = s.piece(piece.uid);
         if (alive != null) {

@@ -31,7 +31,7 @@ class CardShowcase extends StatelessWidget {
       if (e == null || !showCardEvent(e)) {
         return const SizedBox.shrink();
       }
-      final card = pack.rules.cards[e.cardId];
+      final card = pack.rules.resolve(e.cardId!);
       if (card == null) return const SizedBox.shrink();
       final counter = e.type == EventType.reveal;
       final mine = e.side == viewer;

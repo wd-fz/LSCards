@@ -17,6 +17,8 @@ String activeTraits(BuildContext c, Piece piece) {
     for (final trait in piece.traits)
       if (trait == Trait.armor)
         c.tr('desc.armor', piece.armor)
+      else if (trait == Trait.resistance)
+        c.tr('desc.resistance', piece.resistance)
       else if (trait == Trait.ambush && piece.ambushUsed)
         c.tr('battle.spent', c.tr('trait.ambush'))
       else
@@ -34,6 +36,7 @@ Future<void> inspectCard(
   String id, {
   Piece? piece,
   int mountain = 0,
+  ResistanceEntry? resistance,
   int? morale,
   bool shielded = false,
   Set<String> visited = const {},
@@ -77,6 +80,7 @@ Future<void> inspectCard(
           pack: pack,
           card: card,
           mountain: mountain,
+          resistance: resistance,
           inspected: piece,
         ),
       ),
@@ -110,7 +114,8 @@ Future<void> inspectCard(
               'battle.mountainPreview',
               mountain,
               card.attack + mountain,
-              card.health + mountain,
+              (resistance?.healthAfter(card.health + mountain) ??
+                  card.health + mountain),
             ),
             style: heading(15, color: Tone.mint),
           ),
@@ -171,7 +176,9 @@ Future<void> inspectCard(
             ),
           ),
         if (pack.description(id).isNotEmpty &&
-            (piece == null || (!piece.suppressed && card.abilities.isNotEmpty)))
+            (piece == null ||
+                (!piece.suppressed &&
+                    (card.abilities.isNotEmpty || card.maneuver != null))))
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: cardRules(
@@ -298,6 +305,15 @@ Iterable<Widget> conversionLinks(
   Set<String> visited = const {},
 }) sync* {
   final next = {...visited, card.id};
+  for (final id in card.maneuver?.dependencies ?? const <String>[]) {
+    if (next.contains(id) || !pack.rules.cards.containsKey(id)) continue;
+    yield TextButton.icon(
+      key: ValueKey('inspect-related-$id'),
+      onPressed: () => inspectCard(context, pack, id, visited: next),
+      icon: const Icon(Icons.style_outlined, size: 18),
+      label: Text('${context.tr('inspect.related')} · ${pack.name(id)}'),
+    );
+  }
   for (final result in {
     for (final a in card.abilities)
       for (final e in a.effects)

@@ -215,7 +215,7 @@ class _EffectDialogState extends State<_EffectDialog> {
         _type == EffectType.damage ||
         _type == EffectType.barrage ||
         _type == EffectType.heal ||
-        _type == EffectType.grant && _trait == Trait.armor;
+        _type == EffectType.grant && _trait.stacked;
     return BlockDialog(
       title: context.tr(
         widget.initial == null ? 'editor.addEffect' : 'editor.effect',
@@ -359,7 +359,9 @@ class _EffectDialogState extends State<_EffectDialog> {
                     : _type == EffectType.link
                     ? 'editor.attack'
                     : _type == EffectType.grant
-                    ? 'editor.armor'
+                    ? (_trait == Trait.resistance
+                          ? 'editor.resistance'
+                          : 'editor.armor')
                     : 'editor.value',
               ),
               value: _amount,

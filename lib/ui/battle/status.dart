@@ -108,8 +108,8 @@ List<String> describeEvents(
       EventType.trait when event.code != null => context.tr(
         (event.value ?? 0) > 0 ? 'event.gainTrait' : 'event.loseTrait',
         target,
-        event.code == Trait.armor.name
-            ? context.tr('desc.armor', event.value!.abs())
+        event.code == Trait.armor.name || event.code == Trait.resistance.name
+            ? context.tr('desc.${event.code}', event.value!.abs())
             : context.tr('trait.${event.code}'),
       ),
       EventType.buff when event.code != null => context.tr(

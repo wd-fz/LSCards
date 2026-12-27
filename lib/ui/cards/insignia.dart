@@ -200,6 +200,13 @@ class NationSeal extends CustomPainter {
             ..close(),
           paint,
         );
+      case 'china':
+        // Five plum petals surround the same centre on cards and headquarters.
+        for (var i = 0; i < 5; i++) {
+          canvas.drawOval(const Rect.fromLTWH(8.7, 1.2, 6.6, 7.5), paint);
+          turn(2 * math.pi / 5);
+        }
+        canvas.drawCircle(const Offset(12, 12), 2.15, paint);
       case 'ridge':
         canvas.drawPath(
           Path()

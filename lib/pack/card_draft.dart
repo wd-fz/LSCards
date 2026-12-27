@@ -117,6 +117,7 @@ final class CardDraft {
   /// Do not silently import cards referenced by summons or conversions.
   static bool canUseTemplate(KPack target, CardDef card) =>
       card.collectible &&
+      (card.maneuver == null || target.rules.cards.containsKey("china.hq")) &&
       card.abilities.expand((a) => a.effects).every((effect) {
         if (!effect.referencesCard) return true;
         final result = target.rules.cards[effect.token];
@@ -145,8 +146,11 @@ final class CardDraft {
         .copyWith(
           title: title,
           card: model.card.copyWith(id: freeId(target)),
-          automatic: builtIn || model.automatic,
-          text: builtIn || model.automatic ? '' : model.text,
+          automatic:
+              model.card.maneuver == null && (builtIn || model.automatic),
+          text: model.card.maneuver == null && (builtIn || model.automatic)
+              ? ''
+              : model.text,
         )
         .forFaction(target, faction);
     return copy.reuseArtwork(target, source, id);
@@ -191,12 +195,14 @@ final class CardDraft {
     return copyWith(
       card: card.copyWith(
         kind: kind,
+        removeManeuver: kind != card.kind,
         token: (isUnit || kind == CardKind.order) && card.token,
         health: isUnit ? card.health.clamp(1, 30) : 0,
         attack: isUnit ? (card.kind.isUnit ? card.attack : 1) : 0,
         operation: isUnit ? (card.kind.isUnit ? card.operation : 1) : 0,
         traits: isUnit ? card.traits : const [],
         armor: isUnit ? card.armor : 0,
+        resistance: isUnit ? card.resistance : 0,
         abilities: initial || ability.isEmpty ? [?_starters[kind]] : ability,
       ),
     );

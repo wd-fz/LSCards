@@ -66,10 +66,15 @@ void main(List<String> args) {
   final rally = asJson(source('rally'));
   final supply = asJson(source('supply'));
   final interdiction = asJson(source('interdiction'));
+  final manuscript = asJson(source('manuscript'));
   final pack = current.change({
+    'assets/manuscript.json': jsonBytes({
+      ...manuscript,
+      'current': current.rulesHash,
+    }),
     'assets/interdiction.json': jsonBytes({
       ...interdiction,
-      'current': current.rulesHash,
+      'current': manuscript['prior'],
     }),
     'assets/supply.json': jsonBytes({
       ...supply,
@@ -98,6 +103,9 @@ void main(List<String> args) {
       'current': counters['prior'],
     }),
   });
+  if (pack.beforeManuscript == null) {
+    throw StateError('Cannot reconstruct the 1.10 rules.');
+  }
   if (pack.beforeInterdiction == null) {
     throw StateError('Cannot reconstruct the 1.9 rules.');
   }

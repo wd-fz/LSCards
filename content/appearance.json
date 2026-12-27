@@ -2570,5 +2570,1089 @@
     "rows": 5,
     "index": 19,
     "zoom": 1.035
+  },
+  "china": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3,
+    "zoom": 1.035,
+    "color": 14377811
+  },
+  "china.firepower": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0,
+    "zoom": 1.035
+  },
+  "china.speed": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.will": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.northeast": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3,
+    "zoom": 1.035
+  },
+  "china.sunan": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7,
+    "zoom": 1.035
+  },
+  "china.xiangxi": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5,
+    "zoom": 1.035
+  },
+  "china.sacrifice": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5,
+    "zoom": 1.035
+  },
+  "china.spark": {
+    "art": "china3.webp",
+    "columns": 4,
+    "rows": 3,
+    "index": 3,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.international": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9,
+    "zoom": 1.035
+  },
+  "china.subvert": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16,
+    "zoom": 1.035
+  },
+  "china.siege": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10,
+    "zoom": 1.035
+  },
+  "china.pak": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11,
+    "zoom": 1.035
+  },
+  "china.division514": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14,
+    "zoom": 1.035
+  },
+  "china.intelligence": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17,
+    "zoom": 1.035
+  },
+  "china.partisan": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19,
+    "zoom": 1.035
+  },
+  "china.militia": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16,
+    "zoom": 1.035
+  },
+  "china.incident": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18,
+    "zoom": 1.035
+  },
+  "china.feint": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17,
+    "zoom": 1.035
+  },
+  "china.wave": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18,
+    "zoom": 1.035
+  },
+  "china.wuhan": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13,
+    "zoom": 1.035
+  },
+  "china.martyr": {
+    "art": "china3.webp",
+    "columns": 4,
+    "rows": 3,
+    "index": 2,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.base": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1,
+    "zoom": 1.035
+  },
+  "china.bayonet": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2,
+    "zoom": 1.035
+  },
+  "china.hq": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3,
+    "zoom": 1.035
+  },
+  "china.august": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.unite": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.wall": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.loyalty": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.taiyuan": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9,
+    "zoom": 1.035
+  },
+  "china.firstArmy": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12,
+    "zoom": 1.035
+  },
+  "china.light35": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10,
+    "zoom": 1.035
+  },
+  "china.alliance": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.mao": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.youth": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.solidarity": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18,
+    "zoom": 1.035
+  },
+  "china.brother": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15,
+    "zoom": 1.035
+  },
+  "china.redWill": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18,
+    "zoom": 1.035
+  },
+  "china.endless": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7,
+    "zoom": 1.035
+  },
+  "china.pact": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15,
+    "zoom": 1.035
+  },
+  "china.production": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2,
+    "zoom": 1.035
+  },
+  "china.enlist": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3,
+    "zoom": 1.035
+  },
+  "china.rail": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13,
+    "zoom": 1.035
+  },
+  "china.azure": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18,
+    "zoom": 1.035
+  },
+  "china.archive": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2,
+    "zoom": 1.035
+  },
+  "china.autumn": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7,
+    "zoom": 1.035
+  },
+  "china.lastLine": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.research": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7,
+    "zoom": 1.035
+  },
+  "china.hurrah": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7,
+    "zoom": 1.035
+  },
+  "china.people": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16,
+    "zoom": 1.035
+  },
+  "china.pat": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5,
+    "zoom": 1.035
+  },
+  "china.yellowRiver": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.cadre": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.supervisor": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12,
+    "zoom": 1.035
+  },
+  "china.shandong": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4,
+    "zoom": 1.035
+  },
+  "china.supportML": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13,
+    "zoom": 1.035
+  },
+  "china.mines": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11,
+    "zoom": 1.035
+  },
+  "china.awaken": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1,
+    "zoom": 1.035
+  },
+  "china.pk36": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13,
+    "zoom": 1.035
+  },
+  "china.redGuard": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9,
+    "zoom": 1.035
+  },
+  "china.tigers": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15,
+    "zoom": 1.035
+  },
+  "china.warehouse": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.mountainGun": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17,
+    "zoom": 1.035
+  },
+  "china.thousand": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18,
+    "zoom": 1.035
+  },
+  "china.sabre": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19,
+    "zoom": 1.035
+  },
+  "china.howitzer": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0,
+    "zoom": 1.035
+  },
+  "china.raid": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9,
+    "zoom": 1.035
+  },
+  "china.wolf": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.sichuan": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3,
+    "zoom": 1.035
+  },
+  "china.redArmy": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5,
+    "zoom": 1.035
+  },
+  "china.independent": {
+    "art": "china3.webp",
+    "columns": 4,
+    "rows": 3,
+    "index": 5,
+    "zoom": 1.035
+  },
+  "china.liu": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6,
+    "zoom": 1.035
+  },
+  "china.guangxi": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10,
+    "zoom": 1.035
+  },
+  "china.yunnan": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1,
+    "zoom": 1.035
+  },
+  "china.mu": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12,
+    "zoom": 1.035
+  },
+  "china.wang": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.purge": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5,
+    "zoom": 1.035
+  },
+  "china.conference": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12,
+    "zoom": 1.035
+  },
+  "china.flood": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0,
+    "zoom": 1.035
+  },
+  "china.war": {
+    "art": "china3.webp",
+    "columns": 4,
+    "rows": 3,
+    "index": 0,
+    "zoom": 1.035
+  },
+  "china.fireOnMe": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15,
+    "zoom": 1.035
+  },
+  "china.hanyang": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17,
+    "zoom": 1.035
+  },
+  "china.victory": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14,
+    "zoom": 1.035
+  },
+  "china.distance": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.zhang": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19,
+    "zoom": 1.035
+  },
+  "china.parity": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0,
+    "zoom": 1.035
+  },
+  "china.blue": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1,
+    "zoom": 1.035
+  },
+  "china.quiet": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19,
+    "zoom": 1.035
+  },
+  "china.tooth": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2,
+    "zoom": 1.035
+  },
+  "china.purgeTeam": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13,
+    "zoom": 1.035
+  },
+  "china.disarm": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12,
+    "zoom": 1.035
+  },
+  "china.peoplesWar": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6,
+    "zoom": 1.035
+  },
+  "china.chiang": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3,
+    "zoom": 1.035
+  },
+  "china.cheer": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8,
+    "zoom": 1.035
+  },
+  "china.light": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10,
+    "zoom": 1.035
+  },
+  "china.guerrilla": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6,
+    "zoom": 1.035
+  },
+  "china.retaliate": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11,
+    "zoom": 1.035
+  },
+  "china.star": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0,
+    "zoom": 1.035
+  },
+  "china.hundred": {
+    "art": "shan3.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13,
+    "zoom": 1.035
+  },
+  "china.volunteer": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4,
+    "zoom": 1.035
+  },
+  "china.academy": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10,
+    "zoom": 1.035
+  },
+  "china.katyusha": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8,
+    "zoom": 1.035
+  },
+  "china.roar": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2,
+    "zoom": 1.035
+  },
+  "china.kid": {
+    "art": "china3.webp",
+    "columns": 4,
+    "rows": 3,
+    "index": 4,
+    "zoom": 1.035
+  },
+  "china.unity": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14,
+    "zoom": 1.035
+  },
+  "china.american": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12,
+    "zoom": 1.035
+  },
+  "china.inch": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.iSix": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3,
+    "zoom": 1.035
+  },
+  "china.spy": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2,
+    "zoom": 1.035
+  },
+  "china.german": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.curve": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.armed": {
+    "art": "china3.webp",
+    "columns": 4,
+    "rows": 3,
+    "index": 11,
+    "zoom": 1.035
+  },
+  "china.hero": {
+    "art": "shan2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4,
+    "zoom": 1.035
+  },
+  "china.wan": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8,
+    "zoom": 1.035
+  },
+  "china.tai": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11,
+    "zoom": 1.035
+  },
+  "china.yangtze": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15,
+    "zoom": 1.035
+  },
+  "china.division74": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14,
+    "zoom": 1.035
+  },
+  "china.army50": {
+    "art": "china3.webp",
+    "columns": 4,
+    "rows": 3,
+    "index": 6,
+    "zoom": 1.035
+  },
+  "china.division511": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18,
+    "zoom": 1.035
+  },
+  "china.wei": {
+    "art": "china3.webp",
+    "columns": 4,
+    "rows": 3,
+    "index": 7,
+    "zoom": 1.035
+  },
+  "china.puppet": {
+    "art": "china3.webp",
+    "columns": 4,
+    "rows": 3,
+    "index": 1,
+    "zoom": 1.035
+  },
+  "china.nation": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.rise": {
+    "art": "china3.webp",
+    "columns": 4,
+    "rows": 3,
+    "index": 8,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.chennault": {
+    "art": "china3.webp",
+    "columns": 4,
+    "rows": 3,
+    "index": 9,
+    "zoom": 1.035
+  },
+  "china.b24d": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16,
+    "zoom": 1.035
+  },
+  "china.b24j": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4,
+    "zoom": 1.035
+  },
+  "china.b29": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.sphere": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19,
+    "zoom": 1.035
+  },
+  "china.joint": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17,
+    "zoom": 1.035
+  },
+  "china.steel": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16,
+    "zoom": 1.035
+  },
+  "china.is2": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.tunnel": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16,
+    "zoom": 1.035
+  },
+  "china.expanded": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13,
+    "zoom": 1.035
+  },
+  "china.communism": {
+    "art": "china1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19,
+    "zoom": 1.035
+  },
+  "china.advanced": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6,
+    "zoom": 1.035
+  },
+  "china.sunset": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5,
+    "zoom": 1.035
+  },
+  "china.untilEnd": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6,
+    "zoom": 1.035
+  },
+  "china.zhou": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4,
+    "zoom": 1.035
+  },
+  "china.longWar": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10,
+    "zoom": 1.035
+  },
+  "china.united": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0,
+    "zoom": 1.035,
+    "foil": true
+  },
+  "china.defender": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8,
+    "zoom": 1.035
+  },
+  "china.horse": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7,
+    "zoom": 1.035
+  },
+  "china.allied": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11,
+    "zoom": 1.035
+  },
+  "china.kv": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3,
+    "zoom": 1.035
+  },
+  "china.reinforce": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8,
+    "zoom": 1.035
+  },
+  "china.panzer": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17,
+    "zoom": 1.035
+  },
+  "china.kvStudy": {
+    "art": "eagle1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9,
+    "zoom": 1.035
+  },
+  "china.kvUpgrade": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9,
+    "zoom": 1.035
+  },
+  "china.t34": {
+    "art": "shan1.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10,
+    "zoom": 1.035
+  },
+  "china.yamamoto": {
+    "art": "eagle2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1,
+    "zoom": 1.035
+  },
+  "china.panther": {
+    "art": "china2.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11,
+    "zoom": 1.035
   }
 }

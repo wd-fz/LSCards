@@ -16,7 +16,8 @@ void main() {
 
   test('十国各有一张新跳费和破坏牌，五套联合预组全覆盖', () {
     final old = pack.beforeInterdiction!;
-    final added = rules.cards.values.where(
+    final edition = pack.beforeManuscript!;
+    final added = edition.rules.cards.values.where(
       (c) => !old.rules.cards.containsKey(c.id),
     );
     expect(added.length, 20);
@@ -24,7 +25,7 @@ void main() {
       added.map((c) => pack.style(c.id).index),
       unorderedEquals(List.generate(20, (i) => i)),
     );
-    for (final f in rules.factions.values) {
+    for (final f in edition.rules.factions.values) {
       final pair = added.where((c) => c.faction == f.id);
       expect(pair.where((c) => c.addsSlots), hasLength(1));
       expect(pair.where((c) => c.destroysSlots), hasLength(1));
@@ -35,7 +36,7 @@ void main() {
       }
     }
     final ids = added.map((c) => c.id).toSet();
-    final decks = presets(pack, strict: true);
+    final decks = presets(edition, strict: true);
     expect(
       decks.expand((d) => d.cards).where(ids.contains),
       unorderedEquals(ids),

@@ -93,7 +93,7 @@ void main() {
     expect(added.where((c) => c.promotes), hasLength(3));
     expect(added.where((c) => c.exile.isNotEmpty), hasLength(5));
     expect(added.where((c) => c.traits.contains(Trait.salvage)), hasLength(3));
-    for (final f in book.factions.values) {
+    for (final f in before.rules.factions.values) {
       final cards = added.where((c) => c.faction == f.id);
       expect(cards, hasLength(2));
       expect(cards.where((c) => c.clearsBoard), hasLength(1));
@@ -102,7 +102,7 @@ void main() {
         expect(cards.any((c) => c.rarity == Rarity.elite), isFalse);
       }
     }
-    for (final deck in presets(pack, strict: true)) {
+    for (final deck in presets(pack.beforeManuscript!, strict: true)) {
       final batch = deck.cards.where(
         (id) =>
             pack.beforeSupply!.rules.cards.containsKey(id) &&

@@ -35,6 +35,7 @@ class FieldPrint extends StatelessWidget {
     required this.title,
     required this.description,
     required this.mountain,
+    this.resistance,
     required this.known,
     this.reserved = false,
     required this.morale,
@@ -47,6 +48,7 @@ class FieldPrint extends StatelessWidget {
   final Piece? live;
   final String title, description;
   final int mountain, morale;
+  final ResistanceEntry? resistance;
   final bool known, reserved;
   final Widget art;
   final Color tint;
@@ -74,10 +76,14 @@ class FieldPrint extends StatelessWidget {
     final suppressed = stats?.suppressed == true;
     final text = suppressed
         ? context.tr('battle.suppressed')
-        : hq && description.isEmpty
-        ? stats == null
-              ? context.tr('battle.hqDefense', card.health)
-              : "${context.tr('battle.defense')} ${stats.health}"
+        : hq
+        ? [
+            if (stats == null)
+              context.tr('battle.hqDefense', card.health)
+            else
+              "${context.tr('battle.defense')} ${stats.health}",
+            if (description.isNotEmpty) description,
+          ].join('\n')
         : description;
     final rank = context.tr('rarity.${card.rarity.name}');
     Widget panel(Rect rect, Widget content, {Color color = Stock.ink}) =>
@@ -142,11 +148,16 @@ class FieldPrint extends StatelessWidget {
             Positioned.fromRect(
               rect: PrintLayout.defense,
               child: FieldStat.defense(
-                stats?.health ?? card.health + mountain,
+                stats?.health ??
+                    (resistance?.healthAfter(card.health + mountain) ??
+                        card.health + mountain),
                 raised: stats == null
-                    ? mountain > 0
+                    ? mountain + (resistance?.defense ?? 0) >
+                          (resistance?.damage ?? 0)
                     : stats.health > card.health,
-                wounded: stats != null && stats.health < stats.maxHealth,
+                wounded: stats == null
+                    ? (resistance?.damage ?? 0) > 0
+                    : stats.health < stats.maxHealth,
               ),
             ),
           ],
@@ -182,7 +193,10 @@ class FieldPrint extends StatelessWidget {
                 child: CustomPaint(painter: RankMark(card.rarity)),
               ),
             ),
-          if (mountain > 0 || known || morale > 0)
+          if (mountain > 0 ||
+              known ||
+              morale > 0 ||
+              card.resistance > 0 && resistance != null)
             Positioned(
               top: frame.art.top + 3,
               left: 8,
@@ -204,6 +218,20 @@ class FieldPrint extends StatelessWidget {
                           Icons.terrain,
                           '+$mountain/+$mountain',
                           Tone.mint,
+                        ),
+                      if (resistance case final entry? when card.resistance > 0)
+                        _signal(
+                          Icons.local_fire_department,
+                          entry.defense > 0
+                              ? context.tr(
+                                  'battle.resistanceDefense',
+                                  entry.defense,
+                                )
+                              : context.tr(
+                                  'battle.resistanceDamage',
+                                  entry.damage,
+                                ),
+                          entry.defense > 0 ? Tone.mint : Tone.red,
                         ),
                       if (morale > 0)
                         _signal(

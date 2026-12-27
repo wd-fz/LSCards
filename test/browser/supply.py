@@ -23,7 +23,7 @@ def dock(tab):
     page = tab.page
     tab.home()
     find(page, '战术训练').click(force=True)
-    tab.expect('已完成 0 / 28')
+    tab.expect('已完成 0 / 29')
     page.wait_for_timeout(500)
     lesson = find(page, '港口扩建')
     for _ in range(9):

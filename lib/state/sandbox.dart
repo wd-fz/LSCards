@@ -22,6 +22,20 @@ Trial sandbox(KPack source, String testId, KPack fallback) {
     if (cards.containsKey(id)) return;
     final def = source.rules[id];
     cards[id] = def;
+    if (def.maneuver case final rule?) {
+      for (final dep in rule.dependencies) {
+        retain(dep);
+      }
+      if (const {
+        Maneuver.base,
+        Maneuver.distance,
+        Maneuver.allied,
+      }.contains(rule)) {
+        for (final c in source.rules.cards.values) {
+          if (c.faction == 'china' && c.collectible) retain(c.id);
+        }
+      }
+    }
     for (final a in def.abilities) {
       for (final e in a.effects) {
         if (e.referencesCard) retain(e.token!);

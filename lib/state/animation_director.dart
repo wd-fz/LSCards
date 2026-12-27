@@ -144,7 +144,12 @@ final class AnimationDirector extends ChangeNotifier {
             : rules == null
             ? next?.piece(e.source!)?.copyWith(slot: e.slot)
             : Piece.deploy(e.source!, e.side!, rules[known], e.slot!);
-        return unit == null ? pieces : insertInLine(pieces, unit);
+        return unit == null
+            ? pieces
+            : insertInLine(
+                pieces,
+                e.code == 'front' ? unit.copyWith(lane: Lane.front) : unit,
+              );
       case EventType.death:
       case EventType.recall:
         final uid = e.type == EventType.recall ? e.target : e.source;

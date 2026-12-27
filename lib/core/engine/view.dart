@@ -3,6 +3,7 @@ import '../models/cards.dart';
 import '../models/match.dart';
 import '../models/types.dart';
 import 'credits.dart';
+import 'development.dart';
 
 /// Only public zones and pile sizes cross the projection boundary.
 final class PublicCommander {
@@ -52,7 +53,9 @@ final class PlayerView {
          ).visible,
          opponent: true,
        ),
-       hand = state.player(side).hand,
+       hand = List.unmodifiable(
+         state.player(side).hand.map((id) => inHand(rules, state, side, id).id),
+       ),
        handOrder = state.player(side).handOrder,
        secrets = state.player(side).secrets,
        homeImmune = state.pieces.any(

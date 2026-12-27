@@ -1,5 +1,7 @@
 part of 'kpack.dart';
 
+const _priorManuscript =
+    '9f27a0344e91026957e9c212710e6b6d698f4220c718e7584a94289dd9d776d3';
 const _priorInterdiction =
     '42798884271a5100185075e8d5b3fa685d044dccb0354d9d4bdbef53295f4946';
 const _priorSupply =
@@ -25,6 +27,7 @@ KPack? _beforeExpansion(KPack pack, String key, String prior) {
       return null;
     }
     final added = strings(patch['added'] ?? const []).toSet();
+    final nations = strings(patch['factions'] ?? const []).toSet();
     final old = {
       for (final c in readList(patch['restore'] ?? const [], CardDef.fromJson))
         c.id: c,
@@ -38,7 +41,19 @@ KPack? _beforeExpansion(KPack pack, String key, String prior) {
             if (!lessons.contains(asJson(lesson)['id'])) lesson,
         ]),
       key: null,
-      if (added.isNotEmpty) 'assets/presets.json': null,
+      if (nations.isNotEmpty)
+        _factions: jsonBytes([
+          for (final f in pack.rules.factions.values)
+            if (!nations.contains(f.id)) f.toJson(),
+        ]),
+      if (pack.files['assets/presets.json'] case final bytes?
+          when nations.isNotEmpty)
+        'assets/presets.json': jsonBytes([
+          for (final p in readJson(bytes) as List)
+            if (!nations.contains(asJson(p)['faction'])) p,
+        ])
+      else if (added.isNotEmpty)
+        'assets/presets.json': null,
       if (patch['descriptions'] != null)
         'locale/zh_CN.json': jsonBytes({
           ...?pack.locales['zh_CN'],

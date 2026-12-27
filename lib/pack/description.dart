@@ -20,11 +20,11 @@ final class RuleText {
     ];
     for (final trait
         in card.traits.toList()..sort((a, b) => a.name.compareTo(b.name))) {
-      words.add(
-        trait == Trait.armor
-            ? tr('desc.armor', card.armor)
-            : tr('trait.${trait.name}'),
-      );
+      words.add(switch (trait) {
+        Trait.armor => tr('desc.armor', card.armor),
+        Trait.resistance => tr('desc.resistance', card.resistance),
+        _ => tr('trait.${trait.name}'),
+      });
     }
     return [
       if (words.isNotEmpty) words.join(tr('sep.keyword')),
@@ -115,8 +115,8 @@ final class RuleText {
       EffectType.grant || EffectType.remove => tr(
         key,
         target,
-        e.type == EffectType.grant && e.trait == Trait.armor
-            ? tr('desc.armor', e.amount)
+        e.type == EffectType.grant && e.trait?.stacked == true
+            ? tr('desc.${e.trait!.name}', e.amount)
             : tr('trait.${e.trait?.name}'),
       ),
       EffectType.link => tr(key, target, e.amount),

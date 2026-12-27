@@ -171,12 +171,16 @@ void main() {
       page.value = cards.skip(i).take(24).toList();
       await t.pumpAndSettle();
       for (final card in page.value) {
-        final description = base.description(card.id);
+        final description = [
+          if (card.kind == CardKind.headquarters) '初始防御 ${card.health}',
+          if (base.description(card.id).isNotEmpty) base.description(card.id),
+        ].join('\n');
         if (description.isEmpty) continue;
         final text = find.descendant(
           of: by('printed-${card.id}'),
           matching: find.text(description),
         );
+        expect(text, findsOneWidget, reason: '${card.id} $description');
         if (t.renderObject<RenderParagraph>(text).didExceedMaxLines) {
           overflow.add('${card.id} $description');
         }

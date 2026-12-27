@@ -196,9 +196,15 @@ final class Deck {
     var allies = alliedCount(rules);
     void put(String? nation) {
       if (nation == null) return;
-      final candidates = pool.where(
-        (c) =>
-            c.belongsTo(nation) && (nation == faction || !c.belongsTo(faction)),
+      final candidates = _curve(
+        pool
+            .where(
+              (c) =>
+                  c.belongsTo(nation) &&
+                  (nation == faction || !c.belongsTo(faction)),
+            )
+            .toList(),
+        nation == faction ? deckSize : allyLimit,
       );
       for (var copy = 1; copy <= Rarity.standard.copies; copy++) {
         for (final c in candidates) {
@@ -219,4 +225,25 @@ final class Deck {
     if (chosen == null) put(other);
     return copyWith(cards: result);
   }
+}
+
+// 大牌池仅按费用取前 39 张可能全是低费牌。分段取样保留中后期单位，
+// 再按原顺序补缺，已有选牌、同名上限和盟国限制仍由 fill 统一处理。
+List<CardDef> _curve(List<CardDef> sorted, int slots) {
+  if (sorted.length <= deckSize ||
+      sorted.length < 2 * deckSize && sorted[deckSize - 1].cost > 2) {
+    return sorted;
+  }
+  final picked = <CardDef>{};
+  void sample(bool units, int count) {
+    final pool = sorted.where((c) => c.kind.isUnit == units).toList();
+    for (var i = 0; i < count && i < pool.length; i++) {
+      picked.add(pool[i * pool.length ~/ count]);
+    }
+  }
+
+  final units = slots * 3 ~/ 5;
+  sample(true, units);
+  sample(false, slots - units);
+  return [...picked, ...sorted.where((c) => !picked.contains(c))];
 }

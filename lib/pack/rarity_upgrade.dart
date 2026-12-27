@@ -52,7 +52,9 @@ KPack? _historicalRarity(KPack pack) {
   try {
     final patch = asJson(readJson(bytes, limit: 128 * 1024));
     final converted = strings(patch['converted']).toSet();
-    if (converted.isEmpty || converted.length > 512) return null;
+    if (converted.isEmpty || converted.length > CardLinter.cardLimit) {
+      return null;
+    }
     for (final id in converted) {
       final card = pack.rules[id];
       if (card.rarity != Rarity.special ||

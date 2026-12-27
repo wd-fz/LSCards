@@ -294,7 +294,7 @@ KPack _addNation(
   if ((parent?.rules.factions.length ?? 0) >= 32) throw ModIssue.factionLimit;
   final cards = <CardDef>[...?parent?.rules.cards.values];
   if (cards.length + (profile.allyOnly ? 0 : 1) + (starter ? starterCount : 0) >
-      512) {
+      CardLinter.cardLimit) {
     throw ModIssue.full;
   }
   final from = source.rules.primary(template);
@@ -366,7 +366,9 @@ KPack _addNation(
               c.faction == template &&
               c.exile.isEmpty &&
               c.collectible &&
-              c.rarity == Rarity.standard &&
+              (c.rarity == Rarity.standard ||
+                  template == "china" && c.rarity == Rarity.limited) &&
+              c.maneuver == null &&
               !c.abilities
                   .expand((a) => a.effects)
                   .any((e) => e.referencesCard),
@@ -376,7 +378,13 @@ KPack _addNation(
     if (choices.length != starterCount) throw ModIssue.starter;
     for (final (i, example) in choices.indexed) {
       final cardId = reserve('unit-${i + 1}');
-      cards.add(example.copyWith(id: cardId, faction: profile.id));
+      cards.add(
+        example.copyWith(
+          id: cardId,
+          faction: profile.id,
+          rarity: Rarity.standard,
+        ),
+      );
       words['name.$cardId'] = source.name(example.id);
       words['text.$cardId'] = source.description(example.id);
       if (source.lookup('auto.${example.id}') == '1') {

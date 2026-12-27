@@ -27,16 +27,20 @@ void main() {
 
   test('每个阵营新增一张跳费牌，五套联合预组各有两张', () {
     final prior = pack.beforeSupply!;
+    final edition = pack.beforeManuscript!;
     final added = pack.beforeInterdiction!.rules.cards.values.where(
       (c) => !prior.rules.cards.containsKey(c.id),
     );
-    expect(added.map((c) => c.faction), unorderedEquals(rules.factions.keys));
+    expect(
+      added.map((c) => c.faction),
+      unorderedEquals(edition.rules.factions.keys),
+    );
     for (final card in added) {
       expect(card.collectible, isTrue);
       expect(card.effects.where((e) => e.type.addsSlots), hasLength(1));
       expect(pack.description(card.id), contains('指挥点槽'));
     }
-    for (final deck in presets(pack, strict: true)) {
+    for (final deck in presets(edition, strict: true)) {
       expect(
         deck.cards.where(added.map((card) => card.id).contains),
         hasLength(2),

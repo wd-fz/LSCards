@@ -51,8 +51,13 @@ final class KPack {
 
   final String id;
   final Map<String, Uint8List> files;
-  late final KPack? beforeInterdiction = _beforeExpansion(
+  late final KPack? beforeManuscript = _beforeExpansion(
     this,
+    'assets/manuscript.json',
+    _priorManuscript,
+  );
+  late final KPack? beforeInterdiction = _beforeExpansion(
+    beforeManuscript ?? this,
     'assets/interdiction.json',
     _priorInterdiction,
   );
@@ -89,6 +94,9 @@ final class KPack {
   late final KPack? previousEdition = _readPredecessor(beforeCounters ?? this);
   late final KPack? beforeSignals = _beforeSignals(beforeCounters ?? this);
   KPack rulesForLog(String hash) {
+    if (hash == _priorManuscript && rulesHash != hash) {
+      return beforeManuscript ?? this;
+    }
     if (hash == _priorInterdiction && rulesHash != hash) {
       return beforeInterdiction ?? this;
     }
@@ -116,6 +124,7 @@ final class KPack {
   late final KPack? beforeAllyRule =
       beforeSignals?.beforeAllyRule ?? _historicalRarity(this);
   Iterable<KPack> get historicPacks sync* {
+    if (beforeManuscript case final old?) yield old;
     if (beforeInterdiction case final old?) yield old;
     if (beforeSupply case final old?) yield old;
     if (beforeRally case final old?) yield old;
@@ -177,8 +186,16 @@ final class KPack {
   String description(String id) {
     final text = lookup('text.${RuleBook.printId(id)}') ?? '';
     if (!id.startsWith(':')) return text;
+    final card = rules.resolve(id);
+    if (card == null) return text;
+    final original = rules[RuleBook.printId(id)];
+    final added = card.traits.difference(original.traits);
+    if (added.isEmpty && original.resistance == card.resistance) return text;
     return [
-      lookup('trait.captured') ?? '被收缴',
+      for (final t in added.where((t) => t != Trait.resistance))
+        lookup('trait.${t.name}') ?? t.name,
+      if (card.resistance > original.resistance)
+        '${lookup('trait.resistance')} +${card.resistance - original.resistance}',
       if (text.isNotEmpty) text,
     ].join('\n');
   }
