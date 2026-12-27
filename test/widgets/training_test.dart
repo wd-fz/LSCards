@@ -3,6 +3,7 @@ import 'package:lscards/core/core.dart';
 import 'package:lscards/state/session.dart';
 import 'package:lscards/state/vault.dart';
 import 'package:lscards/ui/battle/screen.dart';
+import 'package:lscards/ui/training.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../training_solutions.dart';
@@ -12,6 +13,24 @@ import 'playthrough_test.dart' show issue;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(prepareUi);
+
+  testWidgets('竖屏训练列表可以直接进入刀锋开路和空中补给', (t) async {
+    await mount(t, const TrainingScreen(), viewport: const Size(390, 844));
+    for (final id in ['sabre', 'liaison']) {
+      final key = 'training-$id';
+      await t.dragUntilVisible(
+        by(key),
+        find.byType(ListView),
+        const Offset(0, -500),
+      );
+      await t.pumpAndSettle();
+      await click(t, key);
+      final battle = t.widget<BattleScreen>(find.byType(BattleScreen));
+      expect(battle.session.lesson!.id, id);
+      await click(t, 'battle-menu');
+      await tapText(t, '返回训练');
+    }
+  });
 
   for (final viewport in [
     const Size(1280, 800),
@@ -55,7 +74,12 @@ void main() {
               entry.key == solutions.keys.last) {
             break;
           }
-          await tapText(t, '下一关');
+          if (entry.key == 'resistance') {
+            await click(t, 'return-home');
+            await click(t, 'training-continue');
+          } else {
+            await tapText(t, '下一关');
+          }
           if (entry.key == 'breakout') await capture(t, 'training-reach');
           if (entry.key == 'wings') await capture(t, 'training-iron');
         }

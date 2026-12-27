@@ -99,11 +99,11 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
     if (lessons.isEmpty) {
       return Center(child: Text(context.tr('training.badData')));
     }
-    const chapters = [
-      [1, 2, 3, 4],
-      [5, 6, 7, 8, 10, 13],
-      [9, 11, 12, 14, 15, 16, 17, 18],
-      [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29],
+    final chapters = [
+      const [1, 2, 3, 4],
+      const [5, 6, 7, 8, 10, 13],
+      const [9, 11, 12, 14, 15, 16, 17, 18],
+      [for (var i = 19; i <= lessons.length; i++) i],
     ];
     final next = chapters
         .expand((x) => x)
