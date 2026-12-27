@@ -389,22 +389,28 @@ extension _Interpreter on _Resolution {
             next.remove(Trait.smoke)) {
           traitEvent(p, Trait.smoke, -1);
         }
-        final int armor = trait != Trait.armor
-            ? p.armor
-            : grant
-            ? min(3, p.armor + max(1, e.amount))
-            : 0;
-        if (p.has(trait) == grant && armor == p.armor) return;
-        replace(p.copyWith(traits: next, armor: armor));
-        traitEvent(
-          p,
-          trait,
-          trait == Trait.armor
-              ? armor - p.armor
-              : grant
-              ? 1
-              : -1,
+        if (trait == Trait.resistance && !base.kind.isUnit) return;
+        final previous = switch (trait) {
+          Trait.armor => p.armor,
+          Trait.resistance => p.resistance,
+          _ => p.has(trait) ? 1 : 0,
+        };
+        final int stacks = !grant
+            ? 0
+            : switch (trait) {
+                Trait.armor => min(3, previous + max(1, e.amount)),
+                Trait.resistance => previous + max(1, e.amount),
+                _ => 1,
+              };
+        if (p.has(trait) == grant && stacks == previous) return;
+        replace(
+          p.copyWith(
+            traits: next,
+            armor: trait == Trait.armor ? stacks : null,
+            resistance: trait == Trait.resistance ? stacks : null,
+          ),
         );
+        traitEvent(p, trait, stacks - previous);
       case EffectType.immunity:
         if (p.immune) return;
         replace(p.copyWith(immune: true));

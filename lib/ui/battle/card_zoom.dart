@@ -66,6 +66,9 @@ class CardZoom extends StatelessWidget {
                             inspected: unit,
                             tilt: false,
                             reserved: zoom.reserved,
+                            resistance: unit == null
+                                ? resistanceEntry(view.pieces, view.side, card)
+                                : null,
                             mountain: unit == null
                                 ? mountainBonus(
                                     pack.rules,

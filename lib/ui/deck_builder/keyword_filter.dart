@@ -14,11 +14,12 @@ class KeywordFilter {
     this.disrupt = false,
     this.intel = 0,
     this.armor = 0,
+    this.resistance = 0,
   });
 
   final Set<Trait> traits;
   final bool exile, sweep, ramp, disrupt;
-  final int intel, armor;
+  final int intel, armor, resistance;
   int get count =>
       traits.length +
       (exile ? 1 : 0) +
@@ -26,13 +27,15 @@ class KeywordFilter {
       (ramp ? 1 : 0) +
       (disrupt ? 1 : 0) +
       (intel != 0 ? 1 : 0) +
-      (armor != 0 ? 1 : 0);
+      (armor != 0 ? 1 : 0) +
+      (resistance != 0 ? 1 : 0);
 
   bool matches(CardDef card) =>
       (!sweep || card.clearsBoard) &&
       (!ramp || card.addsSlots) &&
       (!disrupt || card.destroysSlots) &&
       (!exile || card.exile.isNotEmpty) &&
+      (resistance == 0 || card.resistance == resistance) &&
       (armor == 0 || card.armor == armor) &&
       (intel == 0 || card.intel == intel) &&
       traits.every(
@@ -48,6 +51,7 @@ class KeywordFilter {
       yield c.tr('trait.${t.name}');
     }
     if (intel > 0) yield c.tr('desc.effect.intel', intel);
+    if (resistance > 0) yield c.tr('desc.resistance', resistance);
     if (armor > 0) yield c.tr('desc.armor', armor);
   }
 }
@@ -60,7 +64,9 @@ Future<KeywordFilter?> selectKeywords(
   final traits = initial.traits.toSet();
   var exile = initial.exile, sweep = initial.sweep, ramp = initial.ramp;
   var disrupt = initial.disrupt;
-  var intel = initial.intel, armor = initial.armor;
+  var intel = initial.intel,
+      armor = initial.armor,
+      resistance = initial.resistance;
   return showDialog<KeywordFilter>(
     context: context,
     builder: (dialog) => StatefulBuilder(
@@ -73,14 +79,16 @@ Future<KeywordFilter?> selectKeywords(
           disrupt: disrupt,
           intel: intel,
           armor: armor,
+          resistance: resistance,
         );
         final total = pool.where(filter.matches).length;
         Widget counter(
           String name,
           String label,
           int n,
-          ValueChanged<int> set,
-        ) => Row(
+          ValueChanged<int> set, {
+          int limit = 3,
+        }) => Row(
           children: [
             Expanded(child: Text(label, style: heading(15))),
             for (final d in [-1, 0, 1])
@@ -99,7 +107,7 @@ Future<KeywordFilter?> selectKeywords(
                   key: ValueKey('$name-$d'),
                   tooltip: '$label ${d < 0 ? '−' : '+'}',
                   icon: Icon(d < 0 ? Icons.remove : Icons.add),
-                  onPressed: n + d < 0 || n + d > 3
+                  onPressed: n + d < 0 || n + d > limit
                       ? null
                       : () => update(() => set(n + d)),
                 ),
@@ -154,6 +162,7 @@ Future<KeywordFilter?> selectKeywords(
                       Trait.smoke,
                       Trait.blitz,
                       Trait.mountain,
+                      Trait.resistance,
                       Trait.covert,
                       Trait.ambush,
                       Trait.veteran,
@@ -198,6 +207,13 @@ Future<KeywordFilter?> selectKeywords(
                 ),
                 const Divider(),
                 counter('intel', c.tr('effect.intel'), intel, (v) => intel = v),
+                counter(
+                  'resistance',
+                  c.tr('trait.resistance'),
+                  resistance,
+                  (v) => resistance = v,
+                  limit: 99,
+                ),
                 counter('armor', c.tr('trait.armor'), armor, (v) => armor = v),
               ],
             ),
@@ -207,7 +223,7 @@ Future<KeywordFilter?> selectKeywords(
               onPressed: () => update(() {
                 traits.clear();
                 exile = sweep = ramp = disrupt = false;
-                intel = armor = 0;
+                intel = armor = resistance = 0;
               }),
               child: Text(c.tr('filter.reset')),
             ),

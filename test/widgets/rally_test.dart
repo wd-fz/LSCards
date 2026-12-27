@@ -23,7 +23,7 @@ void main() {
   test('词条取规则值，筛选按交集，精确匹配情报和重甲', () {
     final cards = base.rules.cards.values.where((c) => c.collectible);
     for (final t in Trait.values.where((t) => !t.runtimeOnly)) {
-      if (t == Trait.armor) continue;
+      if (t == Trait.armor || t == Trait.resistance) continue;
       expect(
         cards.where(KeywordFilter(traits: {t}).matches),
         isNotEmpty,

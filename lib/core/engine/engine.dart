@@ -586,6 +586,7 @@ final class _Resolution {
     slot = min(slot, count);
     var unit = Piece.deploy(s.nextUid, side, card, slot, legacy: legacy);
     // 召唤多个单位时依次入场。前一个已在队形中，后一个可以计入它。
+    final resistance = resistanceEntry(s.pieces, side, card);
     final n = legacy && unit.has(Trait.mountain)
         ? s.pieces.where((p) => p.owner == side && p.has(Trait.mountain)).length
         : mountainBonus(rules, s.pieces, side, card);
@@ -603,6 +604,16 @@ final class _Resolution {
       ),
     );
     if (n > 0) unit = boost(unit, n, n, code: Trait.mountain.name);
+    if (resistance.defense > 0) {
+      unit = boost(unit, 0, resistance.defense, code: Trait.resistance.name);
+    } else if (resistance.damage > 0) {
+      // 抵抗自伤按能力伤害结算，和受伤、亡计、死亡补位共用一次事务。
+      hits([(unit, resistance.damage, unit)], depth + 1, ignoreArmor: true);
+      if (finished) return;
+      final live = s.piece(unit.uid);
+      if (live == null || live.cardId != card.id) return;
+      unit = live;
+    }
     fire(
       unit,
       Trigger.deploy,

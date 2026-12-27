@@ -102,6 +102,12 @@ final class CardLinter {
         1) {
       error('link.duplicate');
     }
+    if (card.resistance < 0 ||
+        card.resistance > 99 ||
+        (card.resistance > 0) != card.traits.contains(Trait.resistance) ||
+        (card.resistance != 0 && !unit)) {
+      error('resistance.invalid');
+    }
     if (card.armor < 0 ||
         card.armor > 3 ||
         (card.armor > 0) != card.traits.contains(Trait.armor)) {
@@ -290,8 +296,8 @@ final class CardLinter {
                 }.contains(e.type) &&
                 e.amount < 1) ||
             (e.type == EffectType.grant &&
-                e.trait == Trait.armor &&
-                (e.amount < 1 || e.amount > 3))) {
+                e.trait?.stacked == true &&
+                (e.amount < 1 || (e.trait == Trait.armor && e.amount > 3)))) {
           error('value.range');
         }
         final needsPiece =

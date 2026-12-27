@@ -223,12 +223,24 @@ class CardProperties extends StatelessWidget {
                           armor: t == Trait.armor
                               ? (active ? 1 : 0)
                               : card.armor,
+                          resistance: t == Trait.resistance
+                              ? (active ? 1 : 0)
+                              : card.resistance,
                         ),
                       );
                     },
                   ),
             ],
           ),
+          if (card.traits.contains(Trait.resistance)) ...[
+            gutter,
+            number(
+              'resistance',
+              card.resistance,
+              (v) => card.copyWith(resistance: v),
+            ),
+            Note(context.tr('help.resistance')),
+          ],
           if (card.traits.contains(Trait.armor)) ...[
             gutter,
             number('armor', card.armor, (v) => card.copyWith(armor: v)),

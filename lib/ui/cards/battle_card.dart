@@ -46,6 +46,7 @@ IconData traitIcon(Trait trait) => switch (trait) {
   Trait.ambush => Icons.visibility,
   Trait.smoke => Icons.cloud,
   Trait.armor => Icons.security,
+  Trait.resistance => Icons.local_fire_department,
   Trait.doubleStrike => Icons.double_arrow,
   Trait.mobilize => Icons.trending_up,
   Trait.mountain => Icons.terrain,
@@ -73,6 +74,7 @@ class BattleCardWidget extends StatefulWidget {
     this.look,
     this.image,
     this.mountain = 0,
+    this.resistance,
     this.known = false,
     this.reserved = false,
     this.morale = 0,
@@ -86,6 +88,7 @@ class BattleCardWidget extends StatefulWidget {
   /// uses the public piece for current numbers, including wounds.
   final Piece? unit, inspected;
   final int mountain, morale;
+  final ResistanceEntry? resistance;
   final bool known, reserved;
   final bool selected, available, tilt, hoverTilt;
   final double burn, flash;
@@ -158,6 +161,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
                 card: card,
                 live: widget.inspected,
                 mountain: widget.mountain,
+                resistance: widget.resistance,
                 known: widget.known,
                 reserved: widget.reserved,
                 morale: widget.morale,
@@ -317,9 +321,9 @@ class _TableFace extends StatelessWidget {
             traitIcon(trait),
             color: trait == Trait.guard ? Stock.amber : Stock.ivory,
           ),
-          if (trait == Trait.armor)
+          if (trait.stacked)
             Text(
-              '${p.armor}',
+              '${trait == Trait.armor ? p.armor : p.resistance}',
               style: figures(21, spacing: 0),
               textScaler: TextScaler.noScaling,
             ),

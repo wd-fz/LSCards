@@ -15,6 +15,7 @@ final class CardDef {
     this.attack = 0,
     this.health = 0,
     this.armor = 0,
+    this.resistance = 0,
     this.token = false,
     Iterable<Trait> traits = const [],
     Iterable<Ability> abilities = const [],
@@ -51,7 +52,7 @@ final class CardDef {
   // 主国可以担任别国的盟国，但只有自己的主国可以提供精英。
   bool eliteOutside(String main) =>
       collectible && rarity == Rarity.elite && faction != main;
-  final int cost, operation, attack, health, armor;
+  final int cost, operation, attack, health, armor, resistance;
   final bool token;
   final Set<Trait> traits;
   final List<Ability> abilities;
@@ -80,6 +81,7 @@ final class CardDef {
     int? attack,
     int? health,
     int? armor,
+    int? resistance,
     bool? token,
     Iterable<Trait>? traits,
     Iterable<Ability>? abilities,
@@ -94,6 +96,7 @@ final class CardDef {
     attack: attack ?? this.attack,
     health: health ?? this.health,
     armor: armor ?? this.armor,
+    resistance: resistance ?? this.resistance,
     token: token ?? this.token,
     traits: traits ?? this.traits,
     abilities: abilities ?? this.abilities,
@@ -110,6 +113,7 @@ final class CardDef {
     attack: j['attack'] as int? ?? 0,
     health: j['health'] as int? ?? 0,
     armor: j['armor'] as int? ?? 0,
+    resistance: j['resistance'] as int? ?? 0,
     token: j['token'] as bool? ?? false,
     traits: strings(j['traits'] ?? []).map(Trait.values.byName),
     abilities: readList(j['abilities'] ?? [], Ability.fromJson),
@@ -126,6 +130,7 @@ final class CardDef {
     'attack': attack,
     'health': health,
     'armor': armor,
+    if (resistance != 0) 'resistance': resistance,
     'token': token,
     'traits': traits.map((t) => t.name).toList()..sort(),
     'abilities': abilities.map((a) => a.toJson()).toList(),

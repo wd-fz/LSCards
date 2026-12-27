@@ -26,10 +26,13 @@ RegExp _pattern(BuildContext context) {
             context.tr('effect.${effect.name}'),
         }.where((s) => s.trim().isNotEmpty).toList()
         ..sort((a, b) => b.length.compareTo(a.length));
-  final armor = context.tr('trait.armor');
+  final stacked = Trait.values
+      .where((t) => t.stacked)
+      .map((t) => context.tr('trait.${t.name}'));
   return RegExp(
     [
-      if (armor.isNotEmpty) RegExp.escape(armor) + r'[ \u00A0]*[0-9]+',
+      for (final label in stacked)
+        if (label.isNotEmpty) RegExp.escape(label) + r'[ \u00A0]*[0-9]+',
       ...labels.map(RegExp.escape),
     ].join('|'),
   );

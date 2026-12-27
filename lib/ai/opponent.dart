@@ -231,7 +231,13 @@ final class Opponent {
                 a.trigger == Trigger.deploy &&
                 a.effects.any((e) => e.selector.target == Target.adjacent),
           );
-          score += 5 * mountainBonus(rules, v.pieces, v.side, card);
+          final mountain = mountainBonus(rules, v.pieces, v.side, card);
+          score += 5 * mountain;
+          if (card.resistance > 0) {
+            final entry = resistanceEntry(v.pieces, v.side, card);
+            final lost = entry.healthAfter(card.health + mountain) == 0;
+            score += lost ? -100 : 4 * entry.defense - 4 * entry.damage;
+          }
           score +=
               (adjacent ? 8 : 1) *
               v.pieces
@@ -419,7 +425,7 @@ final class Opponent {
                 if ((trait == Trait.smoke &&
                         !victim.canReceiveSmoke(rules[victim.cardId].kind)) ||
                     (trait == Trait.armor && victim.armor >= 3) ||
-                    (trait != Trait.armor && victim.traits.contains(trait))) {
+                    (trait?.stacked != true && victim.traits.contains(trait))) {
                   score -= 24;
                 } else if (trait == Trait.blitz && victim.fresh ||
                     trait == Trait.doubleStrike && victim.attacks == 1) {

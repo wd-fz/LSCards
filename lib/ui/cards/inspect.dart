@@ -17,6 +17,8 @@ String activeTraits(BuildContext c, Piece piece) {
     for (final trait in piece.traits)
       if (trait == Trait.armor)
         c.tr('desc.armor', piece.armor)
+      else if (trait == Trait.resistance)
+        c.tr('desc.resistance', piece.resistance)
       else if (trait == Trait.ambush && piece.ambushUsed)
         c.tr('battle.spent', c.tr('trait.ambush'))
       else
@@ -34,6 +36,7 @@ Future<void> inspectCard(
   String id, {
   Piece? piece,
   int mountain = 0,
+  ResistanceEntry? resistance,
   int? morale,
   bool shielded = false,
   Set<String> visited = const {},
@@ -77,6 +80,7 @@ Future<void> inspectCard(
           pack: pack,
           card: card,
           mountain: mountain,
+          resistance: resistance,
           inspected: piece,
         ),
       ),
@@ -110,7 +114,8 @@ Future<void> inspectCard(
               'battle.mountainPreview',
               mountain,
               card.attack + mountain,
-              card.health + mountain,
+              (resistance?.healthAfter(card.health + mountain) ??
+                  card.health + mountain),
             ),
             style: heading(15, color: Tone.mint),
           ),

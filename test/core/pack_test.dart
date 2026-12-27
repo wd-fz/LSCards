@@ -40,7 +40,10 @@ void main() {
     );
     expect(
       pack.rules.cards.values.expand((c) => c.traits).toSet(),
-      Trait.values.where((t) => !t.runtimeOnly).toSet(),
+      // 抵抗可以在工坊使用，待手稿核对后再加入内置牌。
+      Trait.values
+          .where((t) => !t.runtimeOnly && t != Trait.resistance)
+          .toSet(),
     );
     expect(const CardLinter().check(pack.rules), isEmpty);
     for (final card in pack.rules.cards.values) {

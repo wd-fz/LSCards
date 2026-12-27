@@ -27,6 +27,7 @@ final class Piece {
     required this.maxHealth,
     this.lane = Lane.support,
     this.armor = 0,
+    this.resistance = 0,
     Iterable<Trait> traits = const [],
     this.fresh = false,
     this.moved = false,
@@ -64,6 +65,7 @@ final class Piece {
     health: card.health,
     maxHealth: card.health,
     armor: card.armor,
+    resistance: card.resistance,
     traits: card.traits.where(
       (t) =>
           t != Trait.cooperation &&
@@ -111,7 +113,7 @@ final class Piece {
 
   /// Zero-based order within the line. A piece has no fixed screen position.
   final int slot;
-  final int attack, health, maxHealth, armor;
+  final int attack, health, maxHealth, armor, resistance;
   final Set<Trait> traits;
   final bool fresh, moved, suppressed, ambushUsed, immune;
   // 每个钳击伙伴单独记账。加减攻击只作用于自身属性，断开连接不抹掉后来获得的加成。
@@ -156,6 +158,7 @@ final class Piece {
     immune: false,
     traits: const [],
     armor: 0,
+    resistance: 0,
     suppressed: true,
     attack: base.attack,
     maxHealth: base.health,
@@ -170,6 +173,7 @@ final class Piece {
     int? health,
     int? maxHealth,
     int? armor,
+    int? resistance,
     Iterable<Trait>? traits,
     bool? fresh,
     bool? moved,
@@ -192,6 +196,7 @@ final class Piece {
     health: health ?? this.health,
     maxHealth: maxHealth ?? this.maxHealth,
     armor: armor ?? this.armor,
+    resistance: resistance ?? this.resistance,
     traits: traits ?? this.traits,
     fresh: fresh ?? this.fresh,
     moved: moved ?? this.moved,
@@ -219,6 +224,7 @@ final class Piece {
     health: j['health'] as int,
     maxHealth: j['maxHealth'] as int,
     armor: j['armor'] as int,
+    resistance: j['resistance'] as int? ?? 0,
     fresh: j['fresh'] as bool,
     moved: j['moved'] as bool,
     suppressed: j['suppressed'] as bool,
@@ -242,6 +248,7 @@ final class Piece {
     'health': health,
     'maxHealth': maxHealth,
     'armor': armor,
+    if (resistance != 0) 'resistance': resistance,
     'traits': traits.map((t) => t.name).toList()..sort(),
     'fresh': fresh,
     'moved': moved,
@@ -274,6 +281,25 @@ int mountainBonus(
             rules[u.cardId].kind.isUnit,
       )
       .length;
+}
+
+/// 只查看入场前的己方队形。按召唤顺序结算，自己的抵抗不算援军。
+typedef ResistanceEntry = ({int damage, int defense});
+
+extension ResistancePreview on ResistanceEntry {
+  int healthAfter(int base) => max(0, base + defense - damage);
+}
+
+ResistanceEntry resistanceEntry(
+  Iterable<Piece> field,
+  Side side,
+  CardDef card,
+) {
+  if (card.resistance == 0 || !card.kind.isUnit) return (damage: 0, defense: 0);
+  final joined = field.any((p) => p.owner == side && p.has(Trait.resistance));
+  return joined
+      ? (damage: 0, defense: card.resistance)
+      : (damage: card.resistance, defense: 0);
 }
 
 /// Compact gaps without reordering the underlying list. Trigger resolution

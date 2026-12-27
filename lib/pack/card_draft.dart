@@ -197,6 +197,7 @@ final class CardDraft {
         operation: isUnit ? (card.kind.isUnit ? card.operation : 1) : 0,
         traits: isUnit ? card.traits : const [],
         armor: isUnit ? card.armor : 0,
+        resistance: isUnit ? card.resistance : 0,
         abilities: initial || ability.isEmpty ? [?_starters[kind]] : ability,
       ),
     );

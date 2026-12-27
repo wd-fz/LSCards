@@ -2135,5 +2135,15 @@
   "name.frost.sled": "极光雪橇队",
   "text.frost.sled": "进入前线时，获得 1 个空指挥点槽。",
   "name.frost.thinice": "冰道陷落",
-  "text.frost.thinice": "摧毁敌方 1 个指挥点槽。情报 1。"
+  "text.frost.thinice": "摧毁敌方 1 个指挥点槽。情报 1。",
+  "trait.resistance": "抵抗",
+  "desc.resistance": "抵抗 {0}",
+  "help.resistance": "部署或召唤时，若我方已有其他抵抗单位，新单位每层获得 +1 防御。否则每层对自身造成 1 点伤害，无视重甲。多名援军依次结算。场上获得抵抗不再触发入场效果。",
+  "editor.resistance": "抵抗层数",
+  "lint.resistance.invalid": "只有单位可带抵抗，初始层数为 1 至 99。",
+  "battle.resistanceDefense": "防御 +{0}",
+  "battle.resistanceDamage": "自身受伤 {0}",
+  "name.china": "中国",
+  "name.china.hq": "南京",
+  "text.china.hq": ""
 }
