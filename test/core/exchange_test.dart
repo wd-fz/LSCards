@@ -54,6 +54,28 @@ void main() {
     }
     expect(cases, greaterThan(120));
   });
+  test('仅当交火会使单位阵亡时，预估才提示指令赋予的亡计', () {
+    const attack = Attack(3, 4);
+    for (final attacker in [true, false]) {
+      for (final mark in ['salvo', 'slotLoss']) {
+        for (final lethal in [true, false]) {
+          final from = unit(3, Side.a, 'tank', 0, front: true);
+          final to = unit(4, Side.b, 'foot', 0);
+          final marked = (attacker ? from : to)
+              .copyWith(health: lethal ? 3 : 4, suppressed: mark == 'slotLoss')
+              .marked(mark, 1);
+          final s = arena(
+            pieces: [attacker ? marked : from, attacker ? to : marked],
+          );
+          final before = s.hash;
+          final preview = estimateFire(e.rules, e.view(s, Side.a), attack);
+          expect(preview, (dealt: 3, taken: 3, conditional: lethal));
+          expect(s.hash, before);
+        }
+      }
+    }
+  });
+
   test(
     'different hidden hands, seeds, and counter types show identical estimates',
     () {

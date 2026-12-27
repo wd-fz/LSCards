@@ -81,20 +81,23 @@ FireEstimate estimateFire(RuleBook rules, PlayerView view, Attack attack) {
       ? 0
       : min(d.health, effectiveDamage(rules, d, combatPower(rules, a, d)));
 
+  // Orders can grant a new death effect even after suppression. Only the
+  // public mark matters here. Never roll for the target during a preview.
   bool mayTrigger(Piece u, int loss) =>
+      loss >= u.health && (u.mark('salvo') > 0 || u.mark('slotLoss') > 0) ||
       !u.suppressed &&
-      (rules[u.cardId].maneuver != null ||
-          rules[u.cardId].abilities.any(
-            (ability) => switch (ability.trigger) {
-              Trigger.beforeAttack => u == a,
-              Trigger.hurt => loss > 0 && loss < u.health,
-              Trigger.death => loss >= u.health,
-              Trigger.kill =>
-                loss < u.health &&
-                    (u == a ? dealt >= d.health : taken >= a.health),
-              _ => false,
-            },
-          ));
+          (rules[u.cardId].maneuver != null ||
+              rules[u.cardId].abilities.any(
+                (ability) => switch (ability.trigger) {
+                  Trigger.beforeAttack => u == a,
+                  Trigger.hurt => loss > 0 && loss < u.health,
+                  Trigger.death => loss >= u.health,
+                  Trigger.kill =>
+                    loss < u.health &&
+                        (u == a ? dealt >= d.health : taken >= a.health),
+                  _ => false,
+                },
+              ));
   return (
     dealt: dealt,
     taken: taken,
