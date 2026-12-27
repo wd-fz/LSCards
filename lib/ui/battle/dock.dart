@@ -5,6 +5,7 @@ import '../../pack/kpack.dart';
 import '../cards/battle_card.dart';
 import '../cards/inspect.dart';
 import '../cards/rule_text.dart';
+import '../cards/stock.dart';
 import '../style.dart';
 import '../words.dart';
 import 'selection.dart';
@@ -202,7 +203,7 @@ class FocusDock extends StatelessWidget {
           ? null
           : (e) => flip(e.primaryVelocity! < 0 ? 1 : -1),
       child: Material(
-        color: Tone.panel,
+        color: Stock.ink,
         borderRadius: corners,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),

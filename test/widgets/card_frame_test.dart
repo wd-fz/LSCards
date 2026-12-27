@@ -8,6 +8,7 @@ import 'package:lscards/pack/card_draft.dart';
 import 'package:lscards/ui/cards/art.dart';
 import 'package:lscards/ui/cards/battle_card.dart';
 import 'package:lscards/ui/cards/card_frame.dart';
+import 'package:lscards/ui/cards/field_print.dart';
 import 'package:lscards/ui/cards/insignia.dart';
 import 'package:lscards/ui/editor/art_templates.dart';
 import 'package:material_ui/material_ui.dart';
@@ -66,7 +67,11 @@ void main() {
       selected.value = kind;
       await t.pump();
       final art = t.getRect(find.byType(CardArt)).shift(-origin);
-      expect(art.height / CardFrame.face.height, kind.isUnit ? .65 : .55);
+      final layout = PrintLayout(kind.isUnit);
+      expect(art, layout.art);
+      expect(art.top, greaterThan(layout.name.bottom));
+      expect(art.bottom, layout.type.center.dy);
+      expect(layout.description.top, greaterThan(layout.type.bottom));
       expect(
         t.getCenter(
               find.byWidgetPredicate(
@@ -77,18 +82,21 @@ void main() {
               ),
             ) -
             origin,
-        CardFrame.type.center,
+        layout.type.center,
       );
       if (kind != CardKind.headquarters) {
-        expect(t.getCenter(find.text('12')) - origin, CardFrame.cost.center);
+        expect(t.getCenter(find.text('12')) - origin, PrintLayout.cost.center);
       }
       for (final (stat, slot) in [
-        ('10', CardFrame.action),
-        ('7', CardFrame.attack),
-        ('8', CardFrame.defense),
+        ('10', PrintLayout.action),
+        ('7', PrintLayout.attack),
+        ('8', PrintLayout.defense),
       ]) {
         if (kind.isUnit) {
-          expect(t.getCenter(find.text(stat)) - origin, slot.center);
+          expect(
+            t.getCenter(find.text(stat)) - origin,
+            offsetMoreOrLessEquals(slot.center),
+          );
         } else {
           expect(find.text(stat), findsNothing);
         }

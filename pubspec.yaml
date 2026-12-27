@@ -33,6 +33,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/harbor.kpack
+    - assets/field-map.webp
     - assets/fonts/OFL-Noto.txt
     - assets/fonts/OFL-Barlow.txt
   fonts:

@@ -13,7 +13,18 @@ class BranchMark extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
-    canvas.scale(size.width / 24, size.height / 24);
+    final aspect = switch (kind) {
+      CardKind.tank || CardKind.artillery => 1.7,
+      CardKind.bomber => 1.45,
+      CardKind.fighter => 1.18,
+      _ => 1.0,
+    };
+    final side = math.min(size.height, size.width / aspect);
+    canvas.translate(
+      (size.width - side * aspect) / 2,
+      (size.height - side) / 2,
+    );
+    canvas.scale(side * aspect / 24, side / 24);
     final ink = Paint()..color = color;
     void block(double x, double y, double w, double h) =>
         canvas.drawRect(Rect.fromLTWH(x, y, w, h), ink);
@@ -42,29 +53,19 @@ class BranchMark extends CustomPainter {
         ]);
         // dart format on
       case CardKind.infantry:
-        // Steel helmet above crossed rifles.
-        canvas.drawArc(
-          const Rect.fromLTWH(5, 2, 14, 15),
-          math.pi,
-          math.pi,
-          true,
-          ink,
-        );
-        block(3, 9, 18, 2.4);
-        for (var i = 0; i < 2; i++) {
-          canvas.save();
-          if (i == 1) {
-            canvas.translate(24, 0);
-            canvas.scale(-1, 1);
-          }
-          // dart format off
+        // Helmet, pack, bent legs and a rifle carried at the shoulder.
+        canvas.drawCircle(const Offset(13.2, 4), 2.65, ink);
+        block(10.5, 3, 6, 1.25);
+        // dart format off
         silhouette(const [
-          2, 19,  8, 16.3,  10, 16.3,  21, 12,  22, 13.5,
-          10, 19,  8, 19,  3, 22,
+          10,6, 14,6, 16,9, 19,7.7, 20,9.4, 15.3,12,
+          13.5,10.8, 13,13.6, 16,16.5, 17,21, 19,22,
+          19,23, 15,23, 13.5,18, 10.9,16.2, 9,19, 6,21.8,
+          6.8,23, 2.7,23, 3.1,21, 6.3,17.5, 8,13.3,
+          7,12.4, 5.7,11.8, 7,6.4,
         ]);
+        silhouette(const [10,10, 23,5.2, 23.6,6.3, 18,8.6, 17,10, 11,12]);
         // dart format on
-          canvas.restore();
-        }
       case CardKind.tank:
         // dart format off
         silhouette(const [

@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/ui/cards/battle_card.dart';
 import 'package:lscards/ui/cards/field_badge.dart';
+import 'package:lscards/ui/cards/faction_mark.dart';
+import 'package:lscards/ui/cards/stock.dart';
 import 'package:lscards/ui/cards/insignia.dart';
 import 'package:lscards/ui/cards/rule_text.dart';
 import 'package:lscards/ui/style.dart';
@@ -42,6 +44,69 @@ void main() {
     );
     expect(rich.textSpan!.toPlainText(), sample);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('四档军衔和无底色的粗体效果词条', (t) async {
+    const ids = [
+      'ridge.sniper',
+      'ember.howitzer',
+      'frost.sledge',
+      'ember.formation',
+    ];
+    final cards = ids.map((id) => base.rules[id]).toList();
+    expect(cards.map((c) => c.rarity), Rarity.values);
+    await mount(
+      t,
+      Scaffold(
+        backgroundColor: Stock.leather,
+        body: Center(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (final card in cards)
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 300,
+                      height: 420,
+                      child: BattleCardWidget(
+                        key: ValueKey(card.id),
+                        card: card,
+                        pack: base,
+                        tilt: false,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      base.lookup('rarity.${card.rarity.name}')!,
+                      style: heading(26, color: Stock.ivory),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+      viewport: const Size(1280, 580),
+    );
+    for (final card in cards) {
+      final text = t
+          .widgetList<Text>(
+            find.descendant(of: by(card.id), matching: find.byType(Text)),
+          )
+          .singleWhere(
+            (w) => w.textSpan?.toPlainText() == base.description(card.id),
+          );
+      expect(text.style!.fontWeight, FontWeight.w400);
+      final runs = (text.textSpan! as TextSpan).children!.cast<TextSpan>();
+      expect(runs.any((s) => s.style?.fontWeight == FontWeight.w700), isTrue);
+      for (final run in runs) {
+        expect(run.style?.backgroundColor, isNull);
+        expect(run.style?.background, isNull);
+      }
+    }
+    await capture(t, 'rank-lineup');
   });
 
   if (const bool.fromEnvironment('CAPTURE')) {
@@ -118,7 +183,19 @@ void main() {
         Finder within(Finder finder) =>
             find.descendant(of: by(card.id), matching: finder);
         expect(within(find.text(base.name(card.id))), findsOneWidget);
-        expect(within(find.text(base.name(card.faction))), findsOneWidget);
+        final crest = within(find.byType(FactionMark));
+        expect(t.widget<FactionMark>(crest).faction, card.faction);
+        expect(
+          within(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is CustomPaint &&
+                  w.painter is RankMark &&
+                  (w.painter as RankMark).rarity == card.rarity,
+            ),
+          ),
+          card.collectible ? findsOneWidget : findsNothing,
+        );
         final mark = within(
           find.byWidgetPredicate(
             (w) => w is CustomPaint && w.painter is BranchMark,

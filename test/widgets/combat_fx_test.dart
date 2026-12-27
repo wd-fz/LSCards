@@ -8,6 +8,7 @@ import 'package:lscards/state/store.dart';
 import 'package:lscards/ui/battle/battle_effects.dart';
 import 'package:lscards/ui/battle/board.dart';
 import 'package:lscards/ui/battle/screen.dart';
+import 'package:lscards/ui/cards/stock.dart';
 import 'package:lscards/ui/battle/selection.dart';
 import 'package:lscards/ui/cards/field_badge.dart';
 import 'package:lscards/ui/settings.dart';
@@ -68,6 +69,20 @@ BattleEffects currentEffect(WidgetTester t) => t
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(prepareUi);
+  testWidgets('长按兵种图标也会打开完整卡面', (t) async {
+    await mount(
+      t,
+      BattleScreen(session: formation(), pack: base),
+      viewport: const Size(390, 844),
+    );
+    await t.longPress(
+      find.descendant(of: by('unit-4'), matching: find.byType(BranchBadge)),
+    );
+    await t.pumpAndSettle();
+    expect(by('inspect-dialog-ridge.howitzer'), findsOneWidget);
+    expect(find.byType(Dialog), findsOneWidget);
+  });
+
   for (final (viewport, scale) in const [
     (Size(320, 568), 1.0),
     (Size(360, 640), 2.0),
@@ -75,7 +90,7 @@ void main() {
     (Size(844, 390), 1.0),
     (Size(1280, 800), 1.0),
   ]) {
-    testWidgets('战场常驻显示双方兵种全名，和行动费用互不遮挡 · $viewport × $scale', (t) async {
+    testWidgets('战场底部兵种剪影与攻防、行动费互不遮挡 · $viewport × $scale', (t) async {
       t.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
       final game = formation();
@@ -110,7 +125,16 @@ void main() {
         (10, '轰炸机'),
       ]) {
         final unit = by('unit-$id');
-        final label = find.descendant(of: unit, matching: find.text(kind));
+        final label = find.descendant(
+          of: unit,
+          matching: find.byType(BranchBadge),
+        );
+        final branch = t.widget<BranchBadge>(label);
+        expect(base.lookup('kind.${branch.kind.name}'), kind);
+        expect(
+          find.descendant(of: unit, matching: find.text(kind)),
+          findsNothing,
+        );
         final cost = find.descendant(
           of: unit,
           matching: find.byType(OperationBadge),
@@ -119,7 +143,16 @@ void main() {
         final rect = t.getRect(label);
         expect(rect.height, greaterThanOrEqualTo(12));
         expect(rect.intersect(t.getRect(unit)), rect);
-        expect(rect.overlaps(t.getRect(cost)), isFalse);
+        final stats = find.descendant(
+          of: unit,
+          matching: find.byType(FieldStat),
+        );
+        expect(stats, findsNWidgets(2));
+        expect(rect.left, greaterThan(t.getRect(stats.first).right));
+        expect(rect.right, lessThan(t.getRect(stats.last).left));
+        expect(rect.center.dx, closeTo(t.getCenter(unit).dx, .01));
+        expect(rect.top, greaterThan(t.getRect(cost).bottom));
+        expect(t.getRect(cost).right, lessThan(rect.center.dx));
       }
       final tank = by('unit-5');
       final armor = find.descendant(
@@ -149,7 +182,7 @@ void main() {
         findsNothing,
       );
       expect(
-        find.descendant(of: by('unit-9'), matching: find.text('战斗机')),
+        find.descendant(of: by('unit-9'), matching: find.byType(BranchBadge)),
         findsOneWidget,
       );
       await capture(t, 'unit-focus-${viewport.width.round()}');

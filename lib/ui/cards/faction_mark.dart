@@ -17,13 +17,14 @@ class FactionMark extends StatelessWidget {
     required this.size,
     this.draft,
     this.editing = false,
+    this.embedded = false,
   });
 
   final KPack pack;
   final String faction;
   final double size;
   final Uint8List? draft;
-  final bool editing;
+  final bool editing, embedded;
 
   @override
   Widget build(BuildContext context) {
@@ -36,11 +37,13 @@ class FactionMark extends StatelessWidget {
         width: size,
         height: size,
         padding: EdgeInsets.all(size * (bytes == null ? .105 : .055)),
-        decoration: BoxDecoration(
-          color: Tone.deep,
-          shape: BoxShape.circle,
-          border: Border.all(color: Tone.brass, width: size * .045),
-        ),
+        decoration: embedded
+            ? null
+            : BoxDecoration(
+                color: Tone.deep,
+                shape: BoxShape.circle,
+                border: Border.all(color: Tone.brass, width: size * .045),
+              ),
         child: bytes == null
             ? seal
             : ClipOval(

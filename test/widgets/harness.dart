@@ -89,6 +89,7 @@ Future<void> mount(
   if (const bool.fromEnvironment('CAPTURE')) {
     final context = t.element(find.byType(Scaffold).first);
     await t.runAsync(() async {
+      await precacheImage(const AssetImage('assets/field-map.webp'), context);
       for (final e in app.initial.pack.files.entries.where(
         (e) => e.key.startsWith('assets/art/'),
       )) {

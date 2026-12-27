@@ -7,6 +7,7 @@ import '../../pack/kpack.dart';
 import '../../state/animation_director.dart';
 import '../cards/battle_card.dart';
 import '../cards/card_back.dart';
+import '../cards/stock.dart';
 import '../style.dart';
 import '../words.dart';
 import 'battle_effects.dart';
@@ -76,6 +77,19 @@ class BattleBoard extends StatelessWidget {
               for (final p in visible) p.uid: _unit(context, p, grid),
             };
             final table = [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: RepaintBoundary(
+                    child: Image.asset(
+                      'assets/field-map.webp',
+                      fit: BoxFit.cover,
+                      color: const Color(0x61202626),
+                      colorBlendMode: BlendMode.srcATop,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                ),
+              ),
               for (var row = 0; row < 3; row++)
                 Positioned.fromRect(
                   rect: grid.lane(row),
@@ -557,7 +571,7 @@ class BattleBoard extends StatelessWidget {
                         ),
                       )
                     : FractionallySizedBox(
-                        // Keep the estimate between the unit label and stats
+                        // Keep the estimate between the top and bottom badges
                         // on short landscape tiles as well as portrait ones.
                         heightFactor: .32,
                         child: _ExchangeTag(
@@ -673,7 +687,8 @@ class _Grid {
   _Grid(this.size);
   final Size size;
   double get gap => size.width < 550 ? 5 : 10;
-  double get labelHeight => size.height < 255
+  bool get sideLabels => size.width >= 600;
+  double get labelHeight => sideLabels || size.height < 255
       ? 0
       : size.height < 360
       ? 16
@@ -682,17 +697,23 @@ class _Grid {
   double get cardWidth => math.max(
     1,
     math.min(
-      (size.width - gap * 6) / 5,
-      math.max(1, rowHeight - labelHeight - gap) * 1.64,
+      (size.width * (sideLabels ? .74 : 1) - gap * 6) / 5,
+      math.max(1, rowHeight - labelHeight - gap) * 1.36,
     ),
   );
-  double get cardHeight =>
-      math.max(1, math.min(cardWidth * 1.55, rowHeight - labelHeight - gap));
+  double get cardHeight => math.max(
+    1,
+    math.min(
+      cardWidth * (sideLabels ? .86 : 1.27),
+      rowHeight - labelHeight - gap,
+    ),
+  );
   Rect lane(int row) =>
       Rect.fromLTWH(0, row * rowHeight, size.width, rowHeight);
   Rect slot(Cell cell, int count) => Rect.fromCenter(
     center: Offset(
-      size.width / 2 + (cell.slot - (count - 1) / 2) * (cardWidth + gap),
+      size.width * (sideLabels ? .56 : .5) +
+          (cell.slot - (count - 1) / 2) * (cardWidth + gap),
       (cell.row + .5) * rowHeight + labelHeight / 2,
     ),
     width: cardWidth,
@@ -767,80 +788,142 @@ class _Lane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final front = row == 1;
-    final color = front
-        ? view.front == null
-              ? Tone.gold
-              : view.front == view.side
-              ? Tone.mint
-              : Tone.red
-        : row == 0
-        ? Tone.red
-        : Tone.cyan;
+    final color = view.front == null
+        ? Stock.amber
+        : view.front == view.side
+        ? Tone.mint
+        : Tone.red;
     final status = view.front == null
         ? context.tr('battle.neutral')
         : context.tr(
             'battle.owner',
             context.tr(view.front == view.side ? 'you' : 'enemy'),
           );
-    final label = front
-        ? '${context.tr('battle.front')}  ·  $status'
-        : context.tr(row == 0 ? 'battle.opp' : 'battle.self');
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Colors.transparent,
-            color.withValues(alpha: front ? .10 : .032),
-            Colors.transparent,
-          ],
-        ),
-        border: front
-            ? Border.symmetric(
-                horizontal: BorderSide(color: color.withValues(alpha: .32)),
-              )
-            : null,
-      ),
-      child: grid.labelHeight == 0
-          ? null
-          : Align(
-              alignment: Alignment.topCenter,
-              child: SizedBox(
-                height: grid.labelHeight,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 30,
-                      height: 1,
-                      color: color.withValues(alpha: .45),
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          label,
-                          style: TextStyle(
-                            color: color,
-                            fontSize: grid.labelHeight > 18 ? 12 : 10,
-                            letterSpacing: 1.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+    final title = context.tr(switch (row) {
+      0 => 'battle.opp',
+      1 => 'battle.front',
+      _ => 'battle.self',
+    });
+    final count = view.pieces
+        .where((p) => cellOf(p, view.side).row == row)
+        .length;
+    final side = grid.sideLabels;
+    return CustomPaint(
+      painter: _FormationLines(grid, count, front),
+      child: side || grid.labelHeight > 0
+          ? Align(
+              alignment: side ? Alignment.centerLeft : Alignment.topCenter,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: side ? grid.size.width * .093 : 0,
+                ),
+                child: SizedBox(
+                  width: grid.size.width * (side ? .096 : .84),
+                  height: side ? grid.rowHeight * .63 : grid.labelHeight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: side ? Alignment.centerLeft : Alignment.center,
+                    child: Text.rich(
+                      TextSpan(
+                        text: title,
+                        children: [
+                          if (front)
+                            TextSpan(
+                              text: side ? '\n$status' : '   ·   $status',
+                              style: TextStyle(
+                                color: color,
+                                fontSize: side ? 13 : null,
+                              ),
+                            ),
+                        ],
+                      ),
+                      style: TextStyle(
+                        color: Stock.ivory,
+                        fontSize: side
+                            ? 17
+                            : grid.labelHeight > 18
+                            ? 12
+                            : 10,
+                        fontWeight: FontWeight.w600,
+                        height: 1.4,
+                        letterSpacing: .7,
+                        shadows: const [Shadow(blurRadius: 4)],
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Container(
-                      width: 30,
-                      height: 1,
-                      color: color.withValues(alpha: .45),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+            )
+          : null,
     );
   }
+}
+
+/// Use the same centered formation as the pieces. Even formations leave a
+/// half-space on either side, so only outline complete, unoccupied slots.
+class _FormationLines extends CustomPainter {
+  const _FormationLines(this.grid, this.count, this.front);
+  final _Grid grid;
+  final int count;
+  final bool front;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..color = const Color(0x55f5e9cf)
+      ..strokeWidth = grid.sideLabels ? 1.5 : 1
+      ..style = PaintingStyle.stroke;
+    final slots = count == 0 || count.isOdd ? 5 : 4;
+    for (var i = 0; i < slots; i++) {
+      if (i >= (slots - count) ~/ 2 && i < (slots + count) ~/ 2) continue;
+      final rect = grid.slot((row: 0, slot: i), slots).deflate(1);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect, const Radius.circular(6)),
+        line,
+      );
+    }
+    final w = size.width;
+    final h = size.height;
+    if (grid.sideLabels) {
+      final x = w * .08;
+      final y = h * .26;
+      line
+        ..strokeWidth = 2
+        ..color = const Color(0x99d8c8a9);
+      canvas.drawLine(Offset(x, y), Offset(x, h - y), line);
+      for (final dy in [y, h - y]) {
+        canvas.drawLine(Offset(x - 6, dy), Offset(x + 6, dy), line);
+      }
+    }
+    if (!front) return;
+    final margin = grid.sideLabels ? w * .065 : 0.0;
+    final stripe = grid.sideLabels ? 2.3 : 1.4;
+    line
+      ..style = PaintingStyle.fill
+      ..color = const Color(0x3ce6d9bf);
+    final hatches = Path();
+    for (var x = margin; x < w - margin - 10; x += 14) {
+      hatches.moveTo(x, stripe);
+      hatches.relativeLineTo(5, -stripe * 2);
+      hatches.relativeLineTo(7, 0);
+      hatches.relativeLineTo(-5, stripe * 2);
+      hatches.close();
+    }
+    for (final dy in [0.0, h]) {
+      canvas.drawRect(
+        Rect.fromLTRB(margin, dy - stripe, w - margin, dy + stripe),
+        line,
+      );
+      canvas.drawPath(
+        hatches.shift(Offset(0, dy)),
+        Paint()..color = const Color(0x68e6d9bf),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FormationLines old) =>
+      old.count != count || old.front != front || old.grid.size != grid.size;
 }
 
 class _Insertion extends StatefulWidget {

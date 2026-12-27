@@ -6,6 +6,7 @@ import '../cards/battle_card.dart';
 import '../cards/faction_mark.dart';
 import '../cards/card_back.dart';
 import '../cards/inspect.dart';
+import '../cards/stock.dart';
 import '../style.dart';
 import '../words.dart';
 import 'intel.dart';
@@ -319,11 +320,12 @@ class FieldStats extends StatelessWidget {
     this.caption,
     this.short = false,
     this.showPiles = true,
+    this.stacked = false,
     this.onDisarm,
   });
   final PlayerView view;
   final KPack pack;
-  final bool mine, short, showPiles;
+  final bool mine, short, showPiles, stacked;
   final String? caption;
   final ValueChanged<int>? onDisarm;
 
@@ -354,98 +356,161 @@ class FieldStats extends StatelessWidget {
     final side =
         caption ??
         context.tr('player.${(mine ? view.side : view.side.other).name}');
+    final identity = <Widget>[
+      if (!short) ...[
+        FactionMark(size: 26, pack: pack, faction: p.faction),
+        const SizedBox(width: 7),
+        Text(
+          '$side · ${pack.name(p.faction)}',
+          style: heading(15, color: Tone.paper, spacing: .2),
+        ),
+        const SizedBox(width: 15),
+      ],
+      if (hq != null)
+        _Stat(
+          key: ValueKey(mine ? 'hq-home' : 'hq-away'),
+          compact: short,
+          icon: Icons.shield_outlined,
+          label: context.tr(
+            short ? (mine ? 'ui.homeHq' : 'ui.awayHq') : 'kind.headquarters',
+          ),
+          value: '${hq.health}',
+          color: hq.health <= 5 ? Tone.red : color,
+        ),
+    ];
+    final points = _Stat(
+      key: ValueKey(mine ? 'credits-home' : 'credits-away'),
+      compact: short,
+      icon: Icons.hexagon_rounded,
+      label: !mine && short ? '' : context.tr('battle.credits'),
+      value: '${p.credits}/${p.capacity}',
+      color: mine ? Stock.amber : Tone.secondary,
+    );
+    final piles = <Widget>[
+      if (!mine || !short || p.revealed.isNotEmpty)
+        _Count(
+          key: ValueKey(mine ? 'intel-home' : 'intel-away'),
+          icon: p.revealed.isEmpty
+              ? Icons.style_outlined
+              : Icons.visibility_outlined,
+          label: context.tr('battle.handCount', p.handCount, p.revealed.length),
+          text: p.revealed.isEmpty
+              ? '${p.handCount}'
+              : '${p.revealed.length}/${p.handCount}',
+          color: p.revealed.isEmpty
+              ? Tone.secondary
+              : mine
+              ? Tone.red
+              : Tone.mint,
+          onTap: showPiles
+              ? () => showDialog<void>(
+                  context: context,
+                  builder: (_) => IntelSheet(pack: pack, view: view),
+                )
+              : null,
+        ),
+      if (!short)
+        _Count(
+          icon: Icons.layers_outlined,
+          label: context.tr('battle.deck'),
+          text: '${p.deckCount}',
+        ),
+      if (mine && (!short || p.secretCount > 0))
+        _Count(
+          key: const ValueKey('my-counters'),
+          icon: Icons.radar,
+          label: context.tr('battle.secret'),
+          text: '${p.secretCount}',
+          color: p.secretCount > 0 ? Tone.gold : Tone.dim,
+          onTap: showPiles ? () => open(view.secrets, 'battle.secrets') : null,
+        ),
+      if (!short)
+        _Count(
+          icon: Icons.delete_outline,
+          label: context.tr('battle.discard'),
+          text: '${p.discard.length}',
+          onTap: showPiles ? () => open(p.discard, 'battle.discard') : null,
+        ),
+    ];
+    final credits = mine && p.capacity > 0 && p.capacity <= creditLimit
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              points,
+              _CreditGauge(
+                available: p.credits,
+                capacity: p.capacity,
+                large: stacked,
+              ),
+            ],
+          )
+        : points;
     return FittedBox(
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
+      child: stacked
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(mainAxisSize: MainAxisSize.min, children: identity),
+                const SizedBox(height: 5),
+                credits,
+                const SizedBox(height: 5),
+                Row(mainAxisSize: MainAxisSize.min, children: piles),
+              ],
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ...identity,
+                SizedBox(width: short ? 7 : 14),
+                credits,
+                SizedBox(width: short ? 5 : 16),
+                ...piles,
+              ],
+            ),
+    );
+  }
+}
+
+class _CreditGauge extends StatelessWidget {
+  const _CreditGauge({
+    required this.available,
+    required this.capacity,
+    required this.large,
+  });
+  final int available, capacity;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: EdgeInsets.only(top: large ? 3 : 1),
+    padding: EdgeInsets.symmetric(
+      horizontal: large ? 8 : 2,
+      vertical: large ? 5 : 0,
+    ),
+    decoration: large ? Stock.plaque(color: Stock.black) : null,
+    child: Transform(
+      transform: Matrix4.skewX(-.18),
+      alignment: Alignment.center,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (!short) ...[
-            FactionMark(size: 26, pack: pack, faction: p.faction),
-            const SizedBox(width: 7),
-            Text(
-              '$side · ${pack.name(p.faction)}',
-              style: heading(15, color: Tone.paper, spacing: .2),
-            ),
-            const SizedBox(width: 15),
-          ],
-          if (hq != null)
-            _Stat(
-              key: ValueKey(mine ? 'hq-home' : 'hq-away'),
-              compact: short,
-              icon: Icons.shield_outlined,
-              label: context.tr(
-                short
-                    ? (mine ? 'ui.homeHq' : 'ui.awayHq')
-                    : 'kind.headquarters',
+          for (var i = 0; i < capacity; i++)
+            Container(
+              width: large ? 12 : 5,
+              height: large ? 17 : 5,
+              margin: EdgeInsets.symmetric(horizontal: large ? 2 : 1),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(large ? 2 : 1),
+                color: i < available ? Stock.amber : const Color(0xff61594c),
               ),
-              value: '${hq.health}',
-              color: hq.health <= 5 ? Tone.red : color,
-            ),
-          SizedBox(width: short ? 7 : 14),
-          _Stat(
-            key: ValueKey(mine ? 'credits-home' : 'credits-away'),
-            compact: short,
-            icon: Icons.hexagon_rounded,
-            label: !mine && short ? '' : context.tr('battle.credits'),
-            value: '${p.credits}/${p.capacity}',
-            color: mine ? Tone.gold : Tone.secondary,
-          ),
-          SizedBox(width: short ? 5 : 16),
-          if (!mine || !short || p.revealed.isNotEmpty)
-            _Count(
-              key: ValueKey(mine ? 'intel-home' : 'intel-away'),
-              icon: p.revealed.isEmpty
-                  ? Icons.style_outlined
-                  : Icons.visibility_outlined,
-              label: context.tr(
-                'battle.handCount',
-                p.handCount,
-                p.revealed.length,
-              ),
-              text: p.revealed.isEmpty
-                  ? '${p.handCount}'
-                  : '${p.revealed.length}/${p.handCount}',
-              color: p.revealed.isEmpty
-                  ? Tone.secondary
-                  : mine
-                  ? Tone.red
-                  : Tone.mint,
-              onTap: showPiles
-                  ? () => showDialog<void>(
-                      context: context,
-                      builder: (_) => IntelSheet(pack: pack, view: view),
-                    )
-                  : null,
-            ),
-          if (!short)
-            _Count(
-              icon: Icons.layers_outlined,
-              label: context.tr('battle.deck'),
-              text: '${p.deckCount}',
-            ),
-          if (mine && (!short || p.secretCount > 0))
-            _Count(
-              key: const ValueKey('my-counters'),
-              icon: Icons.radar,
-              label: context.tr('battle.secret'),
-              text: '${p.secretCount}',
-              color: p.secretCount > 0 ? Tone.gold : Tone.dim,
-              onTap: showPiles
-                  ? () => open(view.secrets, 'battle.secrets')
-                  : null,
-            ),
-          if (!short)
-            _Count(
-              icon: Icons.delete_outline,
-              label: context.tr('battle.discard'),
-              text: '${p.discard.length}',
-              onTap: showPiles ? () => open(p.discard, 'battle.discard') : null,
             ),
         ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _Stat extends StatelessWidget {

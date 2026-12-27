@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
+import '../cards/stock.dart';
 import '../style.dart';
 import '../words.dart';
 
@@ -56,7 +57,7 @@ class ActionGuide extends StatelessWidget {
     if (inline) {
       return Container(
         height: 31,
-        color: Tone.deep,
+        color: Stock.black,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -79,7 +80,7 @@ class ActionGuide extends StatelessWidget {
     }
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Tone.deep,
+        color: Stock.black,
         border: Border(left: BorderSide(color: color, width: 3)),
       ),
       child: Padding(
