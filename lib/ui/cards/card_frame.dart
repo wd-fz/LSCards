@@ -7,8 +7,8 @@ import 'package:flutter/rendering.dart' show CustomPainter;
 
 import '../style.dart';
 
-/// Artwork goes behind this layer, game data in front. The workshop exports
-/// the very same frame with a flat key colour in place of the artwork.
+/// The workshop's 65% / 55% chroma-key template. Keep its cut-outs stable
+/// for existing artwork even when the in-game print changes.
 class CardFrame extends CustomPainter {
   const CardFrame({
     required this.isUnit,

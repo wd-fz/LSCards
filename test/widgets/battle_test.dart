@@ -9,6 +9,7 @@ import 'package:lscards/state/session.dart';
 import 'package:lscards/state/store.dart';
 import 'package:lscards/state/vault.dart';
 import 'package:lscards/ui/battle/screen.dart';
+import 'package:lscards/ui/cards/stock.dart';
 import 'package:lscards/ui/cards/art.dart';
 import 'package:lscards/ui/cards/battle_card.dart';
 import 'package:material_ui/material_ui.dart';
@@ -347,11 +348,11 @@ void main() {
         expect(by('estimate-3'), findsOneWidget);
         final kind = find.descendant(
           of: by('unit-3'),
-          matching: find.text('步兵'),
+          matching: find.byType(BranchBadge),
         );
         expect(
-          t.getBottomLeft(kind).dy,
-          lessThanOrEqualTo(t.getTopLeft(by('estimate-3')).dy),
+          t.getTopLeft(kind).dy,
+          greaterThanOrEqualTo(t.getBottomLeft(by('estimate-3')).dy),
         );
         expect(
           find.descendant(of: by('estimate-3'), matching: find.text('-3')),

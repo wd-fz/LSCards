@@ -7,13 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../style.dart';
-import '../words.dart';
 import 'art.dart';
 import 'card_frame.dart';
 import 'field_badge.dart';
 import 'field_print.dart';
 import 'faction_mark.dart';
-import 'insignia.dart';
+import 'stock.dart';
 
 Color factionColor(KPack pack, String faction) {
   final color = pack.style(faction).color;
@@ -44,7 +43,7 @@ IconData kindIcon(CardKind kind) => switch (kind) {
 IconData traitIcon(Trait trait) => switch (trait) {
   Trait.blitz => Icons.bolt,
   Trait.guard => Icons.shield,
-  Trait.ambush => Icons.adjust,
+  Trait.ambush => Icons.visibility,
   Trait.smoke => Icons.cloud,
   Trait.armor => Icons.security,
   Trait.doubleStrike => Icons.double_arrow,
@@ -72,7 +71,6 @@ class BattleCardWidget extends StatefulWidget {
     this.image,
     this.mountain = 0,
     this.known = false,
-    this.hand = false,
     this.morale = 0,
     this.burn = 0,
     this.flash = 0,
@@ -84,7 +82,7 @@ class BattleCardWidget extends StatefulWidget {
   /// uses the public piece for current numbers, including wounds.
   final Piece? unit, inspected;
   final int mountain, morale;
-  final bool known, hand;
+  final bool known;
   final bool selected, available, tilt, hoverTilt;
   final double burn, flash;
   final String? title, text;
@@ -123,153 +121,6 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
     if (mounted) _tilt.value = Offset.zero;
   }
 
-  Widget _compact(Widget image, String name, Color tint) {
-    final d = widget.card;
-    final available = widget.available;
-    final bonus = widget.mountain;
-    final cost = Text(
-      '${d.cost}',
-      style: available
-          ? figures(31, color: Tone.deep)
-          : TextStyle(
-              fontFamily: 'Barlow',
-              fontSize: 31,
-              fontWeight: FontWeight.bold,
-              foreground: Paint()
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 1.6
-                ..color = Tone.paper,
-            ),
-    );
-    return FittedBox(
-      child: SizedBox(
-        width: 120,
-        height: 168,
-        child: ColoredBox(
-          color: Tone.deep,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned.fill(
-                bottom: 36,
-                child: available
-                    ? image
-                    : ColorFiltered(
-                        colorFilter: const ColorFilter.matrix([
-                          .41,
-                          .39,
-                          .08,
-                          0,
-                          0,
-                          .14,
-                          .66,
-                          .08,
-                          0,
-                          0,
-                          .14,
-                          .39,
-                          .35,
-                          0,
-                          0,
-                          0,
-                          0,
-                          0,
-                          1,
-                          0,
-                        ]),
-                        child: image,
-                      ),
-              ),
-              Positioned(
-                top: 3,
-                left: 3,
-                width: 36,
-                height: 36,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: corners,
-                    color: available ? Tone.gold : Tone.deep,
-                    border: Border.all(color: Tone.paper),
-                  ),
-                  child: FittedBox(fit: BoxFit.scaleDown, child: cost),
-                ),
-              ),
-              Positioned(
-                top: 4,
-                right: 4,
-                child: FactionMark(
-                  pack: widget.pack,
-                  faction: d.faction,
-                  size: 32,
-                ),
-              ),
-              if (widget.known)
-                const Positioned(
-                  top: 5,
-                  right: 40,
-                  child: Icon(
-                    Icons.visibility,
-                    color: Tone.paper,
-                    shadows: [Shadow(blurRadius: 6)],
-                  ),
-                ),
-              if (widget.morale > 0)
-                Positioned(
-                  top: 42,
-                  left: 4,
-                  child: ColoredBox(
-                    color: Tone.deep,
-                    child: Text(
-                      context.tr('battle.morale', widget.morale),
-                      style: const TextStyle(fontSize: 14, color: Tone.red),
-                    ),
-                  ),
-                ),
-              Positioned(
-                bottom: 0,
-                height: 36,
-                left: 0,
-                right: 0,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border(top: BorderSide(width: 3, color: tint)),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(5),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(name, style: heading(19, spacing: 0)),
-                    ),
-                  ),
-                ),
-              ),
-              if (d.kind.isUnit) ...[
-                Positioned(
-                  bottom: 35,
-                  left: 3,
-                  child: FieldStat.attack(
-                    d.attack + bonus,
-                    size: 30,
-                    raised: bonus > 0,
-                  ),
-                ),
-                Positioned(
-                  bottom: 35,
-                  right: 3,
-                  child: FieldStat.defense(
-                    d.health + bonus,
-                    size: 30,
-                    raised: bonus > 0,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final card = widget.card;
@@ -279,6 +130,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
     final tint = factionColor(pack, card.faction);
     final title = widget.title ?? pack.name(card.id);
     final image = CardArt(
+      printed: true,
       bytes: widget.image ?? pack.files['assets/art/${look.art}'],
       look: look,
       kind: card.kind,
@@ -286,14 +138,12 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
       burn: widget.burn,
     );
     final edge = widget.selected
-        ? Tone.gold
+        ? Stock.amber
         : widget.available
-        ? Tone.mint
+        ? const Color(0xffe9c789)
         : look.foil
         ? Tone.brass
-        : unit == null
-        ? Tone.deep
-        : tint;
+        : const Color(0xff9d8564);
     final cardFace = unit == null
         ? FittedBox(
             fit: BoxFit.contain,
@@ -306,7 +156,6 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
                 mountain: widget.mountain,
                 known: widget.known,
                 morale: widget.morale,
-                nation: pack.name(card.faction),
                 title: title,
                 description: widget.text ?? pack.description(card.id),
                 art: image,
@@ -319,7 +168,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
             p: unit,
             card: card,
             art: image,
-            tint: tint,
+            available: widget.available || widget.selected,
             burn: widget.burn,
           );
     final body = Semantics(
@@ -350,14 +199,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (widget.hand)
-                LayoutBuilder(
-                  builder: (_, c) => c.maxWidth < 150
-                      ? _compact(image, title, tint)
-                      : cardFace,
-                )
-              else
-                cardFace,
+              cardFace,
               if (look.foil &&
                   widget.burn == 0 &&
                   !MediaQuery.disableAnimationsOf(context))
@@ -365,22 +207,24 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
                   child: FoilSweep(key: ValueKey((title, widget.selected))),
                 ),
 
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: corners,
-                  border: Border.all(
-                    color: Color.lerp(
-                      edge.withValues(alpha: 1 - widget.burn),
-                      Tone.paper,
-                      widget.flash,
-                    )!,
-                    width: widget.flash > 0
-                        ? 4
-                        : widget.selected
-                        ? 2.8
-                        : widget.available
-                        ? 2
-                        : 1.1,
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: corners,
+                    border: Border.all(
+                      color: Color.lerp(
+                        edge.withValues(alpha: 1 - widget.burn),
+                        Tone.paper,
+                        widget.flash,
+                      )!,
+                      width: widget.flash > 0
+                          ? 4
+                          : widget.selected
+                          ? 2.8
+                          : widget.available
+                          ? 2
+                          : 1.1,
+                    ),
                   ),
                 ),
               ),
@@ -418,19 +262,19 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
 }
 
 class _TableFace extends StatelessWidget {
-  final KPack pack;
   const _TableFace({
     required this.pack,
     required this.p,
     required this.card,
     required this.art,
-    required this.tint,
+    required this.available,
     required this.burn,
   });
+  final KPack pack;
   final Piece p;
   final CardDef card;
   final Widget art;
-  final Color tint;
+  final bool available;
   final double burn;
 
   @override
@@ -438,174 +282,138 @@ class _TableFace extends StatelessWidget {
     builder: (context, c) {
       final w = c.maxWidth, h = c.maxHeight;
       final hq = card.kind == CardKind.headquarters;
-      final size = math
-          .min(w * (hq ? 0.35 : .29), h * (hq ? 0.38 : .32))
-          .clamp(15.0, hq ? 40.0 : 34.0)
-          .toDouble();
-      final rim = fieldInk(card.faction, tint);
-      final top = math.min(17.0, h * .21);
-      final showTraits = w > 55 && h > 50;
-      final header = (h * .30).clamp(16.0, 22.0);
-      // Reserve room for the longest aircraft labels, even at five cards across.
-      final costWidth = w > 48 ? math.min(w * .29, header * 1.5) : 0.0;
-      final statusHeight = math.max(0.0, h - header - size - 8);
+      final inset = math.min(4.0, math.min(w, h) * .035);
+      final stat = math.min(38.0, math.min(w * .25, h * .274));
+      final base = inset * 1.5;
+      final branch = math
+          .min(stat * 1.63, w - stat * 2 - 2 * base - 3)
+          .clamp(0.0, w);
+      final cost = math.min(37.0, math.min(w * .29, h * .265));
+      final defense = FieldStat.defense(
+        p.health,
+        headquarters: hq,
+        raised: p.health > card.health,
+        wounded: p.health < p.maxHealth,
+      );
+      final shield = math.min(w * .55, h * .4);
+      final attributes = <Widget>[
+        if (p.immune) const Icon(Icons.shield, color: Tone.cyan),
+        if (p.links.isNotEmpty) const Icon(Icons.link, color: Tone.mint),
+        if (p.pinned) const Icon(Icons.pause_circle_filled, color: Stock.amber),
+        if (p.suppressed) const Icon(Icons.block, color: Tone.red),
+        if (p.fresh && !p.has(Trait.blitz) && !hq)
+          const Icon(Icons.bedtime_rounded),
+        for (final trait in p.traits) ...[
+          Icon(
+            traitIcon(trait),
+            color: trait == Trait.guard ? Stock.amber : Stock.ivory,
+          ),
+          if (trait == Trait.armor)
+            Text(
+              '${p.armor}',
+              style: figures(21, spacing: 0),
+              textScaler: TextScaler.noScaling,
+            ),
+        ],
+      ];
       return Stack(
         fit: StackFit.expand,
         children: [
-          art,
+          if (burn == 0) const CustomPaint(painter: CardStock()),
+          Positioned.fill(
+            left: inset,
+            right: inset,
+            top: inset,
+            bottom: hq ? inset : h * .105,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(inset * .65),
+              child: art,
+            ),
+          ),
           Opacity(
             opacity: 1 - burn,
             child: Stack(
               fit: StackFit.expand,
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: .32),
-                        Colors.transparent,
-                        Colors.transparent,
-                        rim.withValues(alpha: .92),
-                      ],
-                      stops: const [0, .29, .64, 1],
-                    ),
-                  ),
-                ),
-                if (hq)
+                if (hq) ...[
                   Positioned(
-                    top: 3,
-                    left: 3,
-                    child: Icon(
-                      Icons.fort,
-                      color: Tone.paper,
-                      size: top + 3,
-                      shadows: kIsWeb ? null : const [Shadow(blurRadius: 3)],
-                    ),
-                  )
-                else ...[
-                  Positioned(
-                    top: 3,
-                    left: 3,
-                    right: costWidth > 0 ? costWidth + 5 : 3,
-                    height: header,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.topLeft,
-                      child: _BranchBadge(
-                        card.kind,
-                        size: math.min(w * .17, header * .7).clamp(12.0, 16.0),
-                        showMark: w >= 88,
-                      ),
-                    ),
-                  ),
-                  if (costWidth > 0)
-                    Positioned(
-                      top: 3,
-                      right: 3,
-                      width: costWidth,
-                      height: header,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.topRight,
-                        child: OperationBadge(card.operation, scale: top / 18),
-                      ),
-                    ),
-                ],
-                if (showTraits && !hq)
-                  Positioned(
-                    top: header + 5,
-                    left: 3,
-                    right: top + 7,
-                    height: statusHeight,
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (p.immune)
-                              Icon(Icons.shield, size: top, color: Tone.cyan),
-                            if (p.links.isNotEmpty)
-                              Icon(Icons.link, size: top, color: Tone.mint),
-                            if (p.pinned)
-                              Icon(
-                                Icons.pause_circle_filled,
-                                size: top,
-                                color: Tone.gold,
-                              ),
-                            if (p.suppressed)
-                              Icon(Icons.block, size: top, color: Tone.red),
-                            for (final t in p.traits)
-                              Container(
-                                padding: const EdgeInsets.all(1),
-                                color: const Color(0xce0c1819),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      traitIcon(t),
-                                      size: top,
-                                      color: t == Trait.guard
-                                          ? Tone.gold
-                                          : Tone.paper,
-                                    ),
-                                    if (t == Trait.armor)
-                                      Text('${p.armor}', style: figures(top)),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                if (!hq)
-                  Positioned(
-                    bottom: 3,
-                    left: 3,
-                    child: FieldStat.attack(
-                      p.attack,
-                      size: size,
-                      raised: p.attack > card.attack,
-                    ),
-                  ),
-                Positioned(
-                  bottom: 3,
-                  right: 3,
-                  child: FieldStat.defense(
-                    p.health,
-                    size: hq ? size * 1.13 : size,
-                    raised: p.health > card.health,
-                    wounded: p.health < p.maxHealth,
-                  ),
-                ),
-                if (hq || w > 50)
-                  Positioned(
-                    bottom: 4,
-                    left: hq ? 4 : 0,
-                    right: hq ? null : 0,
+                    top: inset + 1,
+                    left: 0,
+                    right: 0,
                     child: Center(
                       child: FactionMark(
                         pack: pack,
                         faction: card.faction,
-                        size: hq
-                            ? size
-                            : math.min(size * .84, w - 2 * size - 10),
+                        size: math.min(stat * 1.08, 38),
                       ),
                     ),
                   ),
-                if (p.fresh && !p.has(Trait.blitz) && !hq && w > 50)
                   Positioned(
-                    top: header + 5,
-                    right: 5,
-                    child: Icon(
-                      Icons.bedtime_rounded,
-                      color: Tone.paper,
-                      size: math.min(top, statusHeight),
-                      shadows: kIsWeb ? null : const [Shadow(blurRadius: 3)],
+                    bottom: 1,
+                    left: (w - shield) / 2,
+                    width: shield,
+                    height: shield * .84,
+                    child: defense,
+                  ),
+                ] else ...[
+                  Positioned(
+                    top: inset * .5,
+                    left: inset * .5,
+                    width: cost,
+                    height: cost,
+                    child: OperationBadge(card.operation, available: available),
+                  ),
+                  Positioned(
+                    left: base,
+                    bottom: base,
+                    width: stat,
+                    height: stat,
+                    child: FieldStat.attack(
+                      p.attack,
+                      raised: p.attack > card.attack,
+                    ),
+                  ),
+                  Positioned(
+                    right: base,
+                    bottom: base,
+                    width: stat,
+                    height: stat,
+                    child: defense,
+                  ),
+                  Positioned(
+                    left: (w - branch) / 2,
+                    bottom: base,
+                    width: branch,
+                    height: stat * (stat < 24 ? .94 : .84),
+                    child: BranchBadge(card.kind, compact: stat < 24),
+                  ),
+                ],
+                if (attributes.isNotEmpty)
+                  Positioned(
+                    top: inset + 1,
+                    right: inset + 1,
+                    width: w * (hq ? .3 : .58),
+                    height: cost * .82,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.topRight,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 3,
+                          vertical: 2,
+                        ),
+                        decoration: Stock.plaque(),
+                        child: IconTheme(
+                          data: const IconThemeData(
+                            size: 20,
+                            color: Stock.ivory,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: attributes,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -615,47 +423,4 @@ class _TableFace extends StatelessWidget {
       );
     },
   );
-}
-
-class _BranchBadge extends StatelessWidget {
-  const _BranchBadge(this.kind, {required this.size, required this.showMark});
-  final CardKind kind;
-  final double size;
-  final bool showMark;
-
-  @override
-  Widget build(BuildContext context) {
-    final background = switch (kind) {
-      CardKind.tank => const Color(0xffc4d79b),
-      CardKind.artillery => const Color(0xffffcc88),
-      CardKind.fighter => const Color(0xffa4def4),
-      CardKind.bomber => const Color(0xffd9c7f1),
-      _ => Tone.paper,
-    };
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: showMark ? 3 : 1, vertical: 1),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(3),
-        border: Border.all(color: Tone.deep),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (showMark) ...[
-            CustomPaint(
-              size: Size.square(size * 1.15),
-              painter: BranchMark(kind, Tone.deep),
-            ),
-            const SizedBox(width: 2),
-          ],
-          Text(
-            context.tr('kind.${kind.name}'),
-            maxLines: 1,
-            style: heading(size, color: Tone.deep, spacing: 0),
-          ),
-        ],
-      ),
-    );
-  }
 }

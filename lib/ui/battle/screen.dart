@@ -13,6 +13,7 @@ import '../../state/desk.dart';
 import '../../state/match_controller.dart';
 import '../../state/session.dart';
 import '../cards/inspect.dart';
+import '../cards/stock.dart';
 import 'conversion_choice.dart';
 import '../manual.dart';
 import '../settings.dart';
@@ -953,12 +954,13 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
             key: _input.overlay,
             fit: StackFit.expand,
             children: [
+              const ColoredBox(color: Stock.leather),
               Column(
                 children: [
                   Container(
                     height: 48,
                     padding: const EdgeInsets.only(left: 8),
-                    color: Tone.panel,
+                    color: Stock.ink,
                     child: Row(
                       children: [
                         Expanded(
@@ -1075,7 +1077,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                             SizedBox(
                               width: short ? 208 : 280,
                               child: ColoredBox(
-                                color: Tone.panel,
+                                color: Stock.ink,
                                 child: Column(
                                   children: [
                                     Expanded(child: _rail(v, short, summary)),
@@ -1088,7 +1090,9 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                         ],
                       ),
                     ),
-                    if (!short) ...[
+                    if (size == ScreenSize.wide)
+                      _toolbar(v, locked, narrow, short, hand: hand)
+                    else if (!short) ...[
                       _toolbar(v, locked, narrow, short),
                       const SizedBox(height: 12),
                       hand,
@@ -1252,109 +1256,131 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     }
   }
 
-  Widget _toolbar(PlayerView v, bool locked, bool narrow, bool short) =>
-      ListenableBuilder(
-        listenable: _input,
-        builder: (_, _) {
-          final choice = _input.selection;
-          final optional =
-              choice?.slot != null && choice?.unselectedTarget(v) != null;
-          final count = actionCount(v);
-          final cp = v.legal.any((a) => a is CallReserve);
-          final resources = Row(
-            children: [
-              Expanded(
-                child: FieldStats(
-                  view: v,
-                  pack: widget.pack,
-                  caption: _who(v, v.side),
-                  mine: true,
-                  short: short || narrow,
-                  onDisarm: locked ? null : (i) => _command(Disarm(i)),
+  Widget _toolbar(
+    PlayerView v,
+    bool locked,
+    bool narrow,
+    bool short, {
+    Widget? hand,
+  }) => ListenableBuilder(
+    listenable: _input,
+    builder: (_, _) {
+      final choice = _input.selection;
+      final optional =
+          choice?.slot != null && choice?.unselectedTarget(v) != null;
+      final count = actionCount(v);
+      final cp = v.legal.any((a) => a is CallReserve);
+      final resources = Row(
+        children: [
+          Expanded(
+            child: FieldStats(
+              view: v,
+              pack: widget.pack,
+              caption: _who(v, v.side),
+              mine: true,
+              stacked: hand != null,
+              short: short || narrow,
+              onDisarm: locked ? null : (i) => _command(Disarm(i)),
+            ),
+          ),
+          if (v.me.reserve && !locked)
+            Tooltip(
+              message: context.tr(cp ? 'battle.reserve' : 'battle.reserveFull'),
+              child: TextButton(
+                key: const ValueKey('reserve'),
+                onPressed: cp ? () => _command(const CallReserve()) : null,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(42, 40),
+                  padding: EdgeInsets.zero,
+                ),
+                child: Text(
+                  narrow || short ? '+1' : context.tr('battle.supply'),
                 ),
               ),
-              if (v.me.reserve && !locked)
-                Tooltip(
-                  message: context.tr(
-                    cp ? 'battle.reserve' : 'battle.reserveFull',
+            ),
+          if (_training)
+            IconButton(
+              tooltip: context.tr('ui.backStep'),
+              key: const ValueKey('training-undo'),
+              icon: const Icon(Icons.undo),
+              onPressed: !locked && game.canUndoLesson ? _undo : null,
+            ),
+        ],
+      );
+      final control = choice?.slot != null
+          ? FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (optional)
+                    OutlinedButton(
+                      key: const ValueKey('confirm-solo'),
+                      onPressed: () => _input.confirmSolo(v),
+                      child: Text(context.tr('battle.solo')),
+                    )
+                  else
+                    Text(context.tr('battle.aim')),
+                  IconButton(
+                    tooltip: context.tr('battle.clear'),
+                    onPressed: _input.clear,
+                    icon: const Icon(Icons.close),
                   ),
-                  child: TextButton(
-                    key: const ValueKey('reserve'),
-                    onPressed: cp ? () => _command(const CallReserve()) : null,
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(42, 40),
-                      padding: EdgeInsets.zero,
+                ],
+              ),
+            )
+          : _endButton(v, locked, count);
+      if (hand != null) {
+        return DecoratedBox(
+          decoration: const BoxDecoration(
+            color: Stock.leather,
+            border: Border(top: BorderSide(color: Stock.trim, width: 1.5)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Row(
+              children: [
+                SizedBox(width: 232, child: resources),
+                Expanded(child: hand),
+                SizedBox(width: 198, height: 62, child: control),
+              ],
+            ),
+          ),
+        );
+      }
+      return ColoredBox(
+        color: Stock.ink,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: short
+              ? Column(
+                  children: [
+                    SizedBox(height: 38, child: resources),
+                    SizedBox(
+                      height: 48,
+                      width: double.infinity,
+                      child: control,
                     ),
-                    child: Text(
-                      narrow || short ? '+1' : context.tr('battle.supply'),
-                    ),
-                  ),
-                ),
-              if (_training)
-                IconButton(
-                  tooltip: context.tr('ui.backStep'),
-                  key: const ValueKey('training-undo'),
-                  icon: const Icon(Icons.undo),
-                  onPressed: !locked && game.canUndoLesson ? _undo : null,
-                ),
-            ],
-          );
-          final control = choice?.slot != null
-              ? FittedBox(
-                  fit: BoxFit.scaleDown,
+                  ],
+                )
+              : SizedBox(
+                  height: 48,
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (optional)
-                        OutlinedButton(
-                          key: const ValueKey('confirm-solo'),
-                          onPressed: () => _input.confirmSolo(v),
-                          child: Text(context.tr('battle.solo')),
-                        )
-                      else
-                        Text(context.tr('battle.aim')),
-                      IconButton(
-                        tooltip: context.tr('battle.clear'),
-                        onPressed: _input.clear,
-                        icon: const Icon(Icons.close),
+                      Expanded(child: resources),
+                      const SizedBox(width: 4),
+                      SizedBox(
+                        width: narrow ? 114 : 166,
+                        height: 48,
+                        child: control,
                       ),
                     ],
                   ),
-                )
-              : _endButton(v, locked, count);
-          return ColoredBox(
-            color: Tone.panel,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: short
-                  ? Column(
-                      children: [
-                        SizedBox(height: 38, child: resources),
-                        SizedBox(
-                          height: 48,
-                          width: double.infinity,
-                          child: control,
-                        ),
-                      ],
-                    )
-                  : SizedBox(
-                      height: 48,
-                      child: Row(
-                        children: [
-                          Expanded(child: resources),
-                          const SizedBox(width: 4),
-                          SizedBox(
-                            width: narrow ? 114 : 166,
-                            height: 48,
-                            child: control,
-                          ),
-                        ],
-                      ),
-                    ),
-            ),
-          );
-        },
+                ),
+        ),
       );
+    },
+  );
 
   Widget _endButton(PlayerView v, bool locked, int count) {
     if (locked) {
@@ -1386,7 +1412,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         children: [
           Text(
             context.tr('endTurn'),
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 19),
           ),
           ExcludeSemantics(
             child: Text(
@@ -1400,19 +1426,19 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     const key = ValueKey('end-turn');
     final valid = v.legal.any((a) => a is EndTurn);
     final submit = valid ? () => _end(v) : null;
-    return none
-        ? FilledButton(
-            key: key,
-            style: FilledButton.styleFrom(padding: EdgeInsets.zero),
-            onPressed: submit,
-            child: label,
-          )
-        : OutlinedButton(
-            key: key,
-            style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
-            onPressed: submit,
-            child: label,
-          );
+    return FilledButton(
+      key: key,
+      style: FilledButton.styleFrom(
+        padding: EdgeInsets.zero,
+        foregroundColor: Stock.black,
+        backgroundColor: none ? Stock.amber : Stock.paper,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        side: const BorderSide(color: Color(0xff927653), width: 2),
+        elevation: 3,
+      ),
+      onPressed: submit,
+      child: label,
+    );
   }
 
   Widget _emptyBrief() {

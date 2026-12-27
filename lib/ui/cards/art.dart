@@ -106,12 +106,14 @@ class CardArt extends StatefulWidget {
     required this.kind,
     this.tint = Tone.cyan,
     this.burn = 0,
+    this.printed = false,
   });
   final Uint8List? bytes;
   final Appearance look;
   final CardKind kind;
   final Color tint;
   final double burn;
+  final bool printed;
 
   @override
   State<CardArt> createState() => _CardArtState();
@@ -191,7 +193,13 @@ class _CardArtState extends State<CardArt> {
       child: CustomPaint(
         painter: image == null
             ? MilitarySymbol(widget.kind, widget.tint)
-            : _Illustration(image, widget.look, widget.burn, _shader),
+            : _Illustration(
+                image,
+                widget.look,
+                widget.burn,
+                _shader,
+                printed: widget.printed,
+              ),
         size: Size.infinite,
       ),
     );
@@ -199,7 +207,25 @@ class _CardArtState extends State<CardArt> {
 }
 
 class _Illustration extends CustomPainter {
-  const _Illustration(this.image, this.look, this.burn, this.program);
+  const _Illustration(
+    this.image,
+    this.look,
+    this.burn,
+    this.program, {
+    this.printed = false,
+  });
+  final bool printed;
+
+  // Soften the colours of the illustrated sheets on the warm card stock.
+  // Standalone uploads and the original 4:3 export keep their source colours.
+  // dart format off
+  static const _matte = ColorFilter.matrix([
+    .68, .24, .05, 0, 9,
+    .10, .78, .05, 0, 8,
+    .10, .24, .55, 0, 7,
+      0,   0,   0, 1, 0,
+  ]);
+  // dart format on
   final ui.FragmentShader? program;
   final ui.Image image;
   final Appearance look;
@@ -211,12 +237,16 @@ class _Illustration extends CustomPainter {
     final input = Size(image.width.toDouble(), image.height.toDouble());
     final rect = artWindow(input, size, look);
     final shader = program;
+    final paint = Paint();
+    if (printed && (look.columns > 1 || look.rows > 1)) {
+      paint.colorFilter = _matte;
+    }
     if (shader == null) {
       canvas.drawImageRect(
         image,
         rect,
         bounds,
-        Paint()
+        paint
           ..filterQuality = FilterQuality.low
           ..color = Colors.white.withValues(alpha: 1 - burn),
       );
@@ -244,12 +274,15 @@ class _Illustration extends CustomPainter {
       ..setFloat(6, burn > 0 ? burn : look.ink)
       ..setImageSampler(0, image, filterQuality: FilterQuality.low);
     if (burn == 0) shader.setFloat(7, look.vignette);
-    canvas.drawRect(bounds, Paint()..shader = shader);
+    canvas.drawRect(bounds, paint..shader = shader);
   }
 
   @override
   bool shouldRepaint(_Illustration old) =>
-      image != old.image || look != old.look || burn != old.burn;
+      image != old.image ||
+      look != old.look ||
+      burn != old.burn ||
+      printed != old.printed;
 }
 
 class FoilSweep extends StatefulWidget {
