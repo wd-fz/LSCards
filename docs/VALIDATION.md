@@ -2,6 +2,19 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.7.1 转换与增援
+
+[转换与前线规则](https://github.com/wd-fz/LSCards/commit/ca1d5d92c7f2d687e6ebc93941e81981554a04f64f7697cfb50e4c4f2d459304)和[网页音效修复](https://github.com/wd-fz/LSCards/commit/8edf68702f36fff0222fad5ae9cc0ffef68096717a5dda91908cbbea6fc4f989)包含在构建 16。内置包有 337 张牌，其中 320 张可构筑。规则摘要为 `ed2c3cb9303ad3c5d698bdc9a08aabe57acf16a56018672c33d132f0b69d24d0`。
+
+- [核心与界面](https://github.com/wd-fz/LSCards/actions/runs/52071363056/job/161006957261)通过 244 项 Dart 测试、170 项 Flutter 界面测试及断网局域网检查。[浏览器](https://github.com/wd-fz/LSCards/actions/runs/52071363056/job/161006957706)通过 14 项 Chrome 测试。两个发布渲染器均和独立原生客户端完成对战、重连、换卡组和再战。
+- [卡牌用例](../test/core/reinforcements_test.dart)对 15 张牌分别验证首次推进和增援已占领前线，确认只有进入前线的单位触发一次。另验抑制、反制揭示、非致命伤、相邻转换、隐藏手牌和牌库顺序。1.7.0 回放保留原来的占领条件。
+- [操作用例](../test/widgets/reinforcements_test.dart)在 390 × 844 和 1080 × 720 下，转换扫光刚开始 184 毫秒便拖动轰炸机攻击总部。横屏下「装甲流水线」转换两张牌后可以立即部署，竖屏下刚转换的手牌可直接点开。
+- 用 1.7.0 和 1.7.1 的五套联合预组分别完成 50 局最高难度电脑对战，每局第 12 步恢复存档，完局后逐步复核回放。共验证 9,290 步，新版 50 局覆盖全部 20 张可构筑转换牌。[示范回放](RULES.md#转换与增援实战回放)另在第 30、65、72、89、94 步前接手并重演，逐步核对状态摘要。
+- [原生音效测试](../integration_test/audio_test.dart)检查三种转换区域的播放和静音，Linux 虚拟 ALSA 输出非零音频。网页用 Web Audio 独立调度短音效。[测量脚本](../test/browser/battle_audio.py)从音频线程并联取样，避免软件渲染阻塞页面主线程时漏掉短音效。
+- [正式网页](https://cards.wd-fz.org/)的 Wasm 和 JavaScript 回退构建均通过[转换与增援实测](../test/browser/conversion.py)。第 26、27 关都能完成，战场和手牌转换均测得非静音信号。导入回放，在第 93 步接手甲方，把随军铆工拖到灯火暗哨左侧。新坦克刚出现就拖向潮汐港，总部防御从 15 降至 11，原先在前线的单位仍在第 2 位。可运行 `python3 -B test/browser/conversion.py --published` 复测。
+- 重新下载[构建 16 的测试包](https://github.com/wd-fz/LSCards/releases/tag/test-52071363056-2)，核对 SHA-256、包名、正式签名、矢量图标和游戏分类。APK v2、v3 签名通过，证书与 1.6.0、1.7.0 和 1.7.1 构建 15 相同。正式网页和 APK 中的卡包、战场地图、粗体字库均与源码仓库逐字节一致。APK 的 SHA-256 为 `302c726108b5529075d274331a9d7cdfabbef896e2955b1886f402831cff39f1`。
+- [Android 与正式网页联机验证](https://github.com/wd-fz/LSCards/actions/runs/52073568364/job/161013676614)在 Android 11 模拟器安装构建 16，确认全屏显示。Android 建房，正式网页加入，后手先确认起手牌。双方各结束一回合后刷新网页重连，状态摘要一致。首局结束后在房间内换卡组再战，最后核对联机战绩为 1 胜 1 负。
+
 ## 1.7.0 卡面与战场更新
 
 [发布流程](https://github.com/wd-fz/LSCards/actions/runs/52068715028)对应合并提交 [f772ac4](https://github.com/wd-fz/LSCards/commit/f772ac490a1f5f081ed14c167bb490be94a7ef5563f7499518109fd71c574f17)。版本沿用 `1.7.0+14`，本次 Android 下载标签为 [`test-52068715028-1`](https://github.com/wd-fz/LSCards/releases/tag/test-52068715028-1)。
