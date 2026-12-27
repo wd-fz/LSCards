@@ -93,6 +93,20 @@ final class Legality {
     }
   }
 
+  Iterable<int?> _handChoices(
+    Commander player,
+    int played,
+    CardDef card,
+  ) sync* {
+    if (!card.choosesHand) {
+      yield null;
+      return;
+    }
+    for (var i = 0; i < player.hand.length; i++) {
+      if (i != played) yield i;
+    }
+  }
+
   Iterable<int> _slots(MatchState s, Lane lane) sync* {
     final count = s.pieces
         .where(
@@ -176,13 +190,15 @@ final class Legality {
       if (card.kind == CardKind.counter && p.secrets.length >= secretLimit) {
         continue;
       }
-      for (final target in _choices(s, card)) {
-        if (card.kind.isUnit) {
-          for (final slot in _slots(s, Lane.support)) {
-            yield Play(i, slot: slot, target: target);
+      for (final handTarget in _handChoices(p, i, card)) {
+        for (final target in _choices(s, card)) {
+          if (card.kind.isUnit) {
+            for (final slot in _slots(s, Lane.support)) {
+              yield Play(i, slot: slot, target: target, handTarget: handTarget);
+            }
+          } else {
+            yield Play(i, target: target, handTarget: handTarget);
           }
-        } else {
-          yield Play(i, target: target);
         }
       }
     }
@@ -221,7 +237,10 @@ final class Legality {
         (candidate) => switch ((candidate, action)) {
           (Mulligan a, Mulligan b) => a.sameSelection(b),
           (Play a, Play b) =>
-            a.index == b.index && a.slot == b.slot && a.target == b.target,
+            a.index == b.index &&
+                a.slot == b.slot &&
+                a.target == b.target &&
+                a.handTarget == b.handTarget,
           (Advance a, Advance b) => a.unit == b.unit && a.slot == b.slot,
           (Attack a, Attack b) => a.unit == b.unit && a.target == b.target,
           (Disarm a, Disarm b) => a.index == b.index,

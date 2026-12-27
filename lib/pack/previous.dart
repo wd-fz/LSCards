@@ -1,5 +1,41 @@
 part of 'kpack.dart';
 
+const _priorConvert =
+    '1a95acca6068b8f4ea31d0e0c3e0ed86d8f73e0ac54aa5114bd1d3b33a75f4b8';
+
+KPack? _beforeConvert(KPack pack) {
+  const key = 'assets/conversion.json';
+  final bytes = pack.files[key];
+  if (pack.id != 'harbor' || bytes == null || pack.rulesHash == _priorConvert) {
+    return null;
+  }
+  try {
+    final patch = asJson(readJson(bytes, limit: 32 * 1024));
+    if (patch['current'] != pack.rulesHash || patch['prior'] != _priorConvert) {
+      return null;
+    }
+    final added = strings(patch['added']).toSet();
+    final lessons = strings(patch['training']).toSet();
+    final training = pack.files['assets/training.json'];
+    final original = _archiveVersion(pack, {
+      if (training != null)
+        'assets/training.json': jsonBytes([
+          for (final lesson in readJson(training) as List)
+            if (!lessons.contains(asJson(lesson)['id'])) lesson,
+        ]),
+      key: null,
+      'assets/presets.json': null,
+      _cards: jsonBytes([
+        for (final c in pack.rules.cards.values)
+          if (!added.contains(c.id)) c.toJson(),
+      ]),
+    });
+    return original.rulesHash == _priorConvert ? original : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 const _counterArchive = 'assets/pre_counters.json';
 const _priorCounters =
     '78dbcf182f990ad7f2e49247b704690613b5d08df7d012c6af77550b602a6a60';
@@ -8,12 +44,15 @@ const _priorCounters =
 /// Only the exact released rule set can supply a verified historical edition.
 KPack? _beforeCounters(KPack pack) {
   final bytes = pack.files[_counterArchive];
-  if (pack.id != 'harbor' || bytes == null || pack.rulesHash == _priorCounters) {
+  if (pack.id != 'harbor' ||
+      bytes == null ||
+      pack.rulesHash == _priorCounters) {
     return null;
   }
   try {
     final patch = asJson(readJson(bytes, limit: 128 * 1024));
-    if (patch['current'] != pack.rulesHash || patch['prior'] != _priorCounters) {
+    if (patch['current'] != pack.rulesHash ||
+        patch['prior'] != _priorCounters) {
       return null;
     }
     final old = {

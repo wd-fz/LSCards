@@ -43,6 +43,12 @@ final class AnimationDirector extends ChangeNotifier {
   ) {
     final actor = pieces.where((p) => p.uid == e.source).firstOrNull;
     switch (e.type) {
+      case EventType.convert:
+        if (actor == null) return pieces;
+        final converted =
+            e.exposed ??
+            Piece.hidden(actor.uid, actor.owner, actor.slot, lane: actor.lane);
+        return [for (final p in pieces) p.uid == actor.uid ? converted : p];
       case EventType.control:
         if (actor == null || e.slot == null || e.side == null) return pieces;
         return insertInLine(

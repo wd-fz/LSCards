@@ -5,6 +5,7 @@ import '../../pack/kpack.dart';
 import '../style.dart';
 import '../words.dart';
 import 'controls.dart';
+import 'conversion_picker.dart';
 
 Future<Effect?> editEffect(
   BuildContext context,
@@ -36,8 +37,8 @@ class _EffectDialog extends StatefulWidget {
 class _EffectDialogState extends State<_EffectDialog> {
   late final _tokens = {
     for (final c in widget.pack.rules.cards.values)
-      if (c.token && c.id != widget.card.id) c.id,
-    if (widget.card.token) widget.card.id,
+      if (c.token && c.kind.isUnit && c.id != widget.card.id) c.id,
+    if (widget.card.token && widget.card.kind.isUnit) widget.card.id,
   }.toList();
   late EffectType _type = widget.initial?.type ?? EffectType.damage;
   late Target _target = widget.initial?.selector.target ?? Target.enemyHq;
@@ -48,7 +49,59 @@ class _EffectDialogState extends State<_EffectDialog> {
   late Trait _trait = widget.initial?.trait ?? Trait.blitz;
   late int _amount = widget.initial?.amount ?? 1;
   late int _defense = widget.initial?.defense ?? 0;
-  late String? _token = widget.initial?.token ?? _tokens.firstOrNull;
+  late String? _token = widget.initial?.type == EffectType.summon
+      ? widget.initial?.token
+      : _tokens.firstOrNull;
+  late ConvertScope _scope = widget.initial?.scope ?? ConvertScope.unit;
+  late String? _into = widget.initial?.type == EffectType.convert
+      ? widget.initial?.token
+      : null;
+  bool get _convert => _type == EffectType.convert;
+
+  Iterable<CardDef> get _candidates sync* {
+    for (final card in [
+      widget.card,
+      ...widget.pack.rules.cards.values.where((c) => c.id != widget.card.id),
+    ]) {
+      if (card.kind == CardKind.headquarters ||
+          _scope.board && !card.kind.isUnit) {
+        continue;
+      }
+      yield card;
+    }
+  }
+
+  void _setScope(ConvertScope scope) {
+    _scope = scope;
+    _amount = 1;
+    _kind = null;
+    _filter = null;
+    _hq = false;
+    _target = !scope.board
+        ? Target.self
+        : _manual
+        ? Target.manual
+        : widget.card.kind.isUnit
+        ? Target.self
+        : Target.randomEnemy;
+    _side = !scope.board
+        ? Allegiance.ally
+        : _target == Target.manual
+        ? Allegiance.enemy
+        : Allegiance.any;
+    if (!_candidates.any((c) => c.id == _into)) _into = null;
+  }
+
+  Future<void> _pickResult() async {
+    final choice = await pickConversionResult(
+      context,
+      widget.pack,
+      _candidates,
+      _into,
+    );
+    if (mounted && choice != null) setState(() => _into = choice);
+  }
+
   bool get _manual =>
       widget.trigger == Trigger.deploy &&
       !widget.card.token &&
@@ -111,6 +164,7 @@ class _EffectDialogState extends State<_EffectDialog> {
       _defense = 0;
       _kind = null;
       _filter = null;
+      if (_convert) _setScope(ConvertScope.unit);
     });
   }
 
@@ -133,7 +187,12 @@ class _EffectDialogState extends State<_EffectDialog> {
         amount: _amount,
         defense: _type == EffectType.buff ? _defense : 0,
         trait: _traitAction ? _trait : null,
-        token: _type == EffectType.summon ? _token : null,
+        token: _type == EffectType.summon
+            ? _token
+            : _convert
+            ? _into
+            : null,
+        scope: _convert ? _scope : ConvertScope.unit,
       ),
     );
   }
@@ -141,6 +200,7 @@ class _EffectDialogState extends State<_EffectDialog> {
   @override
   Widget build(BuildContext context) {
     final amount =
+        _convert && _scope.counted ||
         _sideAction ||
         _type == EffectType.link ||
         _type == EffectType.damage ||
@@ -150,7 +210,9 @@ class _EffectDialogState extends State<_EffectDialog> {
       title: context.tr(
         widget.initial == null ? 'editor.addEffect' : 'editor.effect',
       ),
-      onApply: _save,
+      onApply: _convert && !_candidates.any((c) => c.id == _into)
+          ? null
+          : _save,
       fields: [
         PickField<EffectType>(
           id: 'effect-type',
@@ -167,7 +229,40 @@ class _EffectDialogState extends State<_EffectDialog> {
           onChanged: _choose,
         ),
         if (_type != EffectType.cancel) ...[
-          if (_type == EffectType.intel) ...[
+          if (_convert) ...[
+            PickField<ConvertScope>(
+              id: 'convert-scope',
+              label: context.tr('editor.convertScope'),
+              options: ConvertScope.values,
+              enabled: (s) => s != ConvertScope.chosenHand || _manual,
+              value: _scope,
+              name: (s) => context.tr('convert.${s.name}'),
+              onChanged: (s) => setState(() => _setScope(s)),
+            ),
+            ListTile(
+              key: const ValueKey('convert-into'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.tr('editor.convertInto')),
+              subtitle: Text(
+                _into == null
+                    ? context.tr('editor.convertSearch')
+                    : widget.pack.name(_into!),
+              ),
+              trailing: const Icon(Icons.search),
+              onTap: _pickResult,
+            ),
+          ],
+          if (_convert && !_scope.board) ...[
+            if (_scope != ConvertScope.chosenHand)
+              PickField<Allegiance>(
+                id: 'convert-side',
+                label: context.tr('editor.side'),
+                options: const [Allegiance.ally, Allegiance.enemy],
+                value: _side == Allegiance.enemy ? _side : Allegiance.ally,
+                name: (s) => context.tr('side.${s.name}'),
+                onChanged: (s) => setState(() => _side = s),
+              ),
+          ] else if (_type == EffectType.intel) ...[
             PickField<int>(
               id: 'effect-intel',
               label: context.tr('editor.value'),
@@ -192,7 +287,14 @@ class _EffectDialogState extends State<_EffectDialog> {
                     ]
                   : Target.values,
               value: _target,
-              enabled: (target) => target != Target.manual || _manual,
+              enabled: (target) =>
+                  (target != Target.manual || _manual) &&
+                  (!_convert ||
+                      (target != Target.enemyHq &&
+                          target != Target.ownHq &&
+                          (widget.card.kind.isUnit ||
+                              target != Target.self &&
+                                  target != Target.adjacent))),
               name: (t) => t == Target.self && _sideAction
                   ? context.tr('side.ally')
                   : context.tr('target.${t.name}'),
@@ -263,6 +365,7 @@ class _EffectDialogState extends State<_EffectDialog> {
               ),
             ),
           if (_type != EffectType.link &&
+              (!_convert || _scope.board) &&
               (_selectGroup ||
                   _target == Target.source ||
                   _filter != null ||
@@ -300,7 +403,8 @@ class _EffectDialogState extends State<_EffectDialog> {
                     value: _kind,
                     options: [
                       null,
-                      if (_type != EffectType.control) CardKind.headquarters,
+                      if (_type != EffectType.control && !_convert)
+                        CardKind.headquarters,
                       ...CardKind.values.where((k) => k.isUnit),
                     ],
                     name: (k) => context.tr(
@@ -322,7 +426,7 @@ class _EffectDialogState extends State<_EffectDialog> {
                     onChanged: (t) => setState(() => _filter = t),
                   ),
                 ),
-                if (_selectGroup && _type != EffectType.control)
+                if (_selectGroup && _type != EffectType.control && !_convert)
                   CheckboxListTile(
                     key: const ValueKey('include-hq'),
                     contentPadding: EdgeInsets.zero,
@@ -347,7 +451,7 @@ class BlockDialog extends StatelessWidget {
   });
   final String title;
   final List<Widget> fields;
-  final VoidCallback onApply;
+  final VoidCallback? onApply;
   @override
   Widget build(BuildContext context) => Dialog(
     insetPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),

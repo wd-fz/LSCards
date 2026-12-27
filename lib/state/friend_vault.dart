@@ -92,10 +92,10 @@ final class FriendVault {
     var data = await _store.get('$_prefix.results');
     // Previous results remain viewable. A ticket can only resume under
     // the exact rules with which it was issued.
-    if (data == null && _pack.beforeCounters != null) {
-      data = await _store.get(
-        'friends.v1.${_pack.beforeCounters!.rulesHash}.results',
-      );
+    for (final edition in [_pack.beforeConvert, _pack.beforeCounters]) {
+      if (data != null) break;
+      if (edition == null) continue;
+      data = await _store.get('friends.v1.${edition.rulesHash}.results');
     }
     if (data == null) return (wins: 0, losses: 0, recent: <FriendRecord>[]);
     final j = asJson(jsonDecode(data));

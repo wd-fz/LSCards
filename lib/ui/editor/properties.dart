@@ -88,9 +88,13 @@ class CardProperties extends StatelessWidget {
               id: 'edit-faction',
               label: context.tr('editor.faction'),
               value: card.faction,
-              options: pack.rules.factions.keys.toList(),
+              options: {
+                ...pack.rules.factions.keys,
+                if (card.neutral) card.faction,
+              }.toList(),
               name: (v) => pack.name(v),
               onChanged: (v) {
+                if (v == card.faction) return;
                 final next = draft.forFaction(pack, v);
                 onChanged(next);
                 if (next.card.rarity != card.rarity) {
@@ -145,21 +149,27 @@ class CardProperties extends StatelessWidget {
             number('attack', card.attack, (v) => card.copyWith(attack: v)),
             number('health', card.health, (v) => card.copyWith(health: v)),
           ),
+        ],
+        if (unit || card.kind == CardKind.order)
           SwitchListTile(
             key: const ValueKey('edit-token'),
             contentPadding: EdgeInsets.zero,
             dense: true,
             title: Text(context.tr('editor.token')),
             value: card.token,
-            onChanged: (v) => change(
-              card.copyWith(
-                token: v,
-                traits: v
-                    ? card.traits.difference({Trait.cooperation})
-                    : card.traits,
-              ),
-            ),
+            onChanged:
+                card.neutral && !pack.rules.factions.containsKey(card.faction)
+                ? null
+                : (v) => change(
+                    card.copyWith(
+                      token: v,
+                      traits: v
+                          ? card.traits.difference({Trait.cooperation})
+                          : card.traits,
+                    ),
+                  ),
           ),
+        if (unit) ...[
           Text(context.tr('editor.traits'), style: heading(15)),
           const SizedBox(height: 6),
           Wrap(
@@ -209,7 +219,7 @@ class CardProperties extends StatelessWidget {
           number('health', card.health, (v) => card.copyWith(health: v)),
         ] else
           number('cost', card.cost, (v) => card.copyWith(cost: v)),
-        if (card.kind == CardKind.order)
+        if (card.kind == CardKind.order && !card.token)
           SwitchListTile(
             key: const ValueKey('trait-cooperation'),
             contentPadding: EdgeInsets.zero,

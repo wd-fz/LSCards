@@ -48,6 +48,12 @@ List<String> describeEvents(
     final card = event.cardId == null ? '' : pack.name(event.cardId!);
     final key = 'event.${event.type.name}';
     final text = switch (event.type) {
+      EventType.convert when event.code == 'unit' => context.tr(
+        key,
+        source,
+        event.cardId == null ? context.tr('event.concealed') : card,
+      ),
+      EventType.convert => context.tr('$key.${event.code}', who, event.value),
       EventType.control => context.tr(key, who, source),
       EventType.morale || EventType.intel => context.tr(key, who, event.value),
       EventType.unmask => context.tr(key, card),
@@ -127,6 +133,7 @@ List<String> describeEvents(
       lines.add(text);
       if (onLine != null) {
         final cards = switch (event.type) {
+          EventType.convert => [ids[event.source], event.cardId],
           EventType.order => [event.cardId, ids[event.target]],
           EventType.reveal ||
           EventType.unmask ||
@@ -166,7 +173,9 @@ List<String> describeEvents(
         (event.value ?? 0) > 0) {
       ids[event.target!] = null;
     }
-    if ((event.type == EventType.deploy || event.type == EventType.unmask) &&
+    if ((event.type == EventType.deploy ||
+            event.type == EventType.unmask ||
+            event.type == EventType.convert) &&
         event.source != null) {
       ids[event.source!] = event.cardId;
     }

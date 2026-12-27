@@ -134,7 +134,9 @@ final class BattleCue {
     EventType.heal => BattleSound.repair,
     EventType.link => negative ? BattleSound.withdraw : BattleSound.link,
     EventType.buff => negative ? BattleSound.withdraw : BattleSound.rally,
-    EventType.control || EventType.morale => BattleSound.rally,
+    EventType.convert ||
+    EventType.control ||
+    EventType.morale => BattleSound.rally,
     EventType.order => BattleSound.stamp,
     EventType.intel || EventType.reveal => BattleSound.dispatch,
     EventType.unmask => BattleSound.reveal,
@@ -186,7 +188,7 @@ final class BattleCue {
     return switch (event.type) {
       EventType.deploy => 255,
       EventType.control => 365,
-      EventType.unmask => 260,
+      EventType.unmask || EventType.convert => 260,
       EventType.morale || EventType.intel => 575,
       EventType.advance || EventType.retreat => 310,
       EventType.damage when headquarters => 370,

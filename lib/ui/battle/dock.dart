@@ -185,6 +185,7 @@ class FocusDock extends StatelessWidget {
                 pack.description(id),
                 style: const TextStyle(fontSize: 14, height: 1.5),
               ),
+            if (p?.suppressed != true) ...conversionLinks(c, pack, card),
             TraitGlossary(card: card, piece: p),
             if (wide)
               Padding(

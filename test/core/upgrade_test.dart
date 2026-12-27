@@ -115,7 +115,11 @@ void main() {
       expect((await drill.submit(move)).accepted, isTrue);
     }
     final lessons = await TrainingLesson.load(pack, store);
-    expect(lessons, hasLength(25));
+    expect(
+      await TrainingLesson.load(pack.beforeConvert!, store),
+      hasLength(25),
+    );
+    expect(lessons, hasLength(27));
     expect(lessons.first.best, 3);
     expect(lessons.skip(20).every((l) => l.best == null), isTrue);
     final changed = pack.change({

@@ -55,4 +55,13 @@ const solutions = <String, List<GameAction>>{
     Advance(3, 0),
     Attack(3, 2),
   ],
+  'cloudbreak': [Play(0, target: 4), Attack(3, 2)],
+  'barter': [
+    Play(0, handTarget: 1),
+    Play(0),
+    Play(0, slot: 0),
+    Play(0, slot: 0),
+    Attack(3, 2),
+    Attack(4, 2),
+  ],
 };

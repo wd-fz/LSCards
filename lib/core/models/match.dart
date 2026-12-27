@@ -48,9 +48,11 @@ final class Piece {
     int slot, {
     bool fresh = true,
     bool legacy = false,
+    Side? origin,
   }) => Piece(
     uid: uid,
     owner: owner,
+    origin: origin,
     cardId: card.id,
     slot: slot,
     attack: card.attack,

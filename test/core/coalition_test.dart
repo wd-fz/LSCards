@@ -128,7 +128,7 @@ void main() {
     for (final f in rules.factions.values) {
       expect(
         pool.where((c) => c.faction == f.id),
-        hasLength(f.allyOnly ? 16 : 44),
+        hasLength(f.allyOnly ? 16 : 45),
       );
       for (final (rarity, max) in [
         (Rarity.standard, 4),
@@ -195,7 +195,7 @@ void main() {
   });
 
   test(
-    'no duplicate illustrations or reminders on the 300 collectible faces',
+    'no duplicate illustrations or reminders on the 305 collectible faces',
     () {
       expect(pool.map((c) => pack.name(c.id)).toSet().length, pool.length);
       final tiles = <(String, int)>{};
@@ -244,7 +244,7 @@ void main() {
           faction: home,
           credits: 12,
           capacity: 12,
-          hand: [c.id],
+          hand: [c.id, if (c.choosesHand) 'tide.scout'],
           deck: List.filled(8, 'tide.scout'),
         ),
         b: Commander(

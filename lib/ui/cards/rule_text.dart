@@ -19,6 +19,7 @@ RegExp _pattern(BuildContext context) {
             EffectType.immunity,
             EffectType.link,
             EffectType.intel,
+            EffectType.convert,
             EffectType.retreat,
           ])
             context.tr('effect.${effect.name}'),

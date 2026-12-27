@@ -36,6 +36,7 @@ Future<void> inspectCard(
   int mountain = 0,
   int? morale,
   bool shielded = false,
+  Set<String> visited = const {},
   Widget Function(BuildContext context)? actions,
 }) => showDialog<void>(
   context: context,
@@ -179,6 +180,8 @@ Future<void> inspectCard(
               style: const TextStyle(height: 1.52, color: Tone.paper),
             ),
           ),
+        if (piece?.suppressed != true)
+          ...conversionLinks(c, pack, card, visited: visited),
         TraitGlossary(card: card, piece: piece),
         if (piece != null &&
             (piece.immune ||
@@ -301,6 +304,31 @@ class PileStrip extends StatelessWidget {
   );
 }
 
+Iterable<Widget> conversionLinks(
+  BuildContext context,
+  KPack pack,
+  CardDef card, {
+  Set<String> visited = const {},
+}) sync* {
+  final next = {...visited, card.id};
+  for (final result in {
+    for (final a in card.abilities)
+      for (final e in a.effects)
+        if (e.type == EffectType.convert &&
+            e.token != null &&
+            !next.contains(e.token) &&
+            pack.rules.cards.containsKey(e.token))
+          e.token!,
+  }) {
+    yield TextButton.icon(
+      key: ValueKey('inspect-convert-$result'),
+      onPressed: () => inspectCard(context, pack, result, visited: next),
+      icon: const Icon(Icons.transform, size: 18),
+      label: Text('${context.tr('inspect.convert')} · ${pack.name(result)}'),
+    );
+  }
+}
+
 class TraitGlossary extends StatelessWidget {
   const TraitGlossary({super.key, required this.card, this.piece});
   final CardDef card;
@@ -321,6 +349,7 @@ class TraitGlossary extends StatelessWidget {
               EffectType.suppress,
               EffectType.pin,
               EffectType.control,
+              EffectType.convert,
               EffectType.immunity,
             }.contains(e.type))
               context.tr('effect.${e.type.name}'): context.tr(

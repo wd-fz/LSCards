@@ -15,6 +15,7 @@ import 'view.dart';
 
 part 'combat.dart';
 part 'signals.dart';
+part 'conversion.dart';
 part '../tcte/interpreter.dart';
 
 typedef Loadout = ({String faction, List<String> cards});
@@ -366,7 +367,11 @@ final class _Resolution {
     for (final original in s.pieces.where((p) => p.owner == side)) {
       if (finished) return;
       final unit = s.piece(original.uid);
-      if (unit != null && unit.owner == side) fire(unit, trigger, source: unit);
+      if (unit != null &&
+          unit.owner == side &&
+          unit.cardId == original.cardId) {
+        fire(unit, trigger, source: unit);
+      }
     }
   }
 
@@ -477,6 +482,12 @@ final class _Resolution {
     final side = s.active;
     final p = s.player(side);
     final card = rules[p.hand[action.index]];
+    final selected = action.handTarget;
+    final held = selected == null
+        ? null
+        : selected > action.index
+        ? selected - 1
+        : selected;
     player(side, p.withoutCard(action.index));
     // 反制的扣费与退款不写入公共事件。己方从自己的视角读取余额。
     pay(side, card.cost, concealed: card.kind == CardKind.counter);
@@ -520,15 +531,22 @@ final class _Resolution {
         execute(
           card,
           Trigger.deploy,
-          _Context(side, chosen: action.target, order: true),
+          _Context(side, chosen: action.target, order: true, held: held),
           0,
         );
       default:
-        deploy(side, card, action.slot!, 0, chosen: action.target);
+        deploy(side, card, action.slot!, 0, chosen: action.target, held: held);
     }
   }
 
-  void deploy(Side side, CardDef card, int slot, int depth, {int? chosen}) {
+  void deploy(
+    Side side,
+    CardDef card,
+    int slot,
+    int depth, {
+    int? chosen,
+    int? held,
+  }) {
     budget.spend(depth);
     // A counter may change the formation between selection and resolution.
     final count = s.pieces
@@ -558,6 +576,13 @@ final class _Resolution {
       ),
     );
     if (n > 0) unit = boost(unit, n, n, code: Trait.mountain.name);
-    fire(unit, Trigger.deploy, source: unit, chosen: chosen, depth: depth + 1);
+    fire(
+      unit,
+      Trigger.deploy,
+      source: unit,
+      chosen: chosen,
+      held: held,
+      depth: depth + 1,
+    );
   }
 }

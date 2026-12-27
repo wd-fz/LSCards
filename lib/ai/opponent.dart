@@ -166,7 +166,7 @@ final class Opponent {
                         defender.kind == CardKind.bomber)
                 ? 24
                 : 0);
-      case Play(:final index, :final slot, :final target):
+      case Play(:final index, :final slot, :final target, :final handTarget):
         final card = rules[v.hand[index]];
         var score = 26 + card.cost * 3;
         final risk = v.moraleCost(card);
@@ -245,6 +245,33 @@ final class Opponent {
                   .where((a) => a.trigger == Trigger.deploy)
                   .expand((a) => a.effects)) {
             final aim = effect.selector.target;
+            if (effect.type == EffectType.convert) {
+              final into = rules[effect.token!];
+              if (effect.choosesHand && handTarget != null) {
+                final spent = rules[v.hand[handTarget]];
+                if (spent.id == into.id) return -1;
+                score -= spent.cost * 4;
+                if (v.hand.where((id) => id == spent.id).length > 1) score += 6;
+              } else if (effect.scope.board &&
+                  aim == Target.manual &&
+                  victim != null) {
+                for (final u in v.pieces) {
+                  if (u.masked || !rules[u.cardId].kind.isUnit) continue;
+                  if (u.uid != victim.uid &&
+                      (effect.scope != ConvertScope.formation ||
+                          !u.adjacent(victim))) {
+                    continue;
+                  }
+                  final loss =
+                      (u.attack - into.attack) * 5 +
+                      (u.health - into.health) * 3;
+                  score += u.owner == v.side ? -loss : loss;
+                }
+              } else if (effect.scope.hand &&
+                  effect.selector.side == Allegiance.enemy) {
+                score += min(v.opponent.handCount, effect.amount) * 6;
+              }
+            }
             if (effect.type == EffectType.intel) {
               final n = min(
                 effect.amount,

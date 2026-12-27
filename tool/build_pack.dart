@@ -60,10 +60,15 @@ void main(List<String> args) {
     assets: files,
   );
   final counters = asJson(source('pre_counters'));
+  final conversion = asJson(source('conversion'));
   final pack = current.change({
+    'assets/conversion.json': jsonBytes({
+      ...conversion,
+      'current': current.rulesHash,
+    }),
     'assets/pre_counters.json': jsonBytes({
       ...counters,
-      'current': current.rulesHash,
+      'current': conversion['prior'],
     }),
     'assets/signals.json': jsonBytes({
       ...asJson(source('signals')),
@@ -74,6 +79,9 @@ void main(List<String> args) {
       'current': counters['prior'],
     }),
   });
+  if (pack.beforeConvert == null) {
+    throw StateError('Cannot reconstruct the 1.6 rules.');
+  }
   if (pack.beforeCounters == null) {
     throw StateError('Cannot reconstruct the 1.5.1 counter rules.');
   }

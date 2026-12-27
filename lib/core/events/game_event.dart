@@ -35,6 +35,7 @@ enum EventType {
   unmask,
   control,
   morale,
+  convert,
 }
 
 /// Public events cannot contain a drawn card, secret payload or deck index.

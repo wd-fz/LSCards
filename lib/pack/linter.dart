@@ -51,7 +51,9 @@ final class CardLinter {
     void warn(String code) =>
         issues.add(Diagnostic(card.id, code, Severity.warning, path));
     if (!identifier.hasMatch(card.id)) error('id.invalid');
-    if (!rules.factions.containsKey(card.faction)) error('faction.missing');
+    if (!card.neutral && !rules.factions.containsKey(card.faction)) {
+      error('faction.missing');
+    }
     if (card.cost < 0 || card.cost > creditLimit) error('cost.range');
     if (card.operation < 0 || card.operation > creditLimit) {
       error('operation.range');
@@ -70,7 +72,7 @@ final class CardLinter {
         rules.factions[card.faction]?.allyOnly == true) {
       error('rarity.allyElite');
     }
-    if (card.token && !unit) error('token.kind');
+    if (card.token && !unit && card.kind != CardKind.order) error('token.kind');
     if (card.traits.contains(Trait.cooperation) &&
         (card.token || (!unit && card.kind != CardKind.order))) {
       error('cooperation.invalid');
@@ -163,6 +165,34 @@ final class CardLinter {
             (a.trigger != Trigger.deploy || isHq || card.token)) {
           error('manual.timing');
         }
+        if (e.type == EffectType.convert) {
+          final into = rules.cards[e.token];
+          if (into == null ||
+              into.kind == CardKind.headquarters ||
+              (e.scope.board && !into.kind.isUnit)) {
+            error('convert.result');
+          }
+          final sel = e.selector;
+          if (sel.includeHq ||
+              (e.scope.board
+                  ? target == Target.ownHq ||
+                        target == Target.enemyHq ||
+                        (sel.kind != null && !sel.kind!.isUnit)
+                  : target != Target.self ||
+                        sel.kind != null ||
+                        sel.trait != null) ||
+              (e.choosesHand &&
+                  (sel.side == Allegiance.enemy ||
+                      a.trigger != Trigger.deploy ||
+                      isHq ||
+                      card.token))) {
+            error('convert.target');
+          }
+          final limit = e.scope.counted ? (e.scope.hand ? handLimit : 39) : 1;
+          if (e.amount < 1 || e.amount > limit) error('value.range');
+        } else if (e.scope != ConvertScope.unit) {
+          error('convert.target');
+        }
         if (e.type == EffectType.intel) {
           intelTotal += e.amount;
           if (e.amount < 1 || intelTotal > 3 || target != Target.self) {
@@ -225,13 +255,15 @@ final class CardLinter {
                 (e.amount < 1 || e.amount > 3))) {
           error('value.range');
         }
-        final needsPiece = !const {
-          EffectType.draw,
-          EffectType.credits,
-          EffectType.summon,
-          EffectType.cancel,
-          EffectType.intel,
-        }.contains(e.type);
+        final needsPiece =
+            !(e.type == EffectType.convert && !e.scope.board) &&
+            !const {
+              EffectType.draw,
+              EffectType.credits,
+              EffectType.summon,
+              EffectType.cancel,
+              EffectType.intel,
+            }.contains(e.type);
         if (needsPiece &&
             (target == Target.self || target == Target.adjacent) &&
             !unit &&

@@ -92,11 +92,13 @@ function action(value: unknown): Json {
       );
       break;
     case 'play':
-      keys(v, ['type', 'index', 'slot', 'target']);
+      keys(v, ['type', 'index', 'slot', 'target', 'handTarget']);
       check(
         integer(v.index) &&
           (v.slot === undefined || integer(v.slot)) &&
-          (v.target === undefined || integer(v.target)),
+          (v.target === undefined || integer(v.target)) &&
+          (v.handTarget === undefined ||
+            (integer(v.handTarget) && v.handTarget < 9 && v.handTarget !== v.index)),
       );
       break;
     case 'advance':

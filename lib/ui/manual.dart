@@ -99,6 +99,7 @@ class _FieldManualState extends State<FieldManual> {
                     for (final (id, icon) in [
                       ('intel', Icons.visibility_outlined),
                       ('control', Icons.swap_horiz),
+                      ('convert', Icons.transform),
                       ('immunity', Icons.shield_outlined),
                       ('link', Icons.link),
                       ('pin', Icons.pause_circle_outline),

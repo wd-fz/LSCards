@@ -51,15 +51,24 @@ final class KPack {
 
   final String id;
   final Map<String, Uint8List> files;
-  late final KPack? beforeCounters = _beforeCounters(this);
+  late final KPack? beforeConvert = _beforeConvert(this);
+  late final KPack? beforeCounters = _beforeCounters(beforeConvert ?? this);
   late final KPack? previousEdition = _readPredecessor(beforeCounters ?? this);
   late final KPack? beforeSignals = _beforeSignals(beforeCounters ?? this);
-  KPack rulesForLog(String hash) => hash == _priorCounters && rulesHash != hash
-      ? beforeCounters ?? this
-      : this;
+  KPack rulesForLog(String hash) {
+    if (hash == _priorConvert && rulesHash != hash) {
+      return beforeConvert ?? this;
+    }
+    if (hash == _priorCounters && rulesHash != hash) {
+      return beforeCounters ?? this;
+    }
+    return this;
+  }
+
   late final KPack? beforeAllyRule =
       beforeSignals?.beforeAllyRule ?? _historicalRarity(this);
   Iterable<KPack> get historicPacks sync* {
+    if (beforeConvert case final old?) yield old;
     if (beforeCounters case final old?) yield old;
     if (beforeSignals case final old?) yield old;
     if (beforeAllyRule case final old?) yield old;

@@ -4,7 +4,7 @@
     "faction": "tide",
     "ally": "reef",
     "copies": {
-      "tide.scout": 2,
+      "tide.scout": 1,
       "tide.runner": 1,
       "tide.guard": 1,
       "tide.diver": 1,
@@ -41,7 +41,8 @@
       "tide.listener": 1,
       "tide.wade": 1,
       "reef.frog": 1,
-      "reef.listen": 1
+      "reef.listen": 1,
+      "tide.petrel": 1
     }
   },
   {
@@ -49,7 +50,7 @@
     "faction": "ridge",
     "ally": "forge",
     "copies": {
-      "ridge.sniper": 2,
+      "ridge.sniper": 1,
       "ridge.relay": 2,
       "ridge.guard": 2,
       "ridge.engineer": 2,
@@ -78,7 +79,8 @@
       "ridge.lantern": 1,
       "ridge.transfer": 1,
       "forge.turnout": 1,
-      "forge.train": 1
+      "forge.train": 1,
+      "ridge.collapse": 1
     }
   },
   {
@@ -89,7 +91,7 @@
       "river.cycle": 1,
       "river.willow": 1,
       "river.phone": 2,
-      "river.lock": 2,
+      "river.lock": 1,
       "river.ferry": 1,
       "river.span": 2,
       "river.planner": 1,
@@ -120,7 +122,8 @@
       "river.crossing": 1,
       "river.dispatch": 1,
       "dusk.relay": 1,
-      "dusk.falcon": 1
+      "dusk.falcon": 1,
+      "river.barter": 1
     }
   },
   {
@@ -129,7 +132,7 @@
     "ally": "dune",
     "copies": {
       "ember.trail": 1,
-      "ember.scout": 2,
+      "ember.scout": 1,
       "ember.bug": 2,
       "ember.bikes": 1,
       "ember.wrench": 1,
@@ -161,7 +164,8 @@
       "ember.spear": 1,
       "ember.courier": 1,
       "dune.cipher": 1,
-      "dune.caravan": 1
+      "dune.caravan": 1,
+      "ember.splicer": 1
     }
   },
   {
@@ -179,7 +183,6 @@
       "pine.officer": 1,
       "pine.gun": 1,
       "pine.hollow": 1,
-      "pine.silver": 1,
       "pine.summit": 1,
       "pine.pass": 1,
       "pine.fog": 1,
@@ -207,7 +210,8 @@
       "pine.photo": 1,
       "pine.blind": 1,
       "frost.wire": 1,
-      "frost.snowline": 1
+      "frost.snowline": 1,
+      "pine.pathfinder": 1
     }
   }
 ]

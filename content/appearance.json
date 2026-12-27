@@ -1970,5 +1970,59 @@
     "columns": 5,
     "rows": 4,
     "index": 19
+  },
+  "tide.petrel": {
+    "art": "convert.webp",
+    "columns": 3,
+    "rows": 3,
+    "index": 0
+  },
+  "ridge.collapse": {
+    "art": "convert.webp",
+    "columns": 3,
+    "rows": 3,
+    "index": 1
+  },
+  "river.barter": {
+    "art": "convert.webp",
+    "columns": 3,
+    "rows": 3,
+    "index": 2
+  },
+  "ember.splicer": {
+    "art": "convert.webp",
+    "columns": 3,
+    "rows": 3,
+    "index": 3
+  },
+  "pine.pathfinder": {
+    "art": "convert.webp",
+    "columns": 3,
+    "rows": 3,
+    "index": 4
+  },
+  "tide.petrel_f": {
+    "art": "convert.webp",
+    "columns": 3,
+    "rows": 3,
+    "index": 5
+  },
+  "neutral.plan": {
+    "art": "convert.webp",
+    "columns": 3,
+    "rows": 3,
+    "index": 6
+  },
+  "neutral.stock": {
+    "art": "convert.webp",
+    "columns": 3,
+    "rows": 3,
+    "index": 7
+  },
+  "neutral.straggler": {
+    "art": "convert.webp",
+    "columns": 3,
+    "rows": 3,
+    "index": 8
   }
 }

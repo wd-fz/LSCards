@@ -98,6 +98,57 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
   final base = endpoint == null ? null : Uri.parse(endpoint);
   for (final worker in [null, ?base]) {
     final transport = worker == null ? 'LAN' : 'Worker';
+    test('$transport 手选转换按一次提交，双方重连后复现原手牌位置', () async {
+      final source = load();
+      // Every starter draw in this mod exercises a selection regardless of
+      // the room seed. The two clients still use real decks and the relay.
+      final model = source.rules['river.barter'];
+      final pack = source.change({
+        'rules/cards.json': jsonBytes([
+          for (final c in source.rules.cards.values)
+            if (c.collectible &&
+                c.id != 'tide.petrel' &&
+                (c.faction == 'tide' || c.faction == 'ridge'))
+              model
+                  .copyWith(id: c.id, faction: c.faction, rarity: c.rarity)
+                  .toJson()
+            else
+              c.toJson(),
+        ]),
+      });
+      final pair = await _playing(pack, worker);
+      final a = pair.a, b = pair.b;
+      for (var i = 1; i <= 2; i++) {
+        final player = a.session!.active == Side.a ? a : b;
+        expect((await player.session!.submit(Mulligan())).accepted, isTrue);
+        await waitFor(a, () => a.sequence == i);
+        await waitFor(b, () => b.sequence == i);
+      }
+      final east = a.session!.active == Side.a;
+      final actor = east ? a : b, other = east ? b : a;
+      final last = actor.session!.view!.hand.length - 1;
+      expect((await actor.session!.submit(const Play(0))).accepted, isFalse);
+      expect(actor.sequence, 2);
+      (east ? pair.guest : pair.host).repeat = 'commit';
+      final move = await actor.session!.submit(Play(0, handTarget: last));
+      expect(move.accepted, isTrue);
+      await waitFor(other, () => other.sequence == 3);
+      expect(other.session!.view!.opponent.revealed, isEmpty);
+      final hash = actor.stateHash;
+      for (final client in [actor, other]) {
+        client.resync();
+        await waitFor(client, () => client.live);
+        expect(client.sequence, 3);
+        expect(client.stateHash, hash);
+      }
+      expect(actor.session!.view!.hand[last - 1], 'neutral.stock');
+      expect(
+        actor.session!.view!.hand.where((c) => c == 'neutral.stock'),
+        hasLength(1),
+      );
+      expect(a.stateHash, b.stateHash);
+    });
+
     group('$transport network recovery', () {
       late _Pair pair;
       setUp(() async {

@@ -32,6 +32,12 @@ final class CardDef {
   final Set<Trait> traits;
   final List<Ability> abilities;
 
+  bool get neutral => token && faction == neutralFaction;
+  static const neutralFaction = 'neutral';
+  bool get choosesHand => abilities.any(
+    (a) => a.trigger == Trigger.deploy && a.effects.any((e) => e.choosesHand),
+  );
+
   bool get collectible => kind != CardKind.headquarters && !token;
   Iterable<Selector> get choices => abilities
       .where((a) => a.trigger == Trigger.deploy)

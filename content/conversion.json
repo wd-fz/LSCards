@@ -1,0 +1,15 @@
+{
+  "prior": "1a95acca6068b8f4ea31d0e0c3e0ed86d8f73e0ac54aa5114bd1d3b33a75f4b8",
+  "training": ["cloudbreak", "barter"],
+  "added": [
+    "tide.petrel",
+    "ridge.collapse",
+    "river.barter",
+    "ember.splicer",
+    "pine.pathfinder",
+    "tide.petrel_f",
+    "neutral.plan",
+    "neutral.stock",
+    "neutral.straggler"
+  ]
+}

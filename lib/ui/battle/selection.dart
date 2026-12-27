@@ -138,7 +138,17 @@ final class BattleInput extends ChangeNotifier {
   }
 
   GameAction? candidate(PlayerView view) {
-    final list = _keyboard?.options(view).toList();
+    // The hand choice comes after confirming a drop or board target.
+    final routes = <(int?, int?)>{};
+    final list = _keyboard
+        ?.options(view)
+        .where(
+          (a) =>
+              a is! Play ||
+              a.handTarget == null ||
+              routes.add((a.slot, a.target)),
+        )
+        .toList();
     return list == null || list.isEmpty ? null : list[_cursor % list.length];
   }
 

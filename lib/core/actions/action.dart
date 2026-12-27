@@ -9,6 +9,7 @@ sealed class GameAction {
       j['index'] as int,
       slot: j['slot'] as int?,
       target: j['target'] as int?,
+      handTarget: j['handTarget'] as int?,
     ),
     'advance' => Advance(j['unit'] as int, j['slot'] as int),
     'attack' => Attack(j['unit'] as int, j['target'] as int),
@@ -35,15 +36,19 @@ final class Mulligan extends GameAction {
 }
 
 final class Play extends GameAction {
-  const Play(this.index, {this.slot, this.target});
+  const Play(this.index, {this.slot, this.target, this.handTarget});
   final int index;
   final int? slot, target;
+
+  /// Index in the acting hand before this play is paid and removed.
+  final int? handTarget;
   @override
   Json toJson() => {
     'type': 'play',
     'index': index,
     'slot': ?slot,
     'target': ?target,
+    'handTarget': ?handTarget,
   };
 }
 

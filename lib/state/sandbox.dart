@@ -8,7 +8,8 @@ typedef Trial = ({PlaySession session, KPack pack});
 /// collectible cards, alter the active rules hash, or enter match history.
 Trial sandbox(KPack source, String testId, KPack fallback) {
   final test = source.rules[testId];
-  final home = source.rules.factions[test.faction]!;
+  final home =
+      source.rules.factions[test.faction] ?? source.rules.mainFactions.first;
   final main = home.allyOnly ? source.rules.mainFactions.first : home;
   final other =
       source.rules.mainFactions.where((f) => f.id != main.id).firstOrNull ??
@@ -23,7 +24,7 @@ Trial sandbox(KPack source, String testId, KPack fallback) {
     cards[id] = def;
     for (final a in def.abilities) {
       for (final e in a.effects) {
-        if (e.type == EffectType.summon) retain(e.token!);
+        if (e.referencesCard) retain(e.token!);
       }
     }
   }

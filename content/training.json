@@ -622,5 +622,47 @@
       "ridge.bridge",
       "ridge.bridge"
     ]
+  },
+  {
+    "id": "cloudbreak",
+    "cover": "ridge.collapse",
+    "faction": "ridge",
+    "enemy": "tide",
+    "credits": 9,
+    "defense": 4,
+    "pieces": [
+      {
+        "card": "ridge.crag",
+        "slot": 0
+      },
+      {
+        "card": "tide.tern",
+        "slot": 0
+      },
+      {
+        "card": "tide.tern",
+        "slot": 1
+      }
+    ],
+    "hand": [
+      "ridge.collapse"
+    ]
+  },
+  {
+    "id": "barter",
+    "cover": "river.barter",
+    "faction": "river",
+    "enemy": "ridge",
+    "credits": 6,
+    "defense": 6,
+    "pieces": [],
+    "hand": [
+      "river.barter",
+      "river.lock",
+      "tide.tern"
+    ],
+    "deck": [
+      "tide.tern"
+    ]
   }
 ]

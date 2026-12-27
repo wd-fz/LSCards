@@ -110,17 +110,20 @@ final class CardDraft {
     );
   }
 
-  /// Templates may refer to tokens. Only offer them when the destination
-  /// already has those units, so copying never adds other cards silently.
+  /// Do not silently import cards referenced by summons or conversions.
   static bool canUseTemplate(KPack target, CardDef card) =>
       card.collectible &&
-      card.abilities
-          .expand((a) => a.effects)
-          .every(
-            (effect) =>
-                effect.type != EffectType.summon ||
-                target.rules.cards[effect.token]?.token == true,
-          );
+      card.abilities.expand((a) => a.effects).every((effect) {
+        if (!effect.referencesCard) return true;
+        final result = target.rules.cards[effect.token];
+        if (result == null || result.kind == CardKind.headquarters) {
+          return false;
+        }
+        if (effect.type == EffectType.summon) {
+          return result.token && result.kind.isUnit;
+        }
+        return !effect.scope.board || result.kind.isUnit;
+      });
 
   factory CardDraft.fromTemplate({
     required KPack source,
@@ -184,7 +187,7 @@ final class CardDraft {
     return copyWith(
       card: card.copyWith(
         kind: kind,
-        token: isUnit && card.token,
+        token: (isUnit || kind == CardKind.order) && card.token,
         health: isUnit ? card.health.clamp(1, 30) : 0,
         attack: isUnit ? (card.kind.isUnit ? card.attack : 1) : 0,
         operation: isUnit ? (card.kind.isUnit ? card.operation : 1) : 0,

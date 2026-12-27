@@ -6,6 +6,7 @@ final class _Context {
     this.self,
     this.source,
     this.chosen,
+    this.held,
     this.played,
     this.neighbours,
     this.order = false,
@@ -14,7 +15,7 @@ final class _Context {
   final bool order;
   final Side side;
   final Piece? self, source;
-  final int? chosen;
+  final int? chosen, held;
   final CardDef? played;
   bool cancelled = false;
 }
@@ -25,6 +26,7 @@ extension _Interpreter on _Resolution {
     Trigger trigger, {
     Piece? source,
     int? chosen,
+    int? held,
     Set<int>? neighbours,
     int depth = 0,
   }) {
@@ -37,6 +39,7 @@ extension _Interpreter on _Resolution {
         self: unit,
         source: source,
         chosen: chosen,
+        held: held,
         neighbours: neighbours,
       ),
       depth,
@@ -182,6 +185,10 @@ extension _Interpreter on _Resolution {
     for (final e in ability.effects) {
       if (finished) return;
       budget.spend(depth);
+      if (e.type == EffectType.convert) {
+        convert(e, ctx, depth + 1);
+        continue;
+      }
       if (e.type == EffectType.intel) {
         intel(ctx.side, e.amount, depth + 1);
         continue;

@@ -19,7 +19,7 @@ Future<void> issue(WidgetTester t, GameAction move) async {
         await click(t, 'mulligan-toggle-$i');
       }
       await click(t, 'mulligan-go');
-    case Play(:final index, :final slot, :final target):
+    case Play(:final index, :final slot, :final target, :final handTarget):
       await dragTo(
         t,
         'hand-$index',
@@ -33,6 +33,7 @@ Future<void> issue(WidgetTester t, GameAction move) async {
       if (target == null && by('confirm-solo').evaluate().isNotEmpty) {
         await click(t, 'confirm-solo');
       }
+      if (handTarget != null) await click(t, 'convert-choice-$handTarget');
     case Advance(:final unit, :final slot):
       await dragTo(t, 'unit-$unit', 'cell-1-$slot');
     case Attack(:final unit, :final target):

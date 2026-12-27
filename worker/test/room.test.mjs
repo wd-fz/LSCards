@@ -243,6 +243,9 @@ test('wrong sender, wrong hashes and rejected proposals never advance the head',
   await reject({ sequence: 3 }, 'sequence');
   await reject({ beforeHash: key() }, 'hash');
   await reject({ action: { type: 'debug' } }, 'illegal');
+  for (const handTarget of [-1, 1, 1.5, 9, '2']) {
+    await reject({ action: { type: 'play', index: 1, handTarget } }, 'invalid');
+  }
   peer.send({ ...msg, envelope: { ...msg.envelope, playerId: next } });
   assert.equal((await peer.read('error')).code, 'actor');
   for (const kind of ['reject', 'ack']) {

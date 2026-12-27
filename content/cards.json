@@ -7545,5 +7545,217 @@
       "cooperation",
       "blitz"
     ]
+  },
+  {
+    "id": "tide.petrel",
+    "faction": "tide",
+    "kind": "bomber",
+    "cost": 4,
+    "rarity": "special",
+    "attack": 3,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "blitz"
+    ],
+    "abilities": [
+      {
+        "trigger": "turnEnd",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "self"
+            },
+            "token": "tide.petrel_f"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.collapse",
+    "faction": "ridge",
+    "kind": "order",
+    "cost": 7,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "token": "neutral.straggler",
+            "scope": "formation"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "river.barter",
+    "faction": "river",
+    "kind": "order",
+    "cost": 1,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "self"
+            },
+            "token": "neutral.stock",
+            "scope": "chosenHand"
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ember.splicer",
+    "faction": "ember",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "special",
+    "attack": 2,
+    "health": 3,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "self",
+              "side": "enemy"
+            },
+            "token": "neutral.plan",
+            "scope": "randomHand"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pine.pathfinder",
+    "faction": "pine",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 2,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "self"
+            },
+            "token": "pine.rush",
+            "scope": "topDeck"
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tide.petrel_f",
+    "faction": "tide",
+    "kind": "fighter",
+    "cost": 4,
+    "token": true,
+    "attack": 4,
+    "health": 4,
+    "operation": 1,
+    "traits": [
+      "ambush"
+    ],
+    "abilities": [
+      {
+        "trigger": "turnStart",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "self"
+            },
+            "token": "tide.petrel"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "neutral.plan",
+    "faction": "neutral",
+    "kind": "order",
+    "cost": 2,
+    "token": true,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "neutral.stock",
+    "faction": "neutral",
+    "kind": "order",
+    "cost": 0,
+    "token": true,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "credits",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "neutral.straggler",
+    "faction": "neutral",
+    "kind": "infantry",
+    "cost": 1,
+    "token": true,
+    "attack": 1,
+    "health": 1,
+    "operation": 1
   }
 ]

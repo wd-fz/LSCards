@@ -31,7 +31,7 @@ KPack _upgradeAllyElites(KPack pack) {
   final retired = {
     for (final card in pack.rules.cards.values)
       if (card.rarity == Rarity.elite &&
-          pack.rules.factions[card.faction]!.allyOnly)
+          pack.rules.factions[card.faction]?.allyOnly == true)
         card.id,
   };
   if (retired.isEmpty) return pack;
@@ -56,7 +56,7 @@ KPack? _historicalRarity(KPack pack) {
     for (final id in converted) {
       final card = pack.rules[id];
       if (card.rarity != Rarity.special ||
-          !pack.rules.factions[card.faction]!.allyOnly) {
+          pack.rules.factions[card.faction]?.allyOnly != true) {
         return null;
       }
     }

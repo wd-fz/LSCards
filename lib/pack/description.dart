@@ -117,6 +117,15 @@ final class RuleText {
       EffectType.cancel => tr(key),
       EffectType.intel => tr(key, e.amount),
       EffectType.control => tr(key, target),
+      EffectType.convert => tr(key, switch (e.scope) {
+        ConvertScope.unit => target,
+        ConvertScope.formation => tr('desc.convert.formation', target),
+        _ => tr(
+          'desc.convert.${e.scope.name}',
+          tr(e.selector.side == Allegiance.enemy ? 'side.enemy' : 'side.ally'),
+          e.amount,
+        ),
+      }, e.token == null ? tr('editor.tokenName') : name(e.token!)),
     };
   }
 }

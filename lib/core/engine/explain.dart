@@ -35,6 +35,7 @@ BlockReason? explainCard(
   final card = rules[view.hand[index]];
   final missing = card.cost - view.me.credits;
   if (missing > 0) return _why('cost', missing);
+  if (card.choosesHand && view.hand.length < 2) return _why('convertMissing');
   if (card.kind == CardKind.counter && view.secrets.length >= secretLimit) {
     return _why('counters');
   }

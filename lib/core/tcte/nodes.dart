@@ -167,6 +167,25 @@ enum EffectType {
   cancel,
   intel,
   control,
+  convert,
+}
+
+/// Board conversions use normal selectors. Hidden zones never use a piece id:
+/// only a player explicitly choosing their own card supplies a hand index.
+enum ConvertScope {
+  unit,
+  formation,
+  chosenHand,
+  randomHand,
+  allHand,
+  topDeck,
+  randomDeck,
+  allDeck;
+
+  bool get board => this == unit || this == formation;
+  bool get hand => this == chosenHand || this == randomHand || this == allHand;
+  bool get random => this == randomHand || this == randomDeck;
+  bool get counted => random || this == topDeck;
 }
 
 final class Effect {
@@ -177,6 +196,7 @@ final class Effect {
     this.defense = 0,
     this.trait,
     this.token,
+    this.scope = ConvertScope.unit,
   });
   final EffectType type;
   final Selector selector;
@@ -184,6 +204,11 @@ final class Effect {
   final int defense;
   final Trait? trait;
   final String? token;
+  final ConvertScope scope;
+  bool get referencesCard =>
+      type == EffectType.summon || type == EffectType.convert;
+  bool get choosesHand =>
+      type == EffectType.convert && scope == ConvertScope.chosenHand;
 
   factory Effect.fromJson(Json json) => Effect(
     EffectType.values.byName(json['type'] as String),
@@ -192,6 +217,7 @@ final class Effect {
     defense: json['defense'] as int? ?? 0,
     trait: enumOrNull(Trait.values, json['trait']),
     token: json['token'] as String?,
+    scope: enumOrNull(ConvertScope.values, json['scope']) ?? ConvertScope.unit,
   );
 
   Json toJson() => {
@@ -201,6 +227,7 @@ final class Effect {
     'defense': defense,
     'trait': ?trait?.name,
     'token': ?token,
+    if (scope != ConvertScope.unit) 'scope': scope.name,
   };
 }
 

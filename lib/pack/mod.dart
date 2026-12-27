@@ -223,7 +223,7 @@ extension ModEditing on KPack {
     if (left
         .expand((c) => c.abilities)
         .expand((a) => a.effects)
-        .any((e) => e.type == EffectType.summon && removed.contains(e.token))) {
+        .any((e) => e.referencesCard && removed.contains(e.token))) {
       throw ModIssue.referenced;
     }
     final styles = {...appearances}..removeWhere((k, _) => removed.contains(k));
@@ -367,7 +367,7 @@ KPack _addNation(
               c.rarity == Rarity.standard &&
               !c.abilities
                   .expand((a) => a.effects)
-                  .any((e) => e.type == EffectType.summon),
+                  .any((e) => e.referencesCard),
         )
         .take(starterCount)
         .toList();

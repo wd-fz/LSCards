@@ -13,6 +13,7 @@ import '../../state/desk.dart';
 import '../../state/match_controller.dart';
 import '../../state/session.dart';
 import '../cards/inspect.dart';
+import 'conversion_choice.dart';
 import '../manual.dart';
 import '../settings.dart';
 import '../style.dart';
@@ -289,7 +290,29 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     }
   }
 
-  void _command(GameAction action) {
+  bool _choosingHand = false;
+
+  Future<void> _chooseHand(Play route) async {
+    final session = game;
+    final v = session.view!;
+    _choosingHand = true;
+    Play? chosen;
+    try {
+      chosen = await chooseConversionCard(context, widget.pack, v, route);
+    } finally {
+      _choosingHand = false;
+    }
+    if (mounted &&
+        chosen != null &&
+        identical(session, game) &&
+        game.view?.revision == v.revision &&
+        game.view?.side == v.side) {
+      _command(chosen, confirmed: true);
+    }
+  }
+
+  void _command(GameAction action, {bool confirmed = false}) {
+    if (_choosingHand) return;
     final surrender = game.online && action is Resign && !game.finished;
     if (_sending ||
         _paused ||
@@ -301,6 +324,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     _coach = 3;
     _input.clear();
     _focus.value = null;
+    if (action is Play && action.handTarget != null && !confirmed) {
+      unawaited(_chooseHand(action));
+      return;
+    }
     unawaited(game.online ? _sendOnline(action) : _run(action));
   }
 
