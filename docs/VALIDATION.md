@@ -16,6 +16,8 @@
 - [Pages](https://github.com/wd-fz/LSCards/actions/runs/52110104348/job/161136473134) 从 HTTP 以 301 跳转到 HTTPS，卡包与仓库文件逐字节一致。用 `python3 -B test/browser/interdiction.py --published` 在[正式站两种网页构建](../test/browser/interdiction.py)分别导入回放，验证油车结算到 [4/2](images/interdiction-extra.webp) 和 [4/12](images/interdiction-under.webp)，以及第 68 步回满 11/11。接手第 65 步的乙方，拖出「炸毁高架桥」，对方变为 7/10，[战报显示指挥点槽 −2](images/interdiction-loss.webp)。
 - [正式站与原生客户端](https://github.com/wd-fz/LSCards/actions/runs/52110104348/job/161136669597)通过公网 WSS 验证 Wasm 和 JavaScript 版重连、换牌组、再战和独立战绩。随后 [GitHub Actions](https://github.com/wd-fz/LSCards/actions/runs/52110104348/job/161137470688) 将 [v1.10.0](https://github.com/wd-fz/LSCards/releases/tag/v1.10.0) 作为正式版发布，发布时标为 Latest。
 - 重新下载公开 APK，与[签名构建](https://github.com/wd-fz/LSCards/actions/runs/52110104348/job/161130877983)逐字节一致。APK 共 39,262,048 字节，SHA-256 为 `2628676c8d560b923271061c529733a88bb0487a2603f8f9002b41b8963fd478`。包名 `org.wd_fz.lscards`，APK v2、v3 签名有效，证书与 1.9.0 相同。[架构检查](../tool/verify_android.py)确认全部 5 个原生库均为 arm64-v8a。卡包、粗体字库、矢量图标、游戏类型和全屏配置均已核对。
+- [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52114189174/job/161143874925) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52114174802/job/161143829787) 各在干净的 x86_64 模拟器上通过系统原生桥运行公开 APK。安装后核对 `primaryCpuAbi=arm64-v8a`，窗口覆盖 720 × 1440，状态栏与导航栏都处于隐藏状态。两台模拟器各与正式网页通过公网 WSS 对战两局。后手先确认起手牌，网页刷新重连后状态摘要一致。首局网页认输，Android 在房间内换用岩岭军团，接受再战后认输。两次验收都核对到 1 胜 1 负。
+- 测试范围限于模拟器。[Android 11 模拟器](https://github.com/wd-fz/LSCards/actions/runs/52112782871/job/161139422643)在启动时发生 `SIGILL`，诊断中出现 `libndk_translation.so`。Android 13 的 Google APIs x86_64 镜像没有 ARM64 支持。两者均未完成本版验收，实体 ARM64 设备尚未测试。
 
 ## 1.9.0 补给、跳费与反制
 
