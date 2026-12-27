@@ -41,11 +41,11 @@ void main() {
     }
   });
 
-  test('22 张牌首次占领和加入友军前线各生效一次，既有前线单位不重复触发', () {
+  test('25 张牌首次占领和加入友军前线各生效一次，既有前线单位不重复触发', () {
     final cards = pack.rules.cards.values.where(
       (c) => c.abilities.any((a) => a.trigger == Trigger.enterFront),
     );
-    expect(cards, hasLength(22));
+    expect(cards, hasLength(25));
     expect(
       pack.rules.cards.values
           .expand((c) => c.abilities)

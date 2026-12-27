@@ -67,10 +67,12 @@ void main(List<String> args) {
   final supply = asJson(source('supply'));
   final interdiction = asJson(source('interdiction'));
   final manuscript = asJson(source('manuscript'));
+  final japan = asJson(source('japan'));
   final pack = current.change({
+    'assets/japan.json': jsonBytes({...japan, 'current': current.rulesHash}),
     'assets/manuscript.json': jsonBytes({
       ...manuscript,
-      'current': current.rulesHash,
+      'current': japan['prior'],
     }),
     'assets/interdiction.json': jsonBytes({
       ...interdiction,
@@ -103,6 +105,9 @@ void main(List<String> args) {
       'current': counters['prior'],
     }),
   });
+  if (pack.beforeJapan == null) {
+    throw StateError('Unable to reconstruct 1.11 content');
+  }
   if (pack.beforeManuscript == null) {
     throw StateError('Cannot reconstruct the 1.10 rules.');
   }

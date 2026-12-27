@@ -3642,11 +3642,11 @@
     "zoom": 1.035
   },
   "china.yamamoto": {
-    "art": "eagle2.webp",
-    "columns": 5,
+    "art": "japan2.webp",
+    "columns": 4,
     "rows": 4,
-    "index": 1,
-    "zoom": 1.035
+    "index": 11,
+    "foil": true
   },
   "china.panther": {
     "art": "china2.webp",
@@ -3654,5 +3654,296 @@
     "rows": 4,
     "index": 11,
     "zoom": 1.035
+  },
+  "japan": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 0,
+    "color": 10697529
+  },
+  "japan.hq": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 0
+  },
+  "japan.scout": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 1
+  },
+  "japan.rail": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 2
+  },
+  "japan.alpine": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 3
+  },
+  "japan.coast": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 4
+  },
+  "japan.liaison": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 5
+  },
+  "japan.mg": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 6
+  },
+  "japan.medic": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 7
+  },
+  "japan.tunnel": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 8
+  },
+  "japan.landing": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 9
+  },
+  "japan.leader": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 10
+  },
+  "japan.tk94": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 11
+  },
+  "japan.haGo": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 12
+  },
+  "japan.iGo": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 13
+  },
+  "japan.chiHa": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 14
+  },
+  "japan.chiNu": {
+    "art": "japan1.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 15,
+    "foil": true
+  },
+  "japan.gun92": {
+    "art": "japan2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 0
+  },
+  "japan.gun90": {
+    "art": "japan2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 1
+  },
+  "japan.howitzer": {
+    "art": "japan2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 2
+  },
+  "japan.ki27": {
+    "art": "japan2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 3
+  },
+  "japan.falcon": {
+    "art": "japan2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 4
+  },
+  "japan.zero": {
+    "art": "japan2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 5
+  },
+  "japan.raiden": {
+    "art": "japan2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 6
+  },
+  "japan.gale": {
+    "art": "japan2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 7,
+    "foil": true
+  },
+  "japan.dive": {
+    "art": "japan2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 8
+  },
+  "japan.torpedo": {
+    "art": "japan2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 9
+  },
+  "japan.land": {
+    "art": "japan2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 10
+  },
+  "japan.refuel": {
+    "art": "japan2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 12
+  },
+  "japan.sortie": {
+    "art": "japan2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 13
+  },
+  "japan.dawn": {
+    "art": "japan2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 14
+  },
+  "japan.escort": {
+    "art": "japan2.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 15
+  },
+  "japan.express": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 0
+  },
+  "japan.motor": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 1
+  },
+  "japan.smoke": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 2
+  },
+  "japan.naval": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 3
+  },
+  "japan.map": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 4
+  },
+  "japan.bridge": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 5
+  },
+  "japan.dock": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 6
+  },
+  "japan.pack": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 7
+  },
+  "japan.moon": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 8
+  },
+  "japan.ammo": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 9
+  },
+  "japan.lights": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 10
+  },
+  "japan.watch": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 11
+  },
+  "japan.concealed": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 12
+  },
+  "japan.radio": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 13
+  },
+  "japan.ambush": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 14
+  },
+  "japan.intercept": {
+    "art": "japan3.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 15
   }
 }

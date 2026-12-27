@@ -59,7 +59,7 @@ void main() {
     final templates = presets(pack, strict: true);
     expect(
       templates.map((d) => d.faction),
-      unorderedEquals([...main, "china", "china"]),
+      unorderedEquals([...main, "china", "china", "japan"]),
     );
     expect(
       templates.map((d) => d.ally).whereType<String>(),
@@ -89,9 +89,9 @@ void main() {
   });
 
   test(
-    'all 60 coalitions fill, round-trip and start with a separate 20 HP HQ',
+    'all 77 coalitions fill, round-trip and start with a separate 20 HP HQ',
     () {
-      expect(main.length, 6);
+      expect(main.length, 7);
       expect(deckSize, 39);
       expect(allyLimit, 12);
       for (final primary in main) {
@@ -171,6 +171,7 @@ void main() {
         pool.where((c) => c.faction == f.id),
         hasLength(switch (f.id) {
           'china' => 130,
+          'japan' => 47,
           _ => f.allyOnly ? 25 : 53,
         }),
       );
@@ -239,7 +240,7 @@ void main() {
   });
 
   test(
-    'no duplicate illustrations or reminders on the 520 collectible faces',
+    'no duplicate illustrations or reminders on the 567 collectible faces',
     () {
       expect(pool.map((c) => pack.name(c.id)).toSet().length, pool.length);
       final tiles = <(String, int)>{};

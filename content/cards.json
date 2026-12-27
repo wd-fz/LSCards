@@ -10777,7 +10777,7 @@
       "blitz",
       "shock"
     ],
-    "maneuver": "sabre"
+    "maneuver": "sabreChoice"
   },
   {
     "id": "china.howitzer",
@@ -11887,11 +11887,11 @@
   },
   {
     "id": "china.yamamoto",
-    "faction": "china",
+    "faction": "japan",
     "kind": "order",
     "cost": 5,
-    "token": true,
-    "maneuver": "yamamoto"
+    "maneuver": "yamamoto",
+    "rarity": "elite"
   },
   {
     "id": "china.panther",
@@ -11907,5 +11907,1142 @@
       "armor"
     ],
     "armor": 2
+  },
+  {
+    "id": "japan.hq",
+    "faction": "japan",
+    "kind": "headquarters",
+    "cost": 0,
+    "operation": 0,
+    "attack": 0,
+    "health": 20
+  },
+  {
+    "id": "japan.scout",
+    "faction": "japan",
+    "kind": "infantry",
+    "cost": 1,
+    "operation": 1,
+    "attack": 1,
+    "health": 2,
+    "rarity": "standard",
+    "traits": [
+      "ambush"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.rail",
+    "faction": "japan",
+    "kind": "infantry",
+    "cost": 2,
+    "operation": 1,
+    "attack": 2,
+    "health": 2,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "credits",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.alpine",
+    "faction": "japan",
+    "kind": "infantry",
+    "cost": 3,
+    "operation": 1,
+    "attack": 3,
+    "health": 3,
+    "rarity": "standard",
+    "traits": [
+      "mountain"
+    ],
+    "abilities": [
+      {
+        "trigger": "enterFront",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.coast",
+    "faction": "japan",
+    "kind": "infantry",
+    "cost": 2,
+    "operation": 1,
+    "attack": 2,
+    "health": 3,
+    "rarity": "standard",
+    "traits": [
+      "guard"
+    ]
+  },
+  {
+    "id": "japan.liaison",
+    "faction": "japan",
+    "kind": "infantry",
+    "cost": 2,
+    "operation": 1,
+    "attack": 1,
+    "health": 2,
+    "rarity": "limited",
+    "maneuver": "liaison"
+  },
+  {
+    "id": "japan.mg",
+    "faction": "japan",
+    "kind": "infantry",
+    "cost": 3,
+    "operation": 1,
+    "attack": 2,
+    "health": 4,
+    "rarity": "limited",
+    "traits": [
+      "ambush"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "suppress",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.medic",
+    "faction": "japan",
+    "kind": "infantry",
+    "cost": 3,
+    "operation": 1,
+    "attack": 1,
+    "health": 4,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "heal",
+            "selector": {
+              "target": "allAllies"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.tunnel",
+    "faction": "japan",
+    "kind": "infantry",
+    "cost": 3,
+    "operation": 1,
+    "attack": 2,
+    "health": 5,
+    "rarity": "limited",
+    "traits": [
+      "guard",
+      "mountain"
+    ]
+  },
+  {
+    "id": "japan.landing",
+    "faction": "japan",
+    "kind": "infantry",
+    "cost": 4,
+    "operation": 1,
+    "attack": 4,
+    "health": 3,
+    "rarity": "limited",
+    "traits": [
+      "blitz",
+      "shock"
+    ]
+  },
+  {
+    "id": "japan.leader",
+    "faction": "japan",
+    "kind": "infantry",
+    "cost": 4,
+    "operation": 1,
+    "attack": 3,
+    "health": 4,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "buff",
+            "selector": {
+              "target": "adjacent"
+            },
+            "amount": 1,
+            "defense": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.tk94",
+    "faction": "japan",
+    "kind": "tank",
+    "cost": 2,
+    "operation": 1,
+    "attack": 2,
+    "health": 2,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "enterFront",
+        "effects": [
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.haGo",
+    "faction": "japan",
+    "kind": "tank",
+    "cost": 3,
+    "operation": 1,
+    "attack": 3,
+    "health": 2,
+    "rarity": "standard",
+    "traits": [
+      "blitz"
+    ]
+  },
+  {
+    "id": "japan.iGo",
+    "faction": "japan",
+    "kind": "tank",
+    "cost": 4,
+    "operation": 1,
+    "attack": 3,
+    "health": 4,
+    "rarity": "limited",
+    "traits": [
+      "armor"
+    ],
+    "armor": 1
+  },
+  {
+    "id": "japan.chiHa",
+    "faction": "japan",
+    "kind": "tank",
+    "cost": 5,
+    "operation": 1,
+    "attack": 4,
+    "health": 4,
+    "rarity": "special",
+    "traits": [
+      "blitz"
+    ],
+    "abilities": [
+      {
+        "trigger": "enterFront",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "randomEnemy"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.chiNu",
+    "faction": "japan",
+    "kind": "tank",
+    "cost": 7,
+    "operation": 2,
+    "attack": 6,
+    "health": 6,
+    "rarity": "elite",
+    "traits": [
+      "armor"
+    ],
+    "armor": 2,
+    "abilities": [
+      {
+        "trigger": "kill",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.gun92",
+    "faction": "japan",
+    "kind": "artillery",
+    "cost": 2,
+    "operation": 1,
+    "attack": 2,
+    "health": 1,
+    "rarity": "standard",
+    "traits": [
+      "mountain"
+    ]
+  },
+  {
+    "id": "japan.gun90",
+    "faction": "japan",
+    "kind": "artillery",
+    "cost": 4,
+    "operation": 1,
+    "attack": 3,
+    "health": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.howitzer",
+    "faction": "japan",
+    "kind": "artillery",
+    "cost": 6,
+    "operation": 2,
+    "attack": 4,
+    "health": 4,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "barrage",
+            "selector": {
+              "target": "allEnemies"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.ki27",
+    "faction": "japan",
+    "kind": "fighter",
+    "cost": 2,
+    "operation": 1,
+    "attack": 2,
+    "health": 2,
+    "rarity": "standard"
+  },
+  {
+    "id": "japan.falcon",
+    "faction": "japan",
+    "kind": "fighter",
+    "cost": 3,
+    "operation": 1,
+    "attack": 2,
+    "health": 3,
+    "rarity": "standard",
+    "traits": [
+      "blitz"
+    ]
+  },
+  {
+    "id": "japan.zero",
+    "faction": "japan",
+    "kind": "fighter",
+    "cost": 4,
+    "operation": 1,
+    "attack": 3,
+    "health": 4,
+    "rarity": "limited",
+    "traits": [
+      "ambush"
+    ],
+    "abilities": [
+      {
+        "trigger": "kill",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.raiden",
+    "faction": "japan",
+    "kind": "fighter",
+    "cost": 5,
+    "operation": 1,
+    "attack": 4,
+    "health": 4,
+    "rarity": "special",
+    "traits": [
+      "blitz"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "barrage",
+            "selector": {
+              "target": "allEnemies",
+              "kind": "bomber"
+            },
+            "amount": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.gale",
+    "faction": "japan",
+    "kind": "fighter",
+    "cost": 7,
+    "operation": 1,
+    "attack": 4,
+    "health": 6,
+    "rarity": "elite",
+    "traits": [
+      "doubleStrike"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.dive",
+    "faction": "japan",
+    "kind": "bomber",
+    "cost": 3,
+    "operation": 1,
+    "attack": 2,
+    "health": 3,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "death",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.torpedo",
+    "faction": "japan",
+    "kind": "bomber",
+    "cost": 5,
+    "operation": 2,
+    "attack": 4,
+    "health": 4,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "enemyHq"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.land",
+    "faction": "japan",
+    "kind": "bomber",
+    "cost": 7,
+    "operation": 2,
+    "attack": 5,
+    "health": 5,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "beforeAttack",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "randomEnemy"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.refuel",
+    "faction": "japan",
+    "kind": "order",
+    "cost": 1,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "buff",
+            "selector": {
+              "target": "manual",
+              "side": "ally",
+              "kind": "fighter"
+            },
+            "amount": 1,
+            "defense": 2
+          },
+          {
+            "type": "grant",
+            "selector": {
+              "target": "manual",
+              "side": "ally",
+              "kind": "fighter"
+            },
+            "amount": 1,
+            "trait": "blitz"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.sortie",
+    "faction": "japan",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "grant",
+            "selector": {
+              "target": "allAllies",
+              "kind": "bomber"
+            },
+            "amount": 1,
+            "trait": "blitz"
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.dawn",
+    "faction": "japan",
+    "kind": "order",
+    "cost": 5,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "barrage",
+            "selector": {
+              "target": "allEnemies"
+            },
+            "amount": 2
+          },
+          {
+            "type": "damage",
+            "selector": {
+              "target": "enemyHq"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.escort",
+    "faction": "japan",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "buff",
+            "selector": {
+              "target": "allAllies",
+              "kind": "fighter"
+            },
+            "amount": 1,
+            "defense": 1
+          },
+          {
+            "type": "heal",
+            "selector": {
+              "target": "ownHq"
+            },
+            "amount": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.express",
+    "faction": "japan",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.motor",
+    "faction": "japan",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "capacity",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.smoke",
+    "faction": "japan",
+    "kind": "order",
+    "cost": 1,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "grant",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 1,
+            "trait": "smoke"
+          },
+          {
+            "type": "buff",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 0,
+            "defense": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.naval",
+    "faction": "japan",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 4
+          },
+          {
+            "type": "damage",
+            "selector": {
+              "target": "enemyHq"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.map",
+    "faction": "japan",
+    "kind": "order",
+    "cost": 1,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.bridge",
+    "faction": "japan",
+    "kind": "order",
+    "cost": 4,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "destroyCapacity",
+            "selector": {
+              "target": "enemyHq"
+            },
+            "amount": 1
+          },
+          {
+            "type": "barrage",
+            "selector": {
+              "target": "allEnemies",
+              "kind": "tank"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.dock",
+    "faction": "japan",
+    "kind": "order",
+    "cost": 2,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "heal",
+            "selector": {
+              "target": "ownHq"
+            },
+            "amount": 4
+          },
+          {
+            "type": "heal",
+            "selector": {
+              "target": "allAllies"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.pack",
+    "faction": "japan",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "buff",
+            "selector": {
+              "target": "allAllies"
+            },
+            "amount": 1,
+            "defense": 2,
+            "trait": "mountain"
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.moon",
+    "faction": "japan",
+    "kind": "order",
+    "cost": 2,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "suppress",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 1
+          },
+          {
+            "type": "pin",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.ammo",
+    "faction": "japan",
+    "kind": "order",
+    "cost": 1,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "buff",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.lights",
+    "faction": "japan",
+    "kind": "counter",
+    "cost": 1,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "enemyAttack",
+        "effects": [
+          {
+            "type": "pin",
+            "selector": {
+              "target": "source"
+            },
+            "amount": 1
+          },
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.watch",
+    "faction": "japan",
+    "kind": "counter",
+    "cost": 2,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "enemyPlay",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "enemyHq"
+            },
+            "amount": 2
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ],
+        "condition": {
+          "test": "kind",
+          "kind": "infantry"
+        }
+      }
+    ]
+  },
+  {
+    "id": "japan.concealed",
+    "faction": "japan",
+    "kind": "counter",
+    "cost": 2,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "enemyAttack",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "source"
+            },
+            "amount": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "japan.radio",
+    "faction": "japan",
+    "kind": "counter",
+    "cost": 3,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "enemyPlay",
+        "effects": [
+          {
+            "type": "cancel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          },
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          }
+        ],
+        "condition": {
+          "test": "kind",
+          "kind": "order"
+        }
+      }
+    ]
+  },
+  {
+    "id": "japan.ambush",
+    "faction": "japan",
+    "kind": "counter",
+    "cost": 3,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "enemyAttack",
+        "effects": [
+          {
+            "type": "cancel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          },
+          {
+            "type": "damage",
+            "selector": {
+              "target": "source"
+            },
+            "amount": 4
+          }
+        ],
+        "condition": {
+          "test": "kind",
+          "kind": "tank"
+        }
+      }
+    ]
+  },
+  {
+    "id": "japan.intercept",
+    "faction": "japan",
+    "kind": "counter",
+    "cost": 2,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "enemyAttack",
+        "effects": [
+          {
+            "type": "cancel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ],
+        "condition": {
+          "test": "kind",
+          "kind": "bomber"
+        }
+      }
+    ]
   }
 ]

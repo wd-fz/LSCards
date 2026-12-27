@@ -5,7 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../state/battle_cue.dart';
+import '../../state/card_effect.dart';
 import '../style.dart';
+
+part 'card_motifs.dart';
 
 const _ivory = Color(0xfffff5c4);
 const _ember = Color(0xffff8029);
@@ -19,6 +22,8 @@ double _phase(double t, double start, double end) =>
 class BattleEffects extends CustomPainter {
   BattleEffects({
     required this.cue,
+    this.style,
+    this.affected = const [],
     required this.clock,
     required this.origin,
     required this.destination,
@@ -28,6 +33,8 @@ class BattleEffects extends CustomPainter {
   }) : super(repaint: clock);
 
   final BattleCue cue;
+  final CardEffect? style;
+  final List<Offset> affected;
   final Animation<double> clock;
   final Rect? origin, destination, target;
   final Rect front;
@@ -63,7 +70,10 @@ class BattleEffects extends CustomPainter {
     switch (e.type) {
       case EventType.attack || EventType.retaliate:
         if (start != null && end != null) {
-          frame.fire(cue, start + recoil(t), end, size);
+          final a = start + recoil(t);
+          if (style == null || !frame.namedWeapon(style!, a, end, cue.kind)) {
+            frame.fire(cue, a, end, size);
+          }
         }
       case EventType.damage:
         if (end != null) {
@@ -120,9 +130,19 @@ class BattleEffects extends CustomPainter {
             release: e.value == 0,
           );
         }
-      case EventType.order ||
-          EventType.reveal ||
-          EventType.intel ||
+      case EventType.trait:
+        if (end != null) {
+          if (e.code == Trait.guard.name || e.code == Trait.armor.name) {
+            frame.shield(end);
+          } else if (e.code == Trait.smoke.name) {
+            frame.cloud(end, Tone.paper);
+          } else {
+            frame.lift(end, healing: false, negative: false);
+          }
+        }
+      case EventType.order || EventType.reveal:
+        if (style == null) frame.signal(size.center(Offset.zero), color);
+      case EventType.intel ||
           EventType.capacity ||
           EventType.credits ||
           EventType.cancel ||
@@ -137,12 +157,17 @@ class BattleEffects extends CustomPainter {
       default:
         break;
     }
+    if (style case final effect?) {
+      frame.cast(effect, cue, size, start, dest, end, affected);
+    }
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(BattleEffects old) =>
       old.cue != cue ||
+      old.style != style ||
+      old.affected != affected ||
       old.clock != clock ||
       old.origin != origin ||
       old.destination != destination ||

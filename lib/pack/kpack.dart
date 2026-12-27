@@ -51,8 +51,13 @@ final class KPack {
 
   final String id;
   final Map<String, Uint8List> files;
-  late final KPack? beforeManuscript = _beforeExpansion(
+  late final KPack? beforeJapan = _beforeExpansion(
     this,
+    'assets/japan.json',
+    _priorJapan,
+  );
+  late final KPack? beforeManuscript = _beforeExpansion(
+    beforeJapan ?? this,
     'assets/manuscript.json',
     _priorManuscript,
   );
@@ -94,6 +99,9 @@ final class KPack {
   late final KPack? previousEdition = _readPredecessor(beforeCounters ?? this);
   late final KPack? beforeSignals = _beforeSignals(beforeCounters ?? this);
   KPack rulesForLog(String hash) {
+    if (hash == _priorJapan && rulesHash != hash) {
+      return beforeJapan ?? this;
+    }
     if (hash == _priorManuscript && rulesHash != hash) {
       return beforeManuscript ?? this;
     }
@@ -124,6 +132,7 @@ final class KPack {
   late final KPack? beforeAllyRule =
       beforeSignals?.beforeAllyRule ?? _historicalRarity(this);
   Iterable<KPack> get historicPacks sync* {
+    if (beforeJapan case final old?) yield old;
     if (beforeManuscript case final old?) yield old;
     if (beforeInterdiction case final old?) yield old;
     if (beforeSupply case final old?) yield old;

@@ -7,7 +7,7 @@ extension _Operations on _Resolution {
   // introduce new state fields if these cards participate in that match.
   bool get tracking {
     if (!rules.cards.containsKey('china.hq')) return false;
-    bool relevant(String id) => RuleBook.printId(id).startsWith('china.');
+    bool relevant(String id) => rules.resolve(id)?.faction == 'china';
     for (final p in [s.a, s.b]) {
       if (p.faction == 'china' ||
           p.campaign.isNotEmpty ||

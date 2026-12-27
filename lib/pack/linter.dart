@@ -64,8 +64,7 @@ final class CardLinter {
     }
     if (card.traits.any((t) => t.runtimeOnly)) error('trait.runtime');
     if (card.maneuver case final m?) {
-      if (!rules.cards.containsKey('china.hq') ||
-          !m.dependencies.every(rules.cards.containsKey)) {
+      if (!m.supportedBy(rules.cards.containsKey)) {
         error('token.missing');
       }
       if (card.choosesHand || !m.accepts(card.kind)) error('trigger.invalid');

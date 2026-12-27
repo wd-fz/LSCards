@@ -6,6 +6,7 @@ import 'package:lscards/core/core.dart';
 import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/state/desk.dart';
 import 'package:lscards/state/store.dart';
+import 'package:lscards/ui/battle/board.dart';
 import 'package:lscards/ui/battle/screen.dart';
 import 'package:lscards/ui/battle/status.dart';
 import 'package:lscards/ui/cards/faction_mark.dart';
@@ -180,7 +181,12 @@ void main() {
       await t.pump(
         Duration(milliseconds: event.startsWith('order') ? 1100 : 1250),
       );
-      expect(face, findsOneWidget);
+      // The card leaves before impact, while the effect still plays.
+      expect(face, findsNothing);
+      expect(
+        t.widget<BattleBoard>(find.byType(BattleBoard)).director.locked,
+        isTrue,
+      );
       await t.pump(const Duration(milliseconds: 200));
       expect(face, findsNothing);
     }

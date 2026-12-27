@@ -444,10 +444,12 @@ extension _Orders on _Resolution {
       case Maneuver.sunset:
         if (target == null) return;
         final japan = s.player(target.owner).faction == 'japan';
-        strike([target], japan ? 17 : 12, depth);
-        if (!finished) {
-          drop(enemy);
-          if (japan) drop(enemy);
+        strike([target], 12, depth);
+        if (finished) return;
+        drop(enemy);
+        if (japan) {
+          strike([hq(target.owner)], 5, depth);
+          if (!finished) drop(enemy);
         }
       case Maneuver.untilEnd:
         destroy(field, depth);

@@ -54,6 +54,9 @@ final class BattleCue {
   const BattleCue(
     this.event, {
     this.kind,
+    this.card,
+    this.affected = const {},
+    this.interrupted = false,
     this.headquarters = false,
     this.viewer,
     this.pan = 0,
@@ -63,8 +66,9 @@ final class BattleCue {
     GameEvent e,
     List<Piece> pieces,
     RuleBook? rules,
-    Side? viewer,
-  ) {
+    Side? viewer, {
+    Iterable<GameEvent> following = const [],
+  }) {
     final source = pieces.where((p) => p.uid == e.source).firstOrNull;
     final target = pieces.where((p) => p.uid == e.target).firstOrNull;
     CardKind? visibleKind(Piece? p) =>
@@ -91,8 +95,72 @@ final class BattleCue {
           .length;
       pan = ((focus.slot - (count - 1) / 2) * .13).clamp(-.38, .38);
     }
+    // Only public identities at this boundary can select a visual. In
+    // particular the source of a reveal is the attacker, not the counter.
+    final id = switch (e.type) {
+      EventType.order || EventType.reveal || EventType.deploy => e.cardId,
+      EventType.attack ||
+      EventType.retaliate ||
+      EventType.advance ||
+      EventType.death => source?.masked == false ? source?.cardId : null,
+      _ => null,
+    };
+    final card = id == null ? null : rules?.resolve(id);
+    final affected = <int>{};
+    var interrupted = false;
+    if (card != null &&
+        (e.type == EventType.order ||
+            e.type == EventType.reveal ||
+            e.type == EventType.deploy ||
+            e.type == EventType.death &&
+                card.abilities.any((a) => a.trigger == Trigger.death) ||
+            e.type == EventType.advance)) {
+      // Until the next actor takes over, use actual public changes. This
+      // includes random hits, stat changes and removals, never hidden piles.
+      for (final next in following) {
+        if (next.type == EventType.reveal) {
+          interrupted = e.type == EventType.order && affected.isEmpty;
+          break;
+        }
+        if (const {
+          EventType.order,
+          EventType.attack,
+          EventType.retaliate,
+          EventType.deploy,
+          EventType.turn,
+          EventType.advance,
+          EventType.cancel,
+          EventType.fatigue,
+          EventType.victory,
+        }.contains(next.type)) {
+          break;
+        }
+        final uid = switch (next.type) {
+          EventType.death => next.source,
+          EventType.retreat || EventType.control => next.source,
+          EventType.convert when next.code == 'unit' => next.source,
+          EventType.damage ||
+          EventType.buff ||
+          EventType.heal ||
+          EventType.promote ||
+          EventType.trait ||
+          EventType.recall ||
+          EventType.suppress ||
+          EventType.pin ||
+          EventType.immunity ||
+          EventType.link => next.target,
+          _ => null,
+        };
+        if (uid != null && pieces.any((p) => p.uid == uid && !p.masked)) {
+          affected.add(uid);
+        }
+      }
+    }
     return BattleCue(
       e,
+      card: card,
+      affected: affected,
+      interrupted: interrupted,
       kind: visibleKind(source),
       headquarters: visibleKind(target) == CardKind.headquarters,
       viewer: viewer,
@@ -102,6 +170,9 @@ final class BattleCue {
 
   final GameEvent event;
   final CardKind? kind;
+  final CardDef? card;
+  final Set<int> affected;
+  final bool interrupted;
   final bool headquarters;
   final Side? viewer;
   final double pan;
@@ -195,7 +266,10 @@ final class BattleCue {
       return returning ? (ms * .655).round() : ms;
     }
     return switch (event.type) {
-      EventType.deploy => 255,
+      EventType.deploy when card?.maneuver == Maneuver.sabreChoice => 475,
+      EventType.deploy when affected.length > 1 => 510,
+      EventType.deploy => 320,
+      EventType.trait when (event.value ?? 0) > 0 => 220,
       EventType.control => 365,
       EventType.unmask => 260,
       EventType.morale || EventType.intel => 575,

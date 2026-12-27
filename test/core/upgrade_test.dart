@@ -119,7 +119,7 @@ void main() {
       await TrainingLesson.load(pack.beforeConvert!, store),
       hasLength(25),
     );
-    expect(lessons, hasLength(29));
+    expect(lessons, hasLength(31));
     expect(lessons.first.best, 3);
     expect(lessons.skip(20).every((l) => l.best == null), isTrue);
     final changed = pack.change({
