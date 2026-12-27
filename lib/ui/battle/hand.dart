@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../cards/battle_card.dart';
-
+import '../cards/inspect.dart';
 import '../style.dart';
 import '../words.dart';
 import 'selection.dart';
@@ -277,7 +277,21 @@ class OpeningHandState extends State<OpeningHand> {
     final marked = _replaced.contains(i);
     final label = context.tr(marked ? 'mulligan.keep' : 'mulligan.swap');
     final width = height * BattleCardWidget.ratio;
-    void details() => widget.enlarge(id);
+    void details() => inspectCard(
+      context,
+      widget.pack,
+      id,
+      actions: (c) => FilledButton(
+        key: ValueKey('inspect-toggle-$i'),
+        onPressed: widget.busy
+            ? null
+            : () {
+                Navigator.pop(c);
+                toggle(i);
+              },
+        child: Text(label),
+      ),
+    );
     return SizedBox(
       width: width,
       child: Column(
@@ -286,8 +300,8 @@ class OpeningHandState extends State<OpeningHand> {
           InkWell(
             key: ValueKey('mulligan-$i'),
             onTap: widget.busy ? null : () => toggle(i),
-            onLongPress: details,
-            onSecondaryTap: details,
+            onLongPress: () => widget.enlarge(id),
+            onSecondaryTap: () => widget.enlarge(id),
             child: SizedBox(
               height: height,
               child: Stack(
@@ -308,6 +322,24 @@ class OpeningHandState extends State<OpeningHand> {
                         semanticLabel: context.tr('mulligan.flag'),
                       ),
                     ),
+                  Positioned(
+                    right: width * .035,
+                    top: height * .16,
+                    child: SizedBox.square(
+                      dimension: math.min(40, width * .44),
+                      child: IconButton.filledTonal(
+                        key: ValueKey('mulligan-zoom-$i'),
+                        style: IconButton.styleFrom(
+                          foregroundColor: Tone.paper,
+                          backgroundColor: Colors.black87,
+                          padding: EdgeInsets.zero,
+                        ),
+                        onPressed: details,
+                        tooltip: context.tr('battle.inspectCard'),
+                        icon: const Icon(Icons.zoom_in, size: 18),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),

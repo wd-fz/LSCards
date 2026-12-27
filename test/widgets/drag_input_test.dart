@@ -121,14 +121,14 @@ void main() {
       expect(game.view!.revision, 0);
       expect(game.view!.me.credits, 5);
       await click(t, 'unit-2');
-      expect(by('inspect-dialog-ridge.hq'), findsNothing);
+      expect(by('inspect-dialog-ridge.hq'), findsOneWidget);
       expect(t.widget<BattleCardWidget>(by('unit-2')).selected, isTrue);
       await back(t);
       expect(game.view!.revision, 0);
       await t.tap(find.byTooltip('取消选择'));
       await t.pumpAndSettle();
       await click(t, 'unit-3');
-      expect(by('inspect-dialog-tide.guard'), findsNothing);
+      expect(by('inspect-dialog-tide.guard'), findsOneWidget);
       expect(t.widget<BattleCardWidget>(by('unit-3')).selected, isTrue);
       await back(t);
       expect(game.view!.revision, 0);

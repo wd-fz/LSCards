@@ -317,12 +317,8 @@ void main() {
           await click(t, 'hand-0');
           expect(t.getRect(by('play-field')), rect);
           expect(game.view!.revision, 0);
-          if (viewport.height >= viewport.width) {
-            expect(by('dock-close'), findsNothing);
-            await click(t, 'hand-0');
-          } else {
-            await click(t, 'dock-close');
-          }
+          expect(by('inspect-dialog-${game.view!.hand.first}'), findsOneWidget);
+          await click(t, 'dock-close');
           await dragTo(t, 'hand-0', 'cell-2-0');
           expect(game.view!.revision, 1);
           await click(t, 'training-undo');

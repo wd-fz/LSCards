@@ -225,7 +225,10 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
       await click(t, 'enlarged-card');
       expect(by('card-zoom'), findsNothing);
-      await click(t, 'mulligan-0');
+      await click(t, 'mulligan-zoom-0');
+      expect(by('inspect-dialog-${game.view!.hand.first}'), findsOneWidget);
+      expect(game.view!.revision, 0);
+      await click(t, 'inspect-toggle-0');
       await click(t, 'mulligan-go');
       expect(find.byType(BattleCardWidget), findsNothing);
       expect(game.view, isNull);
@@ -323,38 +326,9 @@ void main() {
         expect(center(6), closeTo(start, .1));
         expect(by('cell-2-1'), findsNothing);
         await click(t, 'hand-0');
-        final portrait = dimensions.height >= dimensions.width;
-        expect(
-          by('inspect-dialog-${game.view!.hand.first}'),
-          portrait ? findsNothing : findsOneWidget,
-        );
-        expect(
-          t
-              .widget<BattleCardWidget>(
-                find.descendant(
-                  of: by('hand-0'),
-                  matching: find.byType(BattleCardWidget),
-                ),
-              )
-              .selected,
-          isTrue,
-        );
-        if (portrait) {
-          expect(by('dock-reason'), findsNothing);
-          await click(t, 'hand-0');
-          expect(
-            t
-                .widget<BattleCardWidget>(
-                  find.descendant(
-                    of: by('hand-0'),
-                    matching: find.byType(BattleCardWidget),
-                  ),
-                )
-                .selected,
-            isFalse,
-          );
-          await click(t, 'hand-0');
-        }
+        expect(by('inspect-dialog-${game.view!.hand.first}'), findsOneWidget);
+        expect(by('dock-reason'), findsOneWidget);
+        await capture(t, 'tap-detail-${dimensions.width.round()}');
         expect(game.view!.revision, 0);
         expect(by('cell-2-1'), findsNothing);
         await back(t);
@@ -373,10 +347,7 @@ void main() {
         expect(center(1), closeTo(start, .1));
         expect((center(8) + center(6)) / 2, closeTo(start, .1));
         await click(t, 'unit-8');
-        expect(
-          find.text('当前词条 · 闪击'),
-          portrait ? findsNothing : findsOneWidget,
-        );
+        expect(find.text('当前词条 · 闪击'), findsOneWidget);
         await back(t);
         final attack = await beginDrag(t, 'unit-8');
         expect(
@@ -464,6 +435,11 @@ void main() {
     expect(card(1).card.id, 'tide.guard');
     expect(card(3).card.id, 'tide.coast');
     await capture(t, 'counter-hand');
+    await click(t, 'hand-2');
+    expect(by('inspect-dialog-tide.radar'), findsOneWidget);
+    expect(game.view!.me.credits, 4);
+    expect(game.view!.secrets, hasLength(2));
+    await click(t, 'dock-close');
     await t.longPress(by('hand-2'));
     await t.pumpAndSettle();
     expect(by('enlarged-card'), findsOneWidget);
@@ -480,7 +456,8 @@ void main() {
     expect(card(2).card.id, 'tide.coast');
     await t.sendKeyEvent(LogicalKeyboardKey.digit2);
     await t.pumpAndSettle();
-    expect(card(1).selected, isTrue);
+    expect(by('inspect-dialog-tide.radar'), findsOneWidget);
+    expect(t.widget<Text>(by('dock-reason')).data, '已激活的反制');
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
     expect(card(1).reserved, isFalse);

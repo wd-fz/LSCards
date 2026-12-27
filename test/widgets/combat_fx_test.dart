@@ -181,7 +181,7 @@ void main() {
           of: by('inspect-dialog-tide.tern'),
           matching: find.text(base.name('tide.tern')),
         ),
-        viewport.width > viewport.height ? findsWidgets : findsNothing,
+        findsWidgets,
       );
       expect(
         find.descendant(

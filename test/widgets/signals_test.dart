@@ -82,10 +82,7 @@ void main() {
       expect(find.text('灯火暗哨'), findsNothing);
       expect(game.view!.legal.whereType<Play>(), isEmpty);
       await click(t, 'unit-5');
-      expect(
-        by('inspect-hidden'),
-        vp.width > vp.height ? findsOneWidget : findsNothing,
-      );
+      expect(by('inspect-hidden'), findsOneWidget);
       await t.longPress(by('unit-5'));
       await t.pumpAndSettle();
       expect(
@@ -108,10 +105,7 @@ void main() {
       expect(game.view!.legal.whereType<Play>().single.target, 5);
       await capture(t, 'revealed-$w');
       await click(t, 'unit-5');
-      expect(
-        by('inspect-dialog-ridge.lantern'),
-        vp.width > vp.height ? findsOneWidget : findsNothing,
-      );
+      expect(by('inspect-dialog-ridge.lantern'), findsOneWidget);
       expect(t.widget<BattleCardWidget>(by('unit-5')).selected, isTrue);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
@@ -234,6 +228,14 @@ void main() {
     await click(t, 'replay-switch');
     expect(unit(3).health, 1);
     expect(t.widget(by('unit-5')), isA<CardBack>());
+    await click(t, 'unit-5');
+    expect(by('inspect-hidden'), findsOneWidget);
+    expect(find.text('雾港先遣队'), findsNothing);
+    await back(t);
+    await click(t, 'unit-3');
+    expect(find.textContaining('防御 1'), findsOneWidget);
+    expect(find.textContaining('基础攻防   2/4'), findsOneWidget);
+    await back(t);
     await t.longPress(by('unit-5'));
     await t.pumpAndSettle();
     expect(

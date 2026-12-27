@@ -65,7 +65,14 @@ final class Selection {
 }
 
 final class BattleInput extends ChangeNotifier {
-  BattleInput(this._submit, {this.guide, this.onMiss, this.onZoom});
+  BattleInput(
+    this._submit, {
+    this.guide,
+    this.onMiss,
+    this.onZoom,
+    this.onRead,
+  });
+  final ValueChanged<Selection>? onRead;
   final VoidCallback? onZoom;
   final VoidCallback? onMiss;
   // Keep the moving caption on the same layer as the reticle. Recompute only
@@ -95,6 +102,10 @@ final class BattleInput extends ChangeNotifier {
   // projected actions and only Enter can commit that selection.
   void read(Selection item) {
     if (_disposed || dragging) return;
+    if (onRead case final inspect?) {
+      inspect(item);
+      return;
+    }
     _keyboard = null;
     hot.value = null;
     if (_selection?.slot == null) _selection = null;

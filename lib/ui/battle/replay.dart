@@ -11,12 +11,13 @@ import '../../state/animation_director.dart';
 import '../../state/desk.dart';
 import '../../state/match_controller.dart';
 import '../../state/session.dart';
-import 'card_zoom.dart';
+import '../cards/inspect.dart';
 import '../style.dart';
 import '../words.dart';
 import 'audio.dart';
 import 'showcase.dart';
 import 'board.dart';
+import 'card_zoom.dart';
 import 'hand.dart';
 import 'report.dart';
 import 'screen.dart';
@@ -43,7 +44,7 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen>
     with TickerProviderStateMixin {
   late final _sound = TableAudio(widget.pack);
   late final _director = AnimationDirector(this);
-  late final _input = BattleInput((_) {}, onZoom: _stop);
+  late final _input = BattleInput((_) {}, onZoom: _stop, onRead: _details);
   late int _frame = widget.startAt;
   KPack get _displayPack =>
       widget.timeline.historicalPack(_frame) ?? widget.pack;
@@ -65,6 +66,26 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen>
     _timer?.cancel();
     _director.skip();
     setState(() => _timer = null);
+  }
+
+  void _details(Selection item) {
+    _stop();
+    final view = widget.timeline.view(_frame, _side);
+    final unit = item.unit == null ? null : view.piece(item.unit!);
+    if (unit == null && item.hand == null) return;
+    final id = unit?.cardId ?? view.handCard(item.hand!);
+    final pack = _displayPack;
+    inspectCard(
+      context,
+      pack,
+      id,
+      piece: unit,
+      shielded: view.homeImmune,
+      morale: unit == null ? view.moraleCost(pack.rules[id]) : null,
+      mountain: unit == null
+          ? mountainBonus(pack.rules, view.pieces, view.side, pack.rules[id])
+          : 0,
+    );
   }
 
   void _seek(int value) {

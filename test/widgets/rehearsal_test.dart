@@ -76,6 +76,27 @@ void main() {
     );
   }
 
+  testWidgets('回放中单击手牌打开详情并暂停，收起后仍停在原步骤', (t) async {
+    const step = 2;
+    final view = timeline.view(step, Side.a);
+    final id = view.handCard(view.handOrder.first);
+    await mount(
+      t,
+      ReplayScreen(pack: base, timeline: timeline, startAt: step),
+      viewport: const Size(390, 844),
+    );
+    await t.tap(by('replay-play'));
+    await t.pump();
+    await click(t, 'hand-0');
+    expect(by('inspect-dialog-$id'), findsOneWidget);
+    await t.pump(const Duration(seconds: 3));
+    await back(t);
+    await t.pump(const Duration(seconds: 3));
+    expect(t.widget<Slider>(by('replay-slider')).value, step);
+    await click(t, 'replay-next');
+    expect(t.widget<Slider>(by('replay-slider')).value, step + 1);
+  });
+
   testWidgets('switching to rehearsal while playing freezes the source frame', (
     t,
   ) async {

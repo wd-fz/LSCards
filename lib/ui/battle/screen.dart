@@ -926,7 +926,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         child: ListenableBuilder(
           listenable: _input,
           builder: (context, _) {
-            if (!portrait && !rail && _input.reading != null) {
+            if (!rail && _input.reading != null) {
               return _dock(v, _input.reading!, false, true);
             }
             return _training && v.handOrder.isEmpty
