@@ -1,0 +1,112 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lscards/core/core.dart';
+import 'package:lscards/ui/cards/battle_card.dart';
+import 'package:lscards/ui/style.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:lscards/state/session.dart';
+import 'package:lscards/ui/battle/screen.dart';
+
+import 'harness.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(prepareUi);
+
+  testWidgets('手稿中的名称与南京总部在标准卡面上显示', (t) async {
+    final cards = [
+      'china.hq',
+      'china.northeast',
+      'china.militia',
+      'china.sunan',
+      'china.pak',
+      'china.tigers',
+      'china.katyusha',
+      'china.b29',
+      'china.mines',
+      'china.hundred',
+      'china.zhou',
+      'china.united',
+    ];
+    await mount(
+      t,
+      Scaffold(
+        backgroundColor: Tone.ground,
+        body: Center(
+          child: Wrap(
+            spacing: 16,
+            runSpacing: 16,
+            children: [
+              for (final id in cards)
+                SizedBox(
+                  width: 240,
+                  height: 336,
+                  child: BattleCardWidget(
+                    pack: base,
+                    card: base.rules[id],
+                    tilt: false,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      viewport: const Size(1040, 1072),
+    );
+    expect(find.text('南京'), findsOneWidget);
+    expect(find.text('飞虎队'), findsOneWidget);
+    expect(find.text('东北抗联'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await capture(t, 'china-lineup');
+  });
+
+  for (final vp in [const Size(390, 844), const Size(844, 390)]) {
+    testWidgets('${vp.width} 研发可取消，选择后仅提交一次', (t) async {
+      final state = MatchState(
+        a: Commander(
+          faction: 'china',
+          credits: 8,
+          capacity: 8,
+          hand: ['china.awaken'],
+        ),
+        b: Commander(faction: 'ridge'),
+        phase: Phase.battle,
+        turn: 9,
+        rng: 135,
+        pieces: [
+          Piece.deploy(1, Side.a, base.rules['china.hq'], 0),
+          Piece.deploy(2, Side.b, base.rules['ridge.hq'], 0),
+        ],
+      );
+      final session = PlaySession.sandbox(base, state);
+      await mount(
+        t,
+        BattleScreen(session: session, pack: base),
+        viewport: vp,
+      );
+      await dragTo(t, 'hand-0', 'play-field');
+      expect(by('convert-choice-china.zhou'), findsOneWidget);
+      if (const bool.fromEnvironment('CAPTURE')) {
+        final context = t.element(find.byType(Dialog));
+        await t.runAsync(() async {
+          for (final name in ['longWar', 'zhou', 'united']) {
+            await precacheImage(
+              MemoryImage(base.artwork('china.$name')!),
+              context,
+            );
+          }
+        });
+        await t.pumpAndSettle();
+      }
+      await capture(t, 'china-develop-${vp.width.toInt()}');
+      await click(t, 'convert-cancel');
+      expect(session.view!.revision, 0);
+      expect(session.view!.me.credits, 8);
+      await dragTo(t, 'hand-0', 'play-field');
+      await click(t, 'convert-choice-china.zhou');
+      expect(session.view!.revision, 1);
+      expect(session.view!.me.credits, 7);
+      expect(session.view!.hand, ['china.zhou']);
+    });
+  }
+}

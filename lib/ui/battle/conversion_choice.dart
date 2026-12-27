@@ -14,7 +14,11 @@ Future<Play?> chooseConversionCard(
   PlayerView view,
   Play route,
 ) {
-  int position(Play p) => view.handOrder.indexOf(p.handTarget!);
+  final developing = route.option != null;
+  String id(Play p) => p.option ?? view.hand[p.handTarget!];
+  int position(Play p) => developing
+      ? view.legal.indexOf(p)
+      : view.handOrder.indexOf(p.handTarget!);
   final options =
       view.legal
           .whereType<Play>()
@@ -23,7 +27,7 @@ Future<Play?> chooseConversionCard(
                 p.index == route.index &&
                 p.slot == route.slot &&
                 p.target == route.target &&
-                p.handTarget != null,
+                (developing ? p.option != null : p.handTarget != null),
           )
           .toList()
         ..sort((a, b) => position(a).compareTo(position(b)));
@@ -52,9 +56,14 @@ Future<Play?> chooseConversionCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(c.tr('play.convert'), style: heading(18)),
                         Text(
-                          c.tr('play.convertHint', results.join('、')),
+                          c.tr(developing ? 'play.develop' : 'play.convert'),
+                          style: heading(18),
+                        ),
+                        Text(
+                          developing
+                              ? c.tr('play.developHint')
+                              : c.tr('play.convertHint', results.join('、')),
                           style: heading(14, color: Tone.gold),
                         ),
                       ],
@@ -81,9 +90,11 @@ Future<Play?> chooseConversionCard(
                       Semantics(
                         button: true,
                         label:
-                            '${position(option) + 1} · ${pack.name(view.hand[option.handTarget!])}',
+                            '${options.indexOf(option) + 1} · ${pack.name(id(option))}',
                         child: InkWell(
-                          key: ValueKey('convert-choice-${option.handTarget}'),
+                          key: ValueKey(
+                            'convert-choice-${option.option ?? option.handTarget}',
+                          ),
                           onTap: () => Navigator.pop(c, option),
                           child: SizedBox(
                             width: MediaQuery.sizeOf(c).height < 430
@@ -94,8 +105,7 @@ Future<Play?> chooseConversionCard(
                               child: IgnorePointer(
                                 child: BattleCardWidget(
                                   pack: pack,
-                                  card:
-                                      pack.rules[view.hand[option.handTarget!]],
+                                  card: pack.rules[id(option)],
                                   tilt: false,
                                 ),
                               ),

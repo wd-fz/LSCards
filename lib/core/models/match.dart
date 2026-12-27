@@ -37,7 +37,9 @@ final class Piece {
     this.immune = false,
     Map<int, int> links = const {},
     this.ambushUsed = false,
-  }) : origin = origin ?? owner,
+    Map<String, int> marks = const {},
+  }) : marks = marks.isEmpty ? const {} : Map.unmodifiable(marks),
+       origin = origin ?? owner,
        _attack = attack,
        attack = links.isEmpty
            ? attack
@@ -80,6 +82,10 @@ final class Piece {
   );
 
   final int uid;
+  final Map<String, int> marks;
+  int mark(String key) => marks[key] ?? 0;
+  Piece marked(String key, int value) =>
+      copyWith(marks: {...marks, key: value}..removeWhere((k, v) => v == 0));
   // owner 是目前能指挥这支部队的一方，origin 决定离场时回到谁的牌区。
   final Side owner, origin;
   final String cardId;
@@ -166,6 +172,7 @@ final class Piece {
   );
 
   Piece copyWith({
+    String? cardId,
     int? slot,
     Side? owner,
     Lane? lane,
@@ -183,11 +190,12 @@ final class Piece {
     bool? immune,
     Map<int, int>? links,
     bool? ambushUsed,
+    Map<String, int>? marks,
   }) => Piece(
     uid: uid,
     owner: owner ?? this.owner,
     origin: origin,
-    cardId: cardId,
+    cardId: cardId ?? this.cardId,
     slot: slot ?? this.slot,
     lane: lane ?? this.lane,
     attack: attack ?? _attack,
@@ -204,10 +212,12 @@ final class Piece {
     suppressed: suppressed ?? this.suppressed,
     pinnedUntil: pinnedUntil ?? this.pinnedUntil,
     ambushUsed: ambushUsed ?? this.ambushUsed,
+    marks: marks ?? this.marks,
   );
 
   factory Piece.fromJson(Json j) => Piece(
     uid: j['uid'] as int,
+    marks: asJson(j['marks'] ?? <String, Object?>{}).cast<String, int>(),
     owner: Side.values.byName(j['owner'] as String),
     origin: enumOrNull(Side.values, j['origin']),
     cardId: j['cardId'] as String,
@@ -236,6 +246,7 @@ final class Piece {
 
   Json toJson() => {
     'uid': uid,
+    if (marks.isNotEmpty) 'marks': marks,
     'owner': owner.name,
     if (origin != owner) 'origin': origin.name,
     'cardId': cardId,
@@ -360,6 +371,8 @@ final class Commander {
     this.coveredCost = 0,
     this.fatigue = 0,
     this.morale = 0,
+    this.lastLoss,
+    Map<String, int> campaign = const {},
     Iterable<int> revealed = const [],
     Iterable<String> formation = const [],
     this.reserve = false,
@@ -368,7 +381,8 @@ final class Commander {
     Iterable<String> secrets = const [],
     Iterable<String> discard = const [],
     List<({int position, bool known})>? displaySlots,
-  }) : _displaySlots = displaySlots == null
+  }) : campaign = campaign.isEmpty ? const {} : Map.unmodifiable(campaign),
+       _displaySlots = displaySlots == null
            ? null
            : List.unmodifiable(displaySlots),
        revealed = revealed.isEmpty ? const {} : Set.unmodifiable(revealed),
@@ -379,6 +393,9 @@ final class Commander {
        discard = List.unmodifiable(discard);
 
   final String faction;
+  final String? lastLoss;
+  final Map<String, int> campaign;
+  int count(String key) => campaign[key] ?? 0;
   final int credits, capacity, fatigue, morale;
   // Part of the concealed payment already absorbed by a balance hitting 0 or 24.
   final int coveredCost;
@@ -482,6 +499,8 @@ final class Commander {
     int? coveredCost,
     int? fatigue,
     int? morale,
+    String? lastLoss,
+    Map<String, int>? campaign,
     Iterable<int>? revealed,
     Iterable<String>? formation,
     bool? reserve,
@@ -498,6 +517,8 @@ final class Commander {
     coveredCost: coveredCost ?? this.coveredCost,
     fatigue: fatigue ?? this.fatigue,
     morale: morale ?? this.morale,
+    lastLoss: lastLoss ?? this.lastLoss,
+    campaign: campaign ?? this.campaign,
     revealed: revealed ?? this.revealed,
     formation: formation ?? this.formation,
     reserve: reserve ?? this.reserve,
@@ -527,6 +548,8 @@ final class Commander {
 
   factory Commander.fromJson(Json j) => Commander(
     faction: j['faction'] as String,
+    lastLoss: j['lastLoss'] as String?,
+    campaign: asJson(j['campaign'] ?? <String, Object?>{}).cast<String, int>(),
     credits: j['credits'] as int,
     capacity: j['capacity'] as int,
     coveredCost: j['coveredCost'] as int? ?? 0,
@@ -543,6 +566,8 @@ final class Commander {
 
   Json toJson() => {
     'faction': faction,
+    'lastLoss': ?lastLoss,
+    if (campaign.isNotEmpty) 'campaign': campaign,
     'credits': credits,
     'capacity': capacity,
     if (coveredCost != 0) 'coveredCost': coveredCost,

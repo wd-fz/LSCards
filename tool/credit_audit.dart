@@ -23,7 +23,7 @@ final class CreditAudit {
       '$cause, turn ${before.turn}, $side #${before.revision} ${action.toJson()}',
     );
     int price(GameAction a) => switch (a) {
-      Play(:final index) => rules[p.hand[index]].cost,
+      Play(:final index) => rules[view.hand[index]].cost,
       Advance(:final unit) ||
       Attack(:final unit) => rules[before.piece(unit)!.cardId].operation,
       _ => 0,
@@ -83,7 +83,11 @@ final class CreditAudit {
     final replenished = bonuses.fold<int>(0, (n, e) => n + e.value!);
     final reserve = action is CallReserve ? credits.single.value! : 0;
     final end = next.player(side);
-    if (p.credits -
+    final refill = result.events.any(
+      (e) => e.type == EventType.turn && e.side == side,
+    );
+    final starting = refill ? next.player(side).capacity : p.credits;
+    if (starting -
             cost +
             replenished +
             reserve +

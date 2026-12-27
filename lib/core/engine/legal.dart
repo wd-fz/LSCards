@@ -4,6 +4,8 @@ import '../models/match.dart';
 import '../models/types.dart';
 import '../tcte/nodes.dart';
 import 'credits.dart';
+import 'development.dart';
+import '../models/maneuver.dart';
 
 /// A lone front unit stays put. With comrades beside it, changing sides
 /// requires space on the new controller's support line.
@@ -43,7 +45,10 @@ final class Legality {
             (filter.side == Allegiance.ally) == (side == piece.owner)) &&
         (filter.lane == null || filter.lane == piece.lane) &&
         (filter.maxAttack == null || piece.attack <= filter.maxAttack!) &&
-        (filter.kind == null || filter.kind == rules[piece.cardId].kind) &&
+        (filter.kind == null ||
+            filter.kind == rules[piece.cardId].kind ||
+            filter.kind == CardKind.tank &&
+                activeRule(rules, piece, Maneuver.division511)) &&
         (filter.trait == null || piece.has(filter.trait!));
   }
 
@@ -62,7 +67,22 @@ final class Legality {
               e.type == EffectType.control &&
               e.selector.target == Target.manual,
         );
+    var matched = false;
     for (final p in s.pieces) {
+      if (card.kind == CardKind.order &&
+          activeRule(rules, p, Maneuver.german)) {
+        continue;
+      }
+      if (card.maneuver == Maneuver.wan && p.has(Trait.resistance)) continue;
+      if (card.maneuver == Maneuver.spark && !canTakeCommand(s, s.active, p)) {
+        continue;
+      }
+      if (card.maneuver == Maneuver.pak || card.maneuver == Maneuver.raid) {
+        if (p.has(Trait.covert) ||
+            rules[p.cardId].cost > (card.maneuver == Maneuver.pak ? 4 : 1)) {
+          continue;
+        }
+      }
       // 指令不能指定隐蔽单位。手动部署选项也不能借兵种或词条泄露暗牌。
       if (p.has(Trait.covert) &&
           (card.kind == CardKind.order ||
@@ -90,8 +110,13 @@ final class Legality {
             matches(c, s.active, p) &&
             (c.includeHq || rules[p.cardId].kind != CardKind.headquarters),
       )) {
+        matched = true;
         yield p.uid;
       }
+    }
+    if (card.maneuver?.selector != null) {
+      if (!matched && card.kind.isUnit) yield null;
+      return;
     }
     // 仅有可选钳击目标时允许单独部署，有其它必选目标时仍须指定。
     if (card.abilities
@@ -131,6 +156,17 @@ final class Legality {
 
   bool inRange(MatchState s, Piece attacker, Piece defender) {
     if (attacker.owner == defender.owner || defender.has(Trait.smoke)) {
+      return false;
+    }
+    if (attacker.has(Trait.blitz) &&
+        !activeRule(rules, defender, Maneuver.liu) &&
+        s.pieces.any(
+          (u) =>
+              u.owner != attacker.owner &&
+              !u.has(Trait.covert) &&
+              activeRule(rules, u, Maneuver.liu) &&
+              inRange(s, attacker, u),
+        )) {
       return false;
     }
     final kind = rules[attacker.cardId].kind;
@@ -196,21 +232,34 @@ final class Legality {
     final balance = CreditBalance(p, rules, edition: creditRules);
     if (balance.canReserve) yield const CallReserve();
     for (final (i, id) in p.hand.indexed) {
-      final card = rules[id];
+      final card = inHand(rules, s, actor, id);
       if (balance.available < card.cost || card.kind == CardKind.headquarters) {
         continue;
       }
       if (card.kind == CardKind.counter && p.secrets.length >= secretLimit) {
         continue;
       }
-      for (final handTarget in _handChoices(p, i, card)) {
-        for (final target in _choices(s, card)) {
-          if (card.kind.isUnit) {
-            for (final slot in _slots(s, Lane.support)) {
-              yield Play(i, slot: slot, target: target, handTarget: handTarget);
+      for (final option in develop(rules, s, card)) {
+        for (final handTarget in _handChoices(p, i, card)) {
+          for (final target in _choices(s, card)) {
+            if (card.kind.isUnit) {
+              for (final slot in _slots(s, Lane.support)) {
+                yield Play(
+                  i,
+                  slot: slot,
+                  target: target,
+                  handTarget: handTarget,
+                  option: option,
+                );
+              }
+            } else {
+              yield Play(
+                i,
+                target: target,
+                handTarget: handTarget,
+                option: option,
+              );
             }
-          } else {
-            yield Play(i, target: target, handTarget: handTarget);
           }
         }
       }
@@ -224,10 +273,13 @@ final class Legality {
           (u.fresh && !u.has(Trait.blitz))) {
         continue;
       }
+      final tank =
+          card.kind == CardKind.tank ||
+          activeRule(rules, u, Maneuver.division511);
       // 坦克可以先射击清空前线，再付费推进。移动不会重置攻击次数。
       if (u.lane == Lane.support &&
           !u.moved &&
-          (u.attacks == 0 || card.kind == CardKind.tank) &&
+          (u.attacks == 0 || tank) &&
           (s.front == null || s.front == actor)) {
         for (final slot in _slots(s, Lane.front)) {
           yield Advance(u.uid, slot);
@@ -235,8 +287,13 @@ final class Legality {
       }
       // 坦克推进后仍可攻击，但每个动作分别付费。
       if (u.attack <= 0 ||
-          (u.moved && card.kind != CardKind.tank) ||
-          u.attacks >= (u.has(Trait.doubleStrike) ? 2 : 1)) {
+          activeRule(rules, u, Maneuver.puppet) ||
+          (u.moved && !tank) ||
+          u.attacks >=
+              (u.has(Trait.doubleStrike) ||
+                      activeRule(rules, u, Maneuver.sichuan)
+                  ? 2
+                  : 1)) {
         continue;
       }
       for (final d in s.pieces) {
@@ -253,7 +310,8 @@ final class Legality {
             a.index == b.index &&
                 a.slot == b.slot &&
                 a.target == b.target &&
-                a.handTarget == b.handTarget,
+                a.handTarget == b.handTarget &&
+                a.option == b.option,
           (Advance a, Advance b) => a.unit == b.unit && a.slot == b.slot,
           (Attack a, Attack b) => a.unit == b.unit && a.target == b.target,
           (Disarm a, Disarm b) => a.index == b.index,

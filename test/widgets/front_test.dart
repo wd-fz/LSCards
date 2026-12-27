@@ -102,12 +102,12 @@ void main() {
       await click(t, 'home-decks');
       await click(t, 'new-blank');
       final main = t.widget<DropdownButton<String>>(by('main-faction'));
-      expect(main.items!.map((i) => i.value), hasLength(5));
+      expect(main.items!.map((i) => i.value), hasLength(6));
       expect(main.items!.map((i) => i.value), isNot(contains('dune')));
       await click(t, 'main-faction');
       await tapText(t, base.name('ember'));
       final ally = t.widget<DropdownButton<String>>(by('ally-faction'));
-      expect(ally.items!.map((i) => i.value), hasLength(10));
+      expect(ally.items!.map((i) => i.value), hasLength(11));
       expect(ally.items!.map((i) => i.value), isNot(contains('ember')));
       await click(t, 'ally-faction');
       await tapText(t, base.name('dune'));

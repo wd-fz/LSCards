@@ -9,6 +9,7 @@ final class _Context {
     this.held,
     this.played,
     this.orderCard,
+    this.option,
     this.neighbours,
     this.order = false,
   });
@@ -18,6 +19,7 @@ final class _Context {
   final Piece? self, source;
   final int? chosen, held;
   final CardDef? played, orderCard;
+  final String? option;
   bool cancelled = false;
 }
 
@@ -48,6 +50,14 @@ extension _Interpreter on _Resolution {
   }
 
   void execute(CardDef card, Trigger trigger, _Context ctx, int depth) {
+    if (card.maneuver case final rule?) {
+      budget.spend(depth);
+      if (ctx.self != null) {
+        battalion(rule, trigger, ctx, depth + 1);
+      } else if (trigger == Trigger.deploy) {
+        resolveOrder(rule, ctx, depth + 1);
+      }
+    }
     for (final a in card.abilities) {
       budget.spend(depth);
       if (finished) return;
@@ -75,7 +85,12 @@ extension _Interpreter on _Resolution {
         budget.spend(0);
         if (a.trigger == trigger && passes(a.condition, ctx, 1)) matches.add(a);
       }
-      if (matches.isEmpty) continue;
+      final special =
+          secret.maneuver == Maneuver.blue && trigger == Trigger.enemyAttack ||
+          secret.maneuver == Maneuver.quiet &&
+              trigger == Trigger.enemyPlay &&
+              card.kind == CardKind.order;
+      if (matches.isEmpty && !special) continue;
       final revealed = playerNow.revealCounter(i);
       final remaining = revealed.secrets.fold<int>(
         0,
@@ -95,6 +110,14 @@ extension _Interpreter on _Resolution {
           target: target,
         ),
       );
+      if (special) {
+        if (secret.maneuver == Maneuver.blue) {
+          strikeAll(side.other, card.operation + 2, 1);
+        } else {
+          quiet(side);
+          ctx.cancelled = true;
+        }
+      }
       for (final a in matches) {
         effects(a, ctx, 1);
       }
@@ -263,6 +286,7 @@ extension _Interpreter on _Resolution {
         if (gained == 0) return;
         player(side, p.copyWith(capacity: slots));
         events.add(GameEvent(EventType.capacity, side: side, value: gained));
+        gainedSlots(side);
         // A filled slot pays only for slots actually created, even at 23/24.
         if (e.type == EffectType.filledCapacity) supply(side, gained);
       case EffectType.destroyCapacity:
@@ -273,6 +297,7 @@ extension _Interpreter on _Resolution {
         // credits, including temporary supply and concealed counter costs.
         player(side, p.copyWith(capacity: p.capacity - lost));
         events.add(GameEvent(EventType.capacity, side: side, value: -lost));
+        if (tracking) increment(side, "lost", lost);
       case EffectType.credits:
         supply(side, e.amount);
       case EffectType.summon:
@@ -411,6 +436,9 @@ extension _Interpreter on _Resolution {
           ),
         );
         traitEvent(p, trait, stacks - previous);
+        if (p.has(Trait.smoke) && !next.contains(Trait.smoke)) {
+          smokeLifted(s.piece(p.uid)!);
+        }
       case EffectType.immunity:
         if (p.immune) return;
         replace(p.copyWith(immune: true));
@@ -490,11 +518,14 @@ extension _Interpreter on _Resolution {
         } else {
           player(recipient, owner.copyWith(hand: [...owner.hand, p.cardId]));
         }
+        if (activeRule(rules, p, Maneuver.is2) && owner.handSize < handLimit) {
+          summon(recipient, base, depth + 1);
+        }
       case EffectType.suppress:
-        if (!base.kind.isUnit) return;
+        if (!base.kind.isUnit || p.mark('steadfast') > 0) return;
         if (p.has(Trait.covert)) expose(p);
         unlinkPartners({target});
-        replace(p.suppress(base));
+        replace(p.suppress(base).copyWith(marks: const {}));
         events.add(GameEvent(EventType.suppress, side: side, target: target));
       default:
         throw StateError('Expected piece effect');

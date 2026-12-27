@@ -228,5 +228,79 @@
       "frost.sled": 1,
       "frost.thinice": 1
     }
+  },
+  {
+    "name": "starter.china1",
+    "faction": "china",
+    "copies": {
+      "china.armed": 2,
+      "china.cheer": 1,
+      "china.firstArmy": 2,
+      "china.guerrilla": 1,
+      "china.hurrah": 3,
+      "china.incident": 1,
+      "china.independent": 2,
+      "china.intelligence": 1,
+      "china.light": 3,
+      "china.militia": 2,
+      "china.mines": 2,
+      "china.mountainGun": 2,
+      "china.northeast": 4,
+      "china.sunan": 2,
+      "china.tai": 1,
+      "china.taiyuan": 3,
+      "china.united": 1,
+      "china.xiangxi": 3,
+      "china.yellowRiver": 1,
+      "china.zhou": 2
+    }
+  },
+  {
+    "name": "starter.china2",
+    "faction": "china",
+    "copies": {
+      "china.partisan": 3,
+      "china.kid": 2,
+      "china.militia": 3,
+      "china.shandong": 3,
+      "china.light35": 2,
+      "china.division514": 3,
+      "china.redArmy": 2,
+      "china.sabre": 2,
+      "china.hero": 2,
+      "china.pk36": 2,
+      "china.redGuard": 1,
+      "china.cadre": 1,
+      "china.hundred": 1,
+      "china.hanyang": 3,
+      "china.star": 2,
+      "china.awaken": 2,
+      "china.research": 2,
+      "china.chiang": 2,
+      "china.volunteer": 1
+    }
+  },
+  {
+    "name": "starter.china3",
+    "faction": "china",
+    "copies": {
+      "china.militia": 4,
+      "china.northeast": 3,
+      "china.xiangxi": 3,
+      "china.supportML": 2,
+      "china.iSix": 3,
+      "china.chennault": 3,
+      "china.mountainGun": 2,
+      "china.shandong": 2,
+      "china.tigers": 2,
+      "china.b24d": 2,
+      "china.b24j": 2,
+      "china.b29": 1,
+      "china.volunteer": 2,
+      "china.hurrah": 3,
+      "china.awaken": 2,
+      "china.star": 2,
+      "china.united": 1
+    }
   }
 ]

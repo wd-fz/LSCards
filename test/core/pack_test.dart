@@ -31,24 +31,24 @@ void main() {
   });
 
   test('bundled source pack: all kinds, all traits, all rarities and no diagnostics', () {
-    expect(pack.rules.cards.length, 407);
-    expect(pack.rules.factions.length, 10);
-    expect(pack.rules.cards.values.where((c) => c.collectible).length, 390);
+    expect(pack.rules.cards.length, 557);
+    expect(pack.rules.factions.length, 11);
+    expect(pack.rules.cards.values.where((c) => c.collectible).length, 520);
     expect(
       pack.rules.cards.values.map((c) => c.kind).toSet(),
       CardKind.values.toSet(),
     );
     expect(
       pack.rules.cards.values.expand((c) => c.traits).toSet(),
-      // 抵抗可以在工坊使用，待手稿核对后再加入内置牌。
-      Trait.values
-          .where((t) => !t.runtimeOnly && t != Trait.resistance)
-          .toSet(),
+      Trait.values.where((t) => !t.runtimeOnly).toSet(),
     );
     expect(const CardLinter().check(pack.rules), isEmpty);
     for (final card in pack.rules.cards.values) {
       expect(pack.name(card.id), isNot(card.id));
-      if (card.traits.isNotEmpty || card.abilities.isNotEmpty) {
+      if (card.traits.isNotEmpty ||
+          card.abilities.isNotEmpty ||
+          card.maneuver != null ||
+          card.id == 'china.hq') {
         expect(pack.description(card.id), isNotEmpty);
       } else {
         expect(pack.description(card.id), isEmpty);

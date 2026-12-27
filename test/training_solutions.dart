@@ -65,4 +65,5 @@ const solutions = <String, List<GameAction>>{
     Attack(4, 2),
   ],
   'dock': [Play(0), Play(0), Play(0, slot: 0), Attack(3, 2)],
+  'resistance': [Play(0, slot: 0), Play(0, slot: 0), Play(0), Attack(4, 2)],
 };

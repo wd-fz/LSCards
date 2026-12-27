@@ -76,10 +76,14 @@ class FieldPrint extends StatelessWidget {
     final suppressed = stats?.suppressed == true;
     final text = suppressed
         ? context.tr('battle.suppressed')
-        : hq && description.isEmpty
-        ? stats == null
-              ? context.tr('battle.hqDefense', card.health)
-              : "${context.tr('battle.defense')} ${stats.health}"
+        : hq
+        ? [
+            if (stats == null)
+              context.tr('battle.hqDefense', card.health)
+            else
+              "${context.tr('battle.defense')} ${stats.health}",
+            if (description.isNotEmpty) description,
+          ].join('\n')
         : description;
     final rank = context.tr('rarity.${card.rarity.name}');
     Widget panel(Rect rect, Widget content, {Color color = Stock.ink}) =>

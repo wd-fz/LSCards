@@ -6,6 +6,8 @@ import '../models/match.dart';
 import '../models/types.dart';
 import '../tcte/nodes.dart';
 import 'view.dart';
+import 'development.dart';
+import '../models/maneuver.dart';
 
 enum ReturnFire { none, simultaneous, ambush }
 
@@ -33,6 +35,34 @@ int damageAfterArmor(Piece target, int raw, {bool ignoreArmor = false}) =>
         raw - (ignoreArmor || !target.has(Trait.armor) ? 0 : target.armor),
       );
 
+int combatPower(RuleBook rules, Piece attacker, Piece target, {int bonus = 1}) {
+  final kind = rules[target.cardId].kind;
+  var power = attacker.attack;
+  if (activeRule(rules, attacker, Maneuver.partisan) &&
+          kind.isUnit &&
+          !kind.isAir ||
+      activeRule(rules, attacker, Maneuver.howitzer) &&
+          kind == CardKind.infantry) {
+    power *= 2;
+  }
+  if (activeRule(rules, attacker, Maneuver.katyusha)) power += bonus;
+  return power;
+}
+
+int effectiveDamage(
+  RuleBook rules,
+  Piece target,
+  int raw, {
+  bool ignoreArmor = false,
+}) {
+  final amount = damageAfterArmor(target, raw, ignoreArmor: ignoreArmor);
+  if (activeRule(rules, target, Maneuver.mu) ||
+      !ignoreArmor && activeRule(rules, target, Maneuver.thousand)) {
+    return min(amount, 1);
+  }
+  return amount;
+}
+
 typedef FireEstimate = ({int dealt, int taken, bool conditional});
 
 /// Public exchange only. Never run TCTE, roll the RNG or inspect hidden cards
@@ -45,24 +75,26 @@ FireEstimate estimateFire(RuleBook rules, PlayerView view, Attack attack) {
   final reaction = returnFire(rules, a, d);
   final taken = reaction == ReturnFire.none
       ? 0
-      : min(a.health, damageAfterArmor(a, d.attack));
+      : min(a.health, effectiveDamage(rules, a, combatPower(rules, d, a)));
   // 伏击先杀死攻击者时，防守方不受这次攻击的伤害。
   final dealt = reaction == ReturnFire.ambush && taken >= a.health
       ? 0
-      : min(d.health, damageAfterArmor(d, a.attack));
+      : min(d.health, effectiveDamage(rules, d, combatPower(rules, a, d)));
 
   bool mayTrigger(Piece u, int loss) =>
       !u.suppressed &&
-      rules[u.cardId].abilities.any(
-        (ability) => switch (ability.trigger) {
-          Trigger.beforeAttack => u == a,
-          Trigger.hurt => loss > 0 && loss < u.health,
-          Trigger.death => loss >= u.health,
-          Trigger.kill =>
-            loss < u.health && (u == a ? dealt >= d.health : taken >= a.health),
-          _ => false,
-        },
-      );
+      (rules[u.cardId].maneuver != null ||
+          rules[u.cardId].abilities.any(
+            (ability) => switch (ability.trigger) {
+              Trigger.beforeAttack => u == a,
+              Trigger.hurt => loss > 0 && loss < u.health,
+              Trigger.death => loss >= u.health,
+              Trigger.kill =>
+                loss < u.health &&
+                    (u == a ? dealt >= d.health : taken >= a.health),
+              _ => false,
+            },
+          ));
   return (
     dealt: dealt,
     taken: taken,

@@ -393,7 +393,7 @@ void main() {
   });
 
   test('五个预组各有四张转换牌，五张转换衍生牌不能组入，沙盒保留循环引用', () async {
-    for (final d in presets(pack, strict: true)) {
+    for (final d in presets(pack.beforeManuscript!, strict: true)) {
       expect(
         d.cards.where(
           (id) => pack.rules[id].abilities
@@ -450,6 +450,12 @@ void main() {
       pack.beforeSupport!,
       'ed2c3cb9303ad3c5d698bdc9a08aabe57acf16a56018672c33d132f0b69d24d0',
       337,
+    ),
+    (
+      '1.10.0',
+      pack.beforeManuscript!,
+      '9f27a0344e91026957e9c212710e6b6d698f4220c718e7584a94289dd9d776d3',
+      407,
     ),
     (
       '1.9.0',

@@ -151,7 +151,7 @@ final class BattleInput extends ChangeNotifier {
         .where(
           (a) =>
               a is! Play ||
-              a.handTarget == null ||
+              a.handTarget == null && a.option == null ||
               routes.add((a.slot, a.target)),
         )
         .toList();

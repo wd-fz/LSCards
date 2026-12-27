@@ -1,6 +1,7 @@
 import '../engine/codec.dart';
 import '../tcte/nodes.dart';
 import 'types.dart';
+import 'maneuver.dart';
 
 /// There is deliberately no display name, artwork, or text in this model.
 final class CardDef {
@@ -17,6 +18,7 @@ final class CardDef {
     this.armor = 0,
     this.resistance = 0,
     this.token = false,
+    this.maneuver,
     Iterable<Trait> traits = const [],
     Iterable<Ability> abilities = const [],
   }) : traits = Set.unmodifiable(traits),
@@ -30,22 +32,58 @@ final class CardDef {
   int get intel => effects
       .where((e) => e.type == EffectType.intel)
       .fold(0, (n, e) => n + e.amount);
-  bool get promotes => effects.any((e) => e.type == EffectType.promote);
-  bool get addsSlots => effects.any((e) => e.type.addsSlots);
+  bool get promotes =>
+      maneuver == Maneuver.yunnan ||
+      effects.any((e) => e.type == EffectType.promote);
+  bool get addsSlots =>
+      const {
+        Maneuver.incident,
+        Maneuver.hurrah,
+        Maneuver.production,
+        Maneuver.distance,
+      }.contains(maneuver) ||
+      effects.any((e) => e.type.addsSlots);
   bool get destroysSlots =>
+      const {
+        Maneuver.feint,
+        Maneuver.mines,
+        Maneuver.martyr,
+        Maneuver.solidarity,
+      }.contains(maneuver) ||
       effects.any((e) => e.type == EffectType.destroyCapacity);
-  bool get clearsBoard => effects.any(
-    (e) =>
-        e.selector.target == Target.allEnemies &&
-        const {
-          EffectType.damage,
-          EffectType.barrage,
-          EffectType.destroy,
-          EffectType.recall,
-          EffectType.retreat,
-          EffectType.convert,
-        }.contains(e.type),
-  );
+  bool get clearsBoard =>
+      const {
+        Maneuver.wuhan,
+        Maneuver.martyr,
+        Maneuver.bayonet,
+        Maneuver.rail,
+        Maneuver.azure,
+        Maneuver.people,
+        Maneuver.yellowRiver,
+        Maneuver.wolf,
+        Maneuver.wang,
+        Maneuver.purge,
+        Maneuver.flood,
+        Maneuver.fireOnMe,
+        Maneuver.inch,
+        Maneuver.rise,
+        Maneuver.untilEnd,
+        Maneuver.blue,
+        Maneuver.alliance,
+        Maneuver.mines,
+      }.contains(maneuver) ||
+      effects.any(
+        (e) =>
+            e.selector.target == Target.allEnemies &&
+            const {
+              EffectType.damage,
+              EffectType.barrage,
+              EffectType.destroy,
+              EffectType.recall,
+              EffectType.retreat,
+              EffectType.convert,
+            }.contains(e.type),
+      );
   final CardKind kind;
   final Rarity rarity;
   int get copyLimit => collectible ? rarity.copies : 0;
@@ -54,6 +92,7 @@ final class CardDef {
       collectible && rarity == Rarity.elite && faction != main;
   final int cost, operation, attack, health, armor, resistance;
   final bool token;
+  final Maneuver? maneuver;
   final Set<Trait> traits;
   final List<Ability> abilities;
 
@@ -64,11 +103,14 @@ final class CardDef {
   );
 
   bool get collectible => kind != CardKind.headquarters && !token;
-  Iterable<Selector> get choices => abilities
-      .where((a) => a.trigger == Trigger.deploy)
-      .expand((a) => a.effects)
-      .map((e) => e.selector)
-      .where((s) => s.target == Target.manual);
+  Iterable<Selector> get choices sync* {
+    if (maneuver?.selector case final pick?) yield pick;
+    yield* abilities
+        .where((a) => a.trigger == Trigger.deploy)
+        .expand((a) => a.effects)
+        .map((e) => e.selector)
+        .where((s) => s.target == Target.manual);
+  }
 
   CardDef copyWith({
     String? id,
@@ -83,6 +125,7 @@ final class CardDef {
     int? armor,
     int? resistance,
     bool? token,
+    bool removeManeuver = false,
     Iterable<Trait>? traits,
     Iterable<Ability>? abilities,
   }) => CardDef(
@@ -98,6 +141,7 @@ final class CardDef {
     armor: armor ?? this.armor,
     resistance: resistance ?? this.resistance,
     token: token ?? this.token,
+    maneuver: removeManeuver ? null : maneuver,
     traits: traits ?? this.traits,
     abilities: abilities ?? this.abilities,
   );
@@ -115,6 +159,7 @@ final class CardDef {
     armor: j['armor'] as int? ?? 0,
     resistance: j['resistance'] as int? ?? 0,
     token: j['token'] as bool? ?? false,
+    maneuver: enumOrNull(Maneuver.values, j['maneuver']),
     traits: strings(j['traits'] ?? []).map(Trait.values.byName),
     abilities: readList(j['abilities'] ?? [], Ability.fromJson),
   );
@@ -132,6 +177,7 @@ final class CardDef {
     'armor': armor,
     if (resistance != 0) 'resistance': resistance,
     'token': token,
+    'maneuver': ?maneuver?.name,
     'traits': traits.map((t) => t.name).toList()..sort(),
     'abilities': abilities.map((a) => a.toJson()).toList(),
   };
@@ -216,6 +262,7 @@ final class RuleBook {
   CardDef? resolve(String id) {
     if (!id.startsWith(':')) return cards[id];
     if (_copies[id] case final known?) return known;
+    if (id.startsWith(':v:')) return _resolveVariant(id);
     final fields = id.split(':');
     if (fields.length != 3 ||
         !(factions.containsKey(fields[1]) ||
@@ -234,6 +281,65 @@ final class RuleBook {
       health: 1,
       traits: {...original.traits, Trait.captured},
     );
+  }
+
+  // Hand and deck modifiers travel with that single copy, even after a save
+  // or a transfer. Encode absolute values so repeated changes stay bounded.
+  CardDef variant(
+    CardDef c, {
+    int? cost,
+    int? operation,
+    int? attack,
+    int? health,
+    int? resistance,
+    Set<Trait> grant = const {},
+  }) {
+    final values = [
+      (cost ?? c.cost).clamp(0, 999),
+      (operation ?? c.operation).clamp(0, 999),
+      (attack ?? c.attack).clamp(0, 999),
+      (health ?? c.health).clamp(c.kind.isUnit ? 1 : 0, 999),
+      (resistance ?? c.resistance).clamp(0, 999),
+      {...c.traits, ...grant}.fold<int>(0, (n, t) => n | (1 << t.index)),
+    ];
+    final id = ':v:${c.faction}:${values.join(".")}:${printId(c.id)}';
+    return this[id];
+  }
+
+  CardDef? _resolveVariant(String id) {
+    final f = id.split(':');
+    if (f.length != 5 ||
+        !factions.containsKey(f[2]) && f[2] != CardDef.neutralFaction) {
+      return null;
+    }
+    final c = cards[f.last];
+    if (c == null || c.kind == CardKind.headquarters) return null;
+    final numbers = f[3].split('.').map((v) => int.tryParse(v) ?? -1).toList();
+    if (numbers.length != 6 ||
+        numbers.take(5).any((n) => n < 0 || n > 999) ||
+        numbers.last < 0 ||
+        numbers.last >= 1 << Trait.values.length ||
+        c.kind.isUnit && numbers[3] < 1) {
+      return null;
+    }
+    final traits = {
+      for (final t in Trait.values)
+        if (numbers.last & (1 << t.index) != 0) t,
+      if (numbers[4] > 0) Trait.resistance,
+    };
+    final copy = c.copyWith(
+      id: id,
+      faction: f[2],
+      token: c.token || traits.contains(Trait.captured),
+      cost: numbers[0],
+      operation: numbers[1],
+      attack: numbers[2],
+      health: numbers[3],
+      resistance: numbers[4],
+      traits: traits,
+    );
+    if (_copies.length < 4096) _copies[id] = copy;
+    return copy;
   }
 
   CardDef operator [](String id) =>

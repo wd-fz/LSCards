@@ -199,11 +199,13 @@ final class Opponent {
           score += v.me.capacity < naturalCreditLimit ? 10 : 2;
         }
         if (card.destroysSlots && card.kind == CardKind.order) {
-          final pure = card.effects.every(
-            (e) =>
-                e.type == EffectType.destroyCapacity &&
-                e.selector.target == Target.enemyHq,
-          );
+          final pure =
+              card.effects.isNotEmpty &&
+              card.effects.every(
+                (e) =>
+                    e.type == EffectType.destroyCapacity &&
+                    e.selector.target == Target.enemyHq,
+              );
           if (pure && v.opponent.capacity == 0) return -1;
           // Prioritize slowing an opponent who has ramped ahead.
           if (v.opponent.capacity > v.me.capacity) score += 12;
@@ -253,6 +255,7 @@ final class Opponent {
         if (card.kind == CardKind.counter) score -= 10;
         if (card.kind == CardKind.order &&
             card.clearsBoard &&
+            card.effects.isNotEmpty &&
             card.effects.every((e) => e.selector.target == Target.allEnemies) &&
             !card.effects.any(
               (e) => v.pieces.any(
@@ -270,8 +273,80 @@ final class Opponent {
         }
         final victim = target == null ? null : v.piece(target);
         if (victim?.masked == true) return score;
+        if (card.maneuver case final rule?) {
+          final units = v.pieces.where(
+            (u) => !u.masked && rules[u.cardId].kind.isUnit,
+          );
+          final own = units.where((u) => u.owner == v.side);
+          final enemy = units.where((u) => u.owner != v.side);
+          final resist = own.where((u) => u.has(Trait.resistance)).length;
+          final hostile = const {
+            Maneuver.sunset,
+            Maneuver.loyalty,
+            Maneuver.supportML,
+            Maneuver.guangxi,
+            Maneuver.raid,
+          };
+          if (hostile.contains(rule) && victim?.owner == v.side) return -1000;
+          if (rule == Maneuver.light && victim?.owner != v.side ||
+              rule == Maneuver.youth && victim?.owner != v.side) {
+            return -1000;
+          }
+          if (rule == Maneuver.cheer && resist < 2 ||
+              rule == Maneuver.wan && resist == 0 ||
+              rule == Maneuver.firepower && own.isEmpty ||
+              rule == Maneuver.archive && !own.any((u) => u.attack >= 4) ||
+              rule == Maneuver.endless &&
+                  v.me.discard.every((id) => !rules[id].kind.isUnit)) {
+            return -1;
+          }
+          if (const {
+            Maneuver.will,
+            Maneuver.hundred,
+            Maneuver.united,
+            Maneuver.conference,
+          }.contains(rule)) {
+            if (own.isEmpty) return -1;
+            score += own.length * 12;
+          }
+          if (const {
+            Maneuver.wang,
+            Maneuver.fireOnMe,
+            Maneuver.martyr,
+            Maneuver.inch,
+            Maneuver.flood,
+            Maneuver.bayonet,
+            Maneuver.people,
+            Maneuver.purge,
+            Maneuver.wuhan,
+          }.contains(rule)) {
+            if (enemy.length <= own.length) return -1;
+            score += 15 * (enemy.length - own.length);
+          }
+          if (rule == Maneuver.august) {
+            final ours = v.pieces.firstWhere(
+              (p) =>
+                  p.owner == v.side &&
+                  rules[p.cardId].kind == CardKind.headquarters,
+            );
+            final theirs = v.pieces.firstWhere(
+              (p) =>
+                  p.owner != v.side &&
+                  !p.masked &&
+                  rules[p.cardId].kind == CardKind.headquarters,
+            );
+            if (theirs.immune) return -1;
+            if (ours.health >= theirs.health) return 9000;
+          }
+          if (action.option case final option?) {
+            final next = rules[option];
+            score += next.cost <= v.me.capacity + 1 ? 10 : 0;
+            if (next.kind.isUnit) score += next.attack;
+          }
+        }
         if (card.kind == CardKind.order &&
-            card.abilities.expand((a) => a.effects).every((e) {
+            card.effects.isNotEmpty &&
+            card.effects.every((e) {
               if (e.type != EffectType.damage &&
                   e.type != EffectType.immunity) {
                 return false;

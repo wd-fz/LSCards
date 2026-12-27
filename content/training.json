@@ -680,5 +680,22 @@
     "deck": [
       "tide.tern"
     ]
+  },
+  {
+    "id": "resistance",
+    "cover": "china.mountainGun",
+    "faction": "china",
+    "enemy": "ridge",
+    "credits": 10,
+    "defense": 3,
+    "pieces": [],
+    "hand": [
+      "china.northeast",
+      "china.mountainGun",
+      "china.united"
+    ],
+    "secrets": [
+      "dune.pit"
+    ]
   }
 ]

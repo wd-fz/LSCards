@@ -33,7 +33,7 @@ void main() {
       added.map((c) => pack.style(c.id).index),
       unorderedEquals(List.generate(20, (i) => i)),
     );
-    for (final f in rules.factions.values) {
+    for (final f in pack.beforeManuscript!.rules.factions.values) {
       final pair = added.where((c) => c.faction == f.id);
       expect(pair, hasLength(2));
       expect(pair.where((c) => c.kind.isUnit), hasLength(1));
@@ -45,7 +45,7 @@ void main() {
       );
     }
     final ids = added.map((c) => c.id).toSet();
-    final decks = presets(pack, strict: true);
+    final decks = presets(pack.beforeManuscript!, strict: true);
     expect(
       decks.expand((d) => d.cards).where(ids.contains),
       unorderedEquals(ids),
@@ -57,9 +57,12 @@ void main() {
 
   test('paired starters collectively showcase every nation and round trip', () {
     final templates = presets(pack, strict: true);
-    expect(templates.map((d) => d.faction), unorderedEquals(main));
     expect(
-      templates.map((d) => d.ally),
+      templates.map((d) => d.faction),
+      unorderedEquals([...main, "china", "china"]),
+    );
+    expect(
+      templates.map((d) => d.ally).whereType<String>(),
       unorderedEquals(
         rules.factions.values.where((f) => f.allyOnly).map((f) => f.id),
       ),
@@ -74,7 +77,10 @@ void main() {
       unorderedEquals(newCards),
     );
     for (final template in templates) {
-      expect(template.alliedCount(rules), allyLimit);
+      expect(
+        template.alliedCount(rules),
+        template.ally == null ? 0 : allyLimit,
+      );
       expect(template.inspect(rules), isEmpty);
       final restored = Deck.fromCode(template.code, rules);
       expect(restored.cards, template.cards);
@@ -83,9 +89,9 @@ void main() {
   });
 
   test(
-    'all 45 coalitions fill, round-trip and start with a separate 20 HP HQ',
+    'all 60 coalitions fill, round-trip and start with a separate 20 HP HQ',
     () {
-      expect(main.length, 5);
+      expect(main.length, 6);
       expect(deckSize, 39);
       expect(allyLimit, 12);
       for (final primary in main) {
@@ -163,7 +169,10 @@ void main() {
     for (final f in rules.factions.values) {
       expect(
         pool.where((c) => c.faction == f.id),
-        hasLength(f.allyOnly ? 25 : 53),
+        hasLength(switch (f.id) {
+          'china' => 130,
+          _ => f.allyOnly ? 25 : 53,
+        }),
       );
       for (final (rarity, max) in [
         (Rarity.standard, 4),
@@ -230,7 +239,7 @@ void main() {
   });
 
   test(
-    'no duplicate illustrations or reminders on the 390 collectible faces',
+    'no duplicate illustrations or reminders on the 520 collectible faces',
     () {
       expect(pool.map((c) => pack.name(c.id)).toSet().length, pool.length);
       final tiles = <(String, int)>{};
@@ -241,7 +250,7 @@ void main() {
         for (final t in c.traits) {
           expect(text, contains(pack.lookup('trait.${t.name}')), reason: c.id);
         }
-        if (c.abilities.isEmpty) {
+        if (c.abilities.isEmpty && c.maneuver == null) {
           expect(text, isNot(contains('。')), reason: c.id);
           expect(text, isNot(contains('，')), reason: c.id);
         }
@@ -263,13 +272,20 @@ void main() {
     for (final c in pool) {
       final home = main.contains(c.faction) ? c.faction : homes.first;
       final away = homes.firstWhere((f) => f != home);
-      final trigger = c.kind == CardKind.counter ? c.abilities.first : null;
+      final trigger = c.kind == CardKind.counter
+          ? c.abilities.firstOrNull
+          : null;
       final filter = trigger?.condition;
       final needed = filter is Check && filter.test == Predicate.kind
           ? filter.kind
           : null;
       CardDef find(CardKind? k) => pool.firstWhere(
-        (v) => v.kind == (k ?? CardKind.infantry) && v.choices.isEmpty,
+        (v) =>
+            v.kind ==
+                (k == CardKind.headquarters
+                    ? CardKind.infantry
+                    : k ?? CardKind.infantry) &&
+            v.choices.isEmpty,
       );
       final ally = find(c.choices.firstOrNull?.kind);
       final other = find(needed ?? c.choices.firstOrNull?.kind);
@@ -277,8 +293,8 @@ void main() {
       final start = MatchState(
         a: Commander(
           faction: home,
-          credits: 12,
-          capacity: 12,
+          credits: creditLimit,
+          capacity: creditLimit,
           hand: [c.id, if (c.choosesHand) 'tide.scout'],
           deck: List.filled(8, 'tide.scout'),
         ),
@@ -329,6 +345,11 @@ void main() {
             .state
             .hash,
       );
+      // The six event-specific reactions are exercised in china_test.dart.
+      if (c.kind == CardKind.counter && trigger == null) {
+        expect(c.faction, 'china');
+        expect(result.state.a.secrets, [c.id]);
+      }
       if (trigger != null) {
         final turn = engine.apply(result.state, Side.a, const EndTurn()).state;
         final options = engine.view(turn, Side.b).legal;

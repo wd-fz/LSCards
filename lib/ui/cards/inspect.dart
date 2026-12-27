@@ -176,7 +176,9 @@ Future<void> inspectCard(
             ),
           ),
         if (pack.description(id).isNotEmpty &&
-            (piece == null || (!piece.suppressed && card.abilities.isNotEmpty)))
+            (piece == null ||
+                (!piece.suppressed &&
+                    (card.abilities.isNotEmpty || card.maneuver != null))))
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: cardRules(
@@ -303,6 +305,15 @@ Iterable<Widget> conversionLinks(
   Set<String> visited = const {},
 }) sync* {
   final next = {...visited, card.id};
+  for (final id in card.maneuver?.dependencies ?? const <String>[]) {
+    if (next.contains(id) || !pack.rules.cards.containsKey(id)) continue;
+    yield TextButton.icon(
+      key: ValueKey('inspect-related-$id'),
+      onPressed: () => inspectCard(context, pack, id, visited: next),
+      icon: const Icon(Icons.style_outlined, size: 18),
+      label: Text('${context.tr('inspect.related')} · ${pack.name(id)}'),
+    );
+  }
   for (final result in {
     for (final a in card.abilities)
       for (final e in a.effects)

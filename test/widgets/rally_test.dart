@@ -23,7 +23,7 @@ void main() {
   test('词条取规则值，筛选按交集，精确匹配情报和重甲', () {
     final cards = base.rules.cards.values.where((c) => c.collectible);
     for (final t in Trait.values.where((t) => !t.runtimeOnly)) {
-      if (t == Trait.armor || t == Trait.resistance) continue;
+      if (t == Trait.armor) continue;
       expect(
         cards.where(KeywordFilter(traits: {t}).matches),
         isNotEmpty,
@@ -32,13 +32,13 @@ void main() {
     }
     expect(
       cards.where(const KeywordFilter(traits: {Trait.veteran}).matches),
-      hasLength(3),
+      hasLength(5),
     );
     expect(cards.where(const KeywordFilter(exile: true).matches), hasLength(5));
-    expect(cards.where(const KeywordFilter(ramp: true).matches), hasLength(20));
+    expect(cards.where(const KeywordFilter(ramp: true).matches), hasLength(26));
     expect(
       cards.where(const KeywordFilter(disrupt: true).matches),
-      hasLength(10),
+      hasLength(15),
     );
     expect(
       cards
