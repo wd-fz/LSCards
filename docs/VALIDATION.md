@@ -2,6 +2,19 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.7.0 转换与两关训练
+
+[版本 1.7.0+14 的发布工作流](https://github.com/wd-fz/LSCards/actions/runs/52031989052)使用 [938bcdf](https://github.com/wd-fz/LSCards/commit/938bcdf8492f1133b2de0a0ee9d7d8ca1c668c2bfd33073de37d5f746b268641)。内置卡包有 305 张可构筑牌、11 张衍生牌、5 个总部。[卡面预览](images/conversion-cards.webp)与[手牌选择](images/conversion-hand.webp)由游戏组件生成。
+
+- [核心和界面](https://github.com/wd-fz/LSCards/actions/runs/52031989052/job/160880417011)通过 232 项 Dart 测试、162 项 Flutter 界面测试和 5 项 Worker 测试。另用没有互联网路由的两个原生客户端验证局域网发现与手动加入。
+- [转换用例](../test/core/conversion_test.dart)检查相邻单位的结算顺序、行动与归属继承、同名手牌的选取、明牌位置、隐蔽、反制取消、随机目标无放回、指令和单位的手选、AI 选牌、旧规则恢复。[横竖屏测试](../test/widgets/conversion_test.dart)核对详情预览、取消选牌的费用、战报和工坊搜索。[训练](../test/widgets/training_test.dart)逐步操作全部 27 关。
+- 本地另用 1.6.2 和 1.7.0 的五套联合预组各模拟 50 局，双方均为最高难度 AI。第 12 步恢复存档，并在 1.7.0 中逐步复核 100 份完赛回放，累计 9,302 步。新版 50 局覆盖全部五张新牌，共产生 50 条战场转换、11 条手牌转换和 10 条牌库转换事件。
+- [公网 Worker](https://github.com/wd-fz/LSCards/actions/runs/52031989052/job/160882700741)通过三项真实 WSS 验证。[联机用例](../test/core/friends_recovery.dart)以自定义模组保证起手可转换，拒绝未指定手牌的操作，将同一条确认消息交付两次，随后两端都从操作记录重新同步，核对替换位置、数量与局面摘要。
+- [Chrome 构建与互通](https://github.com/wd-fz/LSCards/actions/runs/52031989052/job/160880416376)通过 14 项测试。[线上复核](https://github.com/wd-fz/LSCards/actions/runs/52031989052/job/160883707013)用 WebAssembly 和 JavaScript 回退版分别连接原生客户端，验证重连、胜负、换卡组再战和独立战绩。
+- [浏览器训练实测](../test/browser/conversion.py)在正式站点以两种渲染方式分别过关。第 26 关核对支援线上的两架战斗机都变为散兵，再由轰炸机攻击总部。第 27 关先取消选牌，再选船闸机枪队，打出应急物资后完成两次部署和两次攻击。安装 Playwright 和 Chromium 后，可从仓库根目录运行 `python3 test/browser/conversion.py --published`。
+- [正式签名的 Android 测试包](https://github.com/wd-fz/LSCards/releases/tag/test-52031989052-1)包名为 `org.wd_fz.lscards`，版本号 14。下载后通过 SHA-256、APK v2 和 v3 签名校验，签名证书与 1.6.0、1.6.2 一致。Pages 和 APK 中的卡包均与已提交文件逐字节相同。APK 的 SHA-256 为 `a75e93ccc0d8e3a46ee02b69b4005c47cc18a56780da9ea4a0f5002a68e04d49`。
+- [Android 与正式网页跨端验收](https://github.com/wd-fz/LSCards/actions/runs/52033402532/job/160885007132)在 Android 11 模拟器上安装公开发布的 APK，与 Chromium 通过公网 WSS 完成两局。核对全屏和系统栏、后手先确认换牌、网页刷新重连后的局面摘要、再来一局和独立战绩。指定手牌转换另由上述公网 Worker 测试与两种网页构建的训练实测覆盖。
+
 ## 1.6.2 同时换牌、反制保密和 Android 全屏
 
 [发布工作流](https://github.com/wd-fz/LSCards/actions/runs/51970446329)使用 [8de1979](https://github.com/wd-fz/LSCards/commit/8de19795647a10b68f256af41603d0cb0175f9681ef913ec81731c3e2e278403)，版本为 `1.6.2+13`。
