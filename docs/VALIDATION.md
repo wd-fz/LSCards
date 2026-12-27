@@ -2,6 +2,17 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.7.2 同时换牌与十国支援
+
+[构建 17](https://github.com/wd-fz/LSCards/commit/84330364a15be51aef1074d25e148716c8cd4658afb99ed1106c367607d02c57) 新增 10 个单位、5 张指令和 5 张反制。内置包共有 357 张牌，其中 340 张可构筑。规则摘要为 `c10c88b6abc22982b9812d2a82da08f146e8365db52c7c03d11aa17b6f34d06a`。
+
+- [核心与界面](https://github.com/wd-fz/LSCards/actions/runs/52075839770/job/161020918358)通过 249 项 Dart 测试、174 项 Flutter 界面测试、5 项 Worker 测试及断网局域网检查。[浏览器](https://github.com/wd-fz/LSCards/actions/runs/52075839770/job/161020918126)通过 14 项 Chrome 测试。[正式站联机测试](https://github.com/wd-fz/LSCards/actions/runs/52075839770/job/161023343936)中，Wasm 和 JavaScript 两种网页构建均与独立原生客户端完成对战、刷新重连和换卡组再战。
+- 用 `dart run tool/balance.dart 5 officer --audit` 完成 450 局电脑对战。[战场检查](../tool/field_audit.dart)逐步核对 43,651 个动作和 87,302 份玩家视图，覆盖 1,414 次反制激活，检查己方手牌位置、费用与对手可见信息。
+- 在[正式网页](https://cards.wd-fz.org/)用 Wasm 和 JavaScript 两个客户端运行[换牌重连测试](../test/browser/opening_resume.py)。双方都能立即选牌。后手先选一张换掉，确认后刷新重连，选牌结果仍保留。先手保留全部后，两端收到的提交顺序与内容一致，先手正常开局。可用 `LSCARDS_PUBLISHED=1 python3 -B test/browser/opening_resume.py` 复测。
+- 在 390 × 844 竖屏下检查两种网页构建。点选己方坦克后仅高亮，手牌仍可见。长按只浮出放大的卡面，再点卡面回到原来的选择。空位没有常驻边框。两个版本均通过[转换与增援实测](../test/browser/conversion.py)，新坦克出现后能立即拖动攻击。
+- 重新下载[构建 17 的测试包](https://github.com/wd-fz/LSCards/releases/tag/test-52075839770-1)，校验 SHA-256 和 APK v2、v3 签名，签名证书与 1.7.1 构建 16 相同。正式网页与安装包的卡包、战场地图和粗体字库均与合并提交逐字节一致。APK 的 SHA-256 为 `c47d3a38f1e106efab99866098ad08fdb2284e055e0e8cfc8a99fd76f2af2641`。
+- [Android 与正式网页联机验证](https://github.com/wd-fz/LSCards/actions/runs/52076879733/job/161024226159)在 Android 11 模拟器安装发布的原包，检查全屏显示。Android 建房，网页加入，后手先确认起手。双方各结束一回合后网页刷新重连，状态摘要一致。换卡组再战后核对战绩为 1 胜 1 负。
+
 ## 1.7.1 转换与增援
 
 [转换与前线规则](https://github.com/wd-fz/LSCards/commit/ca1d5d92c7f2d687e6ebc93941e81981554a04f64f7697cfb50e4c4f2d459304)和[网页音效修复](https://github.com/wd-fz/LSCards/commit/8edf68702f36fff0222fad5ae9cc0ffef68096717a5dda91908cbbea6fc4f989)包含在构建 16。内置包有 337 张牌，其中 320 张可构筑。规则摘要为 `ed2c3cb9303ad3c5d698bdc9a08aabe57acf16a56018672c33d132f0b69d24d0`。

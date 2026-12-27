@@ -46,13 +46,13 @@
 
 ### 用已发布的 APK 复测正式网页
 
-在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写测试标签，例如 `test-52071363056-2`。也可把对应的 Release 标签存入环境变量 `TAG`，从仓库目录运行以下命令。
+在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写测试标签，例如 `test-52075839770-1`。也可把对应的 Release 标签存入环境变量 `TAG`，从仓库目录运行以下命令。
 
 ```sh
 gh workflow run android-crossplay.yml --ref main -f release="$TAG"
 ```
 
-[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对 SHA-256、APK 签名、包名和 Pages 的版本号、构建号。然后在干净的 Android 11 模拟器安装原包，通过无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。[1.7.1+16 联机运行记录](https://github.com/wd-fz/LSCards/actions/runs/52073568364/job/161013676614)可用于对照各个步骤。
+[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对 SHA-256、APK 签名、包名和 Pages 的版本号、构建号。然后在干净的 Android 11 模拟器安装原包，通过无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。[1.7.2+17 联机运行记录](https://github.com/wd-fz/LSCards/actions/runs/52076879733/job/161024226159)可用于对照各个步骤。
 
 ### Android 游戏分类与全屏
 
