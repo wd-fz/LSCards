@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter_soloud/flutter_soloud.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../../state/battle_cue.dart';
+import 'mixer_native.dart' if (dart.library.js_interop) 'mixer_web.dart';
 
 /// Short cues are decoded once per table. Silence is always a valid fallback:
 /// an unavailable device, missing file or unsupported browser never blocks play.
@@ -12,12 +13,7 @@ final class TableAudio {
   TableAudio(this.pack);
   final KPack pack;
 
-  // SoLoud keys in-memory sounds by name. Two routes overlap during a
-  // transition. Each needs its own sources for independent disposal.
-  static int _serial = 0;
-  final int _table = ++_serial;
-  static Future<void>? _starting;
-
+  final _mixer = BattleMixer();
   final _sounds = <BattleSound, AudioSource>{};
   final _playing = <SoundHandle>[];
   final _elapsed = Stopwatch()..start();
@@ -43,26 +39,29 @@ final class TableAudio {
         (id) => pack.sound(id.file)?.isNotEmpty ?? false,
       );
       if (ids.isEmpty) return;
-      final engine = SoLoud.instance;
-      if (!engine.isInitialized || _starting != null) {
-        await (_starting ??= engine.init(bufferSize: 512).whenComplete(() {
-          _starting = null;
-        }));
-      }
-      for (final id in ids) {
-        if (_closed) break;
-        try {
-          final file = pack.sound(id.file)!;
-          final name = 'table-$_table-${id.file}.wav';
-          final source = await engine.loadMem(name, file);
-          if (_closed) {
-            await engine.disposeSource(source);
-          } else {
-            _sounds[id] = source;
-          }
-        } catch (_) {
-          continue;
+      await _mixer.init();
+      if (kIsWeb) {
+        // Submit all browser decodes before yielding to the first costly frame.
+        await Future.wait(ids.map(_loadSample));
+      } else {
+        for (final id in ids) {
+          if (_closed) break;
+          await _loadSample(id);
         }
+      }
+    } catch (_) {
+      return;
+    }
+  }
+
+  Future<void> _loadSample(BattleSound id) async {
+    if (_closed) return;
+    try {
+      final source = await _mixer.load(id.file, pack.sound(id.file)!);
+      if (_closed) {
+        await _mixer.disposeSource(source);
+      } else {
+        _sounds[id] = source;
       }
     } catch (_) {
       return;
@@ -81,12 +80,9 @@ final class TableAudio {
     // Draw chains and multiple updates in one frame must not stack up.
     if (_previous == name && now - _last < 80) return;
     try {
-      final engine = SoLoud.instance;
-      _playing.removeWhere((h) => !engine.getIsValidVoiceHandle(h));
+      _playing.removeWhere((h) => !_mixer.active(h));
       if (_playing.length >= 4) unawaited(_stop(_playing.removeAt(0)));
-      _playing.add(
-        engine.play(source, volume: volume * cue.gain, pan: cue.pan),
-      );
+      _playing.add(_mixer.play(source, volume * cue.gain, cue.pan));
       _previous = name;
       _last = now;
     } catch (_) {
@@ -96,7 +92,7 @@ final class TableAudio {
 
   Future<void> _stop(SoundHandle h) async {
     try {
-      await SoLoud.instance.stop(h);
+      await _mixer.stop(h);
     } catch (_) {
       // The mixer may already have released the voice or device.
     }
@@ -118,11 +114,16 @@ final class TableAudio {
     await _loading;
     for (final source in _sounds.values) {
       try {
-        await SoLoud.instance.disposeSource(source);
+        await _mixer.disposeSource(source);
       } catch (_) {
         continue;
       }
     }
     _sounds.clear();
+    try {
+      await _mixer.close();
+    } catch (_) {
+      // The platform may already have torn down the device.
+    }
   }
 }

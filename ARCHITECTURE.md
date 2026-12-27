@@ -46,6 +46,8 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 
 [BattleEffects](lib/ui/battle/battle_effects.dart) 以棋盘尺寸、卡牌矩形和同一动画时钟绘制弹道、冲击及状态提示。跳过时取消时钟和当前声音，快速结算每个动作只选最高优先级音效。回放定位和联机追赶积压时静音。[TableAudio](lib/ui/battle/audio.dart) 只解码允许的提示音，每个牌桌至多保留四个活动声部。缺少新版采样时可回退至旧版通用提示音，设备不可用时静音继续。
 
+[原生混音器](lib/ui/battle/mixer_native.dart) 用 SoLoud 管理设备和按牌桌区分的采样。[浏览器混音器](lib/ui/battle/mixer_web.dart) 在 Wasm 和 JavaScript 端都使用 Web Audio。牌桌打开时一次提交所有短音效的解码请求，播放时直接调度完整的 `AudioBufferSourceNode`，避免首帧绘制挤占音频回调。解码前复制字节，保证浏览器取得缓冲区所有权后仍能读取原卡包。停播或移除牌桌时断开声部并关闭对应的 `AudioContext`。
+
 ## 队形与版本
 
 - [队形](lib/core/models/match.dart)按所属排与控制方分组。`Piece.uid` 表示永久身份，`slot` 只表示从左至右的顺序。向有 n 张牌的队列插入时，合法位置是 0 至 n。离场后压紧排序，保持其他单位的相对顺序以及触发顺序。

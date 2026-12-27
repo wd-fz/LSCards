@@ -26,7 +26,7 @@
 
 进入「战术训练 → 四 高级词条」，第 26 关「撕开空网」练习相邻转换，第 27 关「六点出击」练习手牌转换。拖出「以物易物」后再选要替换的手牌，取消不会扣费。
 
-[查看十个阵营的转换牌](docs/RULES.md#转换) · [战场扫光](docs/images/entry-sweep.webp) · [手牌提示](docs/images/entry-hand.webp) · [在工坊设置转换](docs/CONTENT.md#在工坊设置转换)
+[查看十个阵营的转换牌](docs/RULES.md#转换) · [导入实战回放看第 94 步增援](docs/RULES.md#转换与增援实战回放) · [战场扫光](docs/images/entry-sweep.webp) · [手牌提示](docs/images/entry-hand.webp) · [在工坊设置转换](docs/CONTENT.md#在工坊设置转换)
 
 ### 对局操作
 

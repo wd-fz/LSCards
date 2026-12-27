@@ -16,7 +16,9 @@ AudioNode.prototype.connect = function(sink, ...args) {
   const result = connectOutput.call(this, sink, ...args);
   if (sink instanceof AudioDestinationNode) {
     const meter = this.context.createAnalyser();
-    meter.fftSize = 4096;
+    // Keep the beginning of a short cue even if a software-rendered frame
+    // delays the analyser poll. The meter is independent of audible output.
+    meter.fftSize = 32768;
     connectOutput.call(this, meter);
     const data = new Float32Array(meter.fftSize);
     setInterval(() => {
