@@ -2,6 +2,15 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.8.1 单击查看详情
+
+[构建 19](https://github.com/wd-fz/LSCards/commit/957e41b26e4709e175b37bbad99f4e54795d0f64dea6a723786a8ea561a145a9)恢复了对局中单击查看详情和回放中单击暂停。内置包只改了中文提示和清单，规则摘要与 1.8.0 相同。六份示范回放共 571 步复核通过。
+
+- 用[同一份回放](replays/v1.8.0.txt)在 1.8.0 复现了竖屏单击只高亮、回放单击打不开详情的问题。1.8.1 正式网页的 Wasm 和 JavaScript 构建均在第 85 步点开「战场拆解」，关闭后仍停在原处。在 390 × 844 的竖屏下接手乙方，单击能读到[手牌效果](images/tap-detail.webp)和敌军「独行猎手」的 4 攻 2 防。拖出「战场拆解」后只结算一次，收缴两张牌。
+- [发布测试](https://github.com/wd-fz/LSCards/actions/runs/52083597683)通过 262 项 Dart 测试、183 项 Flutter 界面测试、5 项 Worker 测试、14 项 Chrome 测试和断网局域网检查。两种网页构建均在[正式站](https://github.com/wd-fz/LSCards/actions/runs/52083597683/job/161049355663)与原生客户端完成公网联机、重连、换卡组再战及战绩核验。
+- [Android 安装包](https://github.com/wd-fz/LSCards/releases/tag/test-52083597683-1)的签名证书与 1.8.0 一致，APK v2 和 v3 签名均通过校验。APK 的 SHA-256 为 `2246db3f571d0b1cbb207fd7f9e44508c9d12b30f67b98e2628c3651e89d4ada`。
+- [Android 11 模拟器与正式网页联机](https://github.com/wd-fz/LSCards/actions/runs/52084692870/job/161049375631)通过。后手先确认起手牌，双方各结束一回合后刷新网页并重连，局面与刷新前一致。Android 在房间内更换卡组并接受再战，最终联机战绩为 1 胜 1 负。
+
 ## 1.8.0 群解与老兵
 
 [构建 18](https://github.com/wd-fz/LSCards/commit/0fccd859a01ef8e9a706055dfe69c45440d3fc4f83e03b06ddd5c3464f6133f9)新增 10 张群解指令和 10 个单位。内置包有 377 张牌，其中 360 张可构筑。规则摘要为 `595d1d2da93f9682787e14af3d561546543144f0d5622872bf6711e039128684`。
