@@ -383,6 +383,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           from: from,
           rules: widget.pack.rules,
           instant: silent || desk.fast,
+          live: game.canInput,
           quick: desk.display.speed == Motion.quick,
           reduce: MediaQuery.disableAnimationsOf(context),
           onEffect: silent ? null : _sound.play,
@@ -395,7 +396,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
 
   // A pointer down still reaches the original target. No second tap is needed.
   void _interrupt() {
-    if (_playing && game.canInput) {
+    if ((_playing || _director.conversions != null) && game.canInput) {
       _frames.clear();
       _director.skip();
       _sound.hush();

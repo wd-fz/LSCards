@@ -1,0 +1,442 @@
+{
+  "prior": "8cb5d702a60ba318f2d05150f4df6f3a409c9a0f62d2653189b361ecec25c95f",
+  "added": [
+    "reef.dockyard",
+    "reef.deckhand",
+    "forge.rivet",
+    "forge.refit",
+    "dusk.decoy",
+    "dusk.veil",
+    "dune.salvage",
+    "dune.overrun",
+    "frost.thaw",
+    "frost.muster",
+    "tide.screen",
+    "ridge.crew",
+    "river.muster",
+    "ember.scuttle",
+    "pine.flares",
+    "neutral.launch"
+  ],
+  "restore": [
+    {
+      "id": "tide.scout",
+      "faction": "tide",
+      "kind": "infantry",
+      "cost": 1,
+      "operation": 0,
+      "attack": 1,
+      "health": 1,
+      "traits": [
+        "blitz"
+      ],
+      "abilities": [
+        {
+          "trigger": "capture",
+          "effects": [
+            {
+              "type": "draw",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "rarity": "standard"
+    },
+    {
+      "id": "tide.beach",
+      "faction": "tide",
+      "kind": "infantry",
+      "cost": 5,
+      "rarity": "special",
+      "operation": 2,
+      "attack": 4,
+      "health": 4,
+      "abilities": [
+        {
+          "trigger": "deploy",
+          "effects": [
+            {
+              "type": "summon",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 2,
+              "token": "tide.sailor"
+            }
+          ]
+        },
+        {
+          "trigger": "capture",
+          "effects": [
+            {
+              "type": "buff",
+              "selector": {
+                "target": "allAllies",
+                "kind": "infantry"
+              },
+              "amount": 1,
+              "defense": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tide.otter",
+      "faction": "tide",
+      "kind": "tank",
+      "cost": 2,
+      "rarity": "standard",
+      "operation": 1,
+      "attack": 2,
+      "health": 3,
+      "abilities": [
+        {
+          "trigger": "capture",
+          "effects": [
+            {
+              "type": "buff",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1,
+              "defense": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tide.orca",
+      "faction": "tide",
+      "kind": "tank",
+      "cost": 7,
+      "rarity": "elite",
+      "operation": 2,
+      "attack": 6,
+      "health": 7,
+      "traits": [
+        "armor",
+        "shock"
+      ],
+      "armor": 2,
+      "abilities": [
+        {
+          "trigger": "capture",
+          "effects": [
+            {
+              "type": "damage",
+              "selector": {
+                "target": "allEnemies"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "river.charge",
+      "faction": "river",
+      "kind": "infantry",
+      "cost": 3,
+      "rarity": "limited",
+      "operation": 1,
+      "attack": 3,
+      "health": 3,
+      "traits": [
+        "blitz"
+      ],
+      "abilities": [
+        {
+          "trigger": "capture",
+          "effects": [
+            {
+              "type": "buff",
+              "selector": {
+                "target": "allAllies",
+                "kind": "infantry"
+              },
+              "amount": 1,
+              "defense": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "river.duck",
+      "faction": "river",
+      "kind": "tank",
+      "cost": 3,
+      "rarity": "limited",
+      "operation": 1,
+      "attack": 3,
+      "health": 3,
+      "traits": [
+        "shock"
+      ],
+      "abilities": [
+        {
+          "trigger": "capture",
+          "effects": [
+            {
+              "type": "credits",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ember.trail",
+      "faction": "ember",
+      "kind": "infantry",
+      "cost": 1,
+      "rarity": "standard",
+      "operation": 1,
+      "attack": 1,
+      "health": 2,
+      "traits": [
+        "blitz"
+      ],
+      "abilities": [
+        {
+          "trigger": "capture",
+          "effects": [
+            {
+              "type": "damage",
+              "selector": {
+                "target": "enemyHq"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ember.raid",
+      "faction": "ember",
+      "kind": "infantry",
+      "cost": 5,
+      "rarity": "elite",
+      "operation": 1,
+      "attack": 5,
+      "health": 4,
+      "traits": [
+        "blitz"
+      ],
+      "abilities": [
+        {
+          "trigger": "capture",
+          "effects": [
+            {
+              "type": "credits",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 2
+            },
+            {
+              "type": "draw",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ember.runner",
+      "faction": "ember",
+      "kind": "tank",
+      "cost": 3,
+      "rarity": "limited",
+      "operation": 1,
+      "attack": 3,
+      "health": 4,
+      "traits": [
+        "blitz"
+      ],
+      "abilities": [
+        {
+          "trigger": "capture",
+          "effects": [
+            {
+              "type": "buff",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1,
+              "defense": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dune.trail",
+      "faction": "dune",
+      "kind": "infantry",
+      "cost": 1,
+      "rarity": "standard",
+      "operation": 0,
+      "attack": 1,
+      "health": 1,
+      "traits": [
+        "blitz"
+      ],
+      "abilities": [
+        {
+          "trigger": "capture",
+          "effects": [
+            {
+              "type": "credits",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dune.sun",
+      "faction": "dune",
+      "kind": "tank",
+      "cost": 5,
+      "rarity": "special",
+      "operation": 1,
+      "attack": 4,
+      "health": 5,
+      "traits": [
+        "blitz"
+      ],
+      "abilities": [
+        {
+          "trigger": "capture",
+          "effects": [
+            {
+              "type": "credits",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reef.jump",
+      "faction": "reef",
+      "kind": "infantry",
+      "cost": 3,
+      "rarity": "limited",
+      "operation": 1,
+      "attack": 3,
+      "health": 3,
+      "traits": [
+        "blitz"
+      ],
+      "abilities": [
+        {
+          "trigger": "capture",
+          "effects": [
+            {
+              "type": "draw",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "frost.patrol",
+      "faction": "frost",
+      "kind": "infantry",
+      "cost": 2,
+      "rarity": "standard",
+      "operation": 1,
+      "attack": 2,
+      "health": 2,
+      "traits": [
+        "mountain"
+      ],
+      "abilities": [
+        {
+          "trigger": "capture",
+          "effects": [
+            {
+              "type": "buff",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 0,
+              "defense": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dusk.drop",
+      "faction": "dusk",
+      "kind": "infantry",
+      "cost": 3,
+      "rarity": "limited",
+      "operation": 1,
+      "attack": 3,
+      "health": 3,
+      "traits": [
+        "shock"
+      ],
+      "abilities": [
+        {
+          "trigger": "capture",
+          "effects": [
+            {
+              "type": "summon",
+              "selector": {
+                "target": "self"
+              },
+              "amount": 1,
+              "token": "dusk.scout"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "descriptions": {
+    "text.tide.scout": "闪击\n夺取前线时，抽 1 张牌。",
+    "text.tide.beach": "部署 · 召唤 2 个港防水兵。\n夺取前线时，所有友军步兵 +1 攻击。",
+    "text.tide.otter": "夺取前线时，+1/+1。",
+    "text.tide.orca": "重甲 2 · 冲击\n夺取前线时，对所有敌军单位造成 1 点伤害。",
+    "text.river.charge": "闪击\n夺取前线时，所有友军步兵 +1 攻击。",
+    "text.river.duck": "冲击\n夺取前线时，补充 1 指挥点。",
+    "text.ember.trail": "闪击\n夺取前线时，对敌方总部造成 1 点伤害。",
+    "text.ember.raid": "闪击\n夺取前线时，补充 2 指挥点，抽 1 张牌。",
+    "text.ember.runner": "闪击\n夺取前线时，+1 攻击。",
+    "text.dune.trail": "闪击\n夺取前线时，补充 1 指挥点。",
+    "text.dune.sun": "闪击\n夺取前线时，补充 2 指挥点。",
+    "text.reef.jump": "闪击\n夺取前线时，抽 1 张牌。",
+    "text.frost.patrol": "山地\n夺取前线时，+2 防御。",
+    "text.dusk.drop": "冲击\n夺取前线时，召唤 1 个夜巡哨兵。",
+    "training.signal.hint": "让侦察队夺取前线并抽牌，再发动轰炸和齐射。占领前线后，两者各能额外对总部造成 1 点伤害。"
+  }
+}

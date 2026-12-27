@@ -28,6 +28,8 @@ Future<Play?> chooseConversionCard(
   };
   return showDialog<Play>(
     context: context,
+    // The first post-selection gesture belongs to the new hand immediately.
+    animationStyle: AnimationStyle.noAnimation,
     builder: (c) => Dialog(
       key: const ValueKey('convert-choice'),
       insetPadding: const EdgeInsets.all(12),

@@ -392,7 +392,7 @@ void main() {
     );
   });
 
-  test('五个预组各有一张转换牌，四张衍生牌不能组入，沙盒保留循环引用', () async {
+  test('五个预组各有四张转换牌，五张转换衍生牌不能组入，沙盒保留循环引用', () async {
     for (final d in presets(pack, strict: true)) {
       expect(
         d.cards.where(
@@ -400,10 +400,11 @@ void main() {
               .expand((a) => a.effects)
               .any((e) => e.type == EffectType.convert),
         ),
-        hasLength(1),
+        hasLength(4),
       );
     }
     for (final id in [
+      'neutral.launch',
       'neutral.stock',
       'neutral.plan',
       'neutral.straggler',
@@ -420,39 +421,51 @@ void main() {
     await trial.session.close();
   });
 
-  test('1.6.x 规则摘要和已下过的操作按旧版核验，存档可续局', () async {
-    final old = pack.beforeConvert!;
-    expect(
-      old.rulesHash,
+  for (final (version, old, hash, size) in [
+    (
+      '1.6.x',
+      pack.beforeConvert!,
       '1a95acca6068b8f4ea31d0e0c3e0ed86d8f73e0ac54aa5114bd1d3b33a75f4b8',
-    );
-    expect(old.rules.cards, hasLength(312));
-    final game = MatchController.start(
-      old,
-      Lineup(
-        a: Deck.starter(old.rules, 'tide', '东'),
-        b: Deck.starter(old.rules, 'ridge', '西'),
-        seed: 42,
-      ),
-    );
-    addTearDown(game.close);
-    for (final move in [
-      Mulligan(),
-      Mulligan([1]),
-      const EndTurn(),
-    ]) {
-      expect((await game.dispatch(game.active, move)).accepted, true);
-    }
-    final resumed = MatchController.resume(
-      pack,
-      MatchLog.decode(game.log.code),
-    );
-    addTearDown(resumed.close);
-    expect(resumed.stateHash, game.stateHash);
-    expect(resumed.log.rulesHash, old.rulesHash);
-    expect(
-      (await resumed.dispatch(resumed.active, const EndTurn())).accepted,
-      true,
-    );
-  });
+      312,
+    ),
+    (
+      '1.7.0',
+      pack.beforeReinforcements!,
+      '8cb5d702a60ba318f2d05150f4df6f3a409c9a0f62d2653189b361ecec25c95f',
+      321,
+    ),
+  ]) {
+    test('$version 规则摘要和已下过的操作按旧版核验，存档可续局', () async {
+      expect(old.rulesHash, hash);
+      expect(old.rules.cards, hasLength(size));
+      expect(pack.rulesForLog(hash), same(old));
+      final game = MatchController.start(
+        old,
+        Lineup(
+          a: Deck.starter(old.rules, 'tide', '东'),
+          b: Deck.starter(old.rules, 'ridge', '西'),
+          seed: 42,
+        ),
+      );
+      addTearDown(game.close);
+      for (final move in [
+        Mulligan(),
+        Mulligan([1]),
+        const EndTurn(),
+      ]) {
+        expect((await game.dispatch(game.active, move)).accepted, true);
+      }
+      final resumed = MatchController.resume(
+        pack,
+        MatchLog.decode(game.log.code),
+      );
+      addTearDown(resumed.close);
+      expect(resumed.stateHash, game.stateHash);
+      expect(resumed.log.rulesHash, old.rulesHash);
+      expect(
+        (await resumed.dispatch(resumed.active, const EndTurn())).accepted,
+        true,
+      );
+    });
+  }
 }

@@ -40,7 +40,7 @@ class ReplayScreen extends ConsumerStatefulWidget {
 }
 
 class _ReplayScreenState extends ConsumerState<ReplayScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final _sound = TableAudio(widget.pack);
   late final _director = AnimationDirector(this);
   late final _input = BattleInput((_) {}, (id, unit) {

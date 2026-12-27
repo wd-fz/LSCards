@@ -11,6 +11,7 @@ import '../cards/stock.dart';
 import '../style.dart';
 import '../words.dart';
 import 'battle_effects.dart';
+import 'conversion_effects.dart';
 import 'dock.dart';
 import 'selection.dart';
 import 'status.dart' show signedStat, statChange;
@@ -37,7 +38,7 @@ class BattleBoard extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
       final grid = _Grid(c.biggest);
-      final layers = RepaintBoundary(
+      final formation = RepaintBoundary(
         child: ListenableBuilder(
           listenable: Listenable.merge([director, input]),
           builder: (context, _) {
@@ -369,6 +370,31 @@ class BattleBoard extends StatelessWidget {
             );
           },
         ),
+      );
+      final layers = Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          formation,
+          ListenableBuilder(
+            listenable: director,
+            builder: (context, _) {
+              final pulse = director.conversions;
+              if (pulse == null || MediaQuery.disableAnimationsOf(context)) {
+                return const SizedBox.shrink();
+              }
+              return ConversionEffects(
+                clock: director.conversionClock,
+                pulse: pulse,
+                viewer: view.side,
+                positions: grid.positions(
+                  interactive ? view.pieces : director.before(view),
+                  view.side,
+                ),
+              );
+            },
+          ),
+        ],
       );
       if (!interactive) return layers;
       // Keep the target mounted before the first pointer move. Even a fast

@@ -8,9 +8,16 @@ enum Trigger {
   death,
   turnStart,
   turnEnd,
-  capture,
+  enterFront,
   enemyPlay,
-  enemyAttack;
+  enemyAttack,
+
+  // Serialized by pre-1.7.1 packs. A capture is also a front entry, while
+  // joining a friendly front does not satisfy this historical trigger.
+  capture;
+
+  bool respondsTo(Trigger event) =>
+      this == event || this == enterFront && event == capture;
 
   bool get isReaction => this == enemyPlay || this == enemyAttack;
 }

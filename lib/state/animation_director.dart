@@ -9,6 +9,24 @@ bool showCardEvent(GameEvent event) => switch (event.type) {
   _ => false,
 };
 
+/// Public feedback for one action. Private piles have neither card identities
+/// nor indices in the event stream, even when playing a replay.
+final class ConversionPulse {
+  ConversionPulse(List<GameEvent> events) {
+    for (final e in events) {
+      if (e.code == 'unit' && e.source != null) {
+        units.add(e.source!);
+      } else if (e.side != null && (e.code == 'deck' || e.code == 'hand')) {
+        final zone = (e.side!, e.code!);
+        zones[zone] = (zones[zone] ?? 0) + (e.value ?? 1);
+      }
+    }
+  }
+
+  final units = <int>{};
+  final zones = <(Side, String), int>{};
+}
+
 /// Serializes presentation only. The legal state has already advanced on the
 /// controller. Skipping completes the same transaction without replaying it.
 final class AnimationDirector extends ChangeNotifier {
@@ -16,9 +34,25 @@ final class AnimationDirector extends ChangeNotifier {
     : _clock = AnimationController(
         vsync: vsync,
         animationBehavior: AnimationBehavior.preserve,
-      );
+      ),
+      _pulseClock = AnimationController(vsync: vsync) {
+    _pulseClock.addStatusListener((status) {
+      if (status == AnimationStatus.completed) _clearConversions();
+    });
+  }
 
-  final AnimationController _clock;
+  final AnimationController _clock, _pulseClock;
+  ConversionPulse? _conversions;
+  ConversionPulse? get conversions => _conversions;
+  Animation<double> get conversionClock => _pulseClock.view;
+
+  void _clearConversions() {
+    if (_conversions == null) return;
+    _pulseClock.stop();
+    _conversions = null;
+    notifyListeners();
+  }
+
   BattleCue? _cue;
   bool _locked = false, _skip = false, _disposed = false;
   List<Piece>? _from, _to;
@@ -163,6 +197,7 @@ final class AnimationDirector extends ChangeNotifier {
     PlayerView? from,
     RuleBook? rules,
     bool instant = false,
+    bool live = false,
     bool quick = false,
     bool reduce = false,
     void Function(GameEvent)? onCue,
@@ -171,11 +206,35 @@ final class AnimationDirector extends ChangeNotifier {
     if (_locked || _disposed) {
       throw StateError('Animation director unavailable');
     }
+    _clearConversions();
     _locked = true;
     _skip = false;
     _to = from?.pieces;
     _from = _to;
     try {
+      // A live board already shows the final state. In a replay or during
+      // the opponent's turn, follow the staged board to its first conversion.
+      // Neither path adds a delay to the event queue or to the next action.
+      final changes = events.where((e) => e.type == EventType.convert).toList();
+      var pulsed = instant || reduce || changes.isEmpty;
+      void pulse() {
+        pulsed = true;
+        _conversions = ConversionPulse(changes);
+        _pulseClock.duration = Duration(milliseconds: quick ? 240 : 460);
+        _pulseClock.forward(from: 0);
+        final played = <BattleSound?>{};
+        for (final e in changes) {
+          final effect = BattleCue.visible(
+            e,
+            _to ?? const [],
+            rules,
+            from?.side ?? next?.side,
+          );
+          if (played.add(effect.sound)) onEffect?.call(effect);
+        }
+      }
+
+      if (live && !pulsed) pulse();
       BattleCue? best;
       for (final e in events) {
         if (_skip || _disposed) break;
@@ -198,6 +257,10 @@ final class AnimationDirector extends ChangeNotifier {
           // Reduced motion keeps a static, readable card.
           if (instant || !reveal) continue;
         }
+        if (e.type == EventType.convert) {
+          if (!pulsed) pulse();
+          continue;
+        }
         // Multi-target status changes show every value but sound like one
         // action. Never coalesce damage, counterfire or separate actions.
         final grouped = switch (e.type) {
@@ -210,7 +273,11 @@ final class AnimationDirector extends ChangeNotifier {
             previous?.event.type == e.type && previous?.sound == cue.sound,
           _ => false,
         };
-        if (!reduce && !grouped) onEffect?.call(cue);
+        final covered =
+            live &&
+            changes.isNotEmpty &&
+            (e.type == EventType.order || e.type == EventType.deploy);
+        if (!reduce && !grouped && !covered) onEffect?.call(cue);
         final duration = !reveal
             ? cue.durationMs
             : e.type == EventType.reveal
@@ -240,12 +307,14 @@ final class AnimationDirector extends ChangeNotifier {
   void skip() {
     _skip = true;
     _clock.stop();
+    _clearConversions();
   }
 
   @override
   void dispose() {
     _disposed = true;
     _clock.dispose();
+    _pulseClock.dispose();
     super.dispose();
   }
 }

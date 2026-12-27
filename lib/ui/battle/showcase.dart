@@ -126,9 +126,14 @@ class CardShowcase extends StatelessWidget {
             ),
             builder: (context, child) {
               final t = director.progress;
+              // Let the sweep cross the affected cards before the showcase
+              // covers the centre. The showcase still ends at the same time.
+              final start = director.conversions == null ? 0.0 : .12;
               final enter = instant
                   ? 1.0
-                  : Curves.easeOutCubic.transform((t / .2).clamp(0, 1));
+                  : Curves.easeOutCubic.transform(
+                      ((t - start) / (.2 - start)).clamp(0, 1),
+                    );
               final exit = instant
                   ? 0.0
                   : Curves.easeInQuad.transform(((t - .84) / .16).clamp(0, 1));

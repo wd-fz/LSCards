@@ -135,7 +135,7 @@ dart run tool/build_pack.dart
 dart run tool/verify.dart assets/harbor.kpack
 ```
 
-修改 [content](../content) 下的阵营、卡牌、文案或构图文件后再运行打包脚本。默认保留当前 `assets/harbor.kpack` 中的原始插画，把 [content/sfx](../content/sfx/) 中剪辑好的 16 个原创采样与 [sound_bank.dart](../tool/sound_bank.dart) 合成的 13 个提示音一同打包。传入一个目录可用其中的 WebP 文件替换整套插图。图集的行列数、图片引用和国家颜色来自 [appearance.json](../content/appearance.json)。`index` 从左上角 0 起按行递增。
+修改 [content](../content) 下的阵营、卡牌、文案或构图文件后再运行打包脚本。默认保留当前 `assets/harbor.kpack` 中的原始插画，把 [content/sfx](../content/sfx/) 中剪辑好的 18 个原创采样与 [sound_bank.dart](../tool/sound_bank.dart) 合成的 13 个提示音一同打包。传入一个目录可用其中的 WebP 文件替换整套插图。图集的行列数、图片引用和国家颜色来自 [appearance.json](../content/appearance.json)。`index` 从左上角 0 起按行递增。
 
 `dart run tool/build_pack.dart --no-art` 会用无插图版本覆盖输出文件。需要复原插图时再传入原始图片目录或恢复先前备份。
 
@@ -147,6 +147,7 @@ dart run tool/verify.dart assets/harbor.kpack
 | `assets/appearance.json`、`assets/art/` | 构图、图集网格、缩放、焦点、双色印刷、暗角、扫光和原始图片 |
 | `assets/presets.json` | 可选的联合预组。每条记录包含名称键、主国、盟国与按卡牌编号汇总的份数 |
 | `assets/training.json` | 内置训练的初始布局，独立于正式对局规则。工坊导入的包中这项可省略 |
+| `assets/reinforcements.json` | 记录 1.7.1 新牌和前线时机调整前的 14 张牌，用于验证 1.7.0 的存档和回放 |
 | `assets/conversion.json` | 记录 1.7.0 新增牌和训练编号，供还原 1.6.x 牌表和验证旧记录 |
 | `assets/pre_counters.json` | 记录 1.6.0 调整前的反制效果和卡面文案。仅在旧规则摘要匹配时用于续局和回放 |
 | `assets/signals.json` | 内置包记载 1.4 新增牌和训练编号，移除扩展后重算 1.3 的原始规则摘要 |
@@ -157,7 +158,7 @@ dart run tool/verify.dart assets/harbor.kpack
 
 `rulesHash` 对 `rules/` 各相对路径和解析后的 JSON 一起规范化并计算 SHA-256，数组顺序有意义。`cosmeticHash` 对 `locale/` 和 `assets/` 各文件的路径与字节摘要组成的对象计算 SHA-256。ZIP 时间戳与清单自身不参与这两项计算。改动插画不会让对局失效。存档和历史以本地模组槽位和规则哈希共同区分。只有在同一份本地模组中恢复原规则才能再次使用该存档。另行导入同一文件会创建独立副本。
 
-内置音效使用 22,050 Hz 单声道 16 位 PCM WAV。[BattleSound](../lib/state/battle_cue.dart) 定义可加载的文件名和旧版回退。例如 `rifle.wav` 用于步兵，`cannon.wav` 用于坦克，`howitzer.wav` 用于火炮，`strafe.wav` 和 `dive.wav` 分别用于战斗机和轰炸机。缺少这些声音时回退到 `attack.wav`。已有模组可以保留旧音效。替换音效只改变外观哈希。
+内置音效使用 22,050 Hz 单声道 16 位 PCM WAV。[BattleSound](../lib/state/battle_cue.dart) 定义可加载的文件名和旧版回退。例如 `rifle.wav` 用于步兵，`cannon.wav` 用于坦克，`howitzer.wav` 用于火炮，`strafe.wav` 和 `dive.wav` 分别用于战斗机和轰炸机。缺少这些声音时回退到 `attack.wav`。战场转换播放 `convert.wav`，手牌和牌库转换播放 `shuffle.wav`，缺省时分别回退到 `deploy.wav` 和 `reveal.wav`。已有模组可以保留旧音效。替换音效只改变外观哈希。
 
 ## 效果定义
 
@@ -184,6 +185,16 @@ dart run tool/verify.dart assets/harbor.kpack
 - 伤害、增加防御、抽牌、召唤使用正数。召唤引用必须指向已标记为衍生物的单位。反制的取消效果只在敌方出牌或攻击时有效。每张卡最多 16 个能力，每个能力最多 32 个效果，条件深度最多 10 层。
 - 体检错误会阻止试牌、保存和导出。警告允许继续。运行时另有独立的连锁预算，详见[架构说明](../ARCHITECTURE.md)。
 - 图片支持 PNG、JPEG、WebP。单张最多 8 MiB，任一边不超过 8192 像素，总面积不超过 16,777,216 像素。卡包文件上限 50 MiB，内容合计最多 48 MiB、256 个文件，最多 32 个阵营、512 张卡。
+
+### 进入前线时
+
+给单位添加能力时选择「进入前线时」（`enterFront`）。本单位每次推进到前线都会触发，包括给已占领的前线增援。例如下列能力可让单位在进入前线时抽一张牌。
+
+```json
+{"trigger":"enterFront","effects":[{"type":"draw","selector":{"target":"self"}}]}
+```
+
+为兼容已有模组及回放，旧文件里的 `capture` 仍只在首次占领时生效。打开原卡，可以把旧时机改成「进入前线时」。内置卡包已全部更新。
 
 ### 在工坊设置转换
 

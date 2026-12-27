@@ -31,7 +31,9 @@ enum BattleSound {
   rally,
   link,
   capture,
-  card;
+  card,
+  convert,
+  shuffle;
 
   const BattleSound([this._file]);
   final String? _file;
@@ -39,9 +41,9 @@ enum BattleSound {
   BattleSound? get fallback => switch (this) {
     rifle || cannon || howitzer || strafe || dive => attack,
     tracks || withdraw => advance,
-    stamp => deploy,
+    stamp || convert => deploy,
     wreck => death,
-    dispatch => reveal,
+    dispatch || shuffle => reveal,
     _ => null,
   };
 }
@@ -134,9 +136,9 @@ final class BattleCue {
     EventType.heal => BattleSound.repair,
     EventType.link => negative ? BattleSound.withdraw : BattleSound.link,
     EventType.buff => negative ? BattleSound.withdraw : BattleSound.rally,
-    EventType.convert ||
-    EventType.control ||
-    EventType.morale => BattleSound.rally,
+    EventType.convert =>
+      event.code == 'unit' ? BattleSound.convert : BattleSound.shuffle,
+    EventType.control || EventType.morale => BattleSound.rally,
     EventType.order => BattleSound.stamp,
     EventType.intel || EventType.reveal => BattleSound.dispatch,
     EventType.unmask => BattleSound.reveal,
@@ -153,7 +155,7 @@ final class BattleCue {
   int get priority => switch (event.type) {
     EventType.victory => 10,
     EventType.attack => 9,
-    EventType.death || EventType.cancel => 8,
+    EventType.death || EventType.cancel || EventType.convert => 8,
     EventType.reveal || EventType.damage => 7,
     EventType.deploy || EventType.order || EventType.advance => 6,
     EventType.turn => 5,
@@ -169,6 +171,7 @@ final class BattleCue {
     EventType.attack when air => .46,
     EventType.attack => .57,
     EventType.death => .54,
+    EventType.convert => .52,
     EventType.victory || EventType.deploy || EventType.turn => .55,
     _ => .44,
   };
@@ -188,7 +191,7 @@ final class BattleCue {
     return switch (event.type) {
       EventType.deploy => 255,
       EventType.control => 365,
-      EventType.unmask || EventType.convert => 260,
+      EventType.unmask => 260,
       EventType.morale || EventType.intel => 575,
       EventType.advance || EventType.retreat => 310,
       EventType.damage when headquarters => 370,

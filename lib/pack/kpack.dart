@@ -51,11 +51,27 @@ final class KPack {
 
   final String id;
   final Map<String, Uint8List> files;
-  late final KPack? beforeConvert = _beforeConvert(this);
-  late final KPack? beforeCounters = _beforeCounters(beforeConvert ?? this);
+  late final KPack? beforeReinforcements = _beforeExpansion(
+    this,
+    'assets/reinforcements.json',
+    _priorReinforcements,
+  );
+  late final KPack? beforeConvert = _beforeExpansion(
+    beforeReinforcements ?? this,
+    'assets/conversion.json',
+    _priorConvert,
+  );
+  late final KPack? beforeCounters = _beforeExpansion(
+    beforeConvert ?? this,
+    _counterArchive,
+    _priorCounters,
+  );
   late final KPack? previousEdition = _readPredecessor(beforeCounters ?? this);
   late final KPack? beforeSignals = _beforeSignals(beforeCounters ?? this);
   KPack rulesForLog(String hash) {
+    if (hash == _priorReinforcements && rulesHash != hash) {
+      return beforeReinforcements ?? this;
+    }
     if (hash == _priorConvert && rulesHash != hash) {
       return beforeConvert ?? this;
     }
@@ -68,6 +84,7 @@ final class KPack {
   late final KPack? beforeAllyRule =
       beforeSignals?.beforeAllyRule ?? _historicalRarity(this);
   Iterable<KPack> get historicPacks sync* {
+    if (beforeReinforcements case final old?) yield old;
     if (beforeConvert case final old?) yield old;
     if (beforeCounters case final old?) yield old;
     if (beforeSignals case final old?) yield old;

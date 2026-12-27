@@ -112,15 +112,15 @@ final class Opponent {
       case Advance(:final unit, :final slot):
         final u = v.piece(unit)!;
         final kind = rules[u.cardId].kind;
-        if (!kind.isGround &&
-            !rules[u.cardId].abilities.any(
-              (a) => a.trigger == Trigger.capture,
-            )) {
-          return -1;
-        }
+        final entry = v.front == null ? Trigger.capture : Trigger.enterFront;
+        final activates =
+            !u.suppressed &&
+            rules[u.cardId].abilities.any((a) => a.trigger.respondsTo(entry));
+        if (!kind.isGround && !activates) return -1;
         final count = v.pieces.where((p) => p.lane == Lane.front).length;
         final center = 2 - (slot * 2 - count).abs();
         return (v.front == null ? 67 : 35) +
+            (activates ? 20 : 0) +
             center +
             u.attack * 3 +
             (kind == CardKind.tank ? 14 : 0);

@@ -92,7 +92,11 @@ final class FriendVault {
     var data = await _store.get('$_prefix.results');
     // Previous results remain viewable. A ticket can only resume under
     // the exact rules with which it was issued.
-    for (final edition in [_pack.beforeConvert, _pack.beforeCounters]) {
+    for (final edition in [
+      _pack.beforeReinforcements,
+      _pack.beforeConvert,
+      _pack.beforeCounters,
+    ]) {
       if (data != null) break;
       if (edition == null) continue;
       data = await _store.get('friends.v1.${edition.rulesHash}.results');

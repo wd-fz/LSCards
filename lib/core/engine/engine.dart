@@ -314,8 +314,14 @@ final class _Resolution {
         if (u.has(Trait.smoke)) traitEvent(u, Trait.smoke, -1);
         if (capture) {
           events.add(GameEvent(EventType.capture, side: side, source: unit));
-          fire(moved, Trigger.capture, source: moved);
         }
+        // Only the advancing unit entered the line. A change of command or
+        // an in-place conversion may change ownership or identity, not lane.
+        fire(
+          moved,
+          capture ? Trigger.capture : Trigger.enterFront,
+          source: moved,
+        );
       case Attack():
         fight(action);
       case Disarm(:final index):

@@ -85,11 +85,6 @@ class BattleEffects extends CustomPainter {
         frame.sweep(front, color);
       case EventType.deploy:
         if (destination != null) frame.land(destination!, color);
-      case EventType.convert:
-        if (start != null) {
-          frame.ring(start, (1 - t) * 58, color, 3, frame.envelope);
-          frame.ring(start, t * 66, Tone.gold, 3, frame.envelope);
-        }
       case EventType.recall || EventType.unmask:
         final p = e.type == EventType.recall ? end : start;
         if (p != null) {

@@ -16,6 +16,7 @@ Future<void> _checkOutput(
   EventType type, {
   bool muted = false,
   CardKind? kind,
+  String? code,
 }) async {
   final engine = SoLoud.instance;
   final output = engine.startMixerOutputStream(chunkPCMFrames: 4096);
@@ -32,7 +33,7 @@ Future<void> _checkOutput(
     });
     // The mixer uses a broadcast stream. Subscribe before the short cue.
     if (kind == null) {
-      table.cue(GameEvent(type));
+      table.cue(GameEvent(type, code: code));
     } else {
       table.play(BattleCue(GameEvent(type), kind: kind));
     }
@@ -95,6 +96,18 @@ void main() {
         second.volume = .7;
         await _checkOutput(second, EventType.attack, kind: CardKind.fighter);
         second.hush();
+        for (final zone in ['unit', 'hand', 'deck']) {
+          second.volume = 0;
+          await _checkOutput(
+            second,
+            EventType.convert,
+            code: zone,
+            muted: true,
+          );
+          second.volume = .7;
+          await _checkOutput(second, EventType.convert, code: zone);
+          second.hush();
+        }
       } finally {
         engine.setAudioDeviceIdleTimeout(const Duration(milliseconds: 500));
       }

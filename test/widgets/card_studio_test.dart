@@ -152,6 +152,9 @@ void main() {
       bool enabled(String id) =>
           t.widget<PopupMenuItem<int>>(control(id)).enabled;
       expect(enabled('trigger-0-${Trigger.deploy.index}'), isFalse);
+      expect(enabled('trigger-0-${Trigger.enterFront.index}'), isFalse);
+      expect(find.text('进入前线时'), findsOneWidget);
+      expect(find.text('夺取前线时'), findsNothing);
       expect(enabled('trigger-0-${Trigger.enemyAttack.index}'), isTrue);
       await back(t);
       await press(t, 'ability-add');

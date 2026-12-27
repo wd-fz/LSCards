@@ -31,7 +31,7 @@
     ],
     "abilities": [
       {
-        "trigger": "capture",
+        "trigger": "enterFront",
         "effects": [
           {
             "type": "draw",
@@ -892,7 +892,7 @@
         ]
       },
       {
-        "trigger": "capture",
+        "trigger": "enterFront",
         "effects": [
           {
             "type": "buff",
@@ -918,7 +918,7 @@
     "health": 3,
     "abilities": [
       {
-        "trigger": "capture",
+        "trigger": "enterFront",
         "effects": [
           {
             "type": "buff",
@@ -976,7 +976,7 @@
     "armor": 2,
     "abilities": [
       {
-        "trigger": "capture",
+        "trigger": "enterFront",
         "effects": [
           {
             "type": "damage",
@@ -2235,7 +2235,7 @@
     ],
     "abilities": [
       {
-        "trigger": "capture",
+        "trigger": "enterFront",
         "effects": [
           {
             "type": "buff",
@@ -2302,7 +2302,7 @@
     ],
     "abilities": [
       {
-        "trigger": "capture",
+        "trigger": "enterFront",
         "effects": [
           {
             "type": "credits",
@@ -3050,7 +3050,7 @@
     ],
     "abilities": [
       {
-        "trigger": "capture",
+        "trigger": "enterFront",
         "effects": [
           {
             "type": "damage",
@@ -3225,7 +3225,7 @@
     ],
     "abilities": [
       {
-        "trigger": "capture",
+        "trigger": "enterFront",
         "effects": [
           {
             "type": "credits",
@@ -3286,7 +3286,7 @@
     ],
     "abilities": [
       {
-        "trigger": "capture",
+        "trigger": "enterFront",
         "effects": [
           {
             "type": "buff",
@@ -4942,7 +4942,7 @@
     ],
     "abilities": [
       {
-        "trigger": "capture",
+        "trigger": "enterFront",
         "effects": [
           {
             "type": "credits",
@@ -5062,7 +5062,7 @@
     ],
     "abilities": [
       {
-        "trigger": "capture",
+        "trigger": "enterFront",
         "effects": [
           {
             "type": "credits",
@@ -5265,7 +5265,7 @@
     ],
     "abilities": [
       {
-        "trigger": "capture",
+        "trigger": "enterFront",
         "effects": [
           {
             "type": "draw",
@@ -5533,7 +5533,7 @@
     ],
     "abilities": [
       {
-        "trigger": "capture",
+        "trigger": "enterFront",
         "effects": [
           {
             "type": "buff",
@@ -6141,7 +6141,7 @@
     ],
     "abilities": [
       {
-        "trigger": "capture",
+        "trigger": "enterFront",
         "effects": [
           {
             "type": "summon",
@@ -7757,5 +7757,424 @@
     "attack": 1,
     "health": 1,
     "operation": 1
+  },
+  {
+    "id": "reef.dockyard",
+    "faction": "reef",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "manual",
+              "side": "ally",
+              "kind": "infantry"
+            },
+            "token": "reef.crab"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reef.deckhand",
+    "faction": "reef",
+    "kind": "infantry",
+    "cost": 2,
+    "rarity": "standard",
+    "attack": 2,
+    "health": 2,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "self"
+            },
+            "token": "reef.skua",
+            "scope": "chosenHand"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "forge.rivet",
+    "faction": "forge",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 3,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "enterFront",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "self"
+            },
+            "token": "forge.steel"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "forge.refit",
+    "faction": "forge",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "self"
+            },
+            "token": "forge.gray",
+            "scope": "topDeck",
+            "amount": 2
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dusk.decoy",
+    "faction": "dusk",
+    "kind": "counter",
+    "cost": 4,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "enemyAttack",
+        "effects": [
+          {
+            "type": "cancel",
+            "selector": {
+              "target": "self"
+            }
+          },
+          {
+            "type": "convert",
+            "selector": {
+              "target": "source",
+              "side": "enemy"
+            },
+            "token": "neutral.straggler"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dusk.veil",
+    "faction": "dusk",
+    "kind": "order",
+    "cost": 2,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "self",
+              "side": "enemy"
+            },
+            "token": "neutral.stock",
+            "scope": "randomHand"
+          },
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dune.salvage",
+    "faction": "dune",
+    "kind": "infantry",
+    "cost": 2,
+    "rarity": "standard",
+    "attack": 2,
+    "health": 3,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "death",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "self"
+            },
+            "token": "dune.fuel",
+            "scope": "randomHand"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dune.overrun",
+    "faction": "dune",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "token": "dune.wisp"
+          },
+          {
+            "type": "buff",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 2,
+            "defense": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frost.thaw",
+    "faction": "frost",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "manual",
+              "side": "enemy",
+              "kind": "tank"
+            },
+            "token": "neutral.straggler"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frost.muster",
+    "faction": "frost",
+    "kind": "infantry",
+    "cost": 4,
+    "rarity": "special",
+    "attack": 2,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "mountain"
+    ],
+    "abilities": [
+      {
+        "trigger": "turnStart",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "self"
+            },
+            "token": "frost.patrol",
+            "scope": "topDeck"
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tide.screen",
+    "faction": "tide",
+    "kind": "order",
+    "cost": 2,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "token": "neutral.launch"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.crew",
+    "faction": "ridge",
+    "kind": "infantry",
+    "cost": 2,
+    "rarity": "limited",
+    "attack": 1,
+    "health": 3,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "hurt",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "self"
+            },
+            "token": "ridge.flame"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "river.muster",
+    "faction": "river",
+    "kind": "order",
+    "cost": 2,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "self"
+            },
+            "token": "river.home",
+            "scope": "allHand"
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ember.scuttle",
+    "faction": "ember",
+    "kind": "infantry",
+    "cost": 4,
+    "rarity": "special",
+    "attack": 2,
+    "health": 2,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "token": "ember.howitzer"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pine.flares",
+    "faction": "pine",
+    "kind": "infantry",
+    "cost": 4,
+    "rarity": "special",
+    "attack": 2,
+    "health": 2,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "convert",
+            "selector": {
+              "target": "adjacent",
+              "side": "ally"
+            },
+            "token": "pine.warden"
+          },
+          {
+            "type": "buff",
+            "selector": {
+              "target": "adjacent",
+              "side": "ally"
+            },
+            "amount": 1,
+            "defense": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "neutral.launch",
+    "faction": "neutral",
+    "kind": "fighter",
+    "cost": 3,
+    "token": true,
+    "attack": 3,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "blitz"
+    ]
   }
 ]

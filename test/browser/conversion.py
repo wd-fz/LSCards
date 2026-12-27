@@ -2,12 +2,21 @@
 import argparse
 import re
 
+from battle_audio import PROBE
 from support import Tab, start_browser
 
 
 def run(tab):
-    tab.home()
     page = tab.page
+    page.add_init_script(PROBE)
+    tab.home()
+
+    def reset_audio():
+        page.evaluate('() => {battleMix.peak = 0; battleMix.buffers = 0;}')
+
+    def check_audio(zone):
+        tab.wait(lambda: page.evaluate('battleMix.peak > .001'), zone + ' conversion sound')
+        print(tab.renderer, zone, page.evaluate('battleMix'), flush=True)
 
     def button(label):
         return page.get_by_role('button', name=re.compile('^' + label)).first
@@ -49,7 +58,9 @@ def run(tab):
     button('撕开空网').click(force=True, timeout=5000)
     tab.expect('封锁山口')
     page.wait_for_timeout(800)
+    reset_audio()
     drag('封锁山口', '银鸥战斗机')
+    check_audio('unit')
     # Exclude the hover preview from the count.
     units = page.get_by_role('button', name=re.compile('^散兵，步兵，支援线'))
     tab.wait(lambda: units.count() == 2, 'two converted units')
@@ -67,9 +78,11 @@ def run(tab):
     tab.expect('以物易物')
     drag('以物易物')
     tab.expect('2 · 船闸机枪队')
+    reset_audio()
     button('2 · 船闸机枪队').click(force=True, timeout=6000)
     page.wait_for_timeout(1200)
     tab.expect('应急物资')
+    check_audio('hand')
     drag('应急物资')
     for _ in range(2):
         drag('银鸥战斗机.*2 费', deploy=True)

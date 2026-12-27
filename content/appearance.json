@@ -2024,5 +2024,101 @@
     "columns": 3,
     "rows": 3,
     "index": 8
+  },
+  "reef.dockyard": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 0
+  },
+  "reef.deckhand": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 1
+  },
+  "forge.rivet": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 2
+  },
+  "forge.refit": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 3
+  },
+  "dusk.decoy": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 4
+  },
+  "dusk.veil": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 5
+  },
+  "dune.salvage": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 6
+  },
+  "dune.overrun": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 7
+  },
+  "frost.thaw": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 8
+  },
+  "frost.muster": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 9
+  },
+  "tide.screen": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 10
+  },
+  "ridge.crew": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 11
+  },
+  "river.muster": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 12
+  },
+  "ember.scuttle": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 13
+  },
+  "pine.flares": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 14
+  },
+  "neutral.launch": {
+    "art": "shift.webp",
+    "columns": 4,
+    "rows": 4,
+    "index": 15
   }
 }

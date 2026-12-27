@@ -202,7 +202,10 @@ class _AbilityBlock extends StatelessWidget {
             id: 'trigger-$index',
             label: context.tr('editor.trigger'),
             value: ability.trigger,
-            options: Trigger.values,
+            options: [
+              for (final t in Trigger.values)
+                if (t != Trigger.capture || ability.trigger == t) t,
+            ],
             enabled: (trigger) => CardLinter.allowsTrigger(card.kind, trigger),
             name: (v) => context.tr('trigger.${v.name}'),
             onChanged: (t) =>

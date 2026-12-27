@@ -50,7 +50,8 @@ extension _Interpreter on _Resolution {
     for (final a in card.abilities) {
       budget.spend(depth);
       if (finished) return;
-      if (a.trigger == trigger && passes(a.condition, ctx, depth + 1)) {
+      if (a.trigger.respondsTo(trigger) &&
+          passes(a.condition, ctx, depth + 1)) {
         effects(a, ctx, depth + 1);
       }
     }
