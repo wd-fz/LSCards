@@ -2,9 +2,9 @@
 
 一款本地可玩的原创战术卡牌游戏。选择主国和盟国，编组部队争夺前线。可以与电脑交手、双人热座或邀请好友联机，也可以自建阵营、设计卡牌，把整个模组分享给朋友。
 
-[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.9.0 正式签名测试包](https://github.com/wd-fz/LSCards/releases/download/test-52088985940-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-52088985940-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-52088985940-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
+[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 正式版（仅 arm64-v8a）](https://github.com/wd-fz/LSCards/releases/latest/download/LSCards-arm64-v8a.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/latest) · [校验文件](https://github.com/wd-fz/LSCards/releases/latest/download/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
 
-**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。1.9.0 构建 20 可以覆盖安装正式签名的 1.6.x、1.7.x 和 1.8.x。1.5.1 及更早的旧包可单独保留，两边的存档各自独立，不迁移数据。
+**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。从 1.10.0 构建 21 起，正式版只支持 arm64-v8a。在支持该架构的设备上可以覆盖安装同证书的 1.6.x 至 1.9.x。1.5.1 及更早的旧包可单独保留，两边的存档各自独立，不迁移数据。
 
 ![LSCards 的指挥部与黄昏海岸](docs/images/home.png)
 
@@ -19,6 +19,8 @@
 每个主国和专属盟国各新增一张跳费牌和一张摧毁敌方指挥点槽的牌。五套联合预组各带四张跳费牌、两张破坏牌。可在卡组构筑的「词条」中分别勾选「跳费」和「摧毁指挥点槽」。
 
 **摧毁槽只减少后续回合的补给能力。** 例如对手有 5/5，打出「炸毁高架桥」后变为 5/3。对手下回合自然增加 1 槽，回满到 4/4。槽数最低为 0，降到 12 以下仍能自然增长。[查看二十张新牌和结算示例](docs/RULES.md#补给线争夺)
+
+复制[本版实战回放码](docs/replays/v1.10.0.txt)，打开「战斗记录 → 导入回放」。第 6 步和第 99 步分别演示同一张「沙漠油车队」从 2/2 补到 4/2、从 2/12 补到 4/12。第 66 步展示摧毁指挥点槽。
 
 ![补给线争夺的二十张新卡，每行依次为主国跳费、主国破坏、盟国跳费、盟国破坏](docs/images/interdiction.webp)
 

@@ -2,6 +2,21 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.10.0 补给线争夺
+
+[构建 21](https://github.com/wd-fz/LSCards/commit/d44938263d4d6157847e349a419b7dd2400b7cd9e9e9cc248f3c9573a62ad67b)包含 407 张牌，其中 390 张可构筑。内置包的规则摘要为 `9f27a0344e91026957e9c212710e6b6d698f4220c718e7584a94289dd9d776d3`。
+
+- 对照已发布 APK 中的卡包和对应版本的 Dart 引擎，在普通、热座和联机模式用「沙漠油车队」测试满槽补给。1.8.1 在 3/3、5/5、12/12 时均按槽数封顶。1.9.0 分别得到 5/3、7/5 和 14/12。1.9.0 接手续玩 1.8.1 的普通和热座存档，结果相同。1.9.0 和 1.10.0 各用同一进程中的两个独立 Dart 客户端通过局域网 WebSocket 交手，3/3 补到 5/3 后，重新同步前后余额与两端状态摘要均一致。
+- [补给测试](../test/core/supply_test.dart)验证先扣 2 点再补 4 点、24 点上限和继续付款。[破坏测试](../test/core/interdiction_test.dart)覆盖 0 至 24 的全部起始槽数、部署和亡计、敌方反制、复合效果以及无槽时人机保留纯破坏指令。
+- 三档人机各用 10 套卡组循环对战 36 轮。9,720 局共 817,502 步通过独立费用和战场检查。1,000 局随机征召共 93,528 步通过回放及状态检查，包含 1,591 次槽数变化。另用五套联合预组完成 200 局老兵难度对战，共 16,556 步。每局在第 12 步恢复存档并核对状态，结束后再次校验整局回放。20 张新牌均得到使用。
+- [实战回放](replays/v1.10.0.txt)共 108 步。第 6 步甲方从 2/2 补到 4/2，第 7 步用 3 点部署「火星摩托营」。第 53 步使用「深井钻探」，从 6/9 变为 3/11。第 66 步乙方使用「炸毁高架桥」，甲方从 7/12 变为 7/10，第 68 步回满 11/11。第 99 步乙方使用同名补给牌，从 2/12 变为 4/12。八份示范回放共 795 步均通过校验。
+- [核心与界面](https://github.com/wd-fz/LSCards/actions/runs/52110104348/job/161130878295)通过 281 项 Dart 测试、185 项 Flutter 界面测试、6 项 Worker 测试和断网局域网检查。[网页构建](https://github.com/wd-fz/LSCards/actions/runs/52110104348/job/161130878404)通过 14 项 Chrome 测试。Wasm 与 JavaScript 回退版分别与原生客户端联机，验证重连、换卡组、再战及独立战绩。
+- 升级前，正式站 `version.json` 显示 1.9.0 构建 20。使用 [supply.py 的 dock 检查](../test/browser/supply.py)，分别在 Wasm 和 JavaScript 版打开「战术训练 → 港口扩建」。从 3/3 起手拖出油车，[点数变为 5/3，超出两点以绿色标记](images/fuel-1.9.0.webp)。再打「扩建码头」变为 3/4，随后部署战斗机并击毁敌方总部。
+- [公网 Worker](https://github.com/wd-fz/LSCards/actions/runs/52110104348/job/161133179835)通过 4 项 WSS 实测，覆盖内置牌组、自定义阵营、手选转换、跳费、摧毁指挥点槽和反制锁定。客户端在收到重复消息及重新连接后仍保持相同的指挥点余额、槽数和状态摘要。
+- [Pages](https://github.com/wd-fz/LSCards/actions/runs/52110104348/job/161136473134) 从 HTTP 以 301 跳转到 HTTPS，卡包与仓库文件逐字节一致。用 `python3 -B test/browser/interdiction.py --published` 在[正式站两种网页构建](../test/browser/interdiction.py)分别导入回放，验证油车结算到 [4/2](images/interdiction-extra.webp) 和 [4/12](images/interdiction-under.webp)，以及第 68 步回满 11/11。接手第 65 步的乙方，拖出「炸毁高架桥」，对方变为 7/10，[战报显示指挥点槽 −2](images/interdiction-loss.webp)。
+- [正式站与原生客户端](https://github.com/wd-fz/LSCards/actions/runs/52110104348/job/161136669597)通过公网 WSS 验证 Wasm 和 JavaScript 版重连、换牌组、再战和独立战绩。随后 [GitHub Actions](https://github.com/wd-fz/LSCards/actions/runs/52110104348/job/161137470688) 将 [v1.10.0](https://github.com/wd-fz/LSCards/releases/tag/v1.10.0) 作为正式版发布，发布时标为 Latest。
+- 重新下载公开 APK，与[签名构建](https://github.com/wd-fz/LSCards/actions/runs/52110104348/job/161130877983)逐字节一致。APK 共 39,262,048 字节，SHA-256 为 `2628676c8d560b923271061c529733a88bb0487a2603f8f9002b41b8963fd478`。包名 `org.wd_fz.lscards`，APK v2、v3 签名有效，证书与 1.9.0 相同。[架构检查](../tool/verify_android.py)确认全部 5 个原生库均为 arm64-v8a。卡包、粗体字库、矢量图标、游戏类型和全屏配置均已核对。
+
 ## 1.9.0 补给、跳费与反制
 
 [构建 20](https://github.com/wd-fz/LSCards/commit/4a7b4803d4675f9d3236f8359201db1ec2a30443ae4eee4bf51687c91d8f334b)采用规则修订 5，内置包包含 387 张牌，其中 370 张可构筑。规则摘要为 `42798884271a5100185075e8d5b3fa685d044dccb0354d9d4bdbef53295f4946`。
