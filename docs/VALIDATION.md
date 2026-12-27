@@ -2,6 +2,17 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.11.0 中国与抵抗
+
+[正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.11.0)对应[构建 22](https://github.com/wd-fz/LSCards/commit/529bd902ddf886b9f14a826f298a08a6893fda16aef954928c145b38f477587c)。内置包共有 557 张牌，520 张可构筑。[中国卡表](CHINA.md)列出手稿位置、重复牌、补充规则与 11 张关联牌。
+
+- [核心与界面](https://github.com/wd-fz/LSCards/actions/runs/52123776465/job/161174437945)通过 305 项 Dart 测试、189 项 Flutter 界面测试、6 项 Worker 测试和断网局域网检查。9 份回放共 861 步，均可复现。[网页构建](https://github.com/wd-fz/LSCards/actions/runs/52123776465/job/161174438238)通过 14 项 Chrome 测试。
+- 新兵、军官和老兵三档各让 14 副卡组循环对战 36 轮，每组互换先后手。共 19,656 局、1,592,542 步通过费用和战场检查。军官档「星火相传」「烽火山河」「鹰击长空」各打 936 局，胜率依次为 61.2%、68.3%、62.5%。这些数据只反映固定种子下的电脑对战。
+- 1,000 局随机征召共 85,544 步，核对 15,042 次无条件交火预估。对「中英七大」赋予的随机亡计，[预估测试](../test/core/exchange_test.dart)覆盖攻击方和防守方。原先漏报的三次交火已能提示不确定性，修正前后的对局状态摘要相同。
+- [公网房间服务](https://github.com/wd-fz/LSCards/actions/runs/52123776465/job/161176494025)通过 4 项实测。[正式站](https://github.com/wd-fz/LSCards/actions/runs/52123776465/job/161177664564)的 Wasm 和 JavaScript 客户端分别与原生客户端联机，验证重连、换卡组、再战和独立战绩。两种网页构建均完成第 29 关「第一簇火」。在[回放](replays/v1.11.0.txt)的第 35 步接手乙方，打出陈纳德，改选 B-24J 后扣除 1 点并将所选牌加入手牌。
+- 重新下载[公开 APK](https://github.com/wd-fz/LSCards/releases/download/v1.11.0/LSCards-arm64-v8a.apk)后，与[签名构建](https://github.com/wd-fz/LSCards/actions/runs/52123776465/job/161174438288)逐字节比对一致。APK 共 43,616,096 字节，SHA-256 为 `c9a8314397d13afc6c2d40361508e1040eb2b3317936c0bc7bce717d20a8337e`。v2 和 v3 签名验证通过，证书与 1.10.0 相同。5 个原生库均为 arm64-v8a，内置卡包和两套卡面字体与正式网页一致。
+- [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52125080438/job/161178652777) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52125077061/job/161178643331) 分别在干净的 x86_64 模拟器上通过原生桥运行已发布的 ARM64 安装包。两台模拟器均验证了沉浸全屏，并各与正式网页完成两局公网对战。后手先确认换牌，网页刷新后重连，双方状态摘要一致。换卡组再战后，双端战绩各为 1 胜 1 负。此次未测试实体手机。
+
 ## 1.10.0 补给线争夺
 
 [构建 21](https://github.com/wd-fz/LSCards/commit/d44938263d4d6157847e349a419b7dd2400b7cd9e9e9cc248f3c9573a62ad67b)包含 407 张牌，其中 390 张可构筑。内置包的规则摘要为 `9f27a0344e91026957e9c212710e6b6d698f4220c718e7584a94289dd9d776d3`。
