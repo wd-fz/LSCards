@@ -1,6 +1,6 @@
 """End-to-end WSS match between a released APK and the public Pages client.
 
-Run on a clean portrait Android emulator with the official test APK installed.
+Run on a clean portrait Android emulator with the released arm64-v8a APK installed.
 Only Android's accessibility tree and touch input are used. No debug build,
 modified trust store, accessibility dump, invitation or ticket in test output.
 """
@@ -60,6 +60,36 @@ def tap(label):
     print('Android', label, flush=True)
 
 
+def check_startup():
+    # These diagnostics run before creating a room. Do not export raw logcat,
+    # screen contents, user data or identifiers from the emulator.
+    def running():
+        return bool(adb('shell', 'pidof org.wd_fz.lscards || true').strip())
+
+    try:
+        if not running():
+            raise AssertionError('Android process stopped during startup')
+        find('好友联机')
+    except (AssertionError, subprocess.SubprocessError):
+        logs = adb('logcat', '-d', '-b', 'main', '-b', 'crash', '-v', 'brief').decode(
+            errors='replace')
+        patterns = (
+            r'Fatal signal \d+ \(\w+\)', r'\b[\w.]+(?:Error|Exception)\b',
+            r'\blib[\w.-]+\.so\b', r'\bFlutterJNI\b', r'\bdlopen failed\b',
+            r'\b(?:SIGILL|SIGSEGV|SIGABRT|SIGBUS|SIGTRAP)\b',
+            r'(?:\[ERROR|\[FATAL):[\w./_-]+\(\d+\)',
+        )
+        print('Application running', running(), 'accessible nodes', len(screen()))
+        focus = adb('shell', 'dumpsys', 'window', 'windows')
+        print('Game focused', bool(re.search(rb'mCurrentFocus=.*org\.wd_fz\.lscards', focus)))
+        evidence = [line for line in logs.splitlines()
+                    if re.search('flutter|lscards|AndroidRuntime|F/libc|F/DEBUG|translation', line, re.I)]
+        details = re.findall('|'.join(patterns), '\n'.join(evidence))
+        print('Startup diagnostics', list(dict.fromkeys(details))[-30:], flush=True)
+        raise
+    print('Android home screen ready', flush=True)
+
+
 def verify_fullscreen():
     # Accessibility bounds can be clipped to Display.getSize() on Android 11.
     # Use WindowManager for both the actual app frame and the system bars.
@@ -96,7 +126,7 @@ def verify_fullscreen():
 def run(browser):
     web = Tab(browser, 'wasm')
     web.home()
-    find('好友联机')
+    check_startup()
     verify_fullscreen()
     tap('好友联机')
     find('局域网')
