@@ -58,7 +58,12 @@ typedef _Pair = ({
   _Network guest,
 });
 
-Future<_Pair> _playing(KPack pack, Uri? worker) async {
+Future<_Pair> _playing(
+  KPack pack,
+  Uri? worker, {
+  Deck? east,
+  Deck? west,
+}) async {
   final server = worker == null ? await LanHost.start(pack) : null;
   if (server != null) addTearDown(server.close);
   final ticket = server?.ticket ?? RoomTicket.fresh(newInvitation());
@@ -85,8 +90,8 @@ Future<_Pair> _playing(KPack pack, Uri? worker) async {
     Admission.join,
   );
   await waitFor(b, () => b.status == RoomStatus.lobby);
-  a.setReady(Deck.starter(pack.rules, 'tide', '东'));
-  b.setReady(Deck.starter(pack.rules, 'ridge', '西'));
+  a.setReady(east ?? Deck.starter(pack.rules, 'tide', '东'));
+  b.setReady(west ?? Deck.starter(pack.rules, 'ridge', '西'));
   await waitFor(a, () => a.canStart);
   a.start();
   await waitFor(a, () => a.live);
@@ -122,6 +127,96 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
         expect(seat.session!.view!.phase, Phase.battle);
         expect(seat.session!.active, first);
       }
+    });
+
+    test('$transport 流亡指令收缴两张牌，重连后能部署复制牌并再次晋升老兵', () async {
+      final base = load();
+      // Give each side 39 legal cards with the same effect, independent of the room seed.
+      final cards = [...base.rules.cards.values];
+      final infantry = <String>[], orders = <String>[];
+      for (var i = 0; i < 10; i++) {
+        final recruit = CardDef(
+          id: 'advance.$i',
+          faction: 'tide',
+          kind: CardKind.infantry,
+          attack: 1,
+          health: 1,
+          traits: {Trait.blitz},
+          abilities: [
+            Ability(Trigger.enterFront, [
+              const Effect(EffectType.promote, amount: 2, defense: 2),
+            ]),
+          ],
+        );
+        final order = base.rules['forge.scrap'].copyWith(
+          id: 'sweep.$i',
+          exile: 'ridge',
+          rarity: Rarity.standard,
+          cost: 0,
+        );
+        cards.addAll([recruit, order]);
+        final copies = i == 9 ? 3 : 4;
+        infantry.addAll(List.filled(copies, recruit.id));
+        orders.addAll(List.filled(copies, order.id));
+      }
+      final mod = base.change({
+        'rules/cards.json': jsonBytes(cards.map((c) => c.toJson()).toList()),
+      }, newId: 'rally');
+      final pair = await _playing(
+        mod,
+        worker,
+        east: Deck('东', 'tide', infantry),
+        west: Deck('西', 'ridge', orders),
+      );
+      final a = pair.a, b = pair.b;
+      Future<void> play(GameAction move) async {
+        final actor = a.session!.active == Side.a ? a : b;
+        final next = a.sequence + 1;
+        expect((await actor.session!.submit(move)).accepted, isTrue);
+        await waitFor(a, () => a.sequence == next);
+        await waitFor(b, () => b.sequence == next);
+        expect(a.stateHash, b.stateHash);
+      }
+
+      await play(Mulligan());
+      await play(Mulligan());
+      if (a.session!.active == Side.b) await play(const EndTurn());
+      await play(a.session!.view!.legal.whereType<Play>().first);
+      await play(a.session!.view!.legal.whereType<Play>().first);
+      await play(a.session!.view!.legal.whereType<Advance>().first);
+      expect(
+        b.session!.view!.pieces.singleWhere((u) => u.has(Trait.veteran)).health,
+        2,
+      );
+      await play(const EndTurn());
+      pair.guest.repeat = 'commit';
+      await play(const Play(0));
+      final hand = b.session!.view!.hand;
+      expect(
+        hand.where((id) => mod.rules[id].traits.contains(Trait.captured)),
+        hasLength(2),
+      );
+      expect(a.session!.view!.opponent.revealed, isEmpty);
+      final hash = a.stateHash;
+      b.resync();
+      await waitFor(b, () => b.live);
+      await waitFor(a, () => a.live);
+      expect(b.stateHash, hash);
+      expect(b.session!.view!.hand, hand);
+      expect(mod.rules[hand.last].faction, 'forge');
+      expect(mod.rules[hand.last].health, 1);
+      await play(
+        b.session!.view!.legal.whereType<Play>().firstWhere(
+          (m) => m.index == hand.length - 1,
+        ),
+      );
+      await play(b.session!.view!.legal.whereType<Advance>().first);
+      final unit = a.session!.view!.pieces.singleWhere(
+        (u) => u.has(Trait.veteran),
+      );
+      expect(unit.cardId, hand.last);
+      expect(unit.has(Trait.captured), isTrue);
+      expect((unit.attack, unit.health), (2, 2));
     });
 
     test('$transport 手选转换按一次提交，双方重连后复现原手牌位置', () async {

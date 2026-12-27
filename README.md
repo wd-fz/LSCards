@@ -2,9 +2,9 @@
 
 一款本地可玩的原创战术卡牌游戏。选择主国和盟国，编组部队争夺前线。可以与电脑交手、双人热座或邀请好友联机，也可以自建阵营、设计卡牌，把整个模组分享给朋友。
 
-[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.7.2 正式签名测试包](https://github.com/wd-fz/LSCards/releases/download/test-52075839770-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-52075839770-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-52075839770-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
+[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 1.8.0 正式签名测试包](https://github.com/wd-fz/LSCards/releases/download/test-52078165871-1/LSCards-test.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/tag/test-52078165871-1) · [校验文件](https://github.com/wd-fz/LSCards/releases/download/test-52078165871-1/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
 
-**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。1.7.2 构建 17 可以覆盖安装正式签名的 1.6.x、1.7.0 和 1.7.1。1.5.1 及更早的旧包可单独保留，两边的存档各自独立，不迁移数据。
+**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。1.8.0 构建 18 可以覆盖安装正式签名的 1.6.x 和 1.7.x。1.5.1 及更早的旧包可单独保留，两边的存档各自独立，不迁移数据。
 
 ![LSCards 的指挥部与黄昏海岸](docs/images/home.png)
 
@@ -18,9 +18,9 @@
 
 **十个阵营各新增一张群解指令和一个单位。** 选「钢铁壁垒」就能试用「断层爆破」和「战场拆解」。前者消灭攻击力不超过 2 的敌军，后者打击全体敌军并把击毁的单位收缴到手牌。
 
-在组牌界面点击「词条」，可以组合筛选 13 个词条和群解牌，还能指定情报、重甲的数值。试试「群解 + 收缴」或「流亡 + 重甲 2」。
+在组牌界面点击「词条」，可以组合筛选 13 个词条和群解牌，还能指定情报、重甲的数值。在「钢铁壁垒」里勾选[「群解 + 收缴」](docs/images/rally-filter.webp)能找到「战场拆解」，选择「流亡 + 重甲 2」能找到「远征工兵」。
 
-[群解一览与实战演示](docs/RULES.md#群解与老兵) · [第 78、86 步的回放码](docs/replays/v1.8.0.txt) · [在模组工坊制作群解](docs/CONTENT.md#收缴老兵流亡与群解)
+[群解一览与实战演示](docs/RULES.md#群解与老兵) · [实战回放码](docs/replays/v1.8.0.txt) · [在模组工坊制作群解](docs/CONTENT.md#收缴老兵流亡与群解)
 
 ![五套预组的 20 张新牌，每行依次为主国指令、主国单位、盟国单位、盟国指令](docs/images/rally.webp)
 

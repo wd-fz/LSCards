@@ -2,6 +2,17 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.8.0 群解与老兵
+
+[构建 18](https://github.com/wd-fz/LSCards/commit/0fccd859a01ef8e9a706055dfe69c45440d3fc4f83e03b06ddd5c3464f6133f9)新增 10 张群解指令和 10 个单位。内置包有 377 张牌，其中 360 张可构筑。规则摘要为 `595d1d2da93f9682787e14af3d561546543144f0d5622872bf6711e039128684`。
+
+- [核心与界面](https://github.com/wd-fz/LSCards/actions/runs/52078165871/job/161028338631)通过 260 项 Dart 测试、182 项 Flutter 界面测试、5 项 Worker 测试和断网局域网检查。[浏览器](https://github.com/wd-fz/LSCards/actions/runs/52078165871/job/161028338934)通过 14 项 Chrome 测试。[正式站联机](https://github.com/wd-fz/LSCards/actions/runs/52078165871/job/161031506676)使用 Wasm 和 JavaScript 分别与独立原生客户端对战，验证刷新重连、换卡组再战及独立战绩。
+- 从 1.7.2 和 1.8.0 各用五套预组打了 50 场老兵难度电脑对战，合计 9,015 步。每局在第 12 步恢复存档并比对状态，结束后完整校验回放。新版对战用到了全部 20 张新牌。六份示范回放共 571 步全部复核通过。
+- 在[模组联机回归](../test/core/friends_recovery.dart)中，流亡指令同时收缴两个敌军，重复回送一次提交后手牌仍只增加两张。重连后可部署收缴牌，进入前线再次晋升老兵。加入这两项局域网和 Worker 用例后，本地 `tool/with_worker.sh dart test -r expanded -j 2` 通过 262 项测试。该场景另在正式 Worker 的 WSS 连接上通过。
+- 从 [GitHub Release](https://github.com/wd-fz/LSCards/releases/tag/test-52078165871-1) 下载原包，核对版本、包名、游戏分类、矢量图标、全屏主题、APK v2 和 v3 签名。证书与正式签名的 1.6.x、1.7.x 一致。卡包、地图和粗体字库在 APK、正式网页和仓库中逐字节相同。两种网页构建的实战音频输出均非静音。APK 的 SHA-256 为 `27dac952bde633200423537b08a913d0b79ed8b5165df79bb0afb92c5cd1c117`。
+- [正式站实战测试](../test/browser/rally.py)可用 `python3 -B test/browser/rally.py --published` 复测。Wasm 和 JavaScript 各复制一次「钢铁壁垒」，组合筛选得到「战场拆解」和「远征工兵」。分别导入[实战回放](replays/v1.8.0.txt)，从第 77、85 步接手乙方。拖出「断层爆破」后移除三个低攻单位，4/5 老兵留在场上。拖出「战场拆解」后获得 3 费「独行猎手」与 2 费「雪线滑雪队」，幸存的雪野纵队从 5/5 变为 5/3。两次群解都不伤及总部。
+- [Android 11 模拟器与正式网页联机](https://github.com/wd-fz/LSCards/actions/runs/52079184674/job/161031616371)通过。模拟器安装已发布 APK，确认全屏并在公网建房。网页加入后，后手先确认起手牌。双方各结束一个回合，网页刷新后重连并验证状态摘要。首局结束后在房间内更换卡组并再战，最后核对 Android 联机战绩为 1 胜 1 负。
+
 ## 1.7.2 同时换牌与十国支援
 
 [构建 17](https://github.com/wd-fz/LSCards/commit/84330364a15be51aef1074d25e148716c8cd4658afb99ed1106c367607d02c57) 新增 10 个单位、5 张指令和 5 张反制。内置包共有 357 张牌，其中 340 张可构筑。规则摘要为 `c10c88b6abc22982b9812d2a82da08f146e8365db52c7c03d11aa17b6f34d06a`。
