@@ -2,6 +2,16 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.12.0 海空协同与部署选择
+
+[正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.12.0)对应[构建 23](https://github.com/wd-fz/LSCards/commit/7f5cd5940f9706c418e0aa52a8b3591f756c63839c2324afe9502a8f31045940)。内置包共 604 张牌，567 张可构筑。[日本](JAPAN.md)有 26 张单位、15 张指令和 6 张反制。
+
+- [核心与界面](https://github.com/wd-fz/LSCards/actions/runs/52183974727/job/161367795166)通过 319 项 Dart 测试、197 项 Flutter 界面测试、6 项 Worker 测试及断网局域网检查。用正式 APK 内的卡包复核了 9 份旧回放，共 861 步。[网页构建](https://github.com/wd-fz/LSCards/actions/runs/52183974727/job/161367795342)通过 14 项 Chrome 测试。
+- 从竖屏训练列表可直接进入第 30、31 关，完成第 29 关后点「继续」会进入「刀锋开路」。在正式站的 Wasm 和 JavaScript 两种模式下，取消部署都保留了手牌和费用。重新部署大刀连选「+3 攻击」，以 5 攻 7 防击破隧道守备队，再由功臣号TK攻下东京。第 31 关使用前线通信兵调取「弹药补充」，由九七式战斗机攻下南京。
+- [公网房间](https://github.com/wd-fz/LSCards/actions/runs/52183974727/job/161370169911)通过 5 项实测，包括部署选择同步和重连恢复。[正式站](https://github.com/wd-fz/LSCards/actions/runs/52183974727/job/161371204208)的两种网页客户端分别与原生客户端验证了换牌、刷新重连、换卡组再战及独立战绩。
+- [公开 APK](https://github.com/wd-fz/LSCards/releases/download/v1.12.0/LSCards-arm64-v8a.apk)与[签名构建](https://github.com/wd-fz/LSCards/actions/runs/52183974727/job/161367794951)逐字节一致，共 45,430,624 字节，SHA-256 为 `dcdebe441cef4751275960f4ab5db3ed031612d3735d3300fa628f27aee15da0`。v2 和 v3 签名验证通过，证书与 1.11.0 相同。5 个原生库均为 arm64-v8a，卡包及两套卡面字体与正式网页一致。
+- [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52185330184/job/161372191662) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52185332875/job/161372201327) 模拟器均通过原生桥安装了正式 ARM64 包，验证了沉浸全屏，各与正式网页完成两局公网对战。后手先确认换牌，网页刷新重连后对局状态一致。换卡组再战后，Android 端战绩为 1 胜 1 负。此次未测试实体手机。
+
 ## 1.11.0 中国与抵抗
 
 [正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.11.0)对应[构建 22](https://github.com/wd-fz/LSCards/commit/529bd902ddf886b9f14a826f298a08a6893fda16aef954928c145b38f477587c)。内置包共有 557 张牌，520 张可构筑。[中国卡表](CHINA.md)列出手稿位置、重复牌、补充规则与 11 张关联牌。

@@ -41,19 +41,19 @@
 4. 兼容性和 Web 测试通过后，部署作业从 `worker/` 执行 `wrangler deploy`。Wrangler 自动创建或更新 Worker、类迁移及 Custom Domain。部署输出只暂存于运行器，错误按权限、域名或部署失败分类。GitHub 日志不输出原始令牌、账户 ID 或 Wrangler 调试日志。
 5. 等待 HTTPS 证书就绪，检查 `/health` 后，通过真实域名创建临时公网房间，运行内置卡包和自定义模组双端对局。全部成功后才部署 Pages 产物。缺少密钥、域名未就绪或真实 WSS 验证失败都会阻止客户端发布。临时构建产物和公开 Release 的用途不同。
 6. Pages 部署后，再由独立运行器确认线上版本，使用系统证书信任链加载正式站点，分别用 Wasm 和 JavaScript 客户端与原生端完成 WSS 对战、刷新重连和再战。该步骤不接触部署凭据。
-7. 正式站实测与 Android 签名校验都通过后，发布任务从 `pubspec.yaml` 读取版本号。以 `1.11.0+22` 为例，GitHub 正式发布标签为 `v1.11.0`，设为 Latest，附上 `LSCards-arm64-v8a.apk` 和 `SHA256SUMS.txt`。若存在 `docs/releases/v1.11.0.md` 就采用该文件，否则由 GitHub 生成说明。已有版本不会覆盖，发布新版时同时更新版本号、构建号和应用内版本显示。
+7. 正式站实测与 Android 签名校验都通过后，发布任务从 `pubspec.yaml` 读取版本号。以 `1.12.0+23` 为例，GitHub 正式发布标签为 `v1.12.0`，设为 Latest，附上 `LSCards-arm64-v8a.apk` 和 `SHA256SUMS.txt`。若存在 `docs/releases/v1.12.0.md` 就采用该文件，否则由 GitHub 生成说明。已有版本不会覆盖，发布新版时同时更新版本号、构建号和应用内版本显示。
 
 修改 Durable Object 类时保留已部署的迁移标签，新增迁移使用新标签。变更消息结构时保持已发行客户端兼容，破坏性变化要单独提升房间协议版本。不要为更新服务端重写历史回放。
 
 ### 用已发布的 APK 复测正式网页
 
-在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写正式版本标签，例如 `v1.11.0`。也可把对应的 Release 标签存入环境变量 `TAG`，从仓库目录运行以下命令。
+在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写正式版本标签，例如 `v1.12.0`。也可把对应的 Release 标签存入环境变量 `TAG`，从仓库目录运行以下命令。
 
 ```sh
 gh workflow run android-crossplay.yml --ref main -f release="$TAG"
 ```
 
-[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对正式发布状态、SHA-256、APK 签名、arm64-v8a 原生库、包名和 Pages 的版本号、构建号。随后在全新的 Android 模拟器上检查 ARM64 支持，通过原生桥运行正式包，并核对安装后选用的 ABI。默认用 Android 15，也可指定 `-f android_api=34` 使用 Android 14。测试会从无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。实测结果见[1.11.0 验证记录](VALIDATION.md#1110-中国与抵抗)，其中包括 [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52125080438/job/161178652777) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52125077061/job/161178643331) 的完整联机步骤。
+[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对正式发布状态、SHA-256、APK 签名、arm64-v8a 原生库、包名和 Pages 的版本号、构建号。随后在全新的 Android 模拟器上检查 ARM64 支持，通过原生桥运行正式包，并核对安装后选用的 ABI。默认用 Android 15，也可指定 `-f android_api=34` 使用 Android 14。测试会从无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。实测结果见[1.12.0 验证记录](VALIDATION.md#1120-海空协同与部署选择)，其中包括 [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52185330184/job/161372191662) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52185332875/job/161372201327) 的完整联机步骤。
 
 ### Android 游戏分类与全屏
 
