@@ -8,28 +8,42 @@ import argparse
 from support import Tab, start_browser
 
 
-# Tap the existing output in parallel. No speaker or physical loopback required.
+# Tap the destination in parallel on the audio thread. A main-thread timer
+# can miss a whole cue when the software renderer paints its first frame.
 PROBE = """
-window.battleMix = {peak: 0, buffers: 0};
+window.battleMix = {peak: 0, buffers: 0, ready: false};
+const processor = `
+class OutputMeter extends AudioWorkletProcessor {
+  process(inputs) {
+    const data = inputs[0]?.[0];
+    if (data) {
+      let peak = 0;
+      for (const v of data) peak = Math.max(peak, Math.abs(v));
+      if (peak > .0001) this.port.postMessage(peak);
+    }
+    return true;
+  }
+}
+registerProcessor('output-meter', OutputMeter);
+`;
 const connectOutput = AudioNode.prototype.connect;
 AudioNode.prototype.connect = function(sink, ...args) {
   const result = connectOutput.call(this, sink, ...args);
   if (sink instanceof AudioDestinationNode) {
-    const meter = this.context.createAnalyser();
-    // Keep the beginning of a short cue even if a software-rendered frame
-    // delays the analyser poll. The meter is independent of audible output.
-    meter.fftSize = 32768;
-    connectOutput.call(this, meter);
-    const data = new Float32Array(meter.fftSize);
-    setInterval(() => {
-      meter.getFloatTimeDomainData(data);
-      let peak = 0;
-      for (const v of data) peak = Math.max(peak, Math.abs(v));
-      if (peak > .0001) {
-        battleMix.peak = Math.max(peak, battleMix.peak);
+    const context = this.context;
+    const url = URL.createObjectURL(new Blob([processor], {type: 'text/javascript'}));
+    battleMix.ready = false;
+    context.audioWorklet.addModule(url).then(() => {
+      const meter = new AudioWorkletNode(context, 'output-meter', {
+        numberOfInputs: 1, numberOfOutputs: 0
+      });
+      meter.port.onmessage = event => {
+        battleMix.peak = Math.max(battleMix.peak, event.data);
         battleMix.buffers++;
-      }
-    }, 16);
+      };
+      connectOutput.call(this, meter);
+      battleMix.ready = true;
+    }).finally(() => URL.revokeObjectURL(url));
   }
   return result;
 };
@@ -51,6 +65,7 @@ def run(tab):
 
     tab.expect('岬角岸炮')
     tab.capture('before-artillery')
+    tab.wait(lambda: page.evaluate('battleMix.ready'), 'Web Audio meter')
     page.evaluate('() => {battleMix.peak = 0; battleMix.buffers = 0;}')
     page.mouse.move(*center('岬角岸炮'))
     page.mouse.down()
