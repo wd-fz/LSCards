@@ -452,6 +452,12 @@ void main() {
       337,
     ),
     (
+      '1.8.x',
+      pack.beforeSupply!,
+      '595d1d2da93f9682787e14af3d561546543144f0d5622872bf6711e039128684',
+      377,
+    ),
+    (
       '1.7.2',
       pack.beforeRally!,
       'c10c88b6abc22982b9812d2a82da08f146e8365db52c7c03d11aa17b6f34d06a',

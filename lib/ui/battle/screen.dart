@@ -935,7 +935,6 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                     pack: widget.pack,
                     view: v,
                     input: _input,
-                    onDisarm: (i) => _command(Disarm(i)),
                     interactive: !locked,
                     onFocus: rail
                         ? (i) => _focus.value = i == null

@@ -41,11 +41,11 @@ void main() {
     }
   });
 
-  test('16 张牌首次占领和加入友军前线各生效一次，既有前线单位不重复触发', () {
+  test('17 张牌首次占领和加入友军前线各生效一次，既有前线单位不重复触发', () {
     final cards = pack.rules.cards.values.where(
       (c) => c.abilities.any((a) => a.trigger == Trigger.enterFront),
     );
-    expect(cards, hasLength(16));
+    expect(cards, hasLength(17));
     expect(
       pack.rules.cards.values
           .expand((c) => c.abilities)
@@ -82,6 +82,7 @@ void main() {
         for (final e in ability.effects) {
           final event = switch (e.type) {
             EffectType.credits => EventType.credits,
+            EffectType.filledCapacity => EventType.capacity,
             EffectType.draw => EventType.draw,
             EffectType.damage => EventType.damage,
             EffectType.buff => EventType.buff,

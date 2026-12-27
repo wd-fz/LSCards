@@ -320,6 +320,7 @@ class BattleBoard extends StatelessWidget {
                       if ((event.type == EventType.cancel ||
                           event.type == EventType.intel ||
                           event.type == EventType.morale ||
+                          event.type == EventType.capacity ||
                           (event.type == EventType.credits &&
                               (event.value ?? 0) > 0)))
                         Center(
@@ -337,7 +338,8 @@ class BattleBoard extends StatelessWidget {
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  event.type == EventType.intel ||
+                                  event.type == EventType.capacity ||
+                                          event.type == EventType.intel ||
                                           event.type == EventType.morale
                                       ? context.tr(
                                           'event.${event.type.name}',

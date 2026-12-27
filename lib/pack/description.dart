@@ -101,6 +101,8 @@ final class RuleText {
       EffectType.damage ||
       EffectType.heal => tr(key, target, e.amount),
       EffectType.buff => tr(key, target, signed(e.amount), signed(e.defense)),
+      EffectType.capacity ||
+      EffectType.filledCapacity ||
       EffectType.draw => tr(key, owner, e.amount),
       EffectType.credits => tr(key, owner, signed(e.amount)),
       EffectType.summon => tr(

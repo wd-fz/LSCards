@@ -78,7 +78,7 @@ void main() {
       final session = trial.session;
       addTearDown(session.close);
       final before = session.view!;
-      expect(before.me.credits, 99);
+      expect(before.me.credits, creditLimit);
       expect(before.hand.first, tested.card.id);
       expect(before.piece(3)!.has(Trait.guard), isTrue);
       expect(before.piece(4)!.armor, 2);
@@ -89,7 +89,7 @@ void main() {
       expect(before.front, Side.b);
       expect((await session.submit(const Play(0, slot: 0))).accepted, isTrue);
       final after = session.view!;
-      expect(after.me.credits, 97);
+      expect(after.me.credits, creditLimit - 2);
       expect(after.piece(2)!.health, before.piece(2)!.health - 3);
       expect(after.hand.length, before.hand.length);
       expect(base.rules.cards.containsKey(tested.card.id), isFalse);

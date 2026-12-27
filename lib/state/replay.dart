@@ -9,9 +9,15 @@ final class MatchLog {
     required this.finalHash,
     this.rulesRevision = battleRulesRevision,
     this.legacy,
+    this.cappedThrough,
   }) : actions = List.unmodifiable(actions);
   final int rulesRevision;
   final ({String hash, int count})? legacy;
+  // 1.9 之前的存档按当时的槽数限制核验。续局后只对已记录的前缀生效。
+  final int? cappedThrough;
+  int get cappedCount =>
+      cappedThrough ??
+      (rulesRevision == 3 || rulesRevision == 4 ? actions.length : 0);
   final Lineup setup;
   final String rulesHash, finalHash;
   final List<ActionEnvelope> actions;
@@ -23,6 +29,7 @@ final class MatchLog {
   Json toJson() => {
     'protocol': protocolVersion,
     'rulesRevision': rulesRevision,
+    'cappedThrough': ?cappedThrough,
     if (legacy != null)
       'legacy': {'hash': legacy!.hash, 'count': legacy!.count},
     'setup': setup.toJson(),
@@ -37,7 +44,9 @@ final class MatchLog {
     }
     final edition = j['rulesRevision'] ?? 2;
     final prior = j['legacy'] == null ? null : asJson(j['legacy']);
-    if (edition != battleRulesRevision && edition != 2 && edition != 3 ||
+    final capped = j['cappedThrough'];
+    if (!const {2, 3, 4, battleRulesRevision}.contains(edition) ||
+        capped != null && (capped is! int || edition == 2 || edition == 4) ||
         prior != null &&
             (edition == 2 ||
                 prior['hash'] is! String ||
@@ -46,6 +55,7 @@ final class MatchLog {
     }
     return MatchLog(
       rulesRevision: edition as int,
+      cappedThrough: capped as int?,
       legacy: prior == null
           ? null
           : (hash: prior['hash'] as String, count: prior['count'] as int),
@@ -88,12 +98,14 @@ final class ReplayTimeline {
     this._counterEdition,
     this._previous,
     this._firstCurrentFrame,
+    this._firstOverflowFrame,
   );
   final String _rulesHash;
   final KPack? _counterEdition;
   final GameEngine _engine;
   final KPack? _previous;
-  final int _firstCurrentFrame;
+  final int _firstCurrentFrame, _firstOverflowFrame;
+  late final _cappedEngine = GameEngine.replayV4(_engine.rules);
   late final _oldEngine = GameEngine.replayV2(_previous!.rules);
 
   bool historical(int frame) => frame < _firstCurrentFrame;
@@ -108,8 +120,15 @@ final class ReplayTimeline {
   Side? get winner => _states.last.winner;
   int get turns => _states.last.turn;
   late final BattleReport report = BattleReport._from(this);
-  PlayerView view(int frame, Side side) =>
-      (historical(frame) ? _oldEngine : _engine).view(_states[frame], side);
+  PlayerView view(int frame, Side side) {
+    final engine = historical(frame)
+        ? _oldEngine
+        : frame < _firstOverflowFrame
+        ? _cappedEngine
+        : _engine;
+    return engine.view(_states[frame], side);
+  }
+
   List<GameEvent> events(int frame) => _events[frame];
 
   /// Only a verified and finished match may be forked. The immutable state
@@ -129,6 +148,7 @@ final class ReplayTimeline {
 
   factory ReplayTimeline.verify(KPack pack, MatchLog log) {
     final oldOnly = log.rulesRevision == 2;
+    final cappedCount = log.cappedCount;
     final preAlly = log.rulesRevision == 3;
     // 1.4 在 1.3.1 基础上只增加卡牌。旧开局必须先按当时的牌表校验，
     // 后续动作仍逐步核对局面摘要。任意改动过的模组不能借此绕过校验。
@@ -141,14 +161,21 @@ final class ReplayTimeline {
     final prefix = log.prefix;
     final count = prefix?.count ?? 0;
     if ((!oldOnly &&
-            ((log.rulesRevision != battleRulesRevision && !preAlly) ||
+            ((log.rulesRevision != battleRulesRevision &&
+                    log.rulesRevision != 4 &&
+                    !preAlly) ||
                 log.rulesHash != recorded?.rulesHash)) ||
+        cappedCount < 0 ||
+        cappedCount > log.actions.length ||
+        log.cappedThrough != null &&
+            (oldOnly || log.rulesRevision == 4 || cappedCount < count) ||
         count < 0 ||
         count > log.actions.length ||
         oldOnly && log.legacy != null) {
       throw const FormatException('Wrong replay rules');
     }
     final engine = GameEngine(effective.rules);
+    final capped = GameEngine.replayV4(effective.rules);
     KPack? previous;
     GameEngine? original;
     if (prefix != null) {
@@ -185,7 +212,11 @@ final class ReplayTimeline {
       if (error != null) {
         throw FormatException('Replay ${envelope.sequence}: $error');
       }
-      final resolving = state.revision < count ? original! : engine;
+      final resolving = state.revision < count
+          ? original!
+          : state.revision < cappedCount
+          ? capped
+          : engine;
       final result = resolving.apply(
         state,
         envelope.playerId,
@@ -214,6 +245,9 @@ final class ReplayTimeline {
       identical(effective, pack) ? null : effective,
       previous,
       oldOnly ? states.length : count,
+      log.cappedThrough == null && (preAlly || log.rulesRevision == 4)
+          ? states.length
+          : cappedCount,
     );
   }
 }

@@ -2360,5 +2360,75 @@
     "columns": 4,
     "rows": 5,
     "index": 19
+  },
+  "tide.quay": {
+    "art": "supply.webp",
+    "columns": 2,
+    "rows": 5,
+    "index": 0,
+    "zoom": 1.03
+  },
+  "reef.airbridge": {
+    "art": "supply.webp",
+    "columns": 2,
+    "rows": 5,
+    "index": 1,
+    "zoom": 1.03
+  },
+  "ridge.freight": {
+    "art": "supply.webp",
+    "columns": 2,
+    "rows": 5,
+    "index": 2,
+    "zoom": 1.03
+  },
+  "forge.furnace": {
+    "art": "supply.webp",
+    "columns": 2,
+    "rows": 5,
+    "index": 3,
+    "zoom": 1.03
+  },
+  "river.hydro": {
+    "art": "supply.webp",
+    "columns": 2,
+    "rows": 5,
+    "index": 4,
+    "zoom": 1.03
+  },
+  "dusk.trucker": {
+    "art": "supply.webp",
+    "columns": 2,
+    "rows": 5,
+    "index": 5,
+    "zoom": 1.03
+  },
+  "ember.works": {
+    "art": "supply.webp",
+    "columns": 2,
+    "rows": 5,
+    "index": 6,
+    "zoom": 1.03
+  },
+  "dune.oil": {
+    "art": "supply.webp",
+    "columns": 2,
+    "rows": 5,
+    "index": 7,
+    "zoom": 1.03
+  },
+  "pine.sappers": {
+    "art": "supply.webp",
+    "columns": 2,
+    "rows": 5,
+    "index": 8,
+    "zoom": 1.03
+  },
+  "frost.hauler": {
+    "art": "supply.webp",
+    "columns": 2,
+    "rows": 5,
+    "index": 9,
+    "zoom": 1.03
   }
 }

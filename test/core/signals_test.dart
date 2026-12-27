@@ -129,7 +129,7 @@ void main() {
       }
     });
 
-    test('同名牌分别标记。激活和撤回不移动公开位置，抽牌不继承标记', () {
+    test('同名牌分别标记。激活和自动解除不移动公开位置，抽牌不继承标记', () {
       final start = arena(
         hqSlot: 0,
         hand: ['foot', 'foot', 'counter', 'shield'],
@@ -145,7 +145,7 @@ void main() {
       s = go(s, const Play(1)).state;
       expect(g.view(s, Side.b).opponent.revealed, seen);
       expect(s.a.secrets, ['counter']);
-      s = go(s, const Disarm(0)).state;
+      expect(g.apply(s, Side.a, const Disarm(0)).accepted, isFalse);
       expect(g.view(s, Side.b).opponent.revealed, seen);
       s = go(go(s, const EndTurn()).state, const EndTurn()).state;
       expect(g.view(s, Side.b).opponent.revealed, seen);

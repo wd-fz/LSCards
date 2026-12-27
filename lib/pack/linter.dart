@@ -278,7 +278,8 @@ final class CardLinter {
             e.trait == null) {
           error('trait.missing');
         }
-        if (e.amount.abs() > 99 ||
+        if ((e.type.addsSlots && (e.amount < 1 || e.amount > creditLimit)) ||
+            e.amount.abs() > 99 ||
             e.defense.abs() > 30 ||
             (const {
                   EffectType.draw,
@@ -295,13 +296,9 @@ final class CardLinter {
         }
         final needsPiece =
             !(e.type == EffectType.convert && !e.scope.board) &&
-            !const {
-              EffectType.draw,
-              EffectType.credits,
-              EffectType.summon,
-              EffectType.cancel,
-              EffectType.intel,
-            }.contains(e.type);
+            !e.type.playerEffect &&
+            e.type != EffectType.cancel &&
+            e.type != EffectType.intel;
         if (needsPiece &&
             (target == Target.self || target == Target.adjacent) &&
             !unit &&

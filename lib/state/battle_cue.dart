@@ -214,6 +214,7 @@ final class BattleCue {
       EventType.buff ||
       EventType.suppress ||
       EventType.pin => 280,
+      EventType.capacity ||
       EventType.credits when (event.value ?? 0) > 0 => 360,
       _ => 0,
     };

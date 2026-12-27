@@ -79,6 +79,7 @@ interface Player {
   nextDeck?: Deck;
 }
 interface Room {
+  rulesRevision: number;
   rules: string;
   a: Player;
   b: Player | null;
@@ -340,6 +341,7 @@ export class GameRoom extends DurableObject<Env> {
       check(data.op === 'create', 'missing', true);
       this.init();
       this.room = {
+        rulesRevision,
         rules: data.rulesHash as string,
         a: player,
         b: null,
@@ -519,6 +521,8 @@ export class GameRoom extends DurableObject<Env> {
     const c = { ws, link };
     try {
       check(take(link), 'rate', true);
+      // Do not resume a pre-upgrade room, even for an unchanged custom mod.
+      check(!this.room || this.room.rulesRevision === rulesRevision, 'rules', true);
       bind(c);
       check(
         typeof message === 'string' &&

@@ -35,6 +35,15 @@ void main() {
       hasLength(3),
     );
     expect(cards.where(const KeywordFilter(exile: true).matches), hasLength(5));
+    expect(cards.where(const KeywordFilter(ramp: true).matches), hasLength(10));
+    expect(
+      cards.where(const KeywordFilter(ramp: true, intel: 1).matches).single.id,
+      'reef.airbridge',
+    );
+    expect(
+      const KeywordFilter(ramp: true).matches(base.rules['dune.fuel']),
+      isFalse,
+    );
     expect(
       cards
           .where(
@@ -181,6 +190,7 @@ void main() {
 
       await tap('keyword-filter');
       expect(find.text('奋战'), findsWidgets);
+      expect(by('keyword-ramp'), findsOneWidget);
       await tap('keyword-salvage');
       await tap('keyword-sweep');
       await capture(t, 'filters-${viewport.width.toInt()}');
@@ -209,6 +219,12 @@ void main() {
       await tap('armor--1');
       await tap('apply-keywords');
       expect(visible(), containsAll(['forge.expedition', 'dune.strider']));
+      await tap('keyword-filter');
+      await t.tap(find.text('清空').last);
+      await t.pumpAndSettle();
+      await tap('keyword-ramp');
+      await tap('apply-keywords');
+      expect(visible(), unorderedEquals(['ridge.freight', 'forge.furnace']));
       expect(t.takeException(), isNull);
     });
   }

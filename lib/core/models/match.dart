@@ -5,7 +5,12 @@ import 'cards.dart';
 import 'types.dart';
 
 const laneSize = 5;
-const creditLimit = 12;
+// Natural growth looks only at the slots actually owned, including card effects.
+const naturalCreditLimit = 12;
+const creditLimit = 24;
+
+int nextTurnCapacity(int slots) =>
+    slots < naturalCreditLimit ? slots + 1 : min(slots, creditLimit);
 const handLimit = 9;
 const secretLimit = 3;
 
@@ -326,6 +331,7 @@ final class Commander {
     required this.faction,
     this.credits = 0,
     this.capacity = 0,
+    this.coveredCost = 0,
     this.fatigue = 0,
     this.morale = 0,
     Iterable<int> revealed = const [],
@@ -348,6 +354,8 @@ final class Commander {
 
   final String faction;
   final int credits, capacity, fatigue, morale;
+  // Part of the concealed payment already absorbed by a balance hitting 0 or 24.
+  final int coveredCost;
   // 情报按手牌位置记录。同名的两张牌可有不同的可见性。
   final Set<int> revealed;
   final Set<String> formation;
@@ -445,6 +453,7 @@ final class Commander {
   Commander copyWith({
     int? credits,
     int? capacity,
+    int? coveredCost,
     int? fatigue,
     int? morale,
     Iterable<int>? revealed,
@@ -460,6 +469,7 @@ final class Commander {
     faction: faction,
     credits: credits ?? this.credits,
     capacity: capacity ?? this.capacity,
+    coveredCost: coveredCost ?? this.coveredCost,
     fatigue: fatigue ?? this.fatigue,
     morale: morale ?? this.morale,
     revealed: revealed ?? this.revealed,
@@ -493,6 +503,7 @@ final class Commander {
     faction: j['faction'] as String,
     credits: j['credits'] as int,
     capacity: j['capacity'] as int,
+    coveredCost: j['coveredCost'] as int? ?? 0,
     fatigue: j['fatigue'] as int,
     morale: j['morale'] as int? ?? 0,
     revealed: (j['revealed'] as List<Object?>?)?.cast<int>() ?? const [],
@@ -508,6 +519,7 @@ final class Commander {
     'faction': faction,
     'credits': credits,
     'capacity': capacity,
+    if (coveredCost != 0) 'coveredCost': coveredCost,
     'fatigue': fatigue,
     if (morale > 0) 'morale': morale,
     if (revealed.isNotEmpty) 'revealed': revealed.toList()..sort(),

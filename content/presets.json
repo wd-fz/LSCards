@@ -12,7 +12,6 @@
       "tide.beacon": 1,
       "tide.swell": 1,
       "tide.coast": 1,
-      "tide.tube": 1,
       "tide.night": 1,
       "tide.medic": 1,
       "tide.admiral": 1,
@@ -23,7 +22,6 @@
       "tide.radar": 1,
       "reef.jump": 1,
       "reef.gannet": 1,
-      "reef.cargo": 1,
       "reef.flak": 1,
       "tide.buoy": 1,
       "tide.light": 1,
@@ -42,7 +40,9 @@
       "tide.breakwater": 1,
       "tide.kestrel": 1,
       "reef.albatross": 1,
-      "reef.skywall": 1
+      "reef.skywall": 1,
+      "tide.quay": 1,
+      "reef.airbridge": 1
     }
   },
   {
@@ -55,7 +55,7 @@
       "ridge.guard": 1,
       "ridge.engineer": 1,
       "ridge.tow": 1,
-      "ridge.puma": 2,
+      "ridge.puma": 1,
       "ridge.bridge": 1,
       "ridge.flank": 1,
       "ridge.convoy": 1,
@@ -68,7 +68,6 @@
       "ridge.flame": 1,
       "ridge.jam": 1,
       "forge.smith": 1,
-      "forge.gray": 1,
       "forge.casting": 1,
       "forge.weld": 1,
       "ridge.cableway": 1,
@@ -87,7 +86,9 @@
       "ridge.fault": 1,
       "ridge.winch": 1,
       "forge.expedition": 1,
-      "forge.scrap": 1
+      "forge.scrap": 1,
+      "ridge.freight": 1,
+      "forge.furnace": 1
     }
   },
   {
@@ -104,14 +105,12 @@
       "river.planner": 1,
       "river.charge": 1,
       "river.duck": 1,
-      "river.mortar": 1,
       "river.cannon": 1,
       "river.barge": 1,
       "river.splash": 1,
       "river.banner": 1,
       "river.airlift": 1,
       "dusk.spy": 1,
-      "dusk.mortar": 1,
       "dusk.nighthawk": 1,
       "dusk.wiretap": 1,
       "river.lift": 1,
@@ -133,7 +132,9 @@
       "river.deluge": 1,
       "river.reeds": 1,
       "dusk.ferryman": 1,
-      "dusk.lanterns": 1
+      "dusk.lanterns": 1,
+      "river.hydro": 1,
+      "dusk.trucker": 1
     }
   },
   {
@@ -154,12 +155,10 @@
       "ember.raid": 1,
       "ember.red": 1,
       "ember.titan": 1,
-      "ember.silver": 1,
       "ember.sunset": 1,
       "ember.shells": 1,
       "ember.crater": 1,
       "ember.hillgun": 1,
-      "dune.radio": 1,
       "dune.halftrack": 1,
       "dune.fuel": 1,
       "dune.mirage": 1,
@@ -179,7 +178,9 @@
       "ember.broadside": 1,
       "ember.gleaners": 1,
       "dune.strider": 1,
-      "dune.sandwall": 1
+      "dune.sandwall": 1,
+      "ember.works": 1,
+      "dune.oil": 1
     }
   },
   {
@@ -198,12 +199,10 @@
       "pine.summit": 1,
       "pine.pass": 1,
       "pine.palisade": 1,
-      "pine.volley": 1,
       "pine.trip": 1,
       "pine.leaf": 1,
       "pine.camp": 1,
       "frost.ski": 1,
-      "frost.patrol": 1,
       "frost.leader": 1,
       "pine.spotter": 1,
       "pine.airlift": 1,
@@ -225,7 +224,9 @@
       "pine.avalanche": 1,
       "pine.ropeway": 1,
       "frost.outcast": 1,
-      "frost.rockets": 1
+      "frost.rockets": 1,
+      "pine.sappers": 1,
+      "frost.hauler": 1
     }
   }
 ]

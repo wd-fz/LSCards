@@ -188,7 +188,7 @@ Future<void> main(List<String> args) async {
           if (p.handCount + p.secretCount > handLimit ||
               p.secretCount > secretLimit ||
               p.credits < 0 ||
-              p.credits > p.capacity ||
+              p.credits > creditLimit ||
               p.capacity > creditLimit) {
             problem('resource overflow');
           }

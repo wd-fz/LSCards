@@ -76,7 +76,15 @@ extension _Interpreter on _Resolution {
         if (a.trigger == trigger && passes(a.condition, ctx, 1)) matches.add(a);
       }
       if (matches.isEmpty) continue;
-      player(side, playerNow.revealCounter(i));
+      final revealed = playerNow.revealCounter(i);
+      final remaining = revealed.secrets.fold<int>(
+        0,
+        (n, id) => n + rules[id].cost,
+      );
+      player(
+        side,
+        revealed.copyWith(coveredCost: min(remaining, revealed.coveredCost)),
+      );
       discard(side, secret.id);
       events.add(
         GameEvent(
@@ -222,9 +230,7 @@ extension _Interpreter on _Resolution {
           }
           settle(casualties, depth + 1, order: ctx.orderCard);
         }
-      } else if (e.type == EffectType.draw ||
-          e.type == EffectType.credits ||
-          e.type == EffectType.summon) {
+      } else if (e.type.playerEffect) {
         // 玩家效果对每方只结算一次。指令、亡计没有场上实体，self 仍指施放者。
         final sides = selector.target == Target.self
             ? {ctx.side}
@@ -249,18 +255,18 @@ extension _Interpreter on _Resolution {
     switch (e.type) {
       case EffectType.draw:
         draw(side, e.amount, depth);
-      case EffectType.credits:
+      case EffectType.capacity:
+      case EffectType.filledCapacity:
         final p = s.player(side);
-        final amount = balance(side).change(e.amount);
-        player(side, p.copyWith(credits: amount));
-        events.add(
-          GameEvent(
-            EventType.credits,
-            side: side,
-            value: amount - p.credits,
-            code: 'effect',
-          ),
-        );
+        final slots = (p.capacity + e.amount).clamp(p.capacity, creditLimit);
+        final gained = slots - p.capacity;
+        if (gained == 0) return;
+        player(side, p.copyWith(capacity: slots));
+        events.add(GameEvent(EventType.capacity, side: side, value: gained));
+        // A filled slot pays only for slots actually created, even at 23/24.
+        if (e.type == EffectType.filledCapacity) supply(side, gained);
+      case EffectType.credits:
+        supply(side, e.amount);
       case EffectType.summon:
         final token = rules[e.token!];
         for (var n = 0; n < e.amount && !finished; n++) {
@@ -273,6 +279,33 @@ extension _Interpreter on _Resolution {
       default:
         throw StateError('Expected player effect');
     }
+  }
+
+  void supply(Side side, int delta, {bool reserve = false}) {
+    final p = s.player(side);
+    final wallet = balance(side);
+    final amount = wallet.change(delta);
+    final actual = amount - p.credits;
+    final visible = creditRules == CreditRules.current
+        ? wallet.visibleChange(delta)
+        : actual;
+    player(
+      side,
+      p.copyWith(
+        credits: amount,
+        reserve: reserve ? false : p.reserve,
+        coveredCost: p.coveredCost + actual - visible,
+      ),
+    );
+    // Even at the hard cap, a public supply event must not reveal a counter.
+    events.add(
+      GameEvent(
+        EventType.credits,
+        side: side,
+        value: visible,
+        code: reserve ? 'reserve' : 'effect',
+      ),
+    );
   }
 
   void affectUnit(Effect e, Piece p, _Context ctx, int depth) {

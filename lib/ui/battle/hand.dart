@@ -20,14 +20,12 @@ class HandFan extends StatefulWidget {
     required this.view,
     required this.input,
     this.onFocus,
-    this.onDisarm,
     this.interactive = true,
   });
   final KPack pack;
   final PlayerView view;
   final BattleInput input;
   final ValueChanged<int?>? onFocus;
-  final ValueChanged<int>? onDisarm;
   final bool interactive;
   @override
   State<HandFan> createState() => _HandFanState();
@@ -179,7 +177,6 @@ class _HandFanState extends State<HandFan> {
     final v = widget.view, pack = widget.pack, input = widget.input;
     final id = v.handCard(i);
     final reserved = v.reserved(i);
-    final secret = i - v.hand.length;
     final selected = source.same(input.selection) || source.same(input.reading);
     final face = BattleCardWidget(
       pack: pack,
@@ -194,11 +191,6 @@ class _HandFanState extends State<HandFan> {
       tilt: widget.interactive,
       hoverTilt: !kIsWeb || _hover == position,
     );
-    final canDisarm =
-        reserved &&
-        widget.interactive &&
-        widget.onDisarm != null &&
-        v.legal.whereType<Disarm>().any((a) => a.index == secret);
     return PickSource(
       pack: pack,
       source: source,
@@ -207,30 +199,7 @@ class _HandFanState extends State<HandFan> {
       id: id,
       enabled: widget.interactive,
       onTap: () => input.read(source),
-      child: !canDisarm
-          ? face
-          : Stack(
-              fit: StackFit.expand,
-              children: [
-                face,
-                Align(
-                  alignment: Alignment.topLeft,
-                  child: FractionallySizedBox(
-                    widthFactor: .30,
-                    heightFactor: .22,
-                    child: Semantics(
-                      button: true,
-                      label: context.tr('battle.disarm', pack.rules[id].cost),
-                      child: GestureDetector(
-                        key: ValueKey('disarm-$secret'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => widget.onDisarm!(secret),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+      child: face,
     );
   }
 }

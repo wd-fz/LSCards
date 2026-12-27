@@ -123,6 +123,7 @@ class BattleEffects extends CustomPainter {
       case EventType.order ||
           EventType.reveal ||
           EventType.intel ||
+          EventType.capacity ||
           EventType.credits ||
           EventType.cancel ||
           EventType.morale:

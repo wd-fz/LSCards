@@ -40,62 +40,63 @@ void main() {
     illegal(clear('tank', 2, another: true), const Advance(3, 0));
   });
 
-  test('arming and refunding counters hide their cost in views and events', () {
-    final g = engine([
-      card(
-        'expensive',
-        CardKind.counter,
-        cost: 3,
-        abilities: [
-          Ability(Trigger.enemyAttack, [cancel]),
-        ],
-      ),
-    ]);
-    MatchState start(String first) => arena(
-      hand: [first, 'counter', 'foot'],
-      pieces: [unit(3, Side.b, 'plane', 0)],
-      cp: 6,
-    );
+  test(
+    'arming hides counter costs, trigger reveals only the spent counter',
+    () {
+      final g = engine([
+        card(
+          'expensive',
+          CardKind.counter,
+          cost: 3,
+          abilities: [
+            Ability(Trigger.enemyAttack, [cancel]),
+          ],
+        ),
+      ]);
+      MatchState start(String first) => arena(
+        hand: [first, 'counter', 'foot'],
+        pieces: [unit(3, Side.b, 'plane', 0)],
+        cp: 6,
+      );
 
-    final cheap = act(start('counter'), const Play(0), game: g);
-    final dear = act(start('expensive'), const Play(0), game: g);
-    expect(g.view(cheap.state, Side.a).me.credits, 5);
-    expect(g.view(dear.state, Side.a).me.credits, 3);
-    expect(g.view(cheap.state, Side.b).opponent.credits, 6);
-    expect(g.view(dear.state, Side.b).opponent.credits, 6);
-    expect(
-      cheap.events.map((e) => e.toJson()),
-      dear.events.map((e) => e.toJson()),
-    );
-    expect(dear.events, isEmpty);
-    expect(g.view(dear.state, Side.a).me.secretCount, 1);
-    expect(g.view(dear.state, Side.b).opponent.secretCount, 0);
-    expect(g.view(dear.state, Side.b).opponent.handCount, 3);
+      final cheap = act(start('counter'), const Play(0), game: g);
+      final dear = act(start('expensive'), const Play(0), game: g);
+      expect(g.view(cheap.state, Side.a).me.credits, 5);
+      expect(g.view(dear.state, Side.a).me.credits, 3);
+      expect(g.view(cheap.state, Side.b).opponent.credits, 6);
+      expect(g.view(dear.state, Side.b).opponent.credits, 6);
+      expect(
+        cheap.events.map((e) => e.toJson()),
+        dear.events.map((e) => e.toJson()),
+      );
+      expect(dear.events, isEmpty);
+      expect(g.view(dear.state, Side.a).me.secretCount, 1);
+      expect(g.view(dear.state, Side.b).opponent.secretCount, 0);
+      expect(g.view(dear.state, Side.b).opponent.handCount, 3);
 
-    final both = act(dear.state, const Play(0), game: g).state;
-    final visible = act(both, const Play(0, slot: 0), game: g);
-    expect(g.view(visible.state, Side.a).me.credits, 1);
-    expect(g.view(visible.state, Side.b).opponent.credits, 5);
-    expect(visible.events.first.value, -1);
+      final both = act(dear.state, const Play(0), game: g).state;
+      final visible = act(both, const Play(0, slot: 0), game: g);
+      expect(g.view(visible.state, Side.a).me.credits, 1);
+      expect(g.view(visible.state, Side.b).opponent.credits, 5);
+      expect(visible.events.first.value, -1);
 
-    final undo = act(visible.state, const Disarm(0), game: g);
-    expect(g.view(undo.state, Side.a).me.credits, 4);
-    expect(g.view(undo.state, Side.b).opponent.credits, 5);
-    expect(undo.events, isEmpty);
-    expect(g.view(visible.state, Side.b).opponent.handCount, 2);
-    expect(g.view(undo.state, Side.b).opponent.handCount, 2);
-    final next = act(undo.state, const EndTurn(), game: g).state;
-    expect(g.view(next, Side.b).opponent.credits, 5);
-    final fire = act(next, const Attack(3, 1), game: g);
-    expect(g.view(fire.state, Side.b).opponent.credits, 4);
-    expect(
-      fire.events.any(
-        (e) => e.type == EventType.reveal && e.cardId == 'counter',
-      ),
-      isTrue,
-    );
-    expect(g.view(fire.state, Side.b).opponent.secretCount, 0);
-  });
+      final undo = g.apply(visible.state, Side.a, const Disarm(0));
+      expect(undo.accepted, isFalse);
+      expect(undo.state, same(visible.state));
+      expect(g.view(visible.state, Side.b).opponent.handCount, 2);
+      final next = act(visible.state, const EndTurn(), game: g).state;
+      expect(g.view(next, Side.b).opponent.credits, 5);
+      final fire = act(next, const Attack(3, 1), game: g);
+      expect(g.view(fire.state, Side.b).opponent.credits, 4);
+      expect(
+        fire.events.any(
+          (e) => e.type == EventType.reveal && e.cardId == 'counter',
+        ),
+        isTrue,
+      );
+      expect(g.view(fire.state, Side.b).opponent.secretCount, 0);
+    },
+  );
 
   test(
     'insert on both sides of HQ and in the middle until the row is full',
@@ -301,28 +302,28 @@ void main() {
     );
   });
 
-  test('activation can be undone, occupies hand capacity and expires before drawing', () {
-    final s = arena(hand: ['counter', ...List.filled(8, 'gun')]);
-    final armed = act(s, const Play(0)).state;
-    expect(armed.a.handSize, 9);
-    expect(armed.a.credits, s.a.credits - 1);
-    final restored = act(
-      armed,
-      GameAction.fromJson(const Disarm(0).toJson()),
-    ).state;
-    expect(restored.a.credits, s.a.credits);
-    expect(restored.a.secrets, isEmpty);
-    expect(restored.a.hand.last, 'counter');
-    illegal(restored, const Disarm(0));
-    final next = act(act(armed, const EndTurn()).state, const EndTurn()).state;
-    expect(next.a.secrets, isEmpty);
-    expect(next.a.hand.length, 9);
-    expect(next.a.hand.last, 'counter');
-    expect(next.a.discard, ['foot']);
-    final sandbox = arena(cp: 99, hand: ['counter']);
-    final active = act(sandbox, const Play(0)).state;
-    expect(act(active, const Disarm(0)).state.a.credits, 99);
-  });
+  test(
+    'activation is locked, occupies hand capacity and expires before drawing',
+    () {
+      final s = arena(hand: ['counter', ...List.filled(8, 'gun')]);
+      final armed = act(s, const Play(0)).state;
+      expect(armed.a.handSize, 9);
+      expect(armed.a.credits, s.a.credits - 1);
+      illegal(armed, GameAction.fromJson(const Disarm(0).toJson()));
+      expect(armed.a.secrets, ['counter']);
+      expect(e.view(armed, Side.a).legal.whereType<Disarm>(), isEmpty);
+      final next = act(
+        act(armed, const EndTurn()).state,
+        const EndTurn(),
+      ).state;
+      expect(next.a.secrets, isEmpty);
+      expect(next.a.hand.length, 9);
+      expect(next.a.hand.last, 'counter');
+      expect(next.a.discard, ['foot']);
+      expect(next.a.handOrder.first, 8);
+      expect(next.a.credits, 9);
+    },
+  );
 
   test('mobilize survives absorbed damage only and mountain counts other friendly units', () {
     final g = engine([

@@ -124,7 +124,7 @@ Future<void> workshopFlow(
   final game = t.widget<BattleScreen>(find.byType(BattleScreen)).session;
   final start = game.view!;
   final id = start.hand.first;
-  expect(start.me.credits, 99);
+  expect(start.me.credits, creditLimit);
   expect(id, 'custom.1');
   expect(original.rules.cards.containsKey(id), isFalse);
   await screenshot?.call(t, 'sandbox');
@@ -136,7 +136,7 @@ Future<void> workshopFlow(
   await dragCard.up();
   await t.pumpAndSettle();
   final v = game.view!;
-  expect(v.me.credits, 97);
+  expect(v.me.credits, creditLimit - 2);
   expect(v.piece(2)!.health, start.piece(2)!.health - 3);
   expect(v.hand.length, start.hand.length);
   expect(v.piece(9)!.cardId, id);

@@ -129,6 +129,92 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
       }
     });
 
+    test('$transport 跳费与反制锁定在重复消息和重连后保持一致', () async {
+      final source = load();
+      final cards = [...source.rules.cards.values];
+      final orders = <String>[], counters = <String>[];
+      for (var i = 0; i < 10; i++) {
+        final order = CardDef(
+          id: 'expand.$i',
+          faction: 'tide',
+          kind: CardKind.order,
+          abilities: [
+            Ability(Trigger.deploy, [
+              const Effect(EffectType.filledCapacity, amount: 11),
+              const Effect(EffectType.credits, amount: 5),
+            ]),
+          ],
+        );
+        final trap = CardDef(
+          id: 'trap.$i',
+          faction: 'ridge',
+          kind: CardKind.counter,
+          cost: 1,
+          abilities: [
+            Ability(Trigger.enemyAttack, [const Effect(EffectType.cancel)]),
+          ],
+        );
+        cards.addAll([order, trap]);
+        orders.addAll(List.filled(i == 9 ? 3 : 4, order.id));
+        counters.addAll(List.filled(i == 9 ? 3 : 4, trap.id));
+      }
+      final mod = source.change({
+        'rules/cards.json': jsonBytes(cards.map((c) => c.toJson()).toList()),
+      }, newId: 'supply');
+      final pair = await _playing(
+        mod,
+        worker,
+        east: Deck('港口', 'tide', orders),
+        west: Deck('山口', 'ridge', counters),
+      );
+      final a = pair.a, b = pair.b;
+      Future<void> play(GameAction move) async {
+        final actor = a.session!.active == Side.a ? a : b;
+        final next = a.sequence + 1;
+        expect((await actor.session!.submit(move)).accepted, isTrue);
+        await waitFor(a, () => a.sequence == next);
+        await waitFor(b, () => b.sequence == next);
+        expect(a.stateHash, b.stateHash);
+      }
+
+      await play(Mulligan());
+      await play(Mulligan());
+      if (a.session!.active == Side.a) await play(const EndTurn());
+      final first = b.session!.view!.hand.first;
+      await play(const Play(0));
+      expect(b.session!.view!.secrets, [first]);
+      expect(a.session!.view!.opponent.credits, 1);
+      expect(b.session!.view!.me.credits, 0);
+      final locked = b.stateHash;
+      expect((await b.session!.submit(const Disarm(0))).accepted, isFalse);
+      expect(b.stateHash, locked);
+      await play(const EndTurn());
+      final start = a.session!.view!.me.capacity;
+      pair.guest.repeat = 'commit';
+      await play(const Play(0));
+      expect(a.session!.view!.me.capacity, start + 11);
+      expect(a.session!.view!.me.credits, start + 16);
+      expect(b.session!.view!.opponent.credits, start + 16);
+      final hash = b.stateHash;
+      b.resync();
+      await waitFor(b, () => b.live);
+      await waitFor(a, () => a.live);
+      expect(b.stateHash, hash);
+      expect(b.session!.view!.secrets, [first]);
+      await play(const Play(0));
+      final full = start + 22;
+      expect(a.session!.view!.me.credits, 24);
+      expect(a.session!.view!.me.capacity, full);
+      await play(const EndTurn());
+      final returned = b.session!.view!;
+      expect(returned.secrets, isEmpty);
+      expect(returned.handCard(returned.handOrder.first), first);
+      expect(returned.me.credits, 2);
+      await play(const EndTurn());
+      expect(a.session!.view!.me.capacity, full);
+      expect(a.session!.view!.me.credits, full);
+    });
+
     test('$transport 流亡指令收缴两张牌，重连后能部署复制牌并再次晋升老兵', () async {
       final base = load();
       // Give each side 39 legal cards with the same effect, independent of the room seed.

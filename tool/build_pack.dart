@@ -64,8 +64,10 @@ void main(List<String> args) {
   final reinforcements = asJson(source('reinforcements'));
   final support = asJson(source('support'));
   final rally = asJson(source('rally'));
+  final supply = asJson(source('supply'));
   final pack = current.change({
-    'assets/rally.json': jsonBytes({...rally, 'current': current.rulesHash}),
+    'assets/supply.json': jsonBytes({...supply, 'current': current.rulesHash}),
+    'assets/rally.json': jsonBytes({...rally, 'current': supply['prior']}),
     'assets/support.json': jsonBytes({...support, 'current': rally['prior']}),
     'assets/reinforcements.json': jsonBytes({
       ...reinforcements,
@@ -88,6 +90,9 @@ void main(List<String> args) {
       'current': counters['prior'],
     }),
   });
+  if (pack.beforeSupply == null) {
+    throw StateError('Cannot reconstruct the 1.8 rules.');
+  }
   if (pack.beforeRally == null) {
     throw StateError('Cannot reconstruct the 1.7.2 rules.');
   }

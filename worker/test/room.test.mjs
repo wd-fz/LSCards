@@ -26,7 +26,7 @@ const code = () =>
   Array.from(randomBytes(10), (b) => '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[b % 32]).join('');
 const nameOf = (value) => createHash('sha256').update(value).digest('hex');
 const path = (name) => '/v1/rooms/' + nameOf(name);
-const content = { protocol: 2, rulesRevision: 4, rulesHash: key(), cosmeticHash: key() };
+const content = { protocol: 2, rulesRevision: 5, rulesHash: key(), cosmeticHash: key() };
 const deck = { name: '联机测试', faction: 'harbor', cards: Array(39).fill('foot') };
 const session = (name, op, secret = key()) => ({
   t: 'open',
@@ -123,7 +123,7 @@ test('health and upgrade guard', async () => {
     service: 'LSCards',
     wire: 1,
     protocol: 2,
-    rulesRevision: 4,
+    rulesRevision: 5,
   });
   assert.equal((await fetch(base + path(code()))).status, 426);
   assert.equal((await fetch(base + path(code()) + '?key=x')).status, 404);
@@ -145,7 +145,7 @@ test('invitation, version, pack, identity, rate and frame bounds', async (t) => 
   await a.read('welcome');
   await error({ ...session(name, 'join'), v: 0 }, 'protocol');
   await error({ ...session(name, 'join'), protocol: 9 }, 'protocol');
-  await error({ ...session(name, 'join'), rulesRevision: 3 }, 'rules');
+  await error({ ...session(name, 'join'), rulesRevision: 4 }, 'rules');
   await error({ ...session(name, 'join'), rulesHash: key() }, 'pack');
   await error(session(name, 'resume'), 'auth');
   const b = await connect(t, session(name, 'join'));
@@ -158,6 +158,19 @@ test('invitation, version, pack, identity, rate and frame bounds', async (t) => 
   assert.equal((await b.read('error')).code, 'size');
   for (let i = 0; i < 48; i++) copy.send({ t: 'ready', deck: null, round: 0 });
   assert.equal((await copy.read('error', (m) => m.fatal)).code, 'rate');
+});
+
+test('a sleeping room cannot mix rule revisions with the same mod hash', async (t) => {
+  const { name, actor, msg } = await start(t);
+  const options = { name: nameOf(name) };
+  const sql = await mf.unsafeGetDurableObjectStorage('test', 'GameRoom', options);
+  await sql.exec("UPDATE lobby SET body=json_remove(body, '$.rulesRevision')");
+  await mf.unsafeEvictDurableObject('test', 'GameRoom', { ...options, webSockets: 'hibernate' });
+  actor.send(msg);
+  const error = await actor.read('error');
+  assert.equal(error.code, 'rules');
+  assert.ok(error.fatal);
+  assert.deepEqual(await sql.exec('SELECT seq FROM moves'), []);
 });
 
 test('commit once across hibernation, rejoin, then concede and rematch', async (t) => {
@@ -243,6 +256,7 @@ test('wrong sender, wrong hashes and rejected proposals never advance the head',
   await reject({ sequence: 3 }, 'sequence');
   await reject({ beforeHash: key() }, 'hash');
   await reject({ action: { type: 'debug' } }, 'illegal');
+  await reject({ action: { type: 'disarm', index: 0 } }, 'illegal');
   for (const handTarget of [-1, 1, 1.5, 9, '2']) {
     await reject({ action: { type: 'play', index: 1, handTarget } }, 'invalid');
   }

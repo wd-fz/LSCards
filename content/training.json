@@ -664,5 +664,21 @@
     "deck": [
       "tide.tern"
     ]
+  },
+  {
+    "id": "dock",
+    "cover": "tide.quay",
+    "faction": "tide",
+    "enemy": "ridge",
+    "credits": 3,
+    "defense": 3,
+    "pieces": [],
+    "hand": [
+      "dune.fuel",
+      "tide.quay"
+    ],
+    "deck": [
+      "tide.tern"
+    ]
   }
 ]

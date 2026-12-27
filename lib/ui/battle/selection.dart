@@ -217,17 +217,7 @@ final class BattleInput extends ChangeNotifier {
   void confirmKey(PlayerView view) {
     if (locked || dragging) return;
     final index = reading?.hand;
-    if (index != null && view.reserved(index)) {
-      final disarm = view.legal
-          .whereType<Disarm>()
-          .where((a) => a.index == index - view.hand.length)
-          .firstOrNull;
-      if (disarm != null) {
-        clear();
-        _submit(disarm);
-      }
-      return;
-    }
+    if (index != null && view.reserved(index)) return;
     final next = candidate(view);
     if (next == null) {
       if (reading != null) keys(view, reading!);

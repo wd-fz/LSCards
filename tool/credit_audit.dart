@@ -19,7 +19,6 @@ final class CreditAudit {
     final side = before.active;
     final p = before.player(side);
     final next = result.state;
-    final held = _held(p);
     Never fail(String cause) => throw StateError(
       '$cause, turn ${before.turn}, $side #${before.revision} ${action.toJson()}',
     );
@@ -33,38 +32,42 @@ final class CreditAudit {
       fail('view');
     }
     final enemy = before.player(side.other);
-    if (view.opponent.credits != enemy.credits + _held(enemy)) {
+    if (view.opponent.credits !=
+        enemy.credits + _held(enemy) - enemy.coveredCost) {
       fail('hidden credits');
     }
     for (final option in view.legal) {
       choices++;
-      if (price(option) > p.credits || price(option) > p.capacity) {
+      if (price(option) > p.credits || option is Disarm) {
         fail('choice ${option.toJson()}');
       }
-      if (option is CallReserve &&
-          (!p.reserve || p.credits + held >= p.capacity)) {
+      if (option is CallReserve && (!p.reserve || p.credits >= creditLimit)) {
         fail('reserve');
       }
     }
     for (final option in view.afterReserve) {
       projected++;
       if (!p.reserve ||
-          p.credits + held >= p.capacity ||
+          p.credits >= creditLimit ||
           option is CallReserve ||
           price(option) > p.credits + 1 ||
-          price(option) > p.capacity) {
+          option is Disarm) {
         fail('projection');
       }
     }
     for (final q in [next.a, next.b]) {
       if (q.credits < 0 ||
-          q.credits + _held(q) > q.capacity ||
+          q.credits > creditLimit ||
+          q.coveredCost < 0 ||
+          q.coveredCost > _held(q) ||
+          q.credits + _held(q) - q.coveredCost > creditLimit ||
+          q.capacity < 0 ||
           q.capacity > creditLimit) {
         fail('balance');
       }
     }
     final cost = price(action);
-    if (cost > p.credits || cost > p.capacity) fail('payment');
+    if (cost > p.credits || action is Disarm) fail('payment');
     actions++;
     if (action is Play) {
       plays++;
@@ -78,16 +81,24 @@ final class CreditAudit {
     final bonuses = credits.where((e) => e.code == 'effect');
     supplies += bonuses.where((e) => e.value! > 0).length;
     final replenished = bonuses.fold<int>(0, (n, e) => n + e.value!);
-    final released = action is Disarm ? rules[p.secrets[action.index]].cost : 0;
-    final reserve = action is CallReserve ? 1 : 0;
-    if (p.credits - cost + replenished + released + reserve !=
-        next.player(side).credits) {
+    final reserve = action is CallReserve ? credits.single.value! : 0;
+    final end = next.player(side);
+    if (p.credits -
+            cost +
+            replenished +
+            reserve +
+            end.coveredCost -
+            p.coveredCost !=
+        end.credits) {
       fail('unaccounted change');
     }
-    if (action is EndTurn && next.winner == null) {
-      final entered = next.player(side.other);
-      final expected = (enemy.capacity + 1).clamp(0, creditLimit);
-      if (entered.capacity != expected) fail('turn reset');
+    for (final seat in Side.values) {
+      var capacity = before.player(seat).capacity;
+      for (final event in result.events.where((e) => e.side == seat)) {
+        if (event.type == EventType.turn && capacity < 12) capacity++;
+        if (event.type == EventType.capacity) capacity += event.value!;
+      }
+      if (next.player(seat).capacity != capacity) fail('slot change');
     }
   }
 

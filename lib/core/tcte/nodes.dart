@@ -187,6 +187,12 @@ enum EffectType {
   promote,
   barrage,
   destroy,
+  capacity,
+  filledCapacity;
+
+  bool get addsSlots => this == capacity || this == filledCapacity;
+  bool get playerEffect =>
+      addsSlots || this == draw || this == credits || this == summon;
 }
 
 /// Board conversions use normal selectors. Hidden zones never use a piece id:

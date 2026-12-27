@@ -1,0 +1,18 @@
+{
+  "prior": "595d1d2da93f9682787e14af3d561546543144f0d5622872bf6711e039128684",
+  "added": [
+    "tide.quay",
+    "reef.airbridge",
+    "ridge.freight",
+    "forge.furnace",
+    "river.hydro",
+    "dusk.trucker",
+    "ember.works",
+    "dune.oil",
+    "pine.sappers",
+    "frost.hauler"
+  ],
+  "training": [
+    "dock"
+  ]
+}

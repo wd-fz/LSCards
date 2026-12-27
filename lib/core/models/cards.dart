@@ -30,6 +30,7 @@ final class CardDef {
       .where((e) => e.type == EffectType.intel)
       .fold(0, (n, e) => n + e.amount);
   bool get promotes => effects.any((e) => e.type == EffectType.promote);
+  bool get addsSlots => effects.any((e) => e.type.addsSlots);
   bool get clearsBoard => effects.any(
     (e) =>
         e.selector.target == Target.allEnemies &&

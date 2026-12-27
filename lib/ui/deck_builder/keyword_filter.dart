@@ -10,22 +10,25 @@ class KeywordFilter {
     this.traits = const {},
     this.exile = false,
     this.sweep = false,
+    this.ramp = false,
     this.intel = 0,
     this.armor = 0,
   });
 
   final Set<Trait> traits;
-  final bool exile, sweep;
+  final bool exile, sweep, ramp;
   final int intel, armor;
   int get count =>
       traits.length +
       (exile ? 1 : 0) +
       (sweep ? 1 : 0) +
+      (ramp ? 1 : 0) +
       (intel != 0 ? 1 : 0) +
       (armor != 0 ? 1 : 0);
 
   bool matches(CardDef card) =>
       (!sweep || card.clearsBoard) &&
+      (!ramp || card.addsSlots) &&
       (!exile || card.exile.isNotEmpty) &&
       (armor == 0 || card.armor == armor) &&
       (intel == 0 || card.intel == intel) &&
@@ -35,6 +38,7 @@ class KeywordFilter {
 
   Iterable<String> labels(BuildContext c) sync* {
     if (sweep) yield c.tr('filter.sweep');
+    if (ramp) yield c.tr('filter.ramp');
     if (exile) yield c.tr('trait.exile');
     for (final t in traits) {
       yield c.tr('trait.${t.name}');
@@ -50,7 +54,7 @@ Future<KeywordFilter?> selectKeywords(
   List<CardDef> pool,
 ) {
   final traits = initial.traits.toSet();
-  var exile = initial.exile, sweep = initial.sweep;
+  var exile = initial.exile, sweep = initial.sweep, ramp = initial.ramp;
   var intel = initial.intel, armor = initial.armor;
   return showDialog<KeywordFilter>(
     context: context,
@@ -60,6 +64,7 @@ Future<KeywordFilter?> selectKeywords(
           traits: Set.unmodifiable(traits),
           exile: exile,
           sweep: sweep,
+          ramp: ramp,
           intel: intel,
           armor: armor,
         );
@@ -171,6 +176,12 @@ Future<KeywordFilter?> selectKeywords(
                       sweep,
                       (v) => update(() => sweep = v),
                     ),
+                    option(
+                      'ramp',
+                      c.tr('filter.ramp'),
+                      ramp,
+                      (v) => update(() => ramp = v),
+                    ),
                   ],
                 ),
                 const Divider(),
@@ -183,7 +194,7 @@ Future<KeywordFilter?> selectKeywords(
             TextButton(
               onPressed: () => update(() {
                 traits.clear();
-                exile = sweep = false;
+                exile = sweep = ramp = false;
                 intel = armor = 0;
               }),
               child: Text(c.tr('filter.reset')),

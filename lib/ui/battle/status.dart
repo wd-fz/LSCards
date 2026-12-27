@@ -121,6 +121,7 @@ List<String> describeEvents(
       EventType.buff => context.tr('event.stats', target, statChange(event)),
       EventType.fatigue => context.tr(key, who, event.value),
       EventType.cancel => context.tr(key),
+      EventType.capacity => context.tr(key, who, event.value),
       EventType.credits when event.code == 'reserve' => context.tr(
         'event.reserve',
         who,
@@ -383,7 +384,11 @@ class FieldStats extends StatelessWidget {
       icon: Icons.hexagon_rounded,
       label: !mine && short ? '' : context.tr('battle.credits'),
       value: '${p.credits}/${p.capacity}',
-      color: mine ? Stock.amber : Tone.secondary,
+      color: p.credits > p.capacity
+          ? Tone.mint
+          : mine
+          ? Stock.amber
+          : Tone.secondary,
     );
     final piles = <Widget>[
       if (!mine || !short || p.revealed.isNotEmpty)
@@ -473,6 +478,9 @@ class _CreditGauge extends StatelessWidget {
   final int available, capacity;
   final bool large;
 
+  int get count => available > capacity ? available : capacity;
+  bool get dense => count > naturalCreditLimit;
+
   @override
   Widget build(BuildContext context) => Container(
     margin: EdgeInsets.only(top: large ? 3 : 1),
@@ -487,14 +495,20 @@ class _CreditGauge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (var i = 0; i < capacity; i++)
+          for (var i = 0; i < count; i++)
             Container(
-              width: large ? 12 : 5,
+              width: (large ? 12.0 : 5.0) / (dense ? 2 : 1),
               height: large ? 17 : 5,
-              margin: EdgeInsets.symmetric(horizontal: large ? 2 : 1),
+              margin: EdgeInsets.symmetric(
+                horizontal: (large ? 2.0 : 1.0) / (dense ? 2 : 1),
+              ),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(large ? 2 : 1),
-                color: i < available ? Stock.amber : const Color(0xff61594c),
+                color: i >= capacity
+                    ? Tone.mint
+                    : i < available
+                    ? Stock.amber
+                    : const Color(0xff61594c),
               ),
             ),
         ],

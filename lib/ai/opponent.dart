@@ -54,8 +54,7 @@ final class Opponent {
       }
     }
     if (gain <= 0) return false;
-    final held = v.secrets.fold<int>(0, (sum, id) => sum + rules[id].cost);
-    final after = min(v.me.capacity - held, budget - card.cost + gain);
+    final after = min(creditLimit, budget - card.cost + gain);
     if (after <= budget) return true;
     // 额度会在回合开始时重置。手中和场上均无需付费时，留下补给。
     bool payable(int amount) => amount > 0 && amount <= after;
@@ -190,6 +189,15 @@ final class Opponent {
           if (!home.immune) score -= risk * (home.health <= 7 ? 15 : 5);
         }
         if (_wastesSupply(v, card, index, budget)) return -1;
+        if (card.kind == CardKind.order &&
+            card.effects.isNotEmpty &&
+            card.effects.every(
+              (e) => e.type.addsSlots && e.selector.target == Target.self,
+            )) {
+          if (v.me.capacity >= creditLimit) return -1;
+          // Extra slots have more remaining turns of value early on.
+          score += v.me.capacity < naturalCreditLimit ? 10 : 2;
+        }
         if (card.cost == budget) score += 3;
         if (card.kind.isUnit) {
           score += card.attack * 2 + card.health;

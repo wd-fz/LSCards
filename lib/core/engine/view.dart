@@ -32,16 +32,24 @@ final class PlayerView {
     this.side,
     Iterable<GameAction> actions, {
     required RuleBook rules,
-    bool legacy = false,
+    CreditRules creditRules = CreditRules.current,
     Iterable<GameAction> projected = const [],
   }) : me = PublicCommander._(
          state.player(side),
-         CreditBalance(state.player(side), rules, legacy: legacy).available,
+         CreditBalance(
+           state.player(side),
+           rules,
+           edition: creditRules,
+         ).available,
        ),
        // 对手只看得到手牌总数及公开支出，不能区分手牌与已激活的反制。
        opponent = PublicCommander._(
          state.player(side.other),
-         CreditBalance(state.player(side.other), rules, legacy: legacy).visible,
+         CreditBalance(
+           state.player(side.other),
+           rules,
+           edition: creditRules,
+         ).visible,
          opponent: true,
        ),
        hand = state.player(side).hand,

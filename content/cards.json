@@ -9271,5 +9271,246 @@
         ]
       }
     ]
+  },
+  {
+    "id": "tide.quay",
+    "faction": "tide",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "filledCapacity",
+            "selector": {
+              "target": "self"
+            }
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reef.airbridge",
+    "faction": "reef",
+    "kind": "order",
+    "cost": 2,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "capacity",
+            "selector": {
+              "target": "self"
+            }
+          },
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.freight",
+    "faction": "ridge",
+    "kind": "order",
+    "cost": 4,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "capacity",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          },
+          {
+            "type": "buff",
+            "selector": {
+              "target": "ownHq"
+            },
+            "amount": 0,
+            "defense": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "forge.furnace",
+    "faction": "forge",
+    "kind": "order",
+    "cost": 2,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "capacity",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "river.hydro",
+    "faction": "river",
+    "kind": "order",
+    "cost": 5,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "filledCapacity",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dusk.trucker",
+    "faction": "dusk",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 4,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "enterFront",
+        "effects": [
+          {
+            "type": "filledCapacity",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ember.works",
+    "faction": "ember",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "capacity",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dune.oil",
+    "faction": "dune",
+    "kind": "order",
+    "cost": 2,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "filledCapacity",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pine.sappers",
+    "faction": "pine",
+    "kind": "infantry",
+    "cost": 4,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "mountain"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "capacity",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frost.hauler",
+    "faction": "frost",
+    "kind": "infantry",
+    "cost": 2,
+    "rarity": "standard",
+    "attack": 2,
+    "health": 2,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "death",
+        "effects": [
+          {
+            "type": "capacity",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
   }
 ]

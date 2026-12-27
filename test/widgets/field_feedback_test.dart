@@ -139,6 +139,23 @@ void main() {
     expect(game.view!.piece(3)!.health, 4);
   });
 
+  testWidgets('跳费与临时补给在手机指挥点栏和战报中分别显示', (t) async {
+    final game = await open(t, 'dock', phone: true);
+    expect(find.text('3/3'), findsWidgets);
+    await issue(t, const Play(0));
+    expect(find.text('5/3'), findsOneWidget);
+    expect(game.view!.me.capacity, 3);
+    await capture(t, 'supply-overflow');
+    await issue(t, const Play(0));
+    expect(find.text('3/4'), findsOneWidget);
+    expect(game.view!.hand, ['tide.tern']);
+    await capture(t, 'supply-filled');
+    await click(t, 'battle-log');
+    expect(find.textContaining('指挥点槽 +1'), findsOneWidget);
+    expect(find.textContaining('补给 · 指挥点 +1'), findsOneWidget);
+    await capture(t, 'supply-journal');
+  });
+
   testWidgets('作战记录合并出牌费用，保留补给入账', (t) async {
     final game = await open(t, 'supply', phone: true);
     await issue(t, const Play(0, slot: 1));

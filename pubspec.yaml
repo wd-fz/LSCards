@@ -1,7 +1,7 @@
 name: lscards
 description: LSCards · 战术卡牌、好友联机与模组工坊
 publish_to: none
-version: 1.8.1+19
+version: 1.9.0+20
 
 environment:
   sdk: ^3.14.0

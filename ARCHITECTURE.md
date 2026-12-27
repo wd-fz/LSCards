@@ -20,8 +20,8 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 ## 状态与边界
 
 - [规则内核](lib/core/core.dart)只用 Dart。回合操作由 `Legality` 枚举，所有结算由 `GameEngine.apply` 完成。联机会话额外允许绑定座位在对方回合认输。每个操作共享一个深度 24、步数 1024 的预算。超限返回原状态及一条 `budget.depth` 或 `budget.steps` 错误，支付、随机数和事件一并回滚。
-- [指挥点](lib/core/engine/credits.dart)将已盖反制与结算中的反制费用计入占用。可用余额上限为容量减占用。列举动作、预备补给预测、实际支付、效果补给与退款共用这一计算。工具 [CreditAudit](tool/credit_audit.dart) 在引擎外按卡牌面值独立复算。
-- [投影视图](lib/core/engine/view.dart)只暴露己方手牌及反制、已揭示的敌方手牌、公共战场、弃牌和可用操作。对手的手牌总数包含已激活的反制，指挥点按撤回全部反制计算。激活和撤回不产生公共事件。Commander 为情报保留公开位置，已知的牌从手中转入反制区或返回时不会突然消失或重排。位置映射由已验证的行动重建，不参与规则状态哈希。热座交接期间 `PlaySession.view` 为空。AI 也只读座位视图。对局每次确认后立即更新可操作的视图和战报。
+- [指挥点](lib/core/engine/credits.dart)分别记录余额与槽数，均封顶 24。开局后每次轮到己方，按已有总槽数判断是否低于 12，满足才加 1，再按槽数回满。空槽与已填充槽共用同一个结算分支，填充只取实际新增槽数。工具 [CreditAudit](tool/credit_audit.dart) 在引擎外按卡牌面值独立复算。
+- [投影视图](lib/core/engine/view.dart)只暴露己方手牌及反制、已揭示的敌方手牌、公共战场、弃牌和可用操作。对手的手牌总数包含已激活的反制，公开指挥点隐藏激活费用。公开余额和实际余额在 0 或 24 遇到边界时，`coveredCost` 记录已被补给或扣减抵消的差额，防止下一次公开支付泄露反制。该值为零时不写入快照。激活后不能主动撤回。Commander 为情报保留公开位置，已知的牌从手中转入反制区或返回时不会突然消失或重排。位置映射由已验证的行动重建，不参与规则状态哈希。热座交接期间 `PlaySession.view` 为空。AI 也只读座位视图。对局每次确认后立即更新可操作的视图和战报。
 - [转换](lib/core/engine/conversion.dart)由同一效果解释器执行。战场范围在修改前取一次目标与邻位并集，解除钳击并保留单位编号、位置、来源和已用行动。手牌与牌库原位替换，随机目标无放回。合法行动预先枚举可选的手牌位置，界面选完才提交一次 `Play`，AI 只评估公开信息和己方手牌。战报用转换事件更新牌名，对隐藏区域只记录数量。
 - [交火预览](lib/core/engine/exchange.dart)和结算共用反击、免疫与重甲判断。预览只使用公开视图，按直接交火估算双方损失。仅根据公开的单位能力标记结果不确定性，问号不透露是否有未触发的反制。预览不执行效果树，也不推进随机状态。
 - [回放](lib/state/replay.dart)逐步验证信封和终局哈希。[战况图](lib/state/report.dart)从完赛回放提取每步公开的总部防御、前线归属与累计事件，定位直接使用原始步号。只有已完赛对局的非终局帧可发起推演。新会话复用该帧不可变状态，使用独立本地回环，不附带后续动作、历史或存档引用。所有临时模式都不能作为正式开局或回放导入。
@@ -57,7 +57,8 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - 控制方 `owner` 可变，原持有者 `origin` 决定单位离场的去向。协力通过回合开始的阵营集合 `formation` 判断，士气伤害按玩家分别累计。抑制通过 `Piece.suppress` 同步结算与动画，防御取当前值和基础值中较小的一个。
 - [卡组](lib/deck/deck.dart)按主国、盟国、稀有度和卡牌编号校验。`CardDef.eliteOutside` 同时约束构筑、补齐、征召和开局。体检器禁止专属盟国拥有精英牌。`assets/presets.json` 为可选的开局模板。进入对局后双方使用实际卡牌序列，无需共享模板。
 - 协议 2 与早期固定位置的回放不兼容。存储键包含协议代次和规则哈希，旧记录不会被新局覆盖。进行中每步写 JSON，终局与分享码再压缩。续局时复用逐步校验生成的公开事件，重建「最近行动」。热座交接前不提供这组事件。卡包 ZIP 的格式版本与对局协议版本各自独立。
-- 1.1.x 旧回放没有 `rulesRevision` 时按修订 2 验证。1.2.0 的修订 3 保留旧版卡组资格。1.3.0 起新局使用修订 4，禁止从盟国带入精英。旧存档只能在验证原始规则及操作历史后恢复。[旧牌表](lib/pack/previous.dart)与[旧稀有度](lib/pack/rarity_upgrade.dart)都需要重算结果与原始哈希一致。修订 2 续局在交界处校正溢出余额和烟幕，混合记录用 `legacy` 标明旧版哈希和步数。修订 3 的在途对局保留原始卡组，用户不能拿违规清单重新开局。
+- 1.1.x 旧回放没有 `rulesRevision` 时按修订 2 验证。1.2.0 的修订 3 保留旧版卡组资格。1.3.0 到 1.8.1 的新局使用修订 4，禁止从盟国带入精英。旧存档只能在验证原始规则及操作历史后恢复。[旧牌表](lib/pack/previous.dart)与[旧稀有度](lib/pack/rarity_upgrade.dart)都需要重算结果与原始哈希一致。修订 2 续局在交界处校正溢出余额和烟幕，混合记录用 `legacy` 标明旧版哈希和步数。修订 3 的在途对局保留原始卡组，用户不能拿违规清单重新开局。
+- 1.9.0 使用修订 5。通过 `KPack.beforeSupply` 复原 1.8 的卡表。旧存档续局时用 `cappedThrough` 标记修订 3 和 4 的历史步数，在这个范围内按旧费用上限核验，允许旧版撤回反制。之后的动作遵循当前规则。修订 2 的 `legacy` 前缀优先核验。
 - 1.8.0 用 `KPack.beforeRally` 和 `KPack.beforeSupport` 分别复原 1.7.2、1.7.1。收缴复制牌用保留格式 `:阵营:原牌ID` 表示。由 `RuleBook.resolve` 按需生成，不进入收藏与初始卡组。再次收缴只替换阵营。只有受收缴影响的对局才额外记录回合开始时的阵容，保证旧回放按原摘要核验。
 - 流亡归属由 `CardDef.belongsTo` 和 `Deck.partners` 处理，先匹配主国，再求所有剩余牌的可选盟国交集。晋升使用单位词条记录，群解复用伤害、阵亡和亡计批处理，一次操作仍只产生一个操作序号。
 - 1.7.1 的 `KPack.beforeReinforcements` 去掉新增的 16 张牌，恢复原先 14 张牌的触发时机与文字，核对完整规则摘要。新时机 `enterFront` 对首次进入和己方增援都生效。旧时机 `capture` 保留原语义。战报的 `EventType.capture` 仍记录前线控制权变化。
@@ -79,7 +80,7 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 
 - 原生房主监听随机 TCP 端口，使用 UDP `42715` 回答空房查询，发现失败时保留手动连接。房间与确认日志保存在房主进程。局域网服务与客户端都可调用已有 [MatchController](lib/state/match_controller.dart) 检查动作。
 - [TypeScript Worker](worker/src/index.ts) 按邀请码摘要将升级请求路由到一个 SQLite-backed Durable Object。`lobby` 的单行记录保存座位凭据摘要、卡组和开局信息，`moves` 用整数主键记录每次确认。连接与临时提议使用 `acceptWebSocket` 和 `serializeAttachment`，休眠唤醒后只需读取大厅及最新提交即可继续。心跳使用自动响应，alarm 清理未登录连接和过期房间。
-- 每次入房先核对房间协议 1、[操作协议 2 和规则修订 4](lib/network/envelope.dart) 以及 `KPack.rulesHash`。外观哈希不同只产生提示。双方就绪后房主请求开战。服务器分配种子和先手，双方独立校验卡组并生成 `Lineup(mode: MatchMode.online)`。对局 ID 仍取规范化开局哈希的前 24 个十六进制字符。
+- 每次入房先核对房间协议 1、[操作协议 2 和规则修订 5](lib/network/envelope.dart) 以及 `KPack.rulesHash`。外观哈希不同只产生提示。双方就绪后房主请求开战。服务器分配种子和先手，双方独立校验卡组并生成 `Lineup(mode: MatchMode.online)`。对局 ID 仍取规范化开局哈希的前 24 个十六进制字符。
 - 联机换牌时，双方在第 0 步就能通过各自的 `PlayerView.legal` 选择起手牌。`PlaySession` 复用 `Legality.openingChoices` 的结果验证选牌。后手先确认时，`MatchUpdate.queued` 表示已在本机锁定，控制器版本仍为 0。收到第一步回送后，后手自动发送带新哈希的第二步。两次提交仍共用原有的 `Mulligan` 结算、随机数次序和回放格式。
 - [RoomTicket](lib/network/room_protocol.dart) 在设备上保留待确认的换牌下标，按房间、座位、局号和对局 ID 区分。恢复时，只有经过握手且仍可合法换牌的座位才会再发。已经入账、已结束或属于上一局的选择直接清除。锁定选择不进入登录帧。
 - 初始局面和重连局面都经过 `MatchHello.compare`。对局 ID、规则、协议或状态不一致时不开放出牌。`PlaySession.online` 只提供本方 `PlayerView`，不触发陪练或热座交接。双方确认的事件进入同一动画队列，等待对方时可以查看卡牌。

@@ -22,22 +22,30 @@ typedef Loadout = ({String faction, List<String> cards});
 
 final class GameEngine {
   const GameEngine(this.rules, {this.maxDepth = 24, this.maxSteps = 1024})
-    : _legacy = false,
+    : _creditRules = CreditRules.current,
       _historicalDeck = false;
 
   /// 旧规则只用于校验历史记录。新对局、沙盒和后续推演均走当前规则。
   const GameEngine.replayV2(this.rules)
-    : _legacy = true,
+    : _creditRules = CreditRules.v2,
       _historicalDeck = true,
       maxDepth = 24,
       maxSteps = 1024;
   // 仅用于恢复 1.2.0 或更早的已记录初始手牌。沿用当前交火规则。
   const GameEngine.replayV3(this.rules)
-    : _legacy = false,
+    : _creditRules = CreditRules.slotBound,
       _historicalDeck = true,
       maxDepth = 24,
       maxSteps = 1024;
-  final bool _legacy, _historicalDeck;
+  const GameEngine.replayV4(this.rules)
+    : _creditRules = CreditRules.slotBound,
+      _historicalDeck = false,
+      maxDepth = 24,
+      maxSteps = 1024;
+
+  final CreditRules _creditRules;
+  bool get _legacy => _creditRules == CreditRules.v2;
+  final bool _historicalDeck;
   final RuleBook rules;
   final int maxDepth, maxSteps;
 
@@ -95,8 +103,13 @@ final class GameEngine {
 
   /// 旧回放仍逐帧保留原始数值。转成可操作的续局或推演时才清理旧版溢出。
   MatchState resumeV2(MatchState state) {
-    Commander normalize(Commander p) =>
-        p.copyWith(credits: CreditBalance(p, rules).available);
+    Commander normalize(Commander p) => p.copyWith(
+      credits: CreditBalance(
+        p,
+        rules,
+        edition: CreditRules.slotBound,
+      ).available,
+    );
     return state.copyWith(
       a: normalize(state.a),
       b: normalize(state.b),
@@ -113,7 +126,7 @@ final class GameEngine {
     Side side, {
     bool simultaneousOpening = false,
   }) {
-    final legality = Legality(rules, legacy: _legacy);
+    final legality = Legality(rules, creditRules: _creditRules);
     // Offer the other seat the same selection UI without changing the
     // authoritative actor, RNG, or the order of actions in existing replays.
     final legal =
@@ -129,12 +142,12 @@ final class GameEngine {
         side,
         legal,
         rules: rules,
-        legacy: _legacy,
+        creditRules: _creditRules,
       );
     }
     final p = state.player(side);
     final boosted = p.copyWith(
-      credits: CreditBalance(p, rules, legacy: _legacy).change(1),
+      credits: CreditBalance(p, rules, edition: _creditRules).change(1),
       reserve: false,
     );
     final projected = side == Side.a
@@ -145,7 +158,7 @@ final class GameEngine {
       side,
       legal,
       rules: rules,
-      legacy: _legacy,
+      creditRules: _creditRules,
       projected: legality.choices(projected, side),
     );
   }
@@ -167,14 +180,17 @@ final class GameEngine {
         state.phase != Phase.finished &&
         action is Resign;
     if (!concede &&
-        !Legality(rules, legacy: _legacy).accepts(state, actor, action)) {
+        !Legality(
+          rules,
+          creditRules: _creditRules,
+        ).accepts(state, actor, action)) {
       return rejected('illegal');
     }
     final resolution = _Resolution(
       state,
       rules,
       ExecutionBudget(maxDepth: maxDepth, steps: maxSteps),
-      _legacy,
+      _creditRules,
     );
     try {
       if (concede) {
@@ -196,14 +212,15 @@ final class GameEngine {
 /// This transient transaction is local to one apply(). All published states,
 /// including every value that can be retained by a replay, are immutable.
 final class _Resolution {
-  _Resolution(this.s, this.rules, this.budget, this.legacy);
-  final bool legacy;
+  _Resolution(this.s, this.rules, this.budget, this.creditRules);
+  final CreditRules creditRules;
+  bool get legacy => creditRules == CreditRules.v2;
   int _pendingCounter = 0;
   CreditBalance balance(Side side) => CreditBalance(
     s.player(side),
     rules,
     pending: side == s.active ? _pendingCounter : 0,
-    legacy: legacy,
+    edition: creditRules,
   );
   MatchState s;
   final RuleBook rules;
@@ -328,25 +345,19 @@ final class _Resolution {
       case Attack():
         fight(action);
       case Disarm(:final index):
+        // Only the historical action validator can reach this case.
+        assert(creditRules != CreditRules.current);
         final p = s.player(side);
         final secrets = p.secrets.toList();
         final id = secrets.removeAt(index);
         final credits = CreditBalance(
           p.copyWith(secrets: secrets),
           rules,
-          legacy: legacy,
+          edition: creditRules,
         ).change(rules[id].cost);
         player(side, p.disarm(index, credits));
       case CallReserve():
-        // 只补回已花费的一点，不改变上限，也不能占用反制的预留槽。
-        final p = s.player(side);
-        player(
-          side,
-          p.copyWith(reserve: false, credits: balance(side).change(1)),
-        );
-        events.add(
-          GameEvent(EventType.credits, side: side, value: 1, code: 'reserve'),
-        );
+        supply(side, 1, reserve: true);
       case EndTurn():
         turnTriggers(side, Trigger.turnEnd);
         if (finished) return;
@@ -386,7 +397,7 @@ final class _Resolution {
 
   void begin(Side side) {
     final p = s.player(side);
-    final capacity = min(creditLimit, p.capacity + 1);
+    final capacity = nextTurnCapacity(p.capacity);
     // A counter protects the next opposing turn only. Return untriggered
     // cards before drawing. They already occupied hand capacity.
     player(
@@ -394,6 +405,7 @@ final class _Resolution {
       p.copyWith(
         credits: capacity,
         capacity: capacity,
+        coveredCost: 0,
         formation: s.startingFormation(rules, side),
         hand: [...p.hand, ...p.secrets],
         secrets: const [],
@@ -520,7 +532,7 @@ final class _Resolution {
         ),
       );
     }
-    // 反制还未入列时，反应窗口内的补给也不能挤占这笔预留费用。
+    // 反制还未入列时，在反应窗口内也要对对手隐藏这笔支付。
     if (card.kind == CardKind.counter) _pendingCounter = card.cost;
     // 先支付并离手，再进入反制窗口。被取消的卡直接进弃牌区。
     final cancelled = interrupt(Trigger.enemyPlay, card: card);

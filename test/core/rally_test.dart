@@ -86,7 +86,7 @@ void main() {
   test('十国各有一张群解和一个单位，五套预组均能直接使用', () {
     expect(before.rules.cards, hasLength(357));
     expect(pack.rulesForLog(before.rulesHash), same(before));
-    final added = book.cards.values.where(
+    final added = pack.beforeSupply!.rules.cards.values.where(
       (c) => !before.rules.cards.containsKey(c.id),
     );
     expect(added, hasLength(20));
@@ -104,7 +104,9 @@ void main() {
     }
     for (final deck in presets(pack, strict: true)) {
       final batch = deck.cards.where(
-        (id) => !before.rules.cards.containsKey(id),
+        (id) =>
+            pack.beforeSupply!.rules.cards.containsKey(id) &&
+            !before.rules.cards.containsKey(id),
       );
       expect(batch, hasLength(4));
       expect(batch.where((id) => book[id].clearsBoard), hasLength(2));

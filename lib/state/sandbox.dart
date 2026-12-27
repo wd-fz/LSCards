@@ -98,6 +98,14 @@ Trial sandbox(KPack source, String testId, KPack fallback) {
   Piece place(int uid, Side owner, String card, int slot) =>
       Piece.deploy(uid, owner, pack.rules[card], slot, fresh: false);
   final hq = test.kind == CardKind.headquarters;
+  // Leave room to see the supply effect in a one-card trial.
+  final startingCredits =
+      test.effects.any(
+            (e) => e.type.addsSlots || e.type == EffectType.credits,
+          ) &&
+          test.cost <= naturalCreditLimit
+      ? naturalCreditLimit
+      : creditLimit;
   final table = MatchState(
     phase: Phase.battle,
     active: Side.a,
@@ -106,8 +114,8 @@ Trial sandbox(KPack source, String testId, KPack fallback) {
     rng: 0x58ae0d,
     a: Commander(
       faction: main.id,
-      credits: 99,
-      capacity: 99,
+      credits: startingCredits,
+      capacity: startingCredits,
       hand: [if (!hq) testId, friend.id, if (!hq) testId],
       deck: List.generate(12, (i) => hq || i.isOdd ? friend.id : testId),
     ),

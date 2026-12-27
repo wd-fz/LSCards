@@ -242,8 +242,9 @@ void main() {
       expect(game.view, isNull);
       await click(t, 'accept-seat');
       expect(game.active, Side.b);
-      expect(t.widget<TextButton>(by('reserve')).onPressed, isNull);
-      expect(game.view!.me.credits, 1);
+      expect(t.widget<TextButton>(by('reserve')).onPressed, isNotNull);
+      await click(t, 'reserve');
+      expect(game.view!.me.credits, 2);
       expect(game.view!.me.capacity, 1);
     },
   );
@@ -410,7 +411,7 @@ void main() {
       Piece.deploy(2, Side.b, base.rules['ridge.hq'], 0, fresh: false),
     ],
   );
-  testWidgets('两张同名反制按原位亮费，撤回、部署及重挂映射到正确的牌', (t) async {
+  testWidgets('两张同名反制原位亮费，点按和回车不能撤回，部署其他牌后仍保持锁定', (t) async {
     final game = PlaySession.sandbox(base, counterTable());
     await mount(
       t,
@@ -444,14 +445,12 @@ void main() {
     await t.pumpAndSettle();
     expect(by('enlarged-card'), findsOneWidget);
     await click(t, 'enlarged-card');
-    await click(t, 'disarm-1');
-    expect(game.view!.me.credits, 6);
-    expect(card(0).reserved, isFalse);
+    expect(by('disarm-1'), findsNothing);
+    expect(card(0).reserved, isTrue);
     expect(card(2).reserved, isTrue);
     await dragTo(t, 'hand-1', 'cell-2-0');
     expect(game.view!.piece(3)?.cardId, 'tide.guard');
     expect(card(1).reserved, isTrue);
-    await dragTo(t, 'hand-0', 'play-field');
     expect(game.view!.secrets, ['tide.radar', 'tide.radar']);
     expect(card(2).card.id, 'tide.coast');
     await t.sendKeyEvent(LogicalKeyboardKey.digit2);
@@ -460,18 +459,20 @@ void main() {
     expect(t.widget<Text>(by('dock-reason')).data, '已激活的反制');
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
-    expect(card(1).reserved, isFalse);
+    expect(game.view!.secrets, hasLength(2));
+    await click(t, 'dock-close');
+    expect(card(1).reserved, isTrue);
     expect(card(0).reserved, isTrue);
     expect(t.takeException(), isNull);
   });
-  testWidgets('敌方激活和撤回不关闭大图，不显示反制提示、费用或手牌变化', (t) async {
+  testWidgets('敌方连续激活不关闭大图，不显示反制提示、费用或手牌变化', (t) async {
     final controller = MatchController.sandbox(base, counterTable());
     addTearDown(controller.close);
     final guest = PlaySession.online(base, controller, Side.b);
     await mount(t, BattleScreen(session: guest, pack: base));
     await t.longPress(by('hand-0'));
     await t.pumpAndSettle();
-    for (final action in [const Play(0), const Disarm(0)]) {
+    for (final action in [const Play(0), const Play(1)]) {
       final update = await controller.dispatch(Side.a, action);
       expect(update.accepted, isTrue);
       expect(update.events, isEmpty);
@@ -491,7 +492,7 @@ void main() {
   });
 
   testWidgets(
-    'a primed counter remains in hand, tap the illuminated cost to refund',
+    'tapping the illuminated cost inspects a counter without refunding it',
     (t) async {
       final game = PlaySession.sandbox(
         base,
@@ -535,10 +536,14 @@ void main() {
       expect(held.selected, isFalse);
       expect(held.card.id, 'tide.radar');
       await capture(t, 'reserved');
-      await click(t, 'disarm-0');
-      expect(game.view!.hand, ['tide.radar']);
-      expect(game.view!.me.credits, 3);
-      expect(game.view!.secrets, isEmpty);
+      expect(by('disarm-0'), findsNothing);
+      final face = t.getRect(by('hand-0'));
+      await t.tapAt(face.topLeft + Offset(face.width * .13, face.height * .12));
+      await t.pumpAndSettle();
+      expect(by('inspect-dialog-tide.radar'), findsOneWidget);
+      expect(game.view!.hand, isEmpty);
+      expect(game.view!.me.credits, 1);
+      expect(game.view!.secrets, ['tide.radar']);
       expect(t.takeException(), isNull);
     },
   );

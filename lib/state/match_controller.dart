@@ -115,6 +115,7 @@ final class MatchController {
     this.restoredEvents = const [],
     this.legacy,
     this._oldLineupHash,
+    this._cappedThrough,
   }) : _engine = GameEngine(_pack.rules),
        _history = history {
     _remember(restoredEvents);
@@ -153,6 +154,9 @@ final class MatchController {
       transport ?? LocalLoopbackTransport(),
       log.actions.toList(),
       legacy: log.prefix,
+      cappedThrough: log.rulesRevision == 3 || log.rulesRevision == 4
+          ? log.cappedCount
+          : log.cappedThrough,
       oldLineupHash: log.rulesRevision == 3 ? log.rulesHash : null,
       // 复用已经完整校验过的回放，只保留公共事件，不把双方局面带进界面。
       restoredEvents: List.unmodifiable(replay._events.expand((step) => step)),
@@ -174,6 +178,7 @@ final class MatchController {
   final KPack _pack;
   KPack get pack => _pack;
   final String? _oldLineupHash;
+  final int? _cappedThrough;
   final Lineup? _lineup;
   final GameEngine _engine;
   final MatchTransport _wire;
@@ -239,6 +244,7 @@ final class MatchController {
       rulesRevision: _oldLineupHash == null ? battleRulesRevision : 3,
       actions: _history,
       legacy: legacy,
+      cappedThrough: _cappedThrough,
       finalHash: stateHash,
     );
   }

@@ -2,7 +2,7 @@
 // know whether a deck or a play is legal under the selected content pack.
 export const wire = 1;
 export const protocol = 2;
-export const rulesRevision = 4;
+export const rulesRevision = 5;
 export const maxMoves = 4096;
 export const maxFrame = 8192;
 export const digest = /^[a-f0-9]{64}$/;
@@ -108,10 +108,6 @@ function action(value: unknown): Json {
     case 'attack':
       keys(v, ['type', 'unit', 'target']);
       check(integer(v.unit) && integer(v.target));
-      break;
-    case 'disarm':
-      keys(v, ['type', 'index']);
-      check(integer(v.index));
       break;
     case 'end':
     case 'reserve':

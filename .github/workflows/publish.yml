@@ -152,8 +152,8 @@ jobs:
         run: |
           curl -fsS --retry 40 --retry-all-errors --retry-delay 15 --max-time 10 \
             https://lscards-api.wd-fz.org/health -o "$RUNNER_TEMP/health.json"
-          jq -e '.service == "LSCards" and .wire == 1 and .protocol == 2 and .rulesRevision == 4' "$RUNNER_TEMP/health.json"
-          dart test -r expanded test/core/friends_test.dart --name 'real Worker|^Worker 手选转换'
+          jq -e '.service == "LSCards" and .wire == 1 and .protocol == 2 and .rulesRevision == 5' "$RUNNER_TEMP/health.json"
+          dart test -r expanded test/core/friends_test.dart --name 'real Worker|^Worker 手选转换|^Worker 跳费'
 
   pages:
     needs: cloudflare
@@ -303,11 +303,12 @@ jobs:
           cat > test-notes.md <<'NOTES'
           [浏览器开局](https://cards.wd-fz.org/) · [联机说明](https://github.com/wd-fz/LSCards/blob/main/docs/MULTIPLAYER.md)
 
-          正式签名包名为 `org.wd_fz.lscards`，可覆盖安装正式签名的 1.6.x、1.7.x 和 1.8.0。卡牌规则与 1.8.0 相同，保留存档和回放。
+          正式签名包名为 `org.wd_fz.lscards`，可覆盖安装正式签名的 1.6.x、1.7.x 和 1.8.x。请联机双方一起升级，旧存档和回放仍可使用。
 
-          - 恢复竖屏单击查看手牌、单位和总部详情。拖动才会出牌，长按或右键仍可放大卡面。
-          - 起手换牌时，点放大镜查看详情，点牌标记换牌。双方仍可同时选择。
-          - 回放中点牌暂停并查看当时的攻防、词条与伤势。隐蔽单位保留牌背。
+          - 指挥点和指挥点槽各自最多 24。补给可临时超过槽数，后手可以在 1/1 时调用预备补给到 2/1。
+          - 己方回合开始时，当前槽数不足 12 才自然增加 1，然后按全部槽数回满。跳费获得的槽同样计入。
+          - 十个阵营各新增一张跳费牌，五套联合预组都能试用。模组工坊可选空槽或已填充的槽。
+          - 反制激活后不能手动撤回。对手回合未触发时，在己方下回合开始时自动解除。
           - 在「好友联机」创建房间或输入邀请码，与网页和原生客户端跨平台对战。
           - 原生客户端支持离线局域网发现和手动地址加入，房主需保持应用开启。
           - 支持规则一致的自定义模组、断线重连、认输、再来一局和独立战绩回放。

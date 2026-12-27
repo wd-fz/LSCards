@@ -238,7 +238,7 @@ void main() {
       }
       expect(resumed.view!.turn, 2);
       expect(resumed.view!.me.reserve, isTrue);
-      expect(resumed.view!.legal.whereType<CallReserve>(), isEmpty);
+      expect(resumed.view!.legal.whereType<CallReserve>(), hasLength(1));
       await resumed.submit(const Resign());
       final replay = (await vault.stats()).recent.single.replay(pack);
       expect(replay.view(0, Side.a).active, Side.b);

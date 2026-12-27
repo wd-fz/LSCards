@@ -115,10 +115,7 @@ class _EffectDialogState extends State<_EffectDialog> {
 
   bool get _traitAction =>
       _type == EffectType.grant || _type == EffectType.remove;
-  bool get _sideAction =>
-      _type == EffectType.draw ||
-      _type == EffectType.credits ||
-      _type == EffectType.summon;
+  bool get _sideAction => _type.playerEffect;
   bool get _selectGroup => const {
     Target.allAllies,
     Target.allEnemies,
@@ -350,6 +347,7 @@ class _EffectDialogState extends State<_EffectDialog> {
               placeholder: context.tr('editor.noToken'),
               onChanged: (v) => setState(() => _token = v),
             ),
+          if (_type.addsSlots) Note(context.tr('editor.slotHelp')),
           if (amount)
             StatField(
               id: 'effect-value',

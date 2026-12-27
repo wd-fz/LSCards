@@ -38,6 +38,7 @@ enum EventType {
   convert,
   salvage,
   promote,
+  capacity,
 }
 
 /// Public events cannot contain a drawn card, secret payload or deck index.

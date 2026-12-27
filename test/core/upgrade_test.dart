@@ -119,7 +119,7 @@ void main() {
       await TrainingLesson.load(pack.beforeConvert!, store),
       hasLength(25),
     );
-    expect(lessons, hasLength(27));
+    expect(lessons, hasLength(28));
     expect(lessons.first.best, 3);
     expect(lessons.skip(20).every((l) => l.best == null), isTrue);
     final changed = pack.change({
@@ -194,8 +194,8 @@ void main() {
       final practice = finished.rehearse(pack, 5);
       addTearDown(practice.close);
       expect(
-        (await practice.dispatch(Side.b, const CallReserve())).error,
-        'illegal',
+        (await practice.dispatch(Side.b, const CallReserve())).accepted,
+        isTrue,
       );
       expect(ReplayTimeline.verify(pack, old).view(6, Side.b).me.credits, 2);
     },

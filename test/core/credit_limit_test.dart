@@ -25,7 +25,7 @@ void main() {
     spell('drain', [const Effect(EffectType.credits, amount: -9)]),
   ]);
 
-  test('旧版第一回合 2/1 的入口对两个座位和每档人机均关闭', () {
+  test('后手在 1/1 可用一次补给到 2/1，双方和三档人机都按可用点数支付', () {
     final army = (faction: 'n', cards: List.filled(39, 'big'));
     for (final first in Side.values) {
       var s = g.start(army, army, seed: 12345, first: first);
@@ -36,20 +36,26 @@ void main() {
       final view = g.view(s, side);
       expect(view.me.reserve, isTrue);
       expect((view.me.credits, view.me.capacity), (1, 1));
-      expect(view.afterReserve, isEmpty);
       expect(view.legal.whereType<Play>(), isEmpty);
+      expect(view.afterReserve.whereType<Play>(), isNotEmpty);
+      expect(g.apply(s, side, const Play(0, slot: 0)).accepted, isFalse);
       for (final level in Difficulty.values) {
-        expect(Opponent(g.rules, level: level).choose(view), isA<EndTurn>());
+        expect(
+          Opponent(g.rules, level: level).choose(view),
+          isA<CallReserve>(),
+        );
       }
-      for (final a in [const CallReserve(), const Play(0, slot: 0)]) {
-        final t = g.apply(s, side, a);
-        expect(t.accepted, isFalse);
-        expect(t.state, same(s));
-      }
+      s = act(s, const CallReserve(), game: g).state;
+      expect((s.player(side).credits, s.player(side).capacity), (2, 1));
+      expect(g.apply(s, side, const CallReserve()).accepted, isFalse);
+      expect(
+        act(s, const Play(0, slot: 0), game: g).state.player(side).credits,
+        0,
+      );
     }
   });
 
-  test('人机保留无收益的补给，有缺口并可接续出牌时才使用', () {
+  test('人机用纯补给解锁高费牌，不为空手浪费补给', () {
     for (final level in Difficulty.values) {
       final ai = Opponent(g.rules, level: level);
       GameAction choose(MatchState s) => ai.choose(g.view(s, Side.a));
@@ -58,112 +64,90 @@ void main() {
       s = s.copyWith(a: s.a.copyWith(credits: 1));
       expect((choose(s) as Play).index, 0);
       final refueled = act(s, choose(s), game: g).state;
-      expect(refueled.a.credits, 2);
+      expect(refueled.a.credits, 4);
       expect((choose(refueled) as Play).index, 0);
       final unused = s.copyWith(a: s.a.copyWith(hand: ['fuel']));
       expect(choose(unused), isA<EndTurn>());
-      final reserved = s.copyWith(a: s.a.copyWith(secrets: ['counter']));
-      expect(choose(reserved), isA<EndTurn>());
     }
   });
 
-  test(
-    'a restored overfilled wallet cannot authorize a card, move or attack',
-    () {
-      final s = arena(
-        cp: 1,
-        hand: ['big'],
-        pieces: [
-          unit(3, Side.a, 'big', 0, game: g),
-          unit(4, Side.a, 'big', 0, front: true, game: g),
-        ],
-      );
-      final invalid = s.copyWith(a: s.a.copyWith(credits: 3, reserve: true));
-      for (final a in [
-        const Play(0, slot: 0),
-        const Attack(4, 2),
-        const Advance(3, 1),
-        const CallReserve(),
-      ]) {
-        expect(g.apply(invalid, Side.a, a).accepted, isFalse);
-      }
-      expect(g.view(invalid, Side.a).me.credits, 1);
-      expect(g.view(invalid, Side.b).opponent.credits, 1);
-    },
-  );
-
-  test(
-    'refill caps at usable slots and cannot duplicate an armed counter refund',
-    () {
-      final start = arena(
-        cp: 4,
-        hand: ['costlyCounter', 'counter', 'fuel', 'drain'],
-      );
-      var s = start.copyWith(a: start.a.copyWith(reserve: true));
-      for (var i = 0; i < 2; i++) {
-        final armed = act(s, const Play(0), game: g);
-        expect(armed.events.where((e) => e.type == EventType.credits), isEmpty);
-        s = armed.state;
-      }
-      expect(s.a.credits, 1);
-      expect(g.view(s, Side.b).opponent.credits, 4);
-      expect(g.apply(s, Side.a, const CallReserve()).accepted, isFalse);
-      final fueled = act(s, const Play(0), game: g);
-      s = fueled.state;
-      expect(
-        fueled.events
-            .where((e) => e.type == EventType.credits)
-            .map((e) => e.value),
-        [-1, 1],
-      );
-      expect(s.a.credits, 1);
-      expect(g.view(s, Side.b).opponent.credits, 4);
-      s = act(s, const Disarm(0), game: g).state;
-      expect(s.a.credits, 3);
-      s = act(s, const Disarm(0), game: g).state;
-      expect(s.a.credits, 4);
-      final drained = act(s, const Play(0), game: g);
-      expect(drained.state.a.credits, 0);
-      expect(drained.events.last.value, -3);
-      expect(
-        g
-            .view(drained.state, Side.a)
-            .afterReserve
-            .whereType<Play>()
-            .map((a) => a.index),
-        [1],
-      );
-      final refilled = act(drained.state, const CallReserve(), game: g).state;
-      expect(refilled.a.credits, 1);
-      expect(g.apply(refilled, Side.a, const CallReserve()).accepted, isFalse);
-    },
-  );
-
-  test('credits earned by capture cannot unlock a unit above capacity', () {
-    final engine2 = engine([
-      card(
-        'scout',
-        CardKind.infantry,
-        abilities: [
-          Ability(Trigger.capture, [
-            const Effect(EffectType.credits, amount: 4),
-          ]),
-        ],
-      ),
-      card('heavy', CardKind.infantry, cost: 3),
-    ]);
-    final s = arena(
-      cp: 2,
-      hand: ['heavy'],
-      pieces: [unit(3, Side.a, 'scout', 1, game: engine2)],
+  test('临时点数能支付部署、推进和攻击，但不能超出现有点数', () {
+    final start = arena(
+      cp: 1,
+      hand: ['fuel', 'big'],
+      pieces: [
+        unit(3, Side.a, 'big', 0, game: g),
+        unit(4, Side.a, 'big', 0, front: true, game: g),
+      ],
     );
-    final t = act(s, const Advance(3, 0), game: engine2);
-    expect(t.state.a.credits, 2);
-    expect(t.events.last.value, 1);
+    final s = act(start, const Play(0), game: g).state;
+    expect((s.a.credits, s.a.capacity), (4, 1));
+    for (final action in [
+      const Play(0, slot: 0),
+      const Advance(3, 1),
+      const Attack(4, 2),
+    ]) {
+      expect(act(s, action, game: g).state.a.credits, 2);
+      final poor = s.copyWith(a: s.a.copyWith(credits: 1));
+      expect(g.apply(poor, Side.a, action).accepted, isFalse);
+    }
+    final normal = act(
+      act(s, const EndTurn(), game: g).state,
+      const EndTurn(),
+      game: g,
+    ).state;
+    expect((normal.a.credits, normal.a.capacity), (2, 2));
+  });
+
+  test('已激活的反制无法手动取回，补给可到24，公开余额不会在付款时泄露反制', () {
+    final start = arena(
+      cp: 24,
+      hand: ['costlyCounter', 'counter', 'fuel', 'big', 'drain'],
+    );
+    var s = start.copyWith(a: start.a.copyWith(reserve: true));
+    for (var i = 0; i < 2; i++) {
+      final armed = act(s, const Play(0), game: g);
+      expect(armed.events, isEmpty);
+      s = armed.state;
+      expect(g.view(s, Side.b).opponent.credits, 24);
+      expect(g.apply(s, Side.a, Disarm(i)).accepted, isFalse);
+    }
+    expect(s.a.credits, 21);
+    final fueled = act(s, const Play(0), game: g);
+    s = fueled.state;
+    expect(s.a.credits, 24);
     expect(
-      engine2.apply(t.state, Side.a, const Play(0, slot: 0)).accepted,
-      isFalse,
+      fueled.events
+          .where((e) => e.type == EventType.credits)
+          .map((e) => e.value),
+      [-1, 1],
     );
+    expect(g.apply(s, Side.a, const CallReserve()).accepted, isFalse);
+    expect(MatchState.fromJson(s.toJson()).hash, s.hash);
+    s = act(s, const Play(0, slot: 0), game: g).state;
+    expect(s.a.credits, 22);
+    expect(g.view(s, Side.b).opponent.credits, 22);
+    s = act(s, const Play(0), game: g).state;
+    expect(s.a.credits, 12);
+    expect(g.view(s, Side.b).opponent.credits, 12);
+    s = act(s, const EndTurn(), game: g).state;
+    expect(s.a.secrets, ['costlyCounter', 'counter']);
+    s = act(s, const EndTurn(), game: g).state;
+    expect((s.a.credits, s.a.capacity, s.a.coveredCost), (24, 24, 0));
+    expect(s.a.secrets, isEmpty);
+    expect(s.a.hand, ['costlyCounter', 'counter', 'foot']);
+  });
+
+  test('负补给最低为零，补给与预备补给都以24为硬上限', () {
+    var s = arena(cp: 2, hand: ['drain', 'fuel']);
+    s = act(s, const Play(0), game: g).state;
+    expect(s.a.credits, 0);
+    s = s.copyWith(a: s.a.copyWith(credits: 23, reserve: true));
+    expect(act(s, const CallReserve(), game: g).state.a.credits, 24);
+    final t = act(s, const Play(0), game: g);
+    expect(t.state.a.credits, 24);
+    expect(t.events.last.value, 2);
+    expect(g.view(t.state, Side.a).afterReserve, isEmpty);
   });
 
   test(

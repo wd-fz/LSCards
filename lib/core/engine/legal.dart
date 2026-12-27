@@ -28,8 +28,8 @@ bool canTakeCommand(
 /// The very same predicates validate submitted actions and enumerate UI/AI
 /// choices. No legal move depends on the contents of a hidden zone.
 final class Legality {
-  const Legality(this.rules, {this.legacy = false});
-  final bool legacy;
+  const Legality(this.rules, {this.creditRules = CreditRules.current});
+  final CreditRules creditRules;
   final RuleBook rules;
 
   bool matches(Selector filter, Side side, Piece piece) {
@@ -187,10 +187,13 @@ final class Legality {
       return;
     }
     yield const EndTurn();
-    for (var i = 0; i < p.secrets.length; i++) {
-      yield Disarm(i);
+    // Only recorded moves predating 1.9 may unlock a counter manually.
+    if (creditRules != CreditRules.current) {
+      for (var i = 0; i < p.secrets.length; i++) {
+        yield Disarm(i);
+      }
     }
-    final balance = CreditBalance(p, rules, legacy: legacy);
+    final balance = CreditBalance(p, rules, edition: creditRules);
     if (balance.canReserve) yield const CallReserve();
     for (final (i, id) in p.hand.indexed) {
       final card = rules[id];
