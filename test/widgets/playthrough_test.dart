@@ -34,6 +34,14 @@ Future<void> issue(WidgetTester t, GameAction move) async {
         await click(t, 'confirm-solo');
       }
       if (handTarget != null) await click(t, 'convert-choice-$handTarget');
+      if (move.option case final option?) {
+        await click(
+          t,
+          by('sabre-choice').evaluate().isNotEmpty
+              ? 'sabre-$option'
+              : 'convert-choice-$option',
+        );
+      }
     case Advance(:final unit, :final slot):
       await dragTo(t, 'unit-$unit', 'cell-1-$slot');
     case Attack(:final unit, :final target):

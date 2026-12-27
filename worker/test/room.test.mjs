@@ -257,6 +257,10 @@ test('wrong sender, wrong hashes and rejected proposals never advance the head',
   await reject({ beforeHash: key() }, 'hash');
   await reject({ action: { type: 'debug' } }, 'illegal');
   await reject({ action: { type: 'disarm', index: 0 } }, 'illegal');
+  for (const option of [null, '', {}, 2, 'x'.repeat(128), 'not a card']) {
+    await reject({ action: { type: 'play', index: 0, option } }, 'invalid');
+  }
+  await reject({ action: { type: 'play', index: 1, option: 'armor', handTarget: 2 } }, 'invalid');
   for (const handTarget of [-1, 1, 1.5, 9, '2']) {
     await reject({ action: { type: 'play', index: 1, handTarget } }, 'invalid');
   }

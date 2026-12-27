@@ -61,6 +61,48 @@ void main() {
   });
 
   for (final vp in [const Size(390, 844), const Size(844, 390)]) {
+    testWidgets('${vp.width} 部署大刀连手选后才消费指挥点', (t) async {
+      final session = PlaySession.sandbox(
+        base,
+        MatchState(
+          a: Commander(
+            faction: 'china',
+            credits: 5,
+            capacity: 5,
+            hand: ['china.sabre'],
+          ),
+          b: Commander(faction: 'japan'),
+          phase: Phase.battle,
+          turn: 9,
+          rng: 71,
+          nextUid: 3,
+          pieces: [
+            Piece.deploy(1, Side.a, base.rules['china.hq'], 0),
+            Piece.deploy(2, Side.b, base.rules['japan.hq'], 0),
+          ],
+        ),
+      );
+      await mount(
+        t,
+        BattleScreen(session: session, pack: base),
+        viewport: vp,
+      );
+      await dragTo(t, 'hand-0', 'cell-2-1');
+      for (final choice in SabreChoice.values) {
+        expect(by('sabre-${choice.name}'), findsOneWidget);
+      }
+      await capture(t, 'sabre-${vp.width.toInt()}');
+      await click(t, 'convert-cancel');
+      expect(session.view!.revision, 0);
+      expect(session.view!.me.credits, 5);
+      expect(session.view!.hand, ['china.sabre']);
+      await dragTo(t, 'hand-0', 'cell-2-1');
+      await click(t, 'sabre-attack');
+      expect(session.view!.revision, 1);
+      expect(session.view!.me.credits, 0);
+      expect(session.view!.piece(3)!.attack, 5);
+    });
+
     testWidgets('${vp.width} 研发可取消，选择后仅提交一次', (t) async {
       final state = MatchState(
         a: Commander(

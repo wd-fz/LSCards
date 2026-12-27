@@ -200,6 +200,22 @@ class NationSeal extends CustomPainter {
             ..close(),
           paint,
         );
+      case 'japan':
+        // Sun above two breaking waves.
+        canvas.drawCircle(const Offset(12, 8), 5, paint);
+        for (final y in [14.0, 18.0]) {
+          canvas.drawPath(
+            Path()
+              ..moveTo(2, y)
+              ..quadraticBezierTo(7, y - 3, 12, y)
+              ..quadraticBezierTo(17, y + 3, 22, y)
+              ..lineTo(22, y + 2.5)
+              ..quadraticBezierTo(17, y + 5.5, 12, y + 2.5)
+              ..quadraticBezierTo(7, y - .5, 2, y + 2.5)
+              ..close(),
+            paint,
+          );
+        }
       case 'china':
         // Five plum petals surround the same centre on cards and headquarters.
         for (var i = 0; i < 5; i++) {

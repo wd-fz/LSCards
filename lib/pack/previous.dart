@@ -1,5 +1,7 @@
 part of 'kpack.dart';
 
+const _priorJapan =
+    '1f5cba43a3dffa41a492f32b093b8fb317d67f26948dda4227c4a2483f70c637';
 const _priorManuscript =
     '9f27a0344e91026957e9c212710e6b6d698f4220c718e7584a94289dd9d776d3';
 const _priorInterdiction =

@@ -5,7 +5,8 @@ import '../core/core.dart';
 import 'battle_cue.dart';
 
 bool showCardEvent(GameEvent event) => switch (event.type) {
-  EventType.reveal || EventType.order => event.cardId != null,
+  EventType.reveal ||
+  EventType.order => event.cardId != null && event.code != 'resume',
   _ => false,
 };
 
@@ -208,6 +209,29 @@ final class AnimationDirector extends ChangeNotifier {
     }
   }
 
+  // Only the painter needs this boundary. A counter can add defense and
+  // still allow the order to resolve. Never show or announce a second card.
+  static List<GameEvent> presentation(List<GameEvent> events) {
+    final index = events.indexWhere(
+      (e) => e.type == EventType.order && e.responseEvents > 0,
+    );
+    if (index < 0) return events;
+    final e = events[index];
+    final resume = index + 1 + e.responseEvents;
+    if (resume > events.length) return events;
+    return [
+      ...events.take(resume),
+      GameEvent(
+        EventType.order,
+        side: e.side,
+        cardId: e.cardId,
+        target: e.target,
+        code: 'resume',
+      ),
+      ...events.skip(resume),
+    ];
+  }
+
   Future<void> play(
     List<GameEvent> events,
     PlayerView? next, {
@@ -253,7 +277,8 @@ final class AnimationDirector extends ChangeNotifier {
 
       if (live && !pulsed) pulse();
       BattleCue? best;
-      for (final e in events) {
+      final frames = instant || reduce ? events : presentation(events);
+      for (final (index, e) in frames.indexed) {
         if (_skip || _disposed) break;
         if (e.privateCounter) continue;
         final previous = _cue;
@@ -263,8 +288,10 @@ final class AnimationDirector extends ChangeNotifier {
           start ?? const [],
           rules,
           from?.side ?? next?.side,
+          following: instant || reduce ? const [] : frames.skip(index + 1),
         );
-        onCue?.call(e);
+        final resumed = e.type == EventType.order && e.code == 'resume';
+        if (!resumed) onCue?.call(e);
         if (start != null && (!instant || onEffect != null)) {
           _to = _stage(start, e, next, rules);
         }
@@ -295,7 +322,7 @@ final class AnimationDirector extends ChangeNotifier {
             live &&
             changes.isNotEmpty &&
             (e.type == EventType.order || e.type == EventType.deploy);
-        if (!reduce && !grouped && !covered) onEffect?.call(cue);
+        if (!reduce && !grouped && !covered && !resumed) onEffect?.call(cue);
         final duration = !reveal
             ? cue.durationMs
             : e.type == EventType.reveal

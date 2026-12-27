@@ -72,15 +72,23 @@ extension _Battalion on _Resolution {
               applyTo(p, EffectType.suppress, depth);
             }
             boost(unit, 0, s.pieces.length);
-          case Maneuver.sabre:
-            switch (roll(3)) {
-              case 0:
+          case Maneuver.sabre || Maneuver.sabreChoice:
+            // Legacy plays and indirect summons have no player command.
+            // Hand deployments are validated against the three legal options.
+            final choice = ctx.option == null
+                ? SabreChoice.values[roll(3)]
+                : SabreChoice.values.byName(ctx.option!);
+            switch (choice) {
+              case SabreChoice.guard:
                 give(unit, Trait.guard, depth);
-              case 1:
+              case SabreChoice.armor:
                 give(unit, Trait.armor, depth);
-              default:
+              case SabreChoice.attack:
                 boost(unit, 3, 0);
             }
+          case Maneuver.liaison:
+            final offers = rule.dependencies;
+            receive(side, ctx.option ?? offers[roll(offers.length)]);
           case Maneuver.sichuan:
             if (target != null && target.owner == enemy) {
               exchange(unit, expose(target), depth);

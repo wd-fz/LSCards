@@ -30,6 +30,7 @@ extension _Interpreter on _Resolution {
     Piece? source,
     int? chosen,
     int? held,
+    String? option,
     Set<int>? neighbours,
     int depth = 0,
   }) {
@@ -43,6 +44,7 @@ extension _Interpreter on _Resolution {
         source: source,
         chosen: chosen,
         held: held,
+        option: option,
         neighbours: neighbours,
       ),
       depth,

@@ -54,6 +54,7 @@ final class GameEvent {
     this.value,
     this.defense,
     this.exposed,
+    this.responseEvents = 0,
     this.code,
   });
   final EventType type;
@@ -64,6 +65,10 @@ final class GameEvent {
   /// A unit becomes public at this exact point. Its current damage and bonuses
   /// cannot be inferred from either the printed stats or the final board.
   final Piece? exposed;
+
+  /// Number of public reaction events between an order and its resolution.
+  /// Zero for uninterrupted or cancelled orders. No private zone information.
+  final int responseEvents;
 
   // Old event streams may contain these markers. Neither belongs to the
   // public journal, mixer or animation queue, even in a replay.
@@ -82,6 +87,7 @@ final class GameEvent {
     slot: j['slot'] as int?,
     cardId: j['cardId'] as String?,
     code: j['code'] as String?,
+    responseEvents: j['responseEvents'] as int? ?? 0,
   );
 
   Json toJson() => {
@@ -95,6 +101,7 @@ final class GameEvent {
     'slot': ?slot,
     'cardId': ?cardId,
     'code': ?code,
+    if (responseEvents > 0) 'responseEvents': responseEvents,
   };
 }
 

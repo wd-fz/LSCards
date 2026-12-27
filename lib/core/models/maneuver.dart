@@ -59,7 +59,9 @@ enum Maneuver {
   warehouse,
   mountainGun,
   thousand,
-  sabre,
+  sabre, // 1.11 used a random roll and recorded no choice.
+  sabreChoice,
+  liaison,
   howitzer,
   raid,
   wolf,
@@ -126,7 +128,15 @@ enum Maneuver {
   yamamoto,
 }
 
+enum SabreChoice { guard, armor, attack }
+
 extension ManeuverTarget on Maneuver {
+  bool supportedBy(bool Function(String) contains) =>
+      (this == Maneuver.liaison ||
+          this == Maneuver.yamamoto ||
+          contains('china.hq')) &&
+      dependencies.every(contains);
+
   bool accepts(CardKind kind) => switch (this) {
     Maneuver.alliance ||
     Maneuver.parity ||
@@ -152,6 +162,8 @@ extension ManeuverTarget on Maneuver {
     Maneuver.mountainGun ||
     Maneuver.thousand ||
     Maneuver.sabre ||
+    Maneuver.sabreChoice ||
+    Maneuver.liaison ||
     Maneuver.howitzer ||
     Maneuver.wolf ||
     Maneuver.sichuan ||
@@ -176,6 +188,8 @@ extension ManeuverTarget on Maneuver {
   };
 
   List<String> get dependencies => switch (this) {
+    Maneuver.azure => const ['china.yamamoto'],
+    Maneuver.liaison => const ['japan.smoke', 'japan.map', 'japan.ammo'],
     Maneuver.international => const ['china.sphere'],
     Maneuver.subvert => const ['china.puppet'],
     Maneuver.wave => const ['china.militia'],

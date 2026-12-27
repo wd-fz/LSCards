@@ -66,4 +66,15 @@ const solutions = <String, List<GameAction>>{
   ],
   'dock': [Play(0), Play(0), Play(0, slot: 0), Attack(3, 2)],
   'resistance': [Play(0, slot: 0), Play(0, slot: 0), Play(0), Attack(4, 2)],
+  'sabre': [
+    Play(0, slot: 0, option: 'attack'),
+    Attack(5, 4),
+    Advance(3, 0),
+    Attack(3, 2),
+  ],
+  'liaison': [
+    Play(0, slot: 0, option: 'japan.ammo'),
+    Play(0, target: 3),
+    Attack(3, 2),
+  ],
 };

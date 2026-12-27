@@ -339,9 +339,25 @@ final class Opponent {
             if (ours.health >= theirs.health) return 9000;
           }
           if (action.option case final option?) {
-            final next = rules[option];
-            score += next.cost <= v.me.capacity + 1 ? 10 : 0;
-            if (next.kind.isUnit) score += next.attack;
+            if (rule == Maneuver.sabreChoice) {
+              score += switch (SabreChoice.values.byName(option)) {
+                SabreChoice.guard =>
+                  v.pieces.any(
+                        (p) =>
+                            p.owner == v.side &&
+                            rules[p.cardId].kind == CardKind.headquarters &&
+                            p.health <= 8,
+                      )
+                      ? 24
+                      : 6,
+                SabreChoice.armor => enemy.length >= 3 ? 18 : 9,
+                SabreChoice.attack => 14,
+              };
+            } else {
+              final next = rules[option];
+              score += next.cost <= v.me.capacity + 1 ? 10 : 0;
+              if (next.kind.isUnit) score += next.attack;
+            }
           }
         }
         if (card.kind == CardKind.order &&

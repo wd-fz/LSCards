@@ -138,7 +138,7 @@ class CardShowcase extends StatelessWidget {
                     );
               final exit = instant
                   ? 0.0
-                  : Curves.easeInQuad.transform(((t - .84) / .16).clamp(0, 1));
+                  : Curves.easeInOut.transform(((t - .58) / .15).clamp(0, 1));
               final side = mine ? 1.0 : -1.0;
               final matrix = Matrix4.identity()
                 ..setEntry(3, 2, .001)
@@ -159,22 +159,25 @@ class CardShowcase extends StatelessWidget {
                           .withValues(alpha: .55 * enter * (1 - exit)),
                     ),
                   ),
-                  Center(
-                    child: Transform.translate(
-                      offset: Offset(
-                        0,
-                        side * h * ((1 - enter) * .30 - exit * .12),
-                      ),
-                      child: Opacity(
-                        opacity: (enter * (1 - exit)).clamp(0, 1),
-                        child: Transform(
-                          transform: matrix,
-                          alignment: Alignment.center,
-                          child: child,
+                  // Leave the board clear for the last impact. The invisible
+                  // face must never intercept gestures during that interval.
+                  if (exit < 1)
+                    Center(
+                      child: Transform.translate(
+                        offset: Offset(
+                          0,
+                          side * h * ((1 - enter) * .30 - exit * .12),
+                        ),
+                        child: Opacity(
+                          opacity: (enter * (1 - exit)).clamp(0, 1),
+                          child: Transform(
+                            transform: matrix,
+                            alignment: Alignment.center,
+                            child: child,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               );
             },

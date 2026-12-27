@@ -156,7 +156,7 @@ jobs:
           curl -fsS --retry 40 --retry-all-errors --retry-delay 15 --max-time 10 \
             https://lscards-api.wd-fz.org/health -o "$RUNNER_TEMP/health.json"
           jq -e '.service == "LSCards" and .wire == 1 and .protocol == 2 and .rulesRevision == 5' "$RUNNER_TEMP/health.json"
-          dart test -r expanded test/core/friends_test.dart --name 'real Worker|^Worker 手选转换|^Worker 跳费'
+          dart test -r expanded test/core/friends_test.dart --name 'real Worker|^Worker 手选转换|^Worker 部署选择|^Worker 跳费'
 
   pages:
     needs: cloudflare

@@ -1,0 +1,88 @@
+{
+  "prior": "1f5cba43a3dffa41a492f32b093b8fb317d67f26948dda4227c4a2483f70c637",
+  "factions": [
+    "japan"
+  ],
+  "added": [
+    "japan.hq",
+    "japan.scout",
+    "japan.rail",
+    "japan.alpine",
+    "japan.coast",
+    "japan.liaison",
+    "japan.mg",
+    "japan.medic",
+    "japan.tunnel",
+    "japan.landing",
+    "japan.leader",
+    "japan.tk94",
+    "japan.haGo",
+    "japan.iGo",
+    "japan.chiHa",
+    "japan.chiNu",
+    "japan.gun92",
+    "japan.gun90",
+    "japan.howitzer",
+    "japan.ki27",
+    "japan.falcon",
+    "japan.zero",
+    "japan.raiden",
+    "japan.gale",
+    "japan.dive",
+    "japan.torpedo",
+    "japan.land",
+    "japan.refuel",
+    "japan.sortie",
+    "japan.dawn",
+    "japan.escort",
+    "japan.express",
+    "japan.motor",
+    "japan.smoke",
+    "japan.naval",
+    "japan.map",
+    "japan.bridge",
+    "japan.dock",
+    "japan.pack",
+    "japan.moon",
+    "japan.ammo",
+    "japan.lights",
+    "japan.watch",
+    "japan.concealed",
+    "japan.radio",
+    "japan.ambush",
+    "japan.intercept"
+  ],
+  "training": [
+    "sabre",
+    "liaison"
+  ],
+  "restore": [
+    {
+      "id": "china.sabre",
+      "faction": "china",
+      "kind": "infantry",
+      "cost": 5,
+      "rarity": "limited",
+      "health": 7,
+      "operation": 1,
+      "attack": 2,
+      "traits": [
+        "blitz",
+        "shock"
+      ],
+      "maneuver": "sabre"
+    },
+    {
+      "id": "china.yamamoto",
+      "faction": "china",
+      "kind": "order",
+      "cost": 5,
+      "token": true,
+      "maneuver": "yamamoto"
+    }
+  ],
+  "descriptions": {
+    "text.china.sabre": "闪击，冲击。部署，随机获得守护、重甲1或+3攻击力。",
+    "text.china.yamamoto": "友方空军+2+2，抽1张牌"
+  }
+}

@@ -553,22 +553,27 @@ final class _Resolution {
         return;
       }
     }
-    // 指令在进入反制窗口前已公开。即使被取消，也只展示这一次。
-    if (card.kind == CardKind.order) {
-      events.add(
-        GameEvent(
-          EventType.order,
-          side: side,
-          cardId: card.id,
-          target: action.target,
-        ),
-      );
-    }
+    final declaration = events.length;
     // 反制还未入列时，在反应窗口内也要对对手隐藏这笔支付。
     if (card.kind == CardKind.counter) _pendingCounter = card.cost;
     // 先支付并离手，再进入反制窗口。被取消的卡直接进弃牌区。
     final cancelled = interrupt(Trigger.enemyPlay, card: card);
     _pendingCounter = 0;
+    // 指令先亮牌。未被取消时，先播完反制，再在棋盘上表现原指令。
+    if (card.kind == CardKind.order) {
+      events.insert(
+        declaration,
+        GameEvent(
+          EventType.order,
+          side: side,
+          cardId: card.id,
+          target: action.target,
+          responseEvents: cancelled || finished
+              ? 0
+              : events.length - declaration,
+        ),
+      );
+    }
     if (cancelled || finished) {
       discard(side, card.id);
       return;
@@ -595,7 +600,15 @@ final class _Resolution {
           0,
         );
       default:
-        deploy(side, card, action.slot!, 0, chosen: action.target, held: held);
+        deploy(
+          side,
+          card,
+          action.slot!,
+          0,
+          chosen: action.target,
+          held: held,
+          option: action.option,
+        );
     }
   }
 
@@ -606,6 +619,7 @@ final class _Resolution {
     int depth, {
     int? chosen,
     int? held,
+    String? option,
     Lane lane = Lane.support,
   }) {
     budget.spend(depth);
@@ -671,6 +685,7 @@ final class _Resolution {
       source: unit,
       chosen: chosen,
       held: held,
+      option: option,
       depth: depth + 1,
     );
   }

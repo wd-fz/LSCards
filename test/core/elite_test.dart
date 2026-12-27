@@ -20,9 +20,9 @@ void main() {
   test(
     'no ally-only nation issues elites, even in imported content or presets',
     () {
-      expect(elite.length, 44);
+      expect(elite.length, 47);
       expect(elite.every((c) => ids.contains(c.faction)), isTrue);
-      expect(presets(pack, strict: true).length, 8);
+      expect(presets(pack, strict: true).length, 10);
       for (final deck in presets(pack, strict: true)) {
         expect(
           deck.cards

@@ -117,7 +117,7 @@ final class CardDraft {
   /// Do not silently import cards referenced by summons or conversions.
   static bool canUseTemplate(KPack target, CardDef card) =>
       card.collectible &&
-      (card.maneuver == null || target.rules.cards.containsKey("china.hq")) &&
+      (card.maneuver?.supportedBy(target.rules.cards.containsKey) ?? true) &&
       card.abilities.expand((a) => a.effects).every((effect) {
         if (!effect.referencesCard) return true;
         final result = target.rules.cards[effect.token];

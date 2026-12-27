@@ -697,5 +697,46 @@
     "secrets": [
       "dune.pit"
     ]
+  },
+  {
+    "id": "sabre",
+    "cover": "china.sabre",
+    "faction": "china",
+    "enemy": "japan",
+    "credits": 8,
+    "defense": 4,
+    "pieces": [
+      {
+        "card": "china.hero",
+        "slot": 1
+      },
+      {
+        "card": "japan.tunnel",
+        "slot": 2,
+        "front": true
+      }
+    ],
+    "hand": [
+      "china.sabre"
+    ],
+    "secrets": []
+  },
+  {
+    "id": "liaison",
+    "cover": "japan.liaison",
+    "faction": "japan",
+    "enemy": "china",
+    "credits": 4,
+    "defense": 4,
+    "pieces": [
+      {
+        "card": "japan.ki27",
+        "slot": 1
+      }
+    ],
+    "hand": [
+      "japan.liaison"
+    ],
+    "secrets": []
   }
 ]

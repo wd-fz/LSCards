@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../../state/animation_director.dart';
+import '../../state/card_effect.dart';
 import '../cards/battle_card.dart';
 import '../cards/card_back.dart';
 import '../cards/stock.dart';
@@ -51,12 +52,19 @@ class BattleBoard extends StatelessWidget {
             final to = identical(start, end)
                 ? from
                 : grid.positions(end, view.side);
-            // During a live turn the painted units and the drop map must
-            // agree, even half way through a sequence of events. Keep removed
-            // units as non-interactive effects until their exit cue.
+            // Use the live layout for input, but leave room on each affected
+            // line for departing units until their exit animations finish.
+            // Otherwise survivors slide over the very targets being hit.
             final live = interactive && event != null
                 ? grid.positions(view.pieces, view.side)
                 : null;
+            final departing = {
+              if (live != null)
+                for (final p in start)
+                  if (!live.containsKey(p.uid)) from[p.uid]!.center.dy,
+            };
+            Rect? fixedRect(int? id) =>
+                departing.contains(from[id]?.center.dy) ? null : live?[id];
             final visible = [
               if (live != null) ...view.pieces,
               for (final p in start)
@@ -136,13 +144,21 @@ class BattleBoard extends StatelessWidget {
             final closing =
                 event.type == EventType.death || event.type == EventType.recall;
             final cue = director.cue!;
-            final focus = from[event.target]?.center;
+            final focus =
+                (fixedRect(event.target) ?? from[event.target])?.center;
+            final style = CardEffect.of(cue, pack.name);
             final effects = BattleEffects(
+              style: style,
+              affected: [
+                for (final uid in cue.affected)
+                  if ((fixedRect(uid) ?? from[uid]) case final rect?)
+                    rect.center,
+              ],
               cue: cue,
               clock: director.clock,
-              origin: from[event.source],
+              origin: fixedRect(event.source) ?? from[event.source],
               destination: to[event.source],
-              target: from[event.target],
+              target: fixedRect(event.target) ?? from[event.target],
               front: grid.lane(1),
               height: grid.cardHeight,
             );
@@ -229,7 +245,7 @@ class BattleBoard extends StatelessWidget {
                     : Offset.zero;
                 Widget position(Piece piece) {
                   final id = piece.uid;
-                  final fixed = live?[id];
+                  final fixed = fixedRect(id);
                   final a = fixed ?? from[id] ?? to[id]!;
                   final b = fixed ?? to[id] ?? a;
                   var rect = a == b ? a : Rect.lerp(a, b, progress)!;
@@ -265,7 +281,7 @@ class BattleBoard extends StatelessWidget {
                     child: Transform.scale(
                       scale: scale,
                       transformHitTests: false,
-                      child: live != null && fixed == null
+                      child: live != null && !live.containsKey(id)
                           ? IgnorePointer(child: face)
                           : face,
                     ),

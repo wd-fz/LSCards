@@ -38,6 +38,10 @@ CardDef inHand(RuleBook rules, MatchState s, Side side, String id) {
 List<String?> develop(RuleBook rules, MatchState state, CardDef c) {
   final List<String> pool;
   switch (c.maneuver) {
+    case Maneuver.sabreChoice:
+      return [for (final choice in SabreChoice.values) choice.name];
+    case Maneuver.liaison:
+      pool = [...Maneuver.liaison.dependencies];
     case Maneuver.awaken:
       pool = ['china.longWar', 'china.zhou', 'china.united'];
     case Maneuver.chennault:

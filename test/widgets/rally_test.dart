@@ -35,10 +35,10 @@ void main() {
       hasLength(5),
     );
     expect(cards.where(const KeywordFilter(exile: true).matches), hasLength(5));
-    expect(cards.where(const KeywordFilter(ramp: true).matches), hasLength(26));
+    expect(cards.where(const KeywordFilter(ramp: true).matches), hasLength(27));
     expect(
       cards.where(const KeywordFilter(disrupt: true).matches),
-      hasLength(15),
+      hasLength(16),
     );
     expect(
       cards

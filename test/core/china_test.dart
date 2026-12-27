@@ -121,7 +121,7 @@ void main() {
     );
     expect(
       rules.cards.values.map((c) => c.maneuver).whereType<Maneuver>().toSet(),
-      Maneuver.values.toSet(),
+      Maneuver.values.toSet()..remove(Maneuver.sabre),
     );
   });
 

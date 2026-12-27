@@ -31,8 +31,12 @@ Future<Play?> chooseConversionCard(
           )
           .toList()
         ..sort((a, b) => position(a).compareTo(position(b)));
+  final card = pack.rules[view.hand[route.index]];
+  if (card.maneuver == Maneuver.sabreChoice) {
+    return _chooseSabre(context, pack, card, options);
+  }
   final results = {
-    for (final a in pack.rules[view.hand[route.index]].abilities)
+    for (final a in card.abilities)
       for (final e in a.effects)
         if (e.choosesHand) pack.name(e.token!),
   };
@@ -123,3 +127,104 @@ Future<Play?> chooseConversionCard(
     ),
   );
 }
+
+Future<Play?> _chooseSabre(
+  BuildContext context,
+  KPack pack,
+  CardDef card,
+  List<Play> options,
+) => showDialog<Play>(
+  context: context,
+  animationStyle: AnimationStyle.noAnimation,
+  builder: (c) {
+    Widget tile(Play play) {
+      final choice = SabreChoice.values.byName(play.option!);
+      final (icon, tone) = switch (choice) {
+        SabreChoice.guard => (Icons.shield_outlined, Tone.mint),
+        SabreChoice.armor => (Icons.security, Tone.gold),
+        SabreChoice.attack => (Icons.flash_on, Tone.red),
+      };
+      final attack = card.attack + (choice == SabreChoice.attack ? 3 : 0);
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Material(
+            color: Color.alphaBlend(tone.withValues(alpha: .08), Tone.deep),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(color: tone.withValues(alpha: .58)),
+            ),
+            child: InkWell(
+              key: ValueKey('sabre-${choice.name}'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => Navigator.pop(c, play),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 14,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, color: tone, size: 32),
+                    const SizedBox(height: 9),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        c.tr('play.${choice.name}'),
+                        style: heading(19, color: tone),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text('$attack / ${card.health}', style: heading(15)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Dialog(
+      key: const ValueKey('sabre-choice'),
+      insetPadding: const EdgeInsets.all(10),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 450),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(10, 12, 10, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 6, bottom: 14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(pack.name(card.id), style: heading(20)),
+                          Text(
+                            c.tr('play.sabre'),
+                            style: heading(14, color: Tone.secondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      key: const ValueKey('convert-cancel'),
+                      onPressed: () => Navigator.pop(c),
+                      child: Text(c.tr('cancel')),
+                    ),
+                  ],
+                ),
+              ),
+              Row(children: options.map(tile).toList()),
+            ],
+          ),
+        ),
+      ),
+    );
+  },
+);

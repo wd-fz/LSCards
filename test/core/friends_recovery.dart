@@ -311,6 +311,67 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
       expect((unit.attack, unit.health), (2, 2));
     });
 
+    // The automatic curve also samples higher-cost units and exiles.
+    // Use 39 distinct one-cost test cards so the first draw is always legal.
+    Future<_Pair> selectionPair(KPack pack) {
+      Deck choices(String nation) => Deck(
+        nation,
+        nation,
+        pack.rules.cards.values
+            .where((c) => c.collectible && c.faction == nation && c.cost == 1)
+            .map((c) => c.id)
+            .take(deckSize)
+            .toList(),
+      );
+      return _playing(
+        pack,
+        worker,
+        east: choices('tide'),
+        west: choices('ridge'),
+      );
+    }
+
+    test('$transport 部署选择同步至对手，断线后复现相同结果', () async {
+      final source = load();
+      final unit = source.rules['china.sabre'];
+      final pack = source.change({
+        'rules/cards.json': jsonBytes([
+          for (final c in source.rules.cards.values)
+            if (c.collectible && (c.faction == 'tide' || c.faction == 'ridge'))
+              unit
+                  .copyWith(
+                    id: c.id,
+                    cost: 1,
+                    faction: c.faction,
+                    rarity: c.rarity,
+                  )
+                  .toJson()
+            else
+              c.toJson(),
+        ]),
+      });
+      final pair = await selectionPair(pack);
+      final a = pair.a, b = pair.b;
+      for (var i = 1; i <= 2; i++) {
+        final player = a.session!.active == Side.a ? a : b;
+        expect((await player.session!.submit(Mulligan())).accepted, isTrue);
+        await waitFor(a, () => a.sequence == i);
+        await waitFor(b, () => b.sequence == i);
+      }
+      final actor = a.session!.active == Side.a ? a : b;
+      final result = await actor.session!.submit(
+        const Play(0, slot: 0, option: 'attack'),
+      );
+      expect(result.accepted, isTrue);
+      for (final client in [a, b]) {
+        await waitFor(client, () => client.sequence == 3);
+        client.resync();
+        await waitFor(client, () => client.live);
+        expect(client.session!.view!.piece(3)!.attack, 5);
+        expect(client.sequence, 3);
+      }
+      expect(a.stateHash, b.stateHash);
+    });
     test('$transport 手选转换按一次提交，双方重连后复现原手牌位置', () async {
       final source = load();
       // Every starter draw in this mod exercises a selection regardless of
@@ -329,7 +390,7 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
               c.toJson(),
         ]),
       });
-      final pair = await _playing(pack, worker);
+      final pair = await selectionPair(pack);
       final a = pair.a, b = pair.b;
       for (var i = 1; i <= 2; i++) {
         final player = a.session!.active == Side.a ? a : b;
