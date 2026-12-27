@@ -109,7 +109,9 @@ def verify_fullscreen():
     hidden = {}
     for kind in ('STATUS', 'NAVIGATION'):
         sources = [line.strip() for line in state.splitlines()
-                   if 'ITYPE_' + kind + '_BAR' in line and 'visible=' in line.lower()]
+                   if ('ITYPE_' + kind + '_BAR' in line or
+                       'mType=' + kind.lower() + 'Bars' in line)
+                   and 'visible=' in line.lower()]
         name = 'StatusBar' if kind == 'STATUS' else 'NavigationBar'
         bars = [block for block in blocks if name + '}' in block.splitlines()[0]]
         flags = [line.strip() for bar in bars for line in bar.splitlines()

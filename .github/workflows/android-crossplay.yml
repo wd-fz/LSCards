@@ -9,8 +9,13 @@ on:
       android_api:
         type: choice
         description: 'Emulator system image'
-        options: ['33', '30']
-        default: '33'
+        options: ['35', '34', '31', '30']
+        default: '35'
+      image_type:
+        type: choice
+        description: 'Official Android system image'
+        options: [google_apis, google_apis_playstore]
+        default: google_apis
 
 permissions:
   contents: read
@@ -23,6 +28,7 @@ jobs:
     env:
       ANDROID_SERIAL: emulator-5554
       ANDROID_API: ${{ inputs.android_api }}
+      IMAGE_TYPE: ${{ inputs.image_type }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -58,8 +64,10 @@ jobs:
           test -r /dev/kvm && test -w /dev/kvm
           python3 -m venv "$RUNNER_TEMP/qa"
           "$RUNNER_TEMP/qa/bin/pip" install -q playwright==1.62.0
-          [[ "$ANDROID_API" =~ ^(30|33)$ ]]
-          image="system-images;android-$ANDROID_API;google_apis;x86_64"
+          [[ "$ANDROID_API" =~ ^(30|31|34|35)$ ]]
+          [[ "$IMAGE_TYPE" =~ ^google_apis(_playstore)?$ ]]
+          image="system-images;android-$ANDROID_API;$IMAGE_TYPE;x86_64"
+          echo "Using $image"
           bin="$ANDROID_HOME/cmdline-tools/latest/bin"
           "$bin/sdkmanager" --install 'platform-tools' 'emulator' "$image" > "$RUNNER_TEMP/sdk.log"
           # Android tools on Linux can choose different default config roots.
@@ -111,8 +119,13 @@ jobs:
           adb shell wm density 240
           adb shell input keyevent 82
           # Google APIs images on x86_64 use the Android native bridge for arm64.
-          adb shell getprop ro.product.cpu.abilist | grep -F 'arm64-v8a'
+          abis=$(adb shell getprop ro.product.cpu.abilist)
+          echo "Supported ABIs $abis"
           adb shell getprop ro.dalvik.vm.native.bridge
+          if [[ "$abis" != *arm64-v8a* ]]; then
+            echo '::error::This emulator system image cannot run an ARM64 release.'
+            exit 1
+          fi
           adb install --abi arm64-v8a "$RUNNER_TEMP/LSCards-arm64-v8a.apk"
           adb shell dumpsys package org.wd_fz.lscards | grep -F 'primaryCpuAbi=arm64-v8a'
           adb logcat -c
