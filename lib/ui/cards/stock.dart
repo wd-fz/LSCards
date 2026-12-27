@@ -31,8 +31,8 @@ abstract final class Stock {
   );
 }
 
-/// The card stock sits under the illustration. Draw the grain in batches and
-/// reuse the same coordinates for the large print and its miniature version.
+/// Render one sheet for all the cards. Replaying thousands of translucent
+/// points per card stalls software WebGL during a turn transition.
 class CardStock extends CustomPainter {
   const CardStock();
   static Float32List _grain(int seed) {
@@ -49,17 +49,15 @@ class CardStock extends CustomPainter {
     return dots;
   }
 
-  static final _dark = _grain(7);
-  static final _light = _grain(39);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
-    final bounds = Offset.zero & size;
-    final rim = RRect.fromRectAndRadius(bounds, const Radius.circular(5));
+  static const _scale = 3.0;
+  static const _sheet = Rect.fromLTWH(0, 0, 200 * _scale, 280 * _scale);
+  static final ui.Image _paper = () {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(_scale);
+    const bounds = Rect.fromLTWH(0, 0, 200, 280);
     final p = Paint();
-    canvas.drawRRect(
-      rim,
+    canvas.drawRect(
+      bounds,
       p
         ..shader = const RadialGradient(
           center: Alignment(.06, .44),
@@ -73,24 +71,42 @@ class CardStock extends CustomPainter {
           stops: [0, .53, .88, 1],
         ).createShader(bounds),
     );
-    canvas.save();
-    canvas.clipRRect(rim);
-    canvas.scale(size.width / 200, size.height / 280);
     p
       ..shader = null
       ..strokeWidth = .8;
     canvas.drawRawPoints(
       ui.PointMode.points,
-      _dark,
+      _grain(7),
       p..color = const Color(0x21422b13),
     );
     canvas.drawRawPoints(
       ui.PointMode.points,
-      _light,
+      _grain(39),
       p..color = const Color(0x58fff1d0),
     );
+    final picture = recorder.endRecording();
+    try {
+      return picture.toImageSync(_sheet.width.toInt(), _sheet.height.toInt());
+    } finally {
+      picture.dispose();
+    }
+  }();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final bounds = Offset.zero & size;
+    final rim = RRect.fromRectAndRadius(bounds, const Radius.circular(5));
+    canvas.save();
+    canvas.clipRRect(rim);
+    canvas.drawImageRect(
+      _paper,
+      _sheet,
+      bounds,
+      Paint()..filterQuality = FilterQuality.low,
+    );
     canvas.restore();
-    p
+    final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     canvas.drawRRect(rim.deflate(.5), p..color = const Color(0xff705e48));
