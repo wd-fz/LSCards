@@ -129,7 +129,7 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
       }
     });
 
-    test('$transport 跳费与反制锁定在重复消息和重连后保持一致', () async {
+    test('$transport 跳费、摧毁指挥点槽与反制锁定在重复消息和重连后保持一致', () async {
       final source = load();
       final cards = [...source.rules.cards.values];
       final orders = <String>[], counters = <String>[];
@@ -141,6 +141,10 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
           abilities: [
             Ability(Trigger.deploy, [
               const Effect(EffectType.filledCapacity, amount: 11),
+              const Effect(
+                EffectType.destroyCapacity,
+                selector: Selector(Target.enemyHq),
+              ),
               const Effect(EffectType.credits, amount: 5),
             ]),
           ],
@@ -193,6 +197,8 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
       pair.guest.repeat = 'commit';
       await play(const Play(0));
       expect(a.session!.view!.me.capacity, start + 11);
+      expect(b.session!.view!.me.capacity, 0);
+      expect(a.session!.view!.opponent.credits, 1);
       expect(a.session!.view!.me.credits, start + 16);
       expect(b.session!.view!.opponent.credits, start + 16);
       final hash = b.stateHash;
@@ -209,7 +215,7 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
       final returned = b.session!.view!;
       expect(returned.secrets, isEmpty);
       expect(returned.handCard(returned.handOrder.first), first);
-      expect(returned.me.credits, 2);
+      expect(returned.me.credits, 1);
       await play(const EndTurn());
       expect(a.session!.view!.me.capacity, full);
       expect(a.session!.view!.me.credits, full);

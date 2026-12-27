@@ -105,6 +105,7 @@ class _CollectionState extends State<Collection> {
       if (card.exile.isNotEmpty) widget.pack.name(card.exile),
       if (card.clearsBoard) context.tr('filter.sweep'),
       if (card.addsSlots) context.tr('filter.ramp'),
+      if (card.destroysSlots) context.tr('filter.disrupt'),
       context.tr('kind.${card.kind.name}'),
       context.tr('rarity.${card.rarity.name}'),
       for (final trait in card.traits) context.tr('trait.${trait.name}'),

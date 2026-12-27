@@ -103,6 +103,7 @@ final class RuleText {
       EffectType.buff => tr(key, target, signed(e.amount), signed(e.defense)),
       EffectType.capacity ||
       EffectType.filledCapacity ||
+      EffectType.destroyCapacity ||
       EffectType.draw => tr(key, owner, e.amount),
       EffectType.credits => tr(key, owner, signed(e.amount)),
       EffectType.summon => tr(

@@ -27,7 +27,7 @@ void main() {
 
   test('每个阵营新增一张跳费牌，五套联合预组各有两张', () {
     final prior = pack.beforeSupply!;
-    final added = rules.cards.values.where(
+    final added = pack.beforeInterdiction!.rules.cards.values.where(
       (c) => !prior.rules.cards.containsKey(c.id),
     );
     expect(added.map((c) => c.faction), unorderedEquals(rules.factions.keys));
@@ -38,10 +38,38 @@ void main() {
     }
     for (final deck in presets(pack, strict: true)) {
       expect(
-        deck.cards.where((id) => !prior.rules.cards.containsKey(id)),
+        deck.cards.where(added.map((card) => card.id).contains),
         hasLength(2),
       );
       expect(deck.alliedCount(rules), 12);
+    }
+  });
+
+  test('沙漠油车队先扣 2 再补 4，可超槽到 24，超出的点数能继续花费', () {
+    for (final (credits, slots, result) in [
+      (2, 4, 4),
+      (3, 3, 5),
+      (3, 4, 5),
+      (12, 12, 14),
+      (23, 12, 24),
+      (24, 24, 24),
+    ]) {
+      final start = arena(cp: slots, hand: ['dune.fuel', 'tide.quay']);
+      final s = start.copyWith(a: start.a.copyWith(credits: credits));
+      final step = act(s, const Play(0), game: g);
+      expect(wallet(step.state), (result, slots));
+      expect(
+        step.events
+            .where((e) => e.type == EventType.credits)
+            .map((e) => e.value),
+        [-2, result - credits + 2],
+      );
+      expect(g.view(step.state, Side.a).me.credits, result);
+      expect(g.view(step.state, Side.b).opponent.credits, result);
+      expect(
+        go(step.state, const Play(0)).a.credits,
+        result - 3 + (slots < 24 ? 1 : 0),
+      );
     }
   });
 
@@ -138,7 +166,11 @@ void main() {
         ],
       ),
     ]);
-    final start = arena(cp: 12, hand: ['expand'], secrets: ['counter', 'vetoRamp']);
+    final start = arena(
+      cp: 12,
+      hand: ['expand'],
+      secrets: ['counter', 'vetoRamp'],
+    );
     final step = act(start, const Play(0), game: mod);
     expect(wallet(step.state), (11, 12));
     expect(step.events.where((e) => e.type == EventType.capacity), isEmpty);

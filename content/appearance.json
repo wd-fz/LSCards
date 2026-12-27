@@ -2430,5 +2430,145 @@
     "rows": 5,
     "index": 9,
     "zoom": 1.03
+  },
+  "tide.dockers": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 0,
+    "zoom": 1.035
+  },
+  "tide.oilpier": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 1,
+    "zoom": 1.035
+  },
+  "reef.clipper": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 2,
+    "zoom": 1.035
+  },
+  "reef.skimmer": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 3,
+    "zoom": 1.035
+  },
+  "ridge.tunnel": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 4,
+    "zoom": 1.035
+  },
+  "ridge.demolition": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 5,
+    "zoom": 1.035
+  },
+  "forge.casters": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 6,
+    "zoom": 1.035
+  },
+  "forge.cablecut": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 7,
+    "zoom": 1.035
+  },
+  "river.lockship": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 8,
+    "zoom": 1.035
+  },
+  "river.floodgate": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 9,
+    "zoom": 1.035
+  },
+  "dusk.airlift": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 10,
+    "zoom": 1.035
+  },
+  "dusk.spotter": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 11,
+    "zoom": 1.035
+  },
+  "ember.roadcrew": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 12,
+    "zoom": 1.035
+  },
+  "ember.raider": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 13,
+    "zoom": 1.035
+  },
+  "dune.drill": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 14,
+    "zoom": 1.035
+  },
+  "dune.oiltrain": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 15,
+    "zoom": 1.035
+  },
+  "pine.mill": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 16,
+    "zoom": 1.035
+  },
+  "pine.rockfall": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 17,
+    "zoom": 1.035
+  },
+  "frost.sled": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 18,
+    "zoom": 1.035
+  },
+  "frost.thinice": {
+    "art": "interdiction.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 19,
+    "zoom": 1.035
   }
 }

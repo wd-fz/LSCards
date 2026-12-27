@@ -278,7 +278,7 @@ final class CardLinter {
             e.trait == null) {
           error('trait.missing');
         }
-        if ((e.type.addsSlots && (e.amount < 1 || e.amount > creditLimit)) ||
+        if ((e.type.changesSlots && (e.amount < 1 || e.amount > creditLimit)) ||
             e.amount.abs() > 99 ||
             e.defense.abs() > 30 ||
             (const {

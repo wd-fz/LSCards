@@ -9512,5 +9512,504 @@
         ]
       }
     ]
+  },
+  {
+    "id": "tide.dockers",
+    "faction": "tide",
+    "kind": "infantry",
+    "cost": 4,
+    "rarity": "standard",
+    "attack": 2,
+    "health": 4,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "filledCapacity",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tide.oilpier",
+    "faction": "tide",
+    "kind": "order",
+    "cost": 4,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "destroyCapacity",
+            "selector": {
+              "target": "enemyHq"
+            }
+          },
+          {
+            "type": "damage",
+            "selector": {
+              "target": "enemyHq"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reef.clipper",
+    "faction": "reef",
+    "kind": "bomber",
+    "cost": 4,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 4,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "death",
+        "effects": [
+          {
+            "type": "capacity",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reef.skimmer",
+    "faction": "reef",
+    "kind": "bomber",
+    "cost": 5,
+    "rarity": "special",
+    "attack": 3,
+    "health": 3,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "destroyCapacity",
+            "selector": {
+              "target": "enemyHq"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.tunnel",
+    "faction": "ridge",
+    "kind": "order",
+    "cost": 4,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "capacity",
+            "selector": {
+              "target": "self"
+            }
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.demolition",
+    "faction": "ridge",
+    "kind": "order",
+    "cost": 5,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "destroyCapacity",
+            "selector": {
+              "target": "enemyHq"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "forge.casters",
+    "faction": "forge",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "limited",
+    "attack": 3,
+    "health": 3,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "enterFront",
+        "effects": [
+          {
+            "type": "filledCapacity",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "forge.cablecut",
+    "faction": "forge",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "standard",
+    "attack": 3,
+    "health": 2,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "death",
+        "effects": [
+          {
+            "type": "destroyCapacity",
+            "selector": {
+              "target": "enemyHq"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "river.lockship",
+    "faction": "river",
+    "kind": "infantry",
+    "cost": 5,
+    "rarity": "limited",
+    "attack": 3,
+    "health": 4,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "capacity",
+            "selector": {
+              "target": "self"
+            }
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "river.floodgate",
+    "faction": "river",
+    "kind": "order",
+    "cost": 4,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "destroyCapacity",
+            "selector": {
+              "target": "enemyHq"
+            }
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dusk.airlift",
+    "faction": "dusk",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "capacity",
+            "selector": {
+              "target": "self"
+            }
+          },
+          {
+            "type": "buff",
+            "selector": {
+              "target": "ownHq"
+            },
+            "amount": 0,
+            "defense": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dusk.spotter",
+    "faction": "dusk",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "limited",
+    "attack": 3,
+    "health": 3,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "enterFront",
+        "effects": [
+          {
+            "type": "destroyCapacity",
+            "selector": {
+              "target": "enemyHq"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ember.roadcrew",
+    "faction": "ember",
+    "kind": "tank",
+    "cost": 4,
+    "rarity": "special",
+    "attack": 3,
+    "health": 4,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "enterFront",
+        "effects": [
+          {
+            "type": "capacity",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ember.raider",
+    "faction": "ember",
+    "kind": "tank",
+    "cost": 4,
+    "rarity": "limited",
+    "attack": 4,
+    "health": 3,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "enterFront",
+        "effects": [
+          {
+            "type": "destroyCapacity",
+            "selector": {
+              "target": "enemyHq"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dune.drill",
+    "faction": "dune",
+    "kind": "order",
+    "cost": 4,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "filledCapacity",
+            "selector": {
+              "target": "self"
+            }
+          },
+          {
+            "type": "capacity",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dune.oiltrain",
+    "faction": "dune",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "destroyCapacity",
+            "selector": {
+              "target": "enemyHq"
+            }
+          },
+          {
+            "type": "credits",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pine.mill",
+    "faction": "pine",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "mountain"
+    ],
+    "abilities": [
+      {
+        "trigger": "death",
+        "effects": [
+          {
+            "type": "filledCapacity",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pine.rockfall",
+    "faction": "pine",
+    "kind": "order",
+    "cost": 5,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "damage",
+            "amount": 3,
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            }
+          },
+          {
+            "type": "destroyCapacity",
+            "selector": {
+              "target": "enemyHq"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frost.sled",
+    "faction": "frost",
+    "kind": "infantry",
+    "cost": 2,
+    "rarity": "standard",
+    "attack": 1,
+    "health": 3,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "enterFront",
+        "effects": [
+          {
+            "type": "capacity",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frost.thinice",
+    "faction": "frost",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "destroyCapacity",
+            "selector": {
+              "target": "enemyHq"
+            }
+          },
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
   }
 ]

@@ -346,7 +346,9 @@ class BattleBoard extends StatelessWidget {
                                           context.tr(
                                             'player.${event.side?.name}',
                                           ),
-                                          event.value,
+                                          event.type == EventType.capacity
+                                              ? signedStat(event.value!)
+                                              : event.value,
                                         )
                                       : event.type == EventType.credits
                                       ? context.tr(
@@ -359,7 +361,14 @@ class BattleBoard extends StatelessWidget {
                                           '+${event.value}',
                                         )
                                       : context.tr('event.cancel'),
-                                  style: heading(20, color: Tone.gold),
+                                  style: heading(
+                                    20,
+                                    color:
+                                        event.type == EventType.capacity &&
+                                            (event.value ?? 0) < 0
+                                        ? Tone.red
+                                        : Tone.gold,
+                                  ),
                                 ),
                               ),
                             ),

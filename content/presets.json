@@ -15,8 +15,6 @@
       "tide.night": 1,
       "tide.medic": 1,
       "tide.admiral": 1,
-      "tide.escort": 1,
-      "tide.watch": 1,
       "tide.marines": 1,
       "tide.smoke": 1,
       "tide.radar": 1,
@@ -25,10 +23,8 @@
       "reef.flak": 1,
       "tide.buoy": 1,
       "tide.light": 1,
-      "reef.cutter": 1,
       "tide.eel": 1,
       "tide.semaphore": 1,
-      "reef.haven": 1,
       "tide.listener": 1,
       "tide.wade": 1,
       "reef.frog": 1,
@@ -42,7 +38,11 @@
       "reef.albatross": 1,
       "reef.skywall": 1,
       "tide.quay": 1,
-      "reef.airbridge": 1
+      "reef.airbridge": 1,
+      "tide.dockers": 1,
+      "tide.oilpier": 1,
+      "reef.clipper": 1,
+      "reef.skimmer": 1
     }
   },
   {
@@ -62,14 +62,10 @@
       "ridge.viaduct": 1,
       "ridge.howitzer": 1,
       "ridge.kite": 1,
-      "ridge.repair": 1,
       "ridge.basalt": 1,
       "ridge.monolith": 1,
-      "ridge.flame": 1,
       "ridge.jam": 1,
       "forge.smith": 1,
-      "forge.casting": 1,
-      "forge.weld": 1,
       "ridge.cableway": 1,
       "ridge.barrage": 1,
       "forge.railgun": 1,
@@ -88,7 +84,11 @@
       "forge.expedition": 1,
       "forge.scrap": 1,
       "ridge.freight": 1,
-      "forge.furnace": 1
+      "forge.furnace": 1,
+      "ridge.tunnel": 1,
+      "ridge.demolition": 1,
+      "forge.casters": 1,
+      "forge.cablecut": 1
     }
   },
   {
@@ -104,23 +104,19 @@
       "river.span": 1,
       "river.planner": 1,
       "river.charge": 1,
-      "river.duck": 1,
       "river.cannon": 1,
       "river.barge": 1,
       "river.splash": 1,
       "river.banner": 1,
       "river.airlift": 1,
-      "dusk.spy": 1,
       "dusk.nighthawk": 1,
       "dusk.wiretap": 1,
       "river.lift": 1,
-      "river.rescue": 1,
       "dusk.silence": 1,
       "river.gold": 1,
       "river.twin": 1,
       "river.twins": 1,
       "river.rig": 1,
-      "dusk.canopy": 1,
       "river.crossing": 1,
       "river.dispatch": 1,
       "dusk.relay": 1,
@@ -134,7 +130,11 @@
       "dusk.ferryman": 1,
       "dusk.lanterns": 1,
       "river.hydro": 1,
-      "dusk.trucker": 1
+      "dusk.trucker": 1,
+      "river.lockship": 1,
+      "river.floodgate": 1,
+      "dusk.airlift": 1,
+      "dusk.spotter": 1
     }
   },
   {
@@ -149,10 +149,8 @@
       "ember.wrench": 1,
       "ember.dash": 1,
       "ember.runner": 1,
-      "ember.flame": 1,
       "ember.rush": 1,
       "ember.flare": 1,
-      "ember.raid": 1,
       "ember.red": 1,
       "ember.titan": 1,
       "ember.sunset": 1,
@@ -164,9 +162,7 @@
       "dune.mirage": 1,
       "ember.kite": 1,
       "ember.column": 1,
-      "dune.squall": 1,
       "ember.pincer": 1,
-      "dune.arch": 1,
       "ember.spear": 1,
       "ember.courier": 1,
       "dune.cipher": 1,
@@ -180,7 +176,11 @@
       "dune.strider": 1,
       "dune.sandwall": 1,
       "ember.works": 1,
-      "dune.oil": 1
+      "dune.oil": 1,
+      "ember.roadcrew": 1,
+      "ember.raider": 1,
+      "dune.drill": 1,
+      "dune.oiltrain": 1
     }
   },
   {
@@ -206,11 +206,7 @@
       "frost.leader": 1,
       "pine.spotter": 1,
       "pine.airlift": 1,
-      "frost.storm": 1,
-      "frost.fighter": 1,
       "pine.bomber": 1,
-      "pine.call": 1,
-      "pine.fence": 1,
       "pine.rope": 1,
       "frost.derail": 1,
       "pine.photo": 1,
@@ -226,7 +222,11 @@
       "frost.outcast": 1,
       "frost.rockets": 1,
       "pine.sappers": 1,
-      "frost.hauler": 1
+      "frost.hauler": 1,
+      "pine.mill": 1,
+      "pine.rockfall": 1,
+      "frost.sled": 1,
+      "frost.thinice": 1
     }
   }
 ]

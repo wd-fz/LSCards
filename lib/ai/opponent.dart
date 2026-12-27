@@ -198,6 +198,16 @@ final class Opponent {
           // Extra slots have more remaining turns of value early on.
           score += v.me.capacity < naturalCreditLimit ? 10 : 2;
         }
+        if (card.destroysSlots && card.kind == CardKind.order) {
+          final pure = card.effects.every(
+            (e) =>
+                e.type == EffectType.destroyCapacity &&
+                e.selector.target == Target.enemyHq,
+          );
+          if (pure && v.opponent.capacity == 0) return -1;
+          // Prioritize slowing an opponent who has ramped ahead.
+          if (v.opponent.capacity > v.me.capacity) score += 12;
+        }
         if (card.cost == budget) score += 3;
         if (card.kind.isUnit) {
           score += card.attack * 2 + card.health;

@@ -265,6 +265,14 @@ extension _Interpreter on _Resolution {
         events.add(GameEvent(EventType.capacity, side: side, value: gained));
         // A filled slot pays only for slots actually created, even at 23/24.
         if (e.type == EffectType.filledCapacity) supply(side, gained);
+      case EffectType.destroyCapacity:
+        final p = s.player(side);
+        final lost = min(p.capacity, e.amount);
+        if (lost <= 0) return;
+        // A slot controls future refills. It is independent of spendable
+        // credits, including temporary supply and concealed counter costs.
+        player(side, p.copyWith(capacity: p.capacity - lost));
+        events.add(GameEvent(EventType.capacity, side: side, value: -lost));
       case EffectType.credits:
         supply(side, e.amount);
       case EffectType.summon:

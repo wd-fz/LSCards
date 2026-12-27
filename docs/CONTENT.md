@@ -147,6 +147,8 @@ dart run tool/verify.dart assets/harbor.kpack
 | `assets/appearance.json`、`assets/art/` | 构图、图集网格、缩放、焦点、双色印刷、暗角、扫光和原始图片 |
 | `assets/presets.json` | 可选的联合预组。每条记录包含名称键、主国、盟国与按卡牌编号汇总的份数 |
 | `assets/training.json` | 内置训练的初始布局，独立于正式对局规则。工坊导入的包中这项可省略 |
+| `assets/interdiction.json` | 记录 1.10.0 的 20 张新牌，用于复原 1.9.0 的卡包规则 |
+| `assets/supply.json` | 记录 1.9.0 的跳费牌和训练关，用于复原 1.8.x 的卡包规则 |
 | `assets/rally.json` | 记录 1.8.0 的 20 张新牌，用于还原 1.7.2 的存档和回放 |
 | `assets/support.json` | 记录十国支援的 20 张新牌，用于还原 1.7.1 的存档和回放 |
 | `assets/reinforcements.json` | 记录 1.7.1 新牌和前线时机调整前的 14 张牌，用于验证 1.7.0 的存档和回放 |
@@ -248,6 +250,7 @@ dart run tool/verify.dart assets/harbor.kpack
 | 补给 | `credits` | 更改可用点数，上限 24，可超过槽数。负数最低扣到 0 |
 | 增加空指挥点槽 | `capacity` | 永久增加 1–24 槽，最多 24 槽。当前点数不变 |
 | 增加已填充的指挥点槽 | `filledCapacity` | 每实际增加 1 槽立即补 1 点，点数与槽数分别封顶 |
+| 摧毁指挥点槽 | `destroyCapacity` | 数量 1–24，默认选择敌方总部，按目标所属一方结算一次。槽数最低为 0，当前点数不受影响 |
 | 增加防御 | `heal` | 单位和总部一样能叠加到初始防御以上。改变攻击和防御时可用 `buff` |
 | 山地 | `traits: ["mountain"]` | 进场时给新单位增加攻防。一次召唤多名时，按入场顺序累积 |
 | 情报 | `intel` | 随机公开 `amount` 张未揭示的敌方手牌。每张牌的情报数量合计为 1 至 3，效果使用默认选择器 |

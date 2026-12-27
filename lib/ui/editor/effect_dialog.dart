@@ -130,7 +130,7 @@ class _EffectDialogState extends State<_EffectDialog> {
     setState(() {
       _type = type;
       _target = switch (type) {
-        EffectType.damage => Target.enemyHq,
+        EffectType.damage || EffectType.destroyCapacity => Target.enemyHq,
         EffectType.barrage || EffectType.destroy => Target.allEnemies,
         EffectType.heal => Target.ownHq,
         EffectType.link ||
@@ -348,6 +348,8 @@ class _EffectDialogState extends State<_EffectDialog> {
               onChanged: (v) => setState(() => _token = v),
             ),
           if (_type.addsSlots) Note(context.tr('editor.slotHelp')),
+          if (_type == EffectType.destroyCapacity)
+            Note(context.tr('editor.destroySlotHelp')),
           if (amount)
             StatField(
               id: 'effect-value',

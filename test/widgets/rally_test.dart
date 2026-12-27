@@ -35,7 +35,18 @@ void main() {
       hasLength(3),
     );
     expect(cards.where(const KeywordFilter(exile: true).matches), hasLength(5));
-    expect(cards.where(const KeywordFilter(ramp: true).matches), hasLength(10));
+    expect(cards.where(const KeywordFilter(ramp: true).matches), hasLength(20));
+    expect(
+      cards.where(const KeywordFilter(disrupt: true).matches),
+      hasLength(10),
+    );
+    expect(
+      cards
+          .where(const KeywordFilter(disrupt: true, intel: 1).matches)
+          .single
+          .id,
+      'frost.thinice',
+    );
     expect(
       cards.where(const KeywordFilter(ramp: true, intel: 1).matches).single.id,
       'reef.airbridge',
@@ -128,40 +139,43 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('二十张独立卡面按阵营配对排序', (t) async {
-    final cards =
-        base.rules.cards.values
-            .where((c) => base.style(c.id).art == 'rally.webp')
-            .toList()
-          ..sort(
-            (a, b) => base.style(a.id).index.compareTo(base.style(b.id).index),
-          );
-    expect(cards, hasLength(20));
-    expect(cards.map((c) => base.style(c.id).index).toSet(), hasLength(20));
-    await mount(
-      t,
-      Scaffold(
-        backgroundColor: Tone.ground,
-        body: Center(
-          child: Wrap(
-            spacing: 16,
-            runSpacing: 16,
-            children: [
-              for (final c in cards)
-                SizedBox(
-                  width: 240,
-                  height: 336,
-                  child: BattleCardWidget(pack: base, card: c, tilt: false),
-                ),
-            ],
+  for (final atlas in ['rally', 'interdiction']) {
+    testWidgets('二十张独立卡面按阵营配对排序 $atlas', (t) async {
+      final cards =
+          base.rules.cards.values
+              .where((c) => base.style(c.id).art == '$atlas.webp')
+              .toList()
+            ..sort(
+              (a, b) =>
+                  base.style(a.id).index.compareTo(base.style(b.id).index),
+            );
+      expect(cards, hasLength(20));
+      expect(cards.map((c) => base.style(c.id).index).toSet(), hasLength(20));
+      await mount(
+        t,
+        Scaffold(
+          backgroundColor: Tone.ground,
+          body: Center(
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 16,
+              children: [
+                for (final c in cards)
+                  SizedBox(
+                    width: 240,
+                    height: 336,
+                    child: BattleCardWidget(pack: base, card: c, tilt: false),
+                  ),
+              ],
+            ),
           ),
         ),
-      ),
-      viewport: const Size(1040, 1776),
-    );
-    expect(t.takeException(), isNull);
-    await capture(t, 'rally');
-  });
+        viewport: const Size(1040, 1776),
+      );
+      expect(t.takeException(), isNull);
+      await capture(t, atlas);
+    });
+  }
 
   for (final viewport in [
     const Size(390, 844),
@@ -224,7 +238,23 @@ void main() {
       await t.pumpAndSettle();
       await tap('keyword-ramp');
       await tap('apply-keywords');
-      expect(visible(), unorderedEquals(['ridge.freight', 'forge.furnace']));
+      expect(
+        visible(),
+        unorderedEquals([
+          'ridge.freight',
+          'forge.furnace',
+          'ridge.tunnel',
+          'forge.casters',
+        ]),
+      );
+      await tap('keyword-filter');
+      await tap('keyword-ramp');
+      await tap('keyword-disrupt');
+      await tap('apply-keywords');
+      expect(
+        visible(),
+        unorderedEquals(['ridge.demolition', 'forge.cablecut']),
+      );
       expect(t.takeException(), isNull);
     });
   }
@@ -261,8 +291,13 @@ void main() {
     }
   });
 
-  testWidgets('工坊重新打开和保存齐射、消灭、老兵的目标与数值', (t) async {
-    for (final id in ['dune.sandwall', 'ridge.fault', 'tide.kestrel']) {
+  testWidgets('工坊重新打开和保存齐射、消灭、老兵和摧毁指挥点槽的目标与数值', (t) async {
+    for (final id in [
+      'dune.sandwall',
+      'ridge.fault',
+      'tide.kestrel',
+      'ridge.demolition',
+    ]) {
       final c = base.rules[id];
       final ability = c.abilities.first;
       final original = ability.effects.first;

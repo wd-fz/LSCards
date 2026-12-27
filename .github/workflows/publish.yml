@@ -1,4 +1,4 @@
-name: Publish test builds
+name: Publish LSCards
 on:
   workflow_dispatch:
   pull_request:
@@ -15,6 +15,7 @@ on:
       - 'android/**'
       - 'shaders/**'
       - 'tool/test_*'
+      - 'tool/verify_android.py'
       - 'tool/with_worker.sh'
       - 'tool/friend_peer.dart'
       - 'tool/lan_probe.dart'
@@ -249,42 +250,43 @@ jobs:
           export GRADLE_OPTS="-Dorg.gradle.daemon=false"
           # Refresh the Android registrant in release mode after Flutter tests.
           # --no-pub would leave references to dev-only plugins in the Java source.
-          flutter build apk --release
+          flutter build apk --release --target-platform=android-arm64
           tools="$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
           test -x "$tools"
           # Bind the distributable to the selected key. Keep the Flutter build
           # separate and leave all signing material inside this step.
           if ! "$tools" sign --ks "$ANDROID_KEYSTORE_PATH" --ks-key-alias "$ANDROID_KEY_ALIAS" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
-            --out LSCards-test.apk build/app/outputs/flutter-apk/app-release.apk > "$dir/sign.log" 2>&1; then
+            --out LSCards-arm64-v8a.apk build/app/outputs/flutter-apk/app-release.apk > "$dir/sign.log" 2>&1; then
             echo '::error::Android release signing failed. Check the key password and alias.'
             exit 1
           fi
           unset ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD
           # Compare X.509 certificates byte for byte, independently of the
           # build tools' human-readable digest labels and locale.
-          "$tools" verify --print-certs-pem LSCards-test.apk > "$dir/signer.pem"
+          "$tools" verify --print-certs-pem LSCards-arm64-v8a.apk > "$dir/signer.pem"
           openssl x509 -in "$dir/signer.pem" -outform DER -out "$dir/actual.der"
           cmp -s "$dir/release.der" "$dir/actual.der" || { echo '::error::Incorrect signing certificate'; exit 1; }
-          "${tools%/*}/aapt2" dump badging LSCards-test.apk > "$dir/package.txt"
+          "${tools%/*}/aapt2" dump badging LSCards-arm64-v8a.apk > "$dir/package.txt"
           grep -Fq "package: name='org.wd_fz.lscards'" "$dir/package.txt"
+          python3 tool/verify_android.py LSCards-arm64-v8a.apk
           echo 'Verified release certificate and package org.wd_fz.lscards.'
-          sha256sum LSCards-test.apk > SHA256SUMS.txt
+          sha256sum LSCards-arm64-v8a.apk > SHA256SUMS.txt
       - name: Retain the verified binary for release or inspection
         id: binary
         uses: actions/upload-artifact@v7
         with:
-          name: android-test-${{ github.run_id }}-${{ github.run_attempt }}
+          name: android-arm64-v8a-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            LSCards-test.apk
+            LSCards-arm64-v8a.apk
             SHA256SUMS.txt
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
 
   release:
-    name: Publish Android test release
-    needs: [cloudflare, android]
+    name: Publish stable Android release
+    needs: [published, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -302,23 +304,16 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS.txt
           version="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
-          cat > test-notes.md <<'NOTES'
-          [浏览器开局](https://cards.wd-fz.org/) · [联机说明](https://github.com/wd-fz/LSCards/blob/main/docs/MULTIPLAYER.md)
-
-          正式签名包名为 `org.wd_fz.lscards`，可覆盖安装正式签名的 1.6.x、1.7.x 和 1.8.x。请联机双方一起升级，旧存档和回放仍可使用。
-
-          - 指挥点和指挥点槽各自最多 24。补给可临时超过槽数，后手可以在 1/1 时调用预备补给到 2/1。
-          - 己方回合开始时，当前槽数不足 12 才自然增加 1，然后按全部槽数回满。跳费获得的槽同样计入。
-          - 十个阵营各新增一张跳费牌，五套联合预组都能试用。模组工坊可选空槽或已填充的槽。
-          - 反制激活后不能手动撤回。对手回合未触发时，在己方下回合开始时自动解除。
-          - 在「好友联机」创建房间或输入邀请码，与网页和原生客户端跨平台对战。
-          - 原生客户端支持离线局域网发现和手动地址加入，房主需保持应用开启。
-          - 支持规则一致的自定义模组、断线重连、认输、再来一局和独立战绩回放。
-          - 仅限可信好友。确定性同步会把双方卡组和随机种子发给两端，无法阻止修改客户端查看隐藏信息。
-
-          下载 `LSCards-test.apk` 后，可用 `SHA256SUMS.txt` 核对文件。
-          NOTES
-          gh release create "test-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
-            --target "$GITHUB_SHA" --prerelease \
-            --title "LSCards $version · Android 测试版" \
-            --notes-file test-notes.md LSCards-test.apk SHA256SUMS.txt
+          [[ "$version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)\+[0-9]+$ ]]
+          tag="v${BASH_REMATCH[1]}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists. Bump pubspec.yaml for a new release."
+            exit 0
+          fi
+          notes=(--generate-notes)
+          if [[ -f "docs/releases/$tag.md" ]]; then
+            notes=(--notes-file "docs/releases/$tag.md")
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --latest \
+            --title "LSCards ${version%+*}" "${notes[@]}" \
+            LSCards-arm64-v8a.apk SHA256SUMS.txt

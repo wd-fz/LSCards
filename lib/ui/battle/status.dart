@@ -121,7 +121,7 @@ List<String> describeEvents(
       EventType.buff => context.tr('event.stats', target, statChange(event)),
       EventType.fatigue => context.tr(key, who, event.value),
       EventType.cancel => context.tr(key),
-      EventType.capacity => context.tr(key, who, event.value),
+      EventType.capacity => context.tr(key, who, signedStat(event.value!)),
       EventType.credits when event.code == 'reserve' => context.tr(
         'event.reserve',
         who,

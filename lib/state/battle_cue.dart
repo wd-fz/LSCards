@@ -134,6 +134,7 @@ final class BattleCue {
     EventType.suppress ||
     EventType.cancel ||
     EventType.immunity => BattleSound.shatter,
+    EventType.capacity when negative => BattleSound.shatter,
     EventType.heal => BattleSound.repair,
     EventType.link => negative ? BattleSound.withdraw : BattleSound.link,
     EventType.buff => negative ? BattleSound.withdraw : BattleSound.rally,
@@ -214,7 +215,7 @@ final class BattleCue {
       EventType.buff ||
       EventType.suppress ||
       EventType.pin => 280,
-      EventType.capacity ||
+      EventType.capacity => 360,
       EventType.credits when (event.value ?? 0) > 0 => 360,
       _ => 0,
     };

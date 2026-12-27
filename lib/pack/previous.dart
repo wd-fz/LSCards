@@ -1,5 +1,7 @@
 part of 'kpack.dart';
 
+const _priorInterdiction =
+    '42798884271a5100185075e8d5b3fa685d044dccb0354d9d4bdbef53295f4946';
 const _priorSupply =
     '595d1d2da93f9682787e14af3d561546543144f0d5622872bf6711e039128684';
 const _priorRally =

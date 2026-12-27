@@ -129,7 +129,10 @@ class BattleEffects extends CustomPainter {
           EventType.morale:
         frame.signal(
           size.center(Offset.zero),
-          e.type == EventType.cancel ? Tone.red : Tone.gold,
+          e.type == EventType.cancel ||
+                  e.type == EventType.capacity && cue.negative
+              ? Tone.red
+              : Tone.gold,
         );
       default:
         break;
