@@ -52,6 +52,9 @@ IconData traitIcon(Trait trait) => switch (trait) {
   Trait.shock => Icons.flash_on,
   Trait.covert => Icons.visibility_off,
   Trait.cooperation => Icons.groups,
+  Trait.salvage => Icons.inventory_2_outlined,
+  Trait.captured => Icons.move_to_inbox,
+  Trait.veteran => Icons.military_tech,
 };
 
 class BattleCardWidget extends StatefulWidget {

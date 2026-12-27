@@ -76,6 +76,7 @@ extension _Combat on _Resolution {
     List<(Piece, int, Piece?)> batch,
     int depth, {
     bool ignoreArmor = false,
+    CardDef? order,
   }) {
     final damaged = <(Piece, Piece?)>[];
     for (final (target, raw, source) in batch) {
@@ -101,10 +102,10 @@ extension _Combat on _Resolution {
         damaged.add((after, source));
       }
     }
-    settle(damaged, depth);
+    settle(damaged, depth, order: order);
   }
 
-  void settle(List<(Piece, Piece?)> damaged, int depth) {
+  void settle(List<(Piece, Piece?)> damaged, int depth, {CardDef? order}) {
     final dead = <int>{};
     for (final (piece, _) in damaged) {
       if (piece.health > 0) continue;
@@ -126,7 +127,21 @@ extension _Combat on _Resolution {
     }
     // 先让所有阵亡单位离场并补位，再按伤害顺序处理亡计与受伤。
     final formation = s.pieces;
-    if (dead.isNotEmpty) remove(dead);
+    if (dead.isNotEmpty) {
+      remove(dead);
+      // Credit only the source of this batch. A death effect starts a new
+      // batch, even when the original order is still resolving.
+      for (final (piece, source) in damaged) {
+        if (!dead.contains(piece.uid) || piece.owner == s.active) continue;
+        if (source != null) {
+          if (source.owner == s.active && source.has(Trait.salvage)) {
+            recover(piece, rules[source.cardId].faction);
+          }
+        } else if (order != null && order.traits.contains(Trait.salvage)) {
+          recover(piece, order.faction);
+        }
+      }
+    }
     for (final (piece, source) in damaged) {
       if (finished) return;
       if (dead.contains(piece.uid)) {
@@ -144,5 +159,39 @@ extension _Combat on _Resolution {
         }
       }
     }
+    // A unit must survive the entire simultaneous exchange to earn a kill.
+    // Never transfer credit to a replacement or a new controller.
+    if (dead.isEmpty) return;
+    for (final (victim, source) in damaged) {
+      if (finished) return;
+      if (source == null ||
+          !dead.contains(victim.uid) ||
+          source.owner == victim.owner ||
+          source.suppressed ||
+          !rules[source.cardId].abilities.any(
+            (a) => a.trigger == Trigger.kill,
+          )) {
+        continue;
+      }
+      final live = s.piece(source.uid);
+      if (live != null &&
+          live.owner == source.owner &&
+          live.cardId == source.cardId) {
+        fire(live, Trigger.kill, source: live, depth: depth + 1);
+      }
+    }
+  }
+
+  void recover(Piece victim, String nation) {
+    final side = s.active;
+    final p = s.player(side);
+    final copy = rules.salvage(nation, victim.cardId);
+    if (p.handSize >= handLimit) {
+      discard(side, copy.id);
+      events.add(GameEvent(EventType.overdraw, side: side, cardId: copy.id));
+      return;
+    }
+    player(side, p.copyWith(hand: [...p.hand, copy.id]));
+    events.add(GameEvent(EventType.salvage, side: side, target: victim.uid));
   }
 }

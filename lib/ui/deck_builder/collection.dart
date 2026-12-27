@@ -9,6 +9,7 @@ import '../../pack/kpack.dart';
 import '../cards/battle_card.dart';
 import '../style.dart';
 import '../words.dart';
+import 'keyword_filter.dart';
 
 class Collection extends StatefulWidget {
   const Collection({
@@ -33,6 +34,7 @@ class _CollectionState extends State<Collection> {
   final _kinds = <CardKind>{};
   final _rarities = <Rarity>{};
   final _costs = <int>{};
+  KeywordFilter _keywords = const KeywordFilter();
   bool _added = false;
   int _sort = 0;
   void _clear() => setState(() {
@@ -42,6 +44,7 @@ class _CollectionState extends State<Collection> {
     _rarities.clear();
     _costs.clear();
     _added = false;
+    _keywords = const KeywordFilter();
   });
   void _toggle<T>(Set<T> set, T? v) {
     if (v == null) {
@@ -85,7 +88,7 @@ class _CollectionState extends State<Collection> {
 
   bool _visible(CardDef card) {
     if (card.eliteOutside(widget.deck.faction) ||
-        _faction != null && _faction != card.faction ||
+        _faction != null && !card.belongsTo(_faction!) ||
         _kinds.isNotEmpty && !_kinds.contains(card.kind) ||
         _rarities.isNotEmpty && !_rarities.contains(card.rarity) ||
         _added && !widget.deck.counts.containsKey(card.id) ||
@@ -99,6 +102,8 @@ class _CollectionState extends State<Collection> {
       widget.pack.name(card.id),
       widget.pack.description(card.id),
       widget.pack.name(card.faction),
+      if (card.exile.isNotEmpty) widget.pack.name(card.exile),
+      if (card.clearsBoard) context.tr('filter.sweep'),
       context.tr('kind.${card.kind.name}'),
       context.tr('rarity.${card.rarity.name}'),
       for (final trait in card.traits) context.tr('trait.${trait.name}'),
@@ -109,16 +114,18 @@ class _CollectionState extends State<Collection> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
       final wide = c.maxWidth >= 775;
-      final partner = widget.deck.partner(widget.pack.rules);
-      final pool = _pool.where(_visible).toList();
+      final partners = widget.deck.partners(widget.pack.rules);
+      final main = widget.deck.faction;
+      bool available(CardDef c) =>
+          _faction != null ||
+          partners == null ||
+          c.belongsTo(main) ||
+          c.nations.any(partners.contains);
+      final pool = _pool.where(_visible).where(available).toList();
+      final filtered = pool.where(_keywords.matches);
       final cards = [
-        ...pool.where((c) => c.faction == widget.deck.faction),
-        if (partner != null) ...pool.where((c) => c.faction == partner),
-        // An explicit nation filter can still browse the entire collection.
-        if (partner == null || _faction != null)
-          ...pool.where(
-            (c) => c.faction != widget.deck.faction && c.faction != partner,
-          ),
+        ...filtered.where((c) => c.belongsTo(main)),
+        ...filtered.where((c) => !c.belongsTo(main)),
       ];
       if (_sort != 0) {
         cards.sort((a, b) {
@@ -130,21 +137,45 @@ class _CollectionState extends State<Collection> {
         });
       }
       final counts = widget.deck.counts;
-      final field = TextField(
-        key: const ValueKey('find-card'),
-        controller: _search,
-        textInputAction: TextInputAction.search,
-        onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(
-          prefixIcon: const Icon(Icons.search, size: 21),
-          hintText: context.tr('deck.search'),
-          suffixIcon: _search.text.isEmpty
-              ? null
-              : IconButton(
-                  onPressed: () => setState(_search.clear),
-                  icon: const Icon(Icons.close, size: 19),
-                ),
-        ),
+      final field = Row(
+        children: [
+          Expanded(
+            child: TextField(
+              key: const ValueKey('find-card'),
+              controller: _search,
+              textInputAction: TextInputAction.search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search, size: 21),
+                hintText: context.tr('deck.search'),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        onPressed: () => setState(_search.clear),
+                        icon: const Icon(Icons.close, size: 19),
+                      ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          OutlinedButton.icon(
+            key: const ValueKey('keyword-filter'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: _keywords.count == 0 ? Tone.paper : Tone.gold,
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+            ),
+            onPressed: () async {
+              final next = await selectKeywords(context, _keywords, pool);
+              if (mounted && next != null) setState(() => _keywords = next);
+            },
+            icon: const Icon(Icons.tune, size: 18),
+            label: Text(
+              _keywords.count == 0
+                  ? context.tr('filter.keywords')
+                  : '${context.tr('filter.keywords')} ${_keywords.count}',
+            ),
+          ),
+        ],
       );
       final filters = Row(
         children: [
@@ -214,6 +245,7 @@ class _CollectionState extends State<Collection> {
       );
       final cardWidth = span / columns - spacing;
       final hasFilter =
+          _keywords.count != 0 ||
           _costs.isNotEmpty ||
           _kinds.isNotEmpty ||
           _rarities.isNotEmpty ||
@@ -285,6 +317,11 @@ class _CollectionState extends State<Collection> {
                             scrollDirection: Axis.horizontal,
                             child: Row(
                               children: [
+                                if (_keywords.count != 0)
+                                  chip(
+                                    _keywords.labels(context).join(' · '),
+                                    () => _keywords = const KeywordFilter(),
+                                  ),
                                 for (final n in _costs)
                                   chip(
                                     '$n${n == 6 ? '+' : ''}',
@@ -339,7 +376,7 @@ class _CollectionState extends State<Collection> {
                   )
                 : GridView.builder(
                     key: ValueKey(
-                      'pool-$_faction-$_kinds-$_costs-$_rarities-$_sort-$_added-${_search.text}',
+                      'pool-$_faction-$_kinds-$_costs-$_rarities-$_sort-$_added-${_keywords.labels(context).join(',')}-${_search.text}',
                     ),
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,

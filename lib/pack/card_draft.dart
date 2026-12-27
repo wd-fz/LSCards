@@ -87,6 +87,10 @@ final class CardDraft {
     return copyWith(
       card: card.copyWith(
         faction: faction,
+        exile:
+            faction != card.exile && pack.rules.factions.containsKey(card.exile)
+            ? card.exile
+            : '',
         rarity: ally && card.rarity == Rarity.elite
             ? Rarity.special
             : card.rarity,

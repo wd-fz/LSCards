@@ -39,6 +39,11 @@ enum Trait {
   shock,
   covert,
   cooperation,
+  salvage,
+  captured,
+  veteran;
+
+  bool get runtimeOnly => this == captured || this == veteran;
 }
 
 enum Rarity {

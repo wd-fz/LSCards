@@ -373,10 +373,7 @@ Future<Ability?> _chooseAbility(
     amount: 2,
     selector: Selector(Target.ownHq),
   );
-  final intel = card.abilities
-      .expand((a) => a.effects)
-      .where((e) => e.type == EffectType.intel)
-      .fold(0, (n, e) => n + e.amount);
+  final intel = card.intel;
   final choices = <String, (IconData, Ability)>{
     if (counter) ...{
       'play': (Icons.block, Ability(Trigger.enemyPlay, [cancel])),
@@ -414,6 +411,38 @@ Future<Ability?> _chooseAbility(
             ),
           ]),
         ),
+      if (card.kind.isUnit && !card.promotes)
+        'veteran': (
+          Icons.military_tech,
+          Ability(Trigger.kill, [
+            Effect(
+              EffectType.promote,
+              amount: (card.attack + 2).clamp(1, 30),
+              defense: (card.health + 2).clamp(1, 30),
+            ),
+          ]),
+        ),
+      if (!hq) ...{
+        'barrage': (
+          Icons.layers_clear,
+          Ability(timing, [
+            const Effect(
+              EffectType.barrage,
+              amount: 2,
+              selector: Selector(Target.allEnemies),
+            ),
+          ]),
+        ),
+        'destroy': (
+          Icons.flash_on,
+          Ability(timing, [
+            const Effect(
+              EffectType.destroy,
+              selector: Selector(Target.allEnemies, maxAttack: 2),
+            ),
+          ]),
+        ),
+      },
     },
   };
   return showDialog<Ability>(

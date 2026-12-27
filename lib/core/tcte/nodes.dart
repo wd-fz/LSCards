@@ -11,6 +11,7 @@ enum Trigger {
   enterFront,
   enemyPlay,
   enemyAttack,
+  kill,
 
   // Serialized by pre-1.7.1 packs. A capture is also a front entry, while
   // joining a friendly front does not satisfy this historical trigger.
@@ -132,12 +133,16 @@ final class Selector {
     this.kind,
     this.trait,
     this.includeHq = false,
+    this.lane,
+    this.maxAttack,
   });
   final Target target;
   final Allegiance side;
   final CardKind? kind;
   final Trait? trait;
   final bool includeHq;
+  final Lane? lane;
+  final int? maxAttack;
 
   factory Selector.fromJson(Json json) => Selector(
     Target.values.byName(json['target'] as String),
@@ -145,12 +150,16 @@ final class Selector {
     kind: enumOrNull(CardKind.values, json['kind']),
     trait: enumOrNull(Trait.values, json['trait']),
     includeHq: json['includeHq'] as bool? ?? false,
+    lane: enumOrNull(Lane.values, json['lane']),
+    maxAttack: json['maxAttack'] as int?,
   );
 
   Json toJson() => {
     'target': target.name,
     'side': side.name,
     'includeHq': includeHq,
+    'lane': ?lane?.name,
+    'maxAttack': ?maxAttack,
     'kind': ?kind?.name,
     'trait': ?trait?.name,
   };
@@ -175,6 +184,9 @@ enum EffectType {
   intel,
   control,
   convert,
+  promote,
+  barrage,
+  destroy,
 }
 
 /// Board conversions use normal selectors. Hidden zones never use a piece id:

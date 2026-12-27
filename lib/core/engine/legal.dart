@@ -33,11 +33,16 @@ final class Legality {
   final RuleBook rules;
 
   bool matches(Selector filter, Side side, Piece piece) {
-    if (piece.masked && (filter.kind != null || filter.trait != null)) {
+    if (piece.masked &&
+        (filter.kind != null ||
+            filter.trait != null ||
+            filter.maxAttack != null)) {
       return false;
     }
     return (filter.side == Allegiance.any ||
             (filter.side == Allegiance.ally) == (side == piece.owner)) &&
+        (filter.lane == null || filter.lane == piece.lane) &&
+        (filter.maxAttack == null || piece.attack <= filter.maxAttack!) &&
         (filter.kind == null || filter.kind == rules[piece.cardId].kind) &&
         (filter.trait == null || piece.has(filter.trait!));
   }
@@ -62,7 +67,12 @@ final class Legality {
       if (p.has(Trait.covert) &&
           (card.kind == CardKind.order ||
               p.owner != s.active &&
-                  choices.any((c) => c.kind != null || c.trait != null))) {
+                  choices.any(
+                    (c) =>
+                        c.kind != null ||
+                        c.trait != null ||
+                        c.maxAttack != null,
+                  ))) {
         continue;
       }
       if (control &&

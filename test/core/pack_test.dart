@@ -31,16 +31,16 @@ void main() {
   });
 
   test('bundled source pack: all kinds, all traits, all rarities and no diagnostics', () {
-    expect(pack.rules.cards.length, 357);
+    expect(pack.rules.cards.length, 377);
     expect(pack.rules.factions.length, 10);
-    expect(pack.rules.cards.values.where((c) => c.collectible).length, 340);
+    expect(pack.rules.cards.values.where((c) => c.collectible).length, 360);
     expect(
       pack.rules.cards.values.map((c) => c.kind).toSet(),
       CardKind.values.toSet(),
     );
     expect(
       pack.rules.cards.values.expand((c) => c.traits).toSet(),
-      Trait.values.toSet(),
+      Trait.values.where((t) => !t.runtimeOnly).toSet(),
     );
     expect(const CardLinter().check(pack.rules), isEmpty);
     for (final card in pack.rules.cards.values) {

@@ -323,6 +323,10 @@ class TraitGlossary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final labels = <String, String>{
+      if (card.exile.isNotEmpty)
+        context.tr('trait.exile'): context.tr('help.exile'),
+      if (card.promotes && piece?.suppressed != true)
+        context.tr('trait.veteran'): context.tr('help.veteran'),
       for (final t in piece?.traits ?? card.traits)
         context.tr('trait.${t.name}'): context.tr(
           t == Trait.armor ? 'help.armorGeneral' : 'help.${t.name}',

@@ -58,6 +58,8 @@ FireEstimate estimateFire(RuleBook rules, PlayerView view, Attack attack) {
           Trigger.beforeAttack => u == a,
           Trigger.hurt => loss > 0 && loss < u.health,
           Trigger.death => loss >= u.health,
+          Trigger.kill =>
+            loss < u.health && (u == a ? dealt >= d.health : taken >= a.health),
           _ => false,
         },
       );

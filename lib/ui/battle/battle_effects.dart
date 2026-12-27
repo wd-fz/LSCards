@@ -98,7 +98,10 @@ class BattleEffects extends CustomPainter {
         }
       case EventType.immunity:
         if (end != null) frame.shield(end, broken: e.value == 0);
-      case EventType.heal || EventType.buff || EventType.link:
+      case EventType.promote ||
+          EventType.heal ||
+          EventType.buff ||
+          EventType.link:
         if (end != null) {
           if (e.type == EventType.link && start != null) {
             frame.connect(start, end, cue.negative);

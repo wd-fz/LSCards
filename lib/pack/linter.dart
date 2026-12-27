@@ -54,6 +54,14 @@ final class CardLinter {
     if (!card.neutral && !rules.factions.containsKey(card.faction)) {
       error('faction.missing');
     }
+    if (card.exile.isNotEmpty &&
+        (!card.collectible ||
+            card.rarity == Rarity.elite ||
+            card.exile == card.faction ||
+            !rules.factions.containsKey(card.exile))) {
+      error('exile.invalid');
+    }
+    if (card.traits.any((t) => t.runtimeOnly)) error('trait.runtime');
     if (card.cost < 0 || card.cost > creditLimit) error('cost.range');
     if (card.operation < 0 || card.operation > creditLimit) {
       error('operation.range');
@@ -104,7 +112,11 @@ final class CardLinter {
         (card.attack != 0 ||
             card.operation != 0 ||
             card.health != 0 ||
-            card.traits.any((trait) => trait != Trait.cooperation))) {
+            card.traits.any(
+              (trait) =>
+                  trait != Trait.cooperation &&
+                  !(trait == Trait.salvage && card.kind == CardKind.order),
+            ))) {
       error('spell.stats');
     }
     if (!unit && !isHq && card.abilities.isEmpty) error('spell.empty');
@@ -164,6 +176,31 @@ final class CardLinter {
         if (target == Target.manual &&
             (a.trigger != Trigger.deploy || isHq || card.token)) {
           error('manual.timing');
+        }
+        if (e.selector.maxAttack case final cap?) {
+          if (cap < 0 || cap > 99) error('value.range');
+        }
+        if (e.type == EffectType.promote &&
+            (!unit ||
+                target != Target.self ||
+                a.trigger == Trigger.death ||
+                e.amount < 0 ||
+                e.amount > 30 ||
+                e.defense < 1 ||
+                e.defense > 30)) {
+          error('promote.invalid');
+        }
+        if (e.type == EffectType.destroy || e.type == EffectType.barrage) {
+          if (e.selector.includeHq ||
+              target == Target.ownHq ||
+              target == Target.enemyHq ||
+              e.selector.kind == CardKind.headquarters) {
+            error('sweep.invalid');
+          }
+        }
+        if ((e.type == EffectType.grant || e.type == EffectType.remove) &&
+            e.trait?.runtimeOnly == true) {
+          error('trait.runtime');
         }
         if (e.type == EffectType.convert) {
           final into = rules.cards[e.token];
@@ -247,6 +284,7 @@ final class CardLinter {
                   EffectType.draw,
                   EffectType.summon,
                   EffectType.damage,
+                  EffectType.barrage,
                   EffectType.heal,
                 }.contains(e.type) &&
                 e.amount < 1) ||

@@ -44,6 +44,10 @@ class _EffectDialogState extends State<_EffectDialog> {
   late Target _target = widget.initial?.selector.target ?? Target.enemyHq;
   late Allegiance _side = widget.initial?.selector.side ?? Allegiance.any;
   late CardKind? _kind = widget.initial?.selector.kind;
+  late Lane? _lane = widget.initial?.selector.lane;
+  late int? _cap = widget.initial?.selector.maxAttack;
+  bool get _sweep => _type == EffectType.barrage || _type == EffectType.destroy;
+  bool get _promote => _type == EffectType.promote;
   late Trait? _filter = widget.initial?.selector.trait;
   late bool _hq = widget.initial?.selector.includeHq ?? false;
   late Trait _trait = widget.initial?.trait ?? Trait.blitz;
@@ -73,6 +77,8 @@ class _EffectDialogState extends State<_EffectDialog> {
 
   void _setScope(ConvertScope scope) {
     _scope = scope;
+    _lane = null;
+    _cap = null;
     _amount = 1;
     _kind = null;
     _filter = null;
@@ -128,6 +134,7 @@ class _EffectDialogState extends State<_EffectDialog> {
       _type = type;
       _target = switch (type) {
         EffectType.damage => Target.enemyHq,
+        EffectType.barrage || EffectType.destroy => Target.allEnemies,
         EffectType.heal => Target.ownHq,
         EffectType.link ||
         EffectType.immunity ||
@@ -161,7 +168,10 @@ class _EffectDialogState extends State<_EffectDialog> {
       }
       _hq = false;
       _amount = 1;
-      _defense = 0;
+      _lane = null;
+      _cap = null;
+      _defense = _promote ? 5 : 0;
+      if (_promote) _amount = 4;
       _kind = null;
       _filter = null;
       if (_convert) _setScope(ConvertScope.unit);
@@ -183,9 +193,11 @@ class _EffectDialogState extends State<_EffectDialog> {
           kind: _kind,
           trait: _filter,
           includeHq: _hq,
+          lane: _lane,
+          maxAttack: _cap,
         ),
         amount: _amount,
-        defense: _type == EffectType.buff ? _defense : 0,
+        defense: _type == EffectType.buff || _promote ? _defense : 0,
         trait: _traitAction ? _trait : null,
         token: _type == EffectType.summon
             ? _token
@@ -204,6 +216,7 @@ class _EffectDialogState extends State<_EffectDialog> {
         _sideAction ||
         _type == EffectType.link ||
         _type == EffectType.damage ||
+        _type == EffectType.barrage ||
         _type == EffectType.heal ||
         _type == EffectType.grant && _trait == Trait.armor;
     return BlockDialog(
@@ -220,6 +233,8 @@ class _EffectDialogState extends State<_EffectDialog> {
           options: EffectType.values,
           enabled: (type) => switch (type) {
             EffectType.cancel => widget.trigger.isReaction,
+            EffectType.promote =>
+              widget.card.kind.isUnit && widget.trigger != Trigger.death,
             EffectType.link => _manual && widget.card.kind.isUnit,
             EffectType.summon => _tokens.isNotEmpty,
             _ => true,
@@ -272,7 +287,9 @@ class _EffectDialogState extends State<_EffectDialog> {
               onChanged: (n) => setState(() => _amount = n),
             ),
             Note(context.tr('help.intel')),
-          ] else if (_type == EffectType.link)
+          ] else if (_promote)
+            Note(context.tr('help.veteran'))
+          else if (_type == EffectType.link)
             Note(context.tr('editor.linkHelp'))
           else
             PickField<Target>(
@@ -289,7 +306,7 @@ class _EffectDialogState extends State<_EffectDialog> {
               value: _target,
               enabled: (target) =>
                   (target != Target.manual || _manual) &&
-                  (!_convert ||
+                  (!(_convert || _sweep) ||
                       (target != Target.enemyHq &&
                           target != Target.ownHq &&
                           (widget.card.kind.isUnit ||
@@ -300,6 +317,8 @@ class _EffectDialogState extends State<_EffectDialog> {
                   : context.tr('target.${t.name}'),
               onChanged: (v) => setState(() {
                 _target = v;
+                _lane = null;
+                _cap = null;
                 _side = _type == EffectType.control
                     ? Allegiance.enemy
                     : Allegiance.any;
@@ -315,7 +334,7 @@ class _EffectDialogState extends State<_EffectDialog> {
               id: 'effect-trait',
               label: context.tr('editor.trait'),
               options: Trait.values
-                  .where((t) => t != Trait.cooperation)
+                  .where((t) => t != Trait.cooperation && !t.runtimeOnly)
                   .toList(),
               value: _trait,
               name: (t) => context.tr('trait.${t.name}'),
@@ -347,19 +366,23 @@ class _EffectDialogState extends State<_EffectDialog> {
               signed: _type == EffectType.credits,
               onChanged: (v) => setState(() => _amount = v),
             ),
-          if (_type == EffectType.buff)
+          if (_type == EffectType.buff || _promote)
             Pair(
               StatField(
                 id: 'effect-value',
-                label: context.tr('editor.attackDelta'),
-                signed: true,
+                label: context.tr(
+                  _promote ? 'editor.attack' : 'editor.attackDelta',
+                ),
+                signed: !_promote,
                 value: _amount,
                 onChanged: (v) => setState(() => _amount = v),
               ),
               StatField(
                 id: 'effect-defense',
-                label: context.tr('editor.defenseDelta'),
-                signed: true,
+                label: context.tr(
+                  _promote ? 'editor.health' : 'editor.defenseDelta',
+                ),
+                signed: !_promote,
                 value: _defense,
                 onChanged: (v) => setState(() => _defense = v),
               ),
@@ -375,6 +398,7 @@ class _EffectDialogState extends State<_EffectDialog> {
               key: ValueKey('target-filters-${_target.name}'),
               initiallyExpanded:
                   _target == Target.manual ||
+                  _sweep ||
                   _filter != null ||
                   _kind != null ||
                   _side != Allegiance.any ||
@@ -403,7 +427,7 @@ class _EffectDialogState extends State<_EffectDialog> {
                     value: _kind,
                     options: [
                       null,
-                      if (_type != EffectType.control && !_convert)
+                      if (_type != EffectType.control && !_convert && !_sweep)
                         CardKind.headquarters,
                       ...CardKind.values.where((k) => k.isUnit),
                     ],
@@ -426,7 +450,38 @@ class _EffectDialogState extends State<_EffectDialog> {
                     onChanged: (t) => setState(() => _filter = t),
                   ),
                 ),
-                if (_selectGroup && _type != EffectType.control && !_convert)
+                if (_selectGroup) ...[
+                  gutter,
+                  Pair(
+                    PickField<Lane?>(
+                      id: 'target-lane',
+                      label: context.tr('editor.lane'),
+                      value: _lane,
+                      options: [null, ...Lane.values],
+                      name: (lane) => context.tr(
+                        lane == null ? 'editor.optional' : 'lane.${lane.name}',
+                      ),
+                      onChanged: (v) => setState(() => _lane = v),
+                    ),
+                    PickField<int?>(
+                      id: 'target-cap',
+                      label: context.tr('editor.maxAttack'),
+                      value: _cap,
+                      options: [
+                        null,
+                        ...List.generate(31, (i) => i),
+                        if ((_cap ?? 0) > 30) _cap,
+                      ],
+                      name: (n) =>
+                          n == null ? context.tr('editor.optional') : '≤ $n',
+                      onChanged: (v) => setState(() => _cap = v),
+                    ),
+                  ),
+                ],
+                if (_selectGroup &&
+                    _type != EffectType.control &&
+                    !_convert &&
+                    !_sweep)
                   CheckboxListTile(
                     key: const ValueKey('include-hq'),
                     contentPadding: EdgeInsets.zero,

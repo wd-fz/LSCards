@@ -147,6 +147,7 @@ dart run tool/verify.dart assets/harbor.kpack
 | `assets/appearance.json`、`assets/art/` | 构图、图集网格、缩放、焦点、双色印刷、暗角、扫光和原始图片 |
 | `assets/presets.json` | 可选的联合预组。每条记录包含名称键、主国、盟国与按卡牌编号汇总的份数 |
 | `assets/training.json` | 内置训练的初始布局，独立于正式对局规则。工坊导入的包中这项可省略 |
+| `assets/rally.json` | 记录 1.8.0 的 20 张新牌，用于还原 1.7.2 的存档和回放 |
 | `assets/support.json` | 记录十国支援的 20 张新牌，用于还原 1.7.1 的存档和回放 |
 | `assets/reinforcements.json` | 记录 1.7.1 新牌和前线时机调整前的 14 张牌，用于验证 1.7.0 的存档和回放 |
 | `assets/conversion.json` | 记录 1.7.0 新增牌和训练编号，供还原 1.6.x 牌表和验证旧记录 |
@@ -186,6 +187,24 @@ dart run tool/verify.dart assets/harbor.kpack
 - 伤害、增加防御、抽牌、召唤使用正数。召唤引用必须指向已标记为衍生物的单位。反制的取消效果只在敌方出牌或攻击时有效。每张卡最多 16 个能力，每个能力最多 32 个效果，条件深度最多 10 层。
 - 体检错误会阻止试牌、保存和导出。警告允许继续。运行时另有独立的连锁预算，详见[架构说明](../ARCHITECTURE.md)。
 - 图片支持 PNG、JPEG、WebP。单张最多 8 MiB，任一边不超过 8192 像素，总面积不超过 16,777,216 像素。卡包文件上限 50 MiB，内容合计最多 48 MiB、256 个文件，最多 32 个阵营、512 张卡。
+
+### 收缴、老兵、流亡与群解
+
+在工坊里给单位勾选「收缴」或打开指令的「收缴」开关。点「添加能力」可直接选择对敌军同时造成 2 点伤害、消灭低攻敌军或击毁敌军后晋升老兵的模板，再调整数值。也可把效果设为「齐射」，目标选「所有敌军」，做出群体伤害指令。在目标过滤中还能选前线、支援线和攻击力上限。下面的指令只收缴被本次伤害击毁的敌军。齐射和消灭不作用于总部。
+
+```json
+{
+  "id":"forge.example","faction":"forge","kind":"order","cost":5,
+  "traits":["salvage"],
+  "abilities":[{"trigger":"deploy","effects":[
+    {"type":"barrage","amount":2,"selector":{"target":"allEnemies","lane":"front","maxAttack":3}}
+  ]}]
+}
+```
+
+- `barrage` 同时结算这一批伤害。旧的 `damage` 仍按顺序结算。使用 `destroy` 直接消灭单位，照常结算亡计。攻击上限 `maxAttack` 包含指定值，`lane` 可选 `front` 或 `support`。
+- 给单位添加「击毁敌军后」和「晋升老兵」。例如 `{"trigger":"kill","effects":[{"type":"promote","selector":{"target":"self"},"amount":5,"defense":5}]}`。数值指定晋升后的攻防。也可改为受伤后、进入前线时等时机。老兵和被收缴是对局状态，不能直接印在基础单位上。
+- 在非精英可构筑牌的属性里选择「流亡国」。例如原属沙洲旅团的单位可写 `"exile":"ridge"`。所属国与流亡国不能相同。删除流亡国前，先解除其他卡牌对它的引用。
 
 ### 进入前线时
 

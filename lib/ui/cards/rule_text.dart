@@ -11,6 +11,7 @@ RegExp _pattern(BuildContext context) {
   final labels =
       {
           for (final trait in Trait.values) context.tr('trait.${trait.name}'),
+          context.tr('trait.exile'),
           for (final trigger in Trigger.values)
             context.tr('trigger.${trigger.name}'),
           for (final effect in const [

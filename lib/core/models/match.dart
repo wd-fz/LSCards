@@ -560,14 +560,23 @@ final class MatchState {
     if (present.isEmpty) return const {};
     bool needed(String id) {
       final card = rules[id];
-      return card.traits.contains(Trait.cooperation) &&
-          present.contains(card.faction);
+      return rules.salvageSources.contains(RuleBook.printId(id)) ||
+          card.traits.contains(Trait.cooperation) &&
+              present.contains(card.faction);
     }
 
     // 在场单位可能退回原持有者手中。起始阵容在抽牌和回合开始触发前固定。
     if (p.hand.any(needed) ||
         p.deck.any(needed) ||
-        pieces.any((u) => u.origin == side && needed(u.cardId))) {
+        pieces.any(
+          (u) =>
+              u.origin == side && needed(u.cardId) ||
+              u.owner == side &&
+                  (u.has(Trait.salvage) ||
+                      rules.salvageSources.contains(
+                        RuleBook.printId(u.cardId),
+                      )),
+        )) {
       return present;
     }
     return const {};

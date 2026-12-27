@@ -8809,5 +8809,467 @@
         }
       }
     ]
+  },
+  {
+    "id": "tide.breakwater",
+    "faction": "tide",
+    "kind": "order",
+    "cost": 5,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "barrage",
+            "selector": {
+              "target": "allEnemies"
+            },
+            "amount": 3
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tide.kestrel",
+    "faction": "tide",
+    "kind": "fighter",
+    "cost": 3,
+    "rarity": "limited",
+    "attack": 3,
+    "health": 3,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "kill",
+        "effects": [
+          {
+            "type": "promote",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 5,
+            "defense": 5
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reef.albatross",
+    "faction": "reef",
+    "kind": "bomber",
+    "cost": 4,
+    "rarity": "limited",
+    "attack": 3,
+    "health": 3,
+    "operation": 1,
+    "exile": "river",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reef.skywall",
+    "faction": "reef",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "standard",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "barrage",
+            "selector": {
+              "target": "allEnemies",
+              "kind": "fighter"
+            },
+            "amount": 4
+          },
+          {
+            "type": "barrage",
+            "selector": {
+              "target": "allEnemies",
+              "kind": "bomber"
+            },
+            "amount": 4
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.fault",
+    "faction": "ridge",
+    "kind": "order",
+    "cost": 5,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "destroy",
+            "selector": {
+              "target": "allEnemies",
+              "maxAttack": 2
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.winch",
+    "faction": "ridge",
+    "kind": "tank",
+    "cost": 4,
+    "rarity": "limited",
+    "attack": 3,
+    "health": 4,
+    "operation": 1,
+    "traits": [
+      "salvage",
+      "armor"
+    ],
+    "armor": 1
+  },
+  {
+    "id": "forge.expedition",
+    "faction": "forge",
+    "kind": "infantry",
+    "cost": 4,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 4,
+    "operation": 1,
+    "traits": [
+      "guard",
+      "armor"
+    ],
+    "armor": 2,
+    "exile": "ember"
+  },
+  {
+    "id": "forge.scrap",
+    "faction": "forge",
+    "kind": "order",
+    "cost": 6,
+    "rarity": "special",
+    "traits": [
+      "salvage"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "barrage",
+            "selector": {
+              "target": "allEnemies"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "river.deluge",
+    "faction": "river",
+    "kind": "order",
+    "cost": 7,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "recall",
+            "selector": {
+              "target": "allEnemies"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "river.reeds",
+    "faction": "river",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 3,
+    "operation": 1,
+    "abilities": [
+      {
+        "trigger": "hurt",
+        "effects": [
+          {
+            "type": "promote",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 4,
+            "defense": 5
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dusk.ferryman",
+    "faction": "dusk",
+    "kind": "infantry",
+    "cost": 2,
+    "rarity": "limited",
+    "attack": 1,
+    "health": 2,
+    "operation": 1,
+    "traits": [
+      "covert"
+    ],
+    "exile": "pine",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dusk.lanterns",
+    "faction": "dusk",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "destroy",
+            "selector": {
+              "target": "allEnemies",
+              "maxAttack": 1
+            }
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ember.broadside",
+    "faction": "ember",
+    "kind": "order",
+    "cost": 4,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "barrage",
+            "selector": {
+              "target": "allEnemies"
+            },
+            "amount": 2
+          }
+        ]
+      },
+      {
+        "trigger": "deploy",
+        "condition": {
+          "test": "frontline",
+          "side": "ally"
+        },
+        "effects": [
+          {
+            "type": "barrage",
+            "selector": {
+              "target": "allEnemies"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ember.gleaners",
+    "faction": "ember",
+    "kind": "infantry",
+    "cost": 4,
+    "rarity": "standard",
+    "attack": 4,
+    "health": 2,
+    "operation": 1,
+    "traits": [
+      "blitz",
+      "salvage"
+    ]
+  },
+  {
+    "id": "dune.strider",
+    "faction": "dune",
+    "kind": "tank",
+    "cost": 3,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "shock",
+      "mobilize"
+    ],
+    "exile": "ridge"
+  },
+  {
+    "id": "dune.sandwall",
+    "faction": "dune",
+    "kind": "order",
+    "cost": 4,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "barrage",
+            "selector": {
+              "target": "allEnemies",
+              "lane": "front"
+            },
+            "amount": 3
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pine.avalanche",
+    "faction": "pine",
+    "kind": "order",
+    "cost": 7,
+    "rarity": "special",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "barrage",
+            "selector": {
+              "target": "allEnemies"
+            },
+            "amount": 4
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pine.ropeway",
+    "faction": "pine",
+    "kind": "infantry",
+    "cost": 3,
+    "rarity": "limited",
+    "attack": 2,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "mountain"
+    ],
+    "abilities": [
+      {
+        "trigger": "enterFront",
+        "effects": [
+          {
+            "type": "promote",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 4,
+            "defense": 5
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frost.outcast",
+    "faction": "frost",
+    "kind": "infantry",
+    "cost": 2,
+    "rarity": "limited",
+    "attack": 3,
+    "health": 3,
+    "operation": 1,
+    "traits": [
+      "cooperation",
+      "ambush"
+    ],
+    "exile": "tide"
+  },
+  {
+    "id": "frost.rockets",
+    "faction": "frost",
+    "kind": "order",
+    "cost": 5,
+    "rarity": "limited",
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "barrage",
+            "selector": {
+              "target": "allEnemies"
+            },
+            "amount": 2
+          },
+          {
+            "type": "barrage",
+            "selector": {
+              "target": "allEnemies",
+              "kind": "tank"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
   }
 ]

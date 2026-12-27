@@ -184,7 +184,7 @@ final class MatchController {
   // Small, cosmetic summary of published cards, isolated from replay hashes.
   void _remember(Iterable<GameEvent> events) {
     for (final e in events) {
-      if (e.cardId == null || !_pack.rules.cards.containsKey(e.cardId)) {
+      if (e.cardId == null || _pack.rules.resolve(e.cardId!) == null) {
         continue;
       }
       if (e.type == EventType.order ||

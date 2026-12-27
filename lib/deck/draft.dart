@@ -21,12 +21,18 @@ final class Draft {
       (c) => c.collectible && !c.eliteOutside(deck.faction),
     );
     for (final c in available) {
-      slots[c.faction] = (slots[c.faction] ?? 0) + c.copyLimit;
+      for (final nation
+          in c.belongsTo(deck.faction) ? [deck.faction] : c.nations) {
+        slots[nation] = (slots[nation] ?? 0) + c.copyLimit;
+      }
     }
     final shortage = deckSize - (slots[deck.faction] ?? 0);
     if (shortage > allyLimit) return;
-    final selected = deck.partner(rules);
-    if (selected != null && (slots[selected] ?? 0) < shortage) return;
+    final selected = deck.partners(rules);
+    bool sufficient(String id) =>
+        (selected == null || selected.contains(id)) &&
+        (slots[id] ?? 0) >= shortage;
+    if (selected != null && !selected.any(sufficient)) return;
     final needsAlly = shortage > 0;
     if (needsAlly &&
         !slots.entries.any(
@@ -36,8 +42,7 @@ final class Draft {
     }
     for (final card in available) {
       // Prevent a small allied pool from leaving an impossible final round.
-      if (card.faction != deck.faction &&
-          (slots[card.faction] ?? 0) < shortage) {
+      if (!card.belongsTo(deck.faction) && !card.nations.any(sufficient)) {
         continue;
       }
       if (deck.additionIssue(rules, card.id) == null) yield card.id;

@@ -9,10 +9,8 @@
       "tide.guard": 1,
       "tide.diver": 1,
       "tide.tern": 1,
-      "tide.salvo": 1,
       "tide.beacon": 1,
       "tide.swell": 1,
-      "tide.fog": 1,
       "tide.coast": 1,
       "tide.tube": 1,
       "tide.night": 1,
@@ -23,11 +21,9 @@
       "tide.marines": 1,
       "tide.smoke": 1,
       "tide.radar": 1,
-      "reef.crew": 1,
       "reef.jump": 1,
       "reef.gannet": 1,
       "reef.cargo": 1,
-      "reef.shell": 1,
       "reef.flak": 1,
       "tide.buoy": 1,
       "tide.light": 1,
@@ -42,7 +38,11 @@
       "tide.petrel": 1,
       "tide.screen": 1,
       "reef.dockyard": 1,
-      "reef.deckhand": 1
+      "reef.deckhand": 1,
+      "tide.breakwater": 1,
+      "tide.kestrel": 1,
+      "reef.albatross": 1,
+      "reef.skywall": 1
     }
   },
   {
@@ -52,12 +52,12 @@
     "copies": {
       "ridge.sniper": 1,
       "ridge.relay": 1,
-      "ridge.guard": 2,
+      "ridge.guard": 1,
       "ridge.engineer": 1,
       "ridge.tow": 1,
       "ridge.puma": 2,
       "ridge.bridge": 1,
-      "ridge.flank": 2,
+      "ridge.flank": 1,
       "ridge.convoy": 1,
       "ridge.viaduct": 1,
       "ridge.howitzer": 1,
@@ -68,10 +68,8 @@
       "ridge.flame": 1,
       "ridge.jam": 1,
       "forge.smith": 1,
-      "forge.worker": 1,
       "forge.gray": 1,
       "forge.casting": 1,
-      "forge.bolt": 1,
       "forge.weld": 1,
       "ridge.cableway": 1,
       "ridge.barrage": 1,
@@ -85,7 +83,11 @@
       "ridge.collapse": 1,
       "ridge.crew": 1,
       "forge.rivet": 1,
-      "forge.refit": 1
+      "forge.refit": 1,
+      "ridge.fault": 1,
+      "ridge.winch": 1,
+      "forge.expedition": 1,
+      "forge.scrap": 1
     }
   },
   {
@@ -95,13 +97,12 @@
     "copies": {
       "river.cycle": 1,
       "river.willow": 1,
-      "river.phone": 1,
       "river.ford": 1,
       "river.lock": 1,
       "river.ferry": 1,
       "river.span": 1,
       "river.planner": 1,
-      "river.charge": 2,
+      "river.charge": 1,
       "river.duck": 1,
       "river.mortar": 1,
       "river.cannon": 1,
@@ -110,9 +111,7 @@
       "river.banner": 1,
       "river.airlift": 1,
       "dusk.spy": 1,
-      "dusk.lamp": 1,
       "dusk.mortar": 1,
-      "dusk.black": 1,
       "dusk.nighthawk": 1,
       "dusk.wiretap": 1,
       "river.lift": 1,
@@ -130,7 +129,11 @@
       "river.barter": 1,
       "river.muster": 1,
       "dusk.decoy": 1,
-      "dusk.veil": 1
+      "dusk.veil": 1,
+      "river.deluge": 1,
+      "river.reeds": 1,
+      "dusk.ferryman": 1,
+      "dusk.lanterns": 1
     }
   },
   {
@@ -140,7 +143,7 @@
     "copies": {
       "ember.trail": 1,
       "ember.scout": 1,
-      "ember.bug": 2,
+      "ember.bug": 1,
       "ember.bikes": 1,
       "ember.wrench": 1,
       "ember.dash": 1,
@@ -151,15 +154,13 @@
       "ember.raid": 1,
       "ember.red": 1,
       "ember.titan": 1,
-      "ember.silver": 2,
+      "ember.silver": 1,
       "ember.sunset": 1,
       "ember.shells": 1,
       "ember.crater": 1,
       "ember.hillgun": 1,
       "dune.radio": 1,
       "dune.halftrack": 1,
-      "dune.swift": 1,
-      "dune.rock": 1,
       "dune.fuel": 1,
       "dune.mirage": 1,
       "ember.kite": 1,
@@ -174,7 +175,11 @@
       "ember.splicer": 1,
       "ember.scuttle": 1,
       "dune.salvage": 1,
-      "dune.overrun": 1
+      "dune.overrun": 1,
+      "ember.broadside": 1,
+      "ember.gleaners": 1,
+      "dune.strider": 1,
+      "dune.sandwall": 1
     }
   },
   {
@@ -189,11 +194,9 @@
       "pine.hunter": 1,
       "pine.cedar": 1,
       "pine.officer": 1,
-      "pine.gun": 1,
       "pine.hollow": 1,
       "pine.summit": 1,
       "pine.pass": 1,
-      "pine.fog": 1,
       "pine.palisade": 1,
       "pine.volley": 1,
       "pine.trip": 1,
@@ -202,8 +205,6 @@
       "frost.ski": 1,
       "frost.patrol": 1,
       "frost.leader": 1,
-      "frost.cannon": 1,
-      "frost.break": 1,
       "pine.spotter": 1,
       "pine.airlift": 1,
       "frost.storm": 1,
@@ -220,7 +221,11 @@
       "pine.pathfinder": 1,
       "pine.flares": 1,
       "frost.thaw": 1,
-      "frost.muster": 1
+      "frost.muster": 1,
+      "pine.avalanche": 1,
+      "pine.ropeway": 1,
+      "frost.outcast": 1,
+      "frost.rockets": 1
     }
   }
 ]

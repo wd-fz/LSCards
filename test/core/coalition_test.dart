@@ -22,7 +22,11 @@ void main() {
 
   test('十国支援牌各两张，每套联合预组四张', () {
     final added = pool
-        .where((c) => !pack.beforeSupport!.rules.cards.containsKey(c.id))
+        .where(
+          (c) =>
+              pack.beforeRally!.rules.cards.containsKey(c.id) &&
+              !pack.beforeSupport!.rules.cards.containsKey(c.id),
+        )
         .toList();
     expect(added, hasLength(20));
     expect(
@@ -141,7 +145,7 @@ void main() {
             run.offers,
             everyElement(
               predicate<String>(
-                (id) => [f.id, main.first].contains(rules[id].faction),
+                (id) => [f.id, main.first].any(rules[id].belongsTo),
               ),
             ),
           );
@@ -159,7 +163,7 @@ void main() {
     for (final f in rules.factions.values) {
       expect(
         pool.where((c) => c.faction == f.id),
-        hasLength(f.allyOnly ? 20 : 48),
+        hasLength(f.allyOnly ? 22 : 50),
       );
       for (final (rarity, max) in [
         (Rarity.standard, 4),
@@ -226,7 +230,7 @@ void main() {
   });
 
   test(
-    'no duplicate illustrations or reminders on the 340 collectible faces',
+    'no duplicate illustrations or reminders on the 360 collectible faces',
     () {
       expect(pool.map((c) => pack.name(c.id)).toSet().length, pool.length);
       final tiles = <(String, int)>{};

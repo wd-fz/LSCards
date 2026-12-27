@@ -12,9 +12,11 @@ extension DeckEdit on Deck {
     if (!card.collectible) return DeckIssue.forbidden;
     if (card.eliteOutside(faction)) return DeckIssue.allyElite;
     if ((counts[id] ?? 0) >= card.copyLimit) return DeckIssue.copies;
-    if (card.faction != faction) {
-      final current = partner(rules);
-      if (current != null && current != card.faction) return DeckIssue.allies;
+    if (!card.belongsTo(faction)) {
+      final current = partners(rules);
+      if (current != null && !card.nations.any(current.contains)) {
+        return DeckIssue.allies;
+      }
       if (alliedCount(rules) >= allyLimit) return DeckIssue.allyLimit;
     }
     return null;

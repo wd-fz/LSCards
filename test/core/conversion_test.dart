@@ -451,6 +451,12 @@ void main() {
       'ed2c3cb9303ad3c5d698bdc9a08aabe57acf16a56018672c33d132f0b69d24d0',
       337,
     ),
+    (
+      '1.7.2',
+      pack.beforeRally!,
+      'c10c88b6abc22982b9812d2a82da08f146e8365db52c7c03d11aa17b6f34d06a',
+      357,
+    ),
   ]) {
     test('$version 规则摘要和已下过的操作按旧版核验，存档可续局', () async {
       expect(old.rulesHash, hash);

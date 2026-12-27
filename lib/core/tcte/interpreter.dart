@@ -8,6 +8,7 @@ final class _Context {
     this.chosen,
     this.held,
     this.played,
+    this.orderCard,
     this.neighbours,
     this.order = false,
   });
@@ -16,7 +17,7 @@ final class _Context {
   final Side side;
   final Piece? self, source;
   final int? chosen, held;
-  final CardDef? played;
+  final CardDef? played, orderCard;
   bool cancelled = false;
 }
 
@@ -200,7 +201,28 @@ extension _Interpreter on _Resolution {
       }
       final selector = e.selector;
       final options = targets(selector, ctx);
-      if (e.type == EffectType.draw ||
+      if (e.type == EffectType.barrage || e.type == EffectType.destroy) {
+        // Freeze all eligible units before any hurt/death abilities or
+        // formation changes. Never sweep a replacement summoned mid-effect.
+        final units = options.where((p) => rules[p.cardId].kind.isUnit);
+        if (e.type == EffectType.barrage) {
+          hits(
+            [for (final u in units) (u, e.amount, ctx.self)],
+            depth + 1,
+            ignoreArmor: true,
+            order: ctx.orderCard,
+          );
+        } else {
+          final casualties = <(Piece, Piece?)>[];
+          for (final u in units) {
+            budget.spend(depth);
+            final dead = u.copyWith(health: 0);
+            replace(dead);
+            casualties.add((dead, ctx.self));
+          }
+          settle(casualties, depth + 1, order: ctx.orderCard);
+        }
+      } else if (e.type == EffectType.draw ||
           e.type == EffectType.credits ||
           e.type == EffectType.summon) {
         // 玩家效果对每方只结算一次。指令、亡计没有场上实体，self 仍指施放者。
@@ -260,10 +282,33 @@ extension _Interpreter on _Resolution {
     final target = p.uid;
 
     switch (e.type) {
+      case EffectType.promote:
+        if (!base.kind.isUnit || p.has(Trait.veteran) || p.suppressed) return;
+        final veteran = p.copyWith(
+          attack: e.amount,
+          health: e.defense,
+          maxHealth: e.defense,
+          traits: {...p.traits, Trait.veteran},
+        );
+        replace(veteran);
+        events.add(
+          GameEvent(
+            EventType.promote,
+            side: side,
+            target: target,
+            value: veteran.attack,
+            defense: veteran.health,
+          ),
+        );
       case EffectType.control:
         takeCommand(p, ctx.side);
       case EffectType.damage:
-        hits([(p, e.amount, source)], depth, ignoreArmor: true);
+        hits(
+          [(p, e.amount, source)],
+          depth,
+          ignoreArmor: true,
+          order: ctx.orderCard,
+        );
       case EffectType.heal:
         // 恢复防御与总部一致，溢出部分保留为新的防御记录。
         final amount = !legacy || base.kind == CardKind.headquarters
@@ -275,11 +320,13 @@ extension _Interpreter on _Resolution {
         );
       case EffectType.buff:
         final changed = boost(p, e.amount, e.defense);
-        if (changed.health <= 0) settle([(changed, source)], depth);
+        if (changed.health <= 0) {
+          settle([(changed, source)], depth, order: ctx.orderCard);
+        }
       case EffectType.grant || EffectType.remove:
         final trait = e.trait!;
         final grant = e.type == EffectType.grant;
-        if (trait == Trait.cooperation) return;
+        if (trait == Trait.cooperation || trait.runtimeOnly) return;
         if (trait == Trait.covert) {
           if (!base.kind.isUnit) return;
           if (!grant) {

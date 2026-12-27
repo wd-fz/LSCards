@@ -15,7 +15,9 @@ final class RuleText {
   final String Function(String) name;
 
   String card(CardDef card) {
-    final words = <String>[];
+    final words = <String>[
+      if (card.exile.isNotEmpty) tr('desc.exile', name(card.exile)),
+    ];
     for (final trait
         in card.traits.toList()..sort((a, b) => a.name.compareTo(b.name))) {
       words.add(
@@ -74,6 +76,8 @@ final class RuleText {
       if (s.side != Allegiance.any) tr('side.${s.side.name}'),
       if (s.kind != null) tr('kind.${s.kind!.name}'),
       if (s.trait != null) tr('trait.${s.trait!.name}'),
+      if (s.lane != null) tr('lane.${s.lane!.name}'),
+      if (s.maxAttack != null) tr('desc.maxAttack', s.maxAttack),
       if (s.includeHq) tr('editor.includeHq'),
     ];
     return filters.isEmpty
@@ -91,7 +95,11 @@ final class RuleText {
     };
     String signed(int n) => n >= 0 ? '+$n' : '$n';
     return switch (e.type) {
-      EffectType.damage || EffectType.heal => tr(key, target, e.amount),
+      EffectType.promote => tr(key, e.amount, e.defense),
+      EffectType.destroy => tr(key, target),
+      EffectType.barrage ||
+      EffectType.damage ||
+      EffectType.heal => tr(key, target, e.amount),
       EffectType.buff => tr(key, target, signed(e.amount), signed(e.defense)),
       EffectType.draw => tr(key, owner, e.amount),
       EffectType.credits => tr(key, owner, signed(e.amount)),

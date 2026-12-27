@@ -52,6 +52,9 @@ final class GameEngine {
 
     Commander deal(Loadout loadout, Side side, int count) {
       final hq = rules[rules.primary(loadout.faction).hq];
+      if (loadout.cards.any((id) => id.startsWith(':'))) {
+        throw const FormatException('Captured copies cannot start in a deck');
+      }
       if (!_historicalDeck &&
           loadout.cards.any((id) => rules[id].eliteOutside(loadout.faction))) {
         throw const FormatException(
@@ -537,7 +540,13 @@ final class _Resolution {
         execute(
           card,
           Trigger.deploy,
-          _Context(side, chosen: action.target, order: true, held: held),
+          _Context(
+            side,
+            chosen: action.target,
+            order: true,
+            held: held,
+            orderCard: card,
+          ),
           0,
         );
       default:

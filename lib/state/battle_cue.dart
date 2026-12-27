@@ -68,8 +68,9 @@ final class BattleCue {
     final source = pieces.where((p) => p.uid == e.source).firstOrNull;
     final target = pieces.where((p) => p.uid == e.target).firstOrNull;
     CardKind? visibleKind(Piece? p) =>
-        p == null || p.masked ? null : rules?.cards[p.cardId]?.kind;
+        p == null || p.masked ? null : rules?.resolve(p.cardId)?.kind;
     final focus = switch (e.type) {
+      EventType.promote ||
       EventType.damage ||
       EventType.heal ||
       EventType.buff ||
@@ -138,11 +139,15 @@ final class BattleCue {
     EventType.buff => negative ? BattleSound.withdraw : BattleSound.rally,
     EventType.convert =>
       event.code == 'unit' ? BattleSound.convert : BattleSound.shuffle,
-    EventType.control || EventType.morale => BattleSound.rally,
+    EventType.promote ||
+    EventType.control ||
+    EventType.morale => BattleSound.rally,
     EventType.order => BattleSound.stamp,
     EventType.intel || EventType.reveal => BattleSound.dispatch,
     EventType.unmask => BattleSound.reveal,
-    EventType.draw || EventType.overdraw => BattleSound.card,
+    EventType.salvage ||
+    EventType.draw ||
+    EventType.overdraw => BattleSound.card,
     EventType.turn => BattleSound.turn,
     EventType.victory =>
       viewer != null && event.side != null && event.side != viewer
@@ -164,7 +169,7 @@ final class BattleCue {
   };
 
   double get gain => switch (event.type) {
-    EventType.draw || EventType.overdraw => .29,
+    EventType.salvage || EventType.draw || EventType.overdraw => .29,
     EventType.retaliate => .41,
     EventType.damage when blocked => .44,
     EventType.damage => .48,
@@ -205,7 +210,10 @@ final class BattleCue {
           when event.code == 'mountain' || event.code == 'mobilize' =>
         470,
       EventType.link || EventType.immunity => 370,
-      EventType.buff || EventType.suppress || EventType.pin => 280,
+      EventType.promote ||
+      EventType.buff ||
+      EventType.suppress ||
+      EventType.pin => 280,
       EventType.credits when (event.value ?? 0) > 0 => 360,
       _ => 0,
     };

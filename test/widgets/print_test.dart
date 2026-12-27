@@ -112,7 +112,11 @@ void main() {
   testWidgets('十国支援牌均有独立插画，指令和反制使用叹号和问号', (t) async {
     final cards =
         base.rules.cards.values
-            .where((c) => !base.beforeSupport!.rules.cards.containsKey(c.id))
+            .where(
+              (c) =>
+                  base.beforeRally!.rules.cards.containsKey(c.id) &&
+                  !base.beforeSupport!.rules.cards.containsKey(c.id),
+            )
             .toList()
           ..sort(
             (a, b) => base.style(a.id).index.compareTo(base.style(b.id).index),

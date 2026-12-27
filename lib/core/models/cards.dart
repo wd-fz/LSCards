@@ -8,6 +8,7 @@ final class CardDef {
     required this.id,
     required this.faction,
     required this.kind,
+    this.exile = '',
     this.rarity = Rarity.standard,
     this.cost = 0,
     this.operation = 0,
@@ -20,7 +21,27 @@ final class CardDef {
   }) : traits = Set.unmodifiable(traits),
        abilities = List.unmodifiable(abilities);
 
-  final String id, faction;
+  final String id, faction, exile;
+  bool belongsTo(String nation) =>
+      faction == nation || exile.isNotEmpty && exile == nation;
+  Iterable<String> get nations => [faction, if (exile.isNotEmpty) exile];
+  Iterable<Effect> get effects => abilities.expand((a) => a.effects);
+  int get intel => effects
+      .where((e) => e.type == EffectType.intel)
+      .fold(0, (n, e) => n + e.amount);
+  bool get promotes => effects.any((e) => e.type == EffectType.promote);
+  bool get clearsBoard => effects.any(
+    (e) =>
+        e.selector.target == Target.allEnemies &&
+        const {
+          EffectType.damage,
+          EffectType.barrage,
+          EffectType.destroy,
+          EffectType.recall,
+          EffectType.retreat,
+          EffectType.convert,
+        }.contains(e.type),
+  );
   final CardKind kind;
   final Rarity rarity;
   int get copyLimit => collectible ? rarity.copies : 0;
@@ -48,6 +69,7 @@ final class CardDef {
   CardDef copyWith({
     String? id,
     String? faction,
+    String? exile,
     CardKind? kind,
     Rarity? rarity,
     int? cost,
@@ -61,6 +83,7 @@ final class CardDef {
   }) => CardDef(
     id: id ?? this.id,
     faction: faction ?? this.faction,
+    exile: exile ?? this.exile,
     kind: kind ?? this.kind,
     rarity: rarity ?? this.rarity,
     cost: cost ?? this.cost,
@@ -76,6 +99,7 @@ final class CardDef {
   factory CardDef.fromJson(Json j) => CardDef(
     id: j['id'] as String,
     faction: j['faction'] as String,
+    exile: j['exile'] as String? ?? '',
     kind: CardKind.values.byName(j['kind'] as String),
     rarity: Rarity.values.byName(j['rarity'] as String? ?? 'standard'),
     cost: j['cost'] as int? ?? 0,
@@ -91,6 +115,7 @@ final class CardDef {
   Json toJson() => {
     'id': id,
     'faction': faction,
+    if (exile.isNotEmpty) 'exile': exile,
     'kind': kind.name,
     if (collectible) 'rarity': rarity.name,
     'cost': cost,
@@ -131,6 +156,33 @@ final class RuleBook {
 
   final Map<String, CardDef> cards;
   final Map<String, Faction> factions;
+  // A captured card with cooperation changes nation mid-turn. Track the
+  // snapshot only if a card in play can actually enable salvage. Scanning
+  // the entire catalogue at turn start would alter unrelated replay hashes.
+  late final Set<String> salvageSources = _salvageSources();
+  Set<String> _salvageSources() {
+    final ids = <String>{};
+    for (final c in cards.values) {
+      if (c.traits.contains(Trait.salvage) ||
+          c.effects.any(
+            (e) => e.type == EffectType.grant && e.trait == Trait.salvage,
+          )) {
+        ids.add(c.id);
+      }
+    }
+    if (ids.isEmpty) return const {};
+    // Include chains of summons and conversions, even cyclic mod definitions.
+    var previous = 0;
+    do {
+      previous = ids.length;
+      for (final c in cards.values) {
+        if (c.effects.any((e) => e.referencesCard && ids.contains(e.token))) {
+          ids.add(c.id);
+        }
+      }
+    } while (ids.length != previous);
+    return Set.unmodifiable(ids);
+  }
 
   Iterable<Faction> get mainFactions =>
       factions.values.where((f) => !f.allyOnly);
@@ -143,8 +195,41 @@ final class RuleBook {
     return f;
   }
 
+  // Runtime copies never enter the collectible catalogue or the rules hash.
+  // ':' is excluded from mod identifiers. A second capture replaces the nation
+  // on the original identity, so recapture never builds nested identifiers.
+  final _copies = <String, CardDef>{};
+  static String printId(String id) =>
+      id.startsWith(':') ? id.substring(id.lastIndexOf(':') + 1) : id;
+
+  CardDef salvage(String nation, String victim) =>
+      this[':$nation:${printId(victim)}'];
+
+  CardDef? resolve(String id) {
+    if (!id.startsWith(':')) return cards[id];
+    if (_copies[id] case final known?) return known;
+    final fields = id.split(':');
+    if (fields.length != 3 ||
+        !(factions.containsKey(fields[1]) ||
+            fields[1] == CardDef.neutralFaction)) {
+      return null;
+    }
+    final original = cards[fields[2]];
+    if (original == null || !original.kind.isUnit) return null;
+    return _copies[id] = original.copyWith(
+      id: id,
+      faction: fields[1],
+      exile: '',
+      token: true,
+      cost: original.cost.clamp(0, 3),
+      attack: 1,
+      health: 1,
+      traits: {...original.traits, Trait.captured},
+    );
+  }
+
   CardDef operator [](String id) =>
-      cards[id] ?? (throw FormatException('Unknown card: $id'));
+      resolve(id) ?? (throw FormatException('Unknown card: $id'));
 
   static Map<String, T> _byId<T>(Iterable<T> values, String Function(T) id) {
     final result = <String, T>{};

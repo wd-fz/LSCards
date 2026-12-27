@@ -168,7 +168,12 @@ void main() {
       expect(changed.style('tide').color, 0xaefacb);
       expect(changed.lookup('theme.tide'), '协同');
       expect(changed.lookup('artTheme.tide'), '复古海岸防卫');
-      expect(changed.withoutFaction('tide').lookup('artTheme.tide'), isNull);
+      expect(
+        () => changed.withoutFaction('tide'),
+        throwsA(ModIssue.referenced),
+      );
+      final detached = changed.withoutCard('frost.outcast');
+      expect(detached.withoutFaction('tide').lookup('artTheme.tide'), isNull);
       expect(changed.artwork('tide'), base.artwork('tide'));
       expect(base.name('tide'), isNot('蓝海'));
     },

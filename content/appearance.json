@@ -2240,5 +2240,125 @@
     "columns": 5,
     "rows": 4,
     "index": 19
+  },
+  "tide.breakwater": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 0
+  },
+  "tide.kestrel": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 1
+  },
+  "reef.albatross": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 2
+  },
+  "reef.skywall": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 3
+  },
+  "ridge.fault": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 4
+  },
+  "ridge.winch": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 5
+  },
+  "forge.expedition": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 6
+  },
+  "forge.scrap": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 7
+  },
+  "river.deluge": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 8
+  },
+  "river.reeds": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 9
+  },
+  "dusk.ferryman": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 10
+  },
+  "dusk.lanterns": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 11
+  },
+  "ember.broadside": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 12
+  },
+  "ember.gleaners": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 13
+  },
+  "dune.strider": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 14
+  },
+  "dune.sandwall": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 15
+  },
+  "pine.avalanche": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 16
+  },
+  "pine.ropeway": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 17
+  },
+  "frost.outcast": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 18
+  },
+  "frost.rockets": {
+    "art": "rally.webp",
+    "columns": 4,
+    "rows": 5,
+    "index": 19
   }
 }

@@ -45,17 +45,26 @@ final class Deck {
     return Map.unmodifiable(result);
   }
 
-  String? partner(RuleBook rules) {
-    if (ally != null) return ally;
-    for (final id in cards) {
-      final nation = rules.cards[id]?.faction;
-      if (nation != null && nation != faction) return nation;
+  // A card available to the main nation never spends a coalition slot.
+  // Otherwise all foreign cards must have at least one common ally. Taking
+  // the intersection makes the result independent of pick and import order.
+  Set<String>? partners(RuleBook rules) {
+    Set<String>? pool = ally == null ? null : {ally!};
+    for (final id in counts.keys) {
+      final card = rules.cards[id];
+      if (card == null || card.belongsTo(faction)) continue;
+      pool = pool == null
+          ? card.nations.toSet()
+          : pool.intersection(card.nations.toSet());
+      if (pool.isEmpty) return pool;
     }
-    return null;
+    return pool;
   }
 
+  String? partner(RuleBook rules) => ally ?? partners(rules)?.firstOrNull;
+
   int alliedCount(RuleBook rules) =>
-      cards.where((id) => rules.cards[id]?.faction != faction).length;
+      cards.where((id) => rules.cards[id]?.belongsTo(faction) != true).length;
 
   Set<DeckIssue> inspect(RuleBook rules) {
     final issues = <DeckIssue>{};
@@ -68,7 +77,7 @@ final class Deck {
       issues.add(DeckIssue.allyElite);
     }
     if (cards.length != deckSize) issues.add(DeckIssue.size);
-    final allies = <String>{?ally};
+    final allies = partners(rules);
     var allied = 0;
     for (final entry in counts.entries) {
       final card = rules.cards[entry.key];
@@ -81,14 +90,14 @@ final class Deck {
       } else if (entry.value > card.copyLimit) {
         issues.add(DeckIssue.copies);
       }
-      if (card.faction != faction) {
-        allies.add(card.faction);
+      if (!card.belongsTo(faction)) {
         allied += entry.value;
       }
     }
-    if (allies.length > 1 ||
-        allies.contains(faction) ||
-        !allies.every(rules.factions.containsKey)) {
+    if (allies != null &&
+        (allies.isEmpty ||
+            allies.contains(faction) ||
+            !allies.every(rules.factions.containsKey))) {
       issues.add(DeckIssue.allies);
     }
     if (allied > allyLimit) issues.add(DeckIssue.allyLimit);
@@ -170,9 +179,10 @@ final class Deck {
     final chosen = partner(rules);
     final maxByNation = <String, int>{};
     for (final card in pool) {
-      if (card.faction == faction) continue;
-      maxByNation[card.faction] =
-          (maxByNation[card.faction] ?? 0) + card.copyLimit;
+      if (card.belongsTo(faction)) continue;
+      for (final nation in card.nations) {
+        maxByNation[nation] = (maxByNation[nation] ?? 0) + card.copyLimit;
+      }
     }
     final other =
         chosen ??
@@ -186,7 +196,10 @@ final class Deck {
     var allies = alliedCount(rules);
     void put(String? nation) {
       if (nation == null) return;
-      final candidates = pool.where((c) => c.faction == nation);
+      final candidates = pool.where(
+        (c) =>
+            c.belongsTo(nation) && (nation == faction || !c.belongsTo(faction)),
+      );
       for (var copy = 1; copy <= Rarity.standard.copies; copy++) {
         for (final c in candidates) {
           if (result.length >= deckSize ||

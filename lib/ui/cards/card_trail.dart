@@ -23,7 +23,7 @@ class CardTrail extends StatelessWidget {
                 ? ids
                 : factions.map((id) => pack.rules.factions[id]?.hq))
             .whereType<String>()
-            .where(pack.rules.cards.containsKey)
+            .where((id) => pack.rules.resolve(id) != null)
             .toList();
     if (cards.isEmpty) return const SizedBox.shrink();
     return LayoutBuilder(

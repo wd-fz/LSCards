@@ -20,9 +20,9 @@ String? issueCard(Deck deck, KPack pack, DeckIssue issue) {
       DeckIssue.allyElite => def?.eliteOutside(main) == true,
       DeckIssue.allies =>
         def != null &&
-            def.faction != main &&
-            def.faction != deck.partner(pack.rules),
-      DeckIssue.allyLimit => def != null && def.faction != main,
+            !def.belongsTo(main) &&
+            !def.belongsTo(deck.partner(pack.rules) ?? ''),
+      DeckIssue.allyLimit => def != null && !def.belongsTo(main),
       DeckIssue.copies => def != null && deck.counts[id]! > def.copyLimit,
       _ => false,
     }) {

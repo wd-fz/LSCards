@@ -51,8 +51,13 @@ final class KPack {
 
   final String id;
   final Map<String, Uint8List> files;
-  late final KPack? beforeSupport = _beforeExpansion(
+  late final KPack? beforeRally = _beforeExpansion(
     this,
+    'assets/rally.json',
+    _priorRally,
+  );
+  late final KPack? beforeSupport = _beforeExpansion(
+    beforeRally ?? this,
     'assets/support.json',
     _priorSupport,
   );
@@ -74,6 +79,9 @@ final class KPack {
   late final KPack? previousEdition = _readPredecessor(beforeCounters ?? this);
   late final KPack? beforeSignals = _beforeSignals(beforeCounters ?? this);
   KPack rulesForLog(String hash) {
+    if (hash == _priorRally && rulesHash != hash) {
+      return beforeRally ?? this;
+    }
     if (hash == _priorSupport && rulesHash != hash) {
       return beforeSupport ?? this;
     }
@@ -92,6 +100,7 @@ final class KPack {
   late final KPack? beforeAllyRule =
       beforeSignals?.beforeAllyRule ?? _historicalRarity(this);
   Iterable<KPack> get historicPacks sync* {
+    if (beforeRally case final old?) yield old;
     if (beforeSupport case final old?) yield old;
     if (beforeReinforcements case final old?) yield old;
     if (beforeConvert case final old?) yield old;
@@ -146,9 +155,18 @@ final class KPack {
   String? lookup(String key, [String locale = 'zh_CN']) =>
       locales[locale]?[key] ?? locales.values.firstOrNull?[key];
 
-  String name(String id) => lookup('name.$id') ?? id;
-  String description(String id) => lookup('text.$id') ?? '';
-  Appearance style(String id) => appearances[id] ?? const Appearance();
+  String name(String id) => lookup('name.${RuleBook.printId(id)}') ?? id;
+  String description(String id) {
+    final text = lookup('text.${RuleBook.printId(id)}') ?? '';
+    if (!id.startsWith(':')) return text;
+    return [
+      lookup('trait.captured') ?? '被收缴',
+      if (text.isNotEmpty) text,
+    ].join('\n');
+  }
+
+  Appearance style(String id) =>
+      appearances[RuleBook.printId(id)] ?? const Appearance();
   Uint8List? artwork(String id) => files['assets/art/${style(id).art}'];
   Uint8List? sound(String id) => files['assets/sfx/$id.wav'];
 

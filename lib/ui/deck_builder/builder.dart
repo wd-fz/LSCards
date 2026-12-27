@@ -231,8 +231,9 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
     // discard the user's existing picks without a clear count and consent.
     var next = Deck(_deck.name, main, const [], ally: ally);
     for (final id in _deck.cards) {
-      final nation = pack.rules.cards[id]?.faction;
-      if ((nation == main || nation == ally) &&
+      final card = pack.rules.cards[id];
+      if (card != null &&
+          (card.belongsTo(main) || ally != null && card.belongsTo(ally)) &&
           next.additionIssue(pack.rules, id) == null) {
         next = next.copyWith(cards: [...next.cards, id]);
       }

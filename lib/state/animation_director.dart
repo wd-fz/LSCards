@@ -171,6 +171,18 @@ final class AnimationDirector extends ChangeNotifier {
             else
               p,
         ];
+      case EventType.promote:
+        return [
+          for (final p in pieces)
+            p.uid != e.target || p.masked
+                ? p
+                : p.copyWith(
+                    attack: (e.value ?? p.attack) - p.linkedAttack,
+                    health: e.defense,
+                    maxHealth: e.defense,
+                    traits: {...p.traits, Trait.veteran},
+                  ),
+        ];
       case EventType.damage:
       case EventType.heal:
       case EventType.buff:
@@ -266,6 +278,7 @@ final class AnimationDirector extends ChangeNotifier {
         final grouped = switch (e.type) {
           EventType.heal ||
           EventType.buff ||
+          EventType.salvage ||
           EventType.draw ||
           EventType.link ||
           EventType.immunity ||

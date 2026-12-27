@@ -159,6 +159,16 @@ final class Opponent {
             min(dealt, d.health) * 7 -
             loss * 3 +
             (kill ? 40 + defender.cost * 4 + d.attack * 4 : 0) +
+            (kill && a.has(Trait.salvage) && v.hand.length < handLimit
+                ? 18
+                : 0) +
+            (kill &&
+                    !fatal &&
+                    !a.suppressed &&
+                    !a.has(Trait.veteran) &&
+                    attacker.abilities.any((s) => s.trigger == Trigger.kill)
+                ? 25
+                : 0) +
             (fatal ? -(22 + attacker.cost * 4) : 0) +
             (d.has(Trait.guard) ? 10 : 0) +
             (level == Difficulty.veteran &&
@@ -217,6 +227,23 @@ final class Opponent {
                   .length;
         }
         if (card.kind == CardKind.counter) score -= 10;
+        if (card.kind == CardKind.order &&
+            card.clearsBoard &&
+            card.effects.every((e) => e.selector.target == Target.allEnemies) &&
+            !card.effects.any(
+              (e) => v.pieces.any(
+                (p) =>
+                    p.owner != v.side &&
+                    !p.masked &&
+                    rules[p.cardId].kind.isUnit &&
+                    (!p.immune ||
+                        e.type != EffectType.barrage &&
+                            e.type != EffectType.damage) &&
+                    Legality(rules).matches(e.selector, v.side, p),
+              ),
+            )) {
+          return -1;
+        }
         final victim = target == null ? null : v.piece(target);
         if (victim?.masked == true) return score;
         if (card.kind == CardKind.order &&
@@ -294,19 +321,40 @@ final class Opponent {
               final held = v.hand.length + v.secrets.length - 1;
               if (held + effect.amount > handLimit) score -= 40;
             }
-            if (effect.type == EffectType.damage && aim == Target.allEnemies) {
+            if (const {
+                  EffectType.damage,
+                  EffectType.barrage,
+                  EffectType.destroy,
+                  EffectType.recall,
+                }.contains(effect.type) &&
+                aim == Target.allEnemies) {
+              final destroy = effect.type == EffectType.destroy;
+              final recall = effect.type == EffectType.recall;
               final targets = v.pieces.where(
                 (p) =>
                     p.owner != v.side &&
                     !p.masked &&
-                    !p.immune &&
+                    (destroy || recall || !p.immune) &&
                     (effect.selector.includeHq ||
                         rules[p.cardId].kind.isUnit) &&
                     Legality(rules).matches(effect.selector, v.side, p),
               );
-              if (targets.isEmpty && !card.kind.isUnit) score -= 60;
+              if (targets.isEmpty &&
+                  !card.kind.isUnit &&
+                  card.effects.length == 1) {
+                score -= 60;
+              }
               for (final u in targets) {
-                score += (effect.amount >= u.health ? 32 : 7) + u.attack;
+                final lethal =
+                    !recall && (destroy || effect.amount >= u.health);
+                score +=
+                    (lethal
+                        ? 32
+                        : recall
+                        ? 14
+                        : 7) +
+                    u.attack;
+                if (lethal && card.traits.contains(Trait.salvage)) score += 12;
               }
             }
             if (effect.type == EffectType.summon &&

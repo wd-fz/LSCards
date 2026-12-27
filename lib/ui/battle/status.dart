@@ -56,6 +56,8 @@ List<String> describeEvents(
       ),
       EventType.convert => context.tr('$key.${event.code}', who, event.value),
       EventType.control => context.tr(key, who, source),
+      EventType.promote => context.tr(key, target, event.value, event.defense),
+      EventType.salvage => context.tr(key, who, target),
       EventType.morale || EventType.intel => context.tr(key, who, event.value),
       EventType.unmask => context.tr(key, card),
       EventType.deploy when event.cardId == null => context.tr(
@@ -148,6 +150,8 @@ List<String> describeEvents(
           EventType.retreat ||
           EventType.control ||
           EventType.capture => [ids[event.source]],
+          EventType.promote ||
+          EventType.salvage ||
           EventType.damage ||
           EventType.heal ||
           EventType.buff ||
@@ -163,7 +167,7 @@ List<String> describeEvents(
           text,
           cards
               .whereType<String>()
-              .where(pack.rules.cards.containsKey)
+              .where((id) => pack.rules.resolve(id) != null)
               .toList(),
         );
       }
@@ -180,7 +184,8 @@ List<String> describeEvents(
         event.source != null) {
       ids[event.source!] = event.cardId;
     }
-    if (event.type == EventType.death) ids.remove(event.source);
+    // Unit IDs cannot be reused during a resolution. Keep the last public
+    // identity for salvage and death abilities, without inspecting the hand.
     if (event.type == EventType.recall) ids.remove(event.target);
   }
   return lines;

@@ -130,8 +130,26 @@ class CardProperties extends StatelessWidget {
                 context.tr('rarity.${r.name}'),
                 r.copies,
               ),
-              onChanged: (r) => change(card.copyWith(rarity: r)),
+              onChanged: (r) => change(
+                card.copyWith(
+                  rarity: r,
+                  exile: r == Rarity.elite ? '' : card.exile,
+                ),
+              ),
             ),
+            if (card.rarity != Rarity.elite && pack.rules.factions.length > 1)
+              PickField<String>(
+                id: 'edit-exile',
+                label: context.tr('editor.exile'),
+                value: card.exile,
+                options: [
+                  '',
+                  ...pack.rules.factions.keys.where((f) => f != card.faction),
+                ],
+                name: (id) =>
+                    id.isEmpty ? context.tr('editor.optional') : pack.name(id),
+                onChanged: (v) => change(card.copyWith(exile: v)),
+              ),
             gutter,
           ],
         ],
@@ -163,6 +181,7 @@ class CardProperties extends StatelessWidget {
                 : (v) => change(
                     card.copyWith(
                       token: v,
+                      exile: v ? '' : card.exile,
                       traits: v
                           ? card.traits.difference({Trait.cooperation})
                           : card.traits,
@@ -177,7 +196,7 @@ class CardProperties extends StatelessWidget {
             runSpacing: 2,
             children: [
               for (final t in Trait.values)
-                if (!card.token || t != Trait.cooperation)
+                if (!t.runtimeOnly && (!card.token || t != Trait.cooperation))
                   FilterChip(
                     key: ValueKey('trait-${t.name}'),
                     label: Text(
@@ -219,17 +238,25 @@ class CardProperties extends StatelessWidget {
           number('health', card.health, (v) => card.copyWith(health: v)),
         ] else
           number('cost', card.cost, (v) => card.copyWith(cost: v)),
-        if (card.kind == CardKind.order && !card.token)
-          SwitchListTile(
-            key: const ValueKey('trait-cooperation'),
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: Text(context.tr('trait.cooperation')),
-            value: card.traits.contains(Trait.cooperation),
-            onChanged: (v) => change(
-              card.copyWith(traits: v ? {Trait.cooperation} : const {}),
+        if (card.kind == CardKind.order)
+          for (final trait in [
+            Trait.salvage,
+            if (!card.token) Trait.cooperation,
+          ])
+            SwitchListTile(
+              key: ValueKey('trait-${trait.name}'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text(context.tr('trait.${trait.name}')),
+              value: card.traits.contains(trait),
+              onChanged: (v) => change(
+                card.copyWith(
+                  traits: v
+                      ? {...card.traits, trait}
+                      : card.traits.difference({trait}),
+                ),
+              ),
             ),
-          ),
         const Divider(height: 26),
         SwitchListTile(
           key: const ValueKey('edit-auto'),

@@ -60,12 +60,18 @@ void main() {
     expect(by('mod-kit'), findsNothing);
     await enter(t, 'mod-nation', '航标队');
     await reveal(t, 'mod-icon-pick');
-    await t.runAsync(() async {
-      await t.tap(by('mod-icon-pick'));
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-    });
-    await t.pumpAndSettle();
+    // Decoding uses the real engine clock. Wait for its state change before
+    // settling the animated progress indicator on the test clock.
+    await t.runAsync(() => t.tap(by('mod-icon-pick')));
+    await t.pump();
+    for (var n = 0; n < 100 && by('mod-icon-reset').evaluate().isEmpty; n++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await t.pump();
+    }
     expect(by('mod-icon-reset'), findsOneWidget);
+    await t.pumpAndSettle();
     await _checkCrest(t);
     await capture(t, 'crest-form');
     await press(t, 'mod-submit');

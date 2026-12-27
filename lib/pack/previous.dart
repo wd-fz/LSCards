@@ -1,5 +1,7 @@
 part of 'kpack.dart';
 
+const _priorRally =
+    'c10c88b6abc22982b9812d2a82da08f146e8365db52c7c03d11aa17b6f34d06a';
 const _priorSupport =
     'ed2c3cb9303ad3c5d698bdc9a08aabe57acf16a56018672c33d132f0b69d24d0';
 const _priorReinforcements =
