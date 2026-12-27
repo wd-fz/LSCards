@@ -22,7 +22,7 @@ Future<void> issue(WidgetTester t, GameAction move) async {
     case Play(:final index, :final slot, :final target, :final handTarget):
       await dragTo(
         t,
-        'hand-$index',
+        'hand-${t.widget<BattleScreen>(find.byType(BattleScreen)).session.view!.handOrder.indexOf(index)}',
         slot != null
             ? 'cell-2-$slot'
             : target != null
@@ -39,7 +39,6 @@ Future<void> issue(WidgetTester t, GameAction move) async {
     case Attack(:final unit, :final target):
       await dragTo(t, 'unit-$unit', 'unit-$target');
     case Disarm(:final index):
-      await click(t, 'my-counters');
       await click(t, 'disarm-$index');
     case CallReserve():
       await click(t, 'reserve');

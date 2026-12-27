@@ -114,13 +114,17 @@ final class PlaySession {
       _game.phase == Phase.mulligan &&
       (_opening != null || _game.revision == 1 && active != _human);
 
+  // A local choice is independent of whose envelope the relay accepts next.
+  // Only the local confirmation or a committed action by this seat can lock it.
+  bool get canChooseOpening =>
+      _game.phase == Phase.mulligan && !openingConfirmed;
   bool _validOpening(Mulligan action) =>
-      view!.legal.whereType<Mulligan>().any((m) => m.sameSelection(action));
+      canChooseOpening && view!.allowsOpening(action);
 
   // Called only after both peers have verified the resumed log and the
   // transport is live. A previously committed choice cannot be sent twice.
   bool restoreOpening(Mulligan choice) {
-    if (!online || _game.phase != Phase.mulligan || !_validOpening(choice)) {
+    if (!online || !_validOpening(choice)) {
       return false;
     }
     _opening = choice;
@@ -139,9 +143,11 @@ final class PlaySession {
   }
 
   Future<MatchUpdate> _submitOpening(Mulligan action) async {
-    final update = await _send(action);
-    _opening = null;
-    return update;
+    try {
+      return await _send(action);
+    } finally {
+      _opening = null;
+    }
   }
 
   bool get online => mode == MatchMode.online;
@@ -185,15 +191,19 @@ final class PlaySession {
       !botTurn &&
       !finished &&
       (!online ||
-          (!openingConfirmed &&
-              (active == _human ||
-                  _game.phase == Phase.mulligan && _game.revision == 0)));
+          (_game.phase == Phase.mulligan
+              ? canChooseOpening
+              : active == _human));
 
   /// Verified events at the time of resume. New actions come via MatchUpdate.
   List<GameEvent> get restoredEvents =>
       _covered ? const [] : _game.restoredEvents;
-  PlayerView? get view =>
-      _covered ? null : _game.view(mode == MatchMode.hotseat ? active : _human);
+  PlayerView? get view => _covered
+      ? null
+      : _game.view(
+          mode == MatchMode.hotseat ? active : _human,
+          simultaneousOpening: online,
+        );
 
   void uncover() {
     _covered = false;

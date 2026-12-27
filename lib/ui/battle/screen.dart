@@ -12,7 +12,7 @@ import '../../state/animation_director.dart';
 import '../../state/desk.dart';
 import '../../state/match_controller.dart';
 import '../../state/session.dart';
-import '../cards/inspect.dart';
+import 'card_zoom.dart';
 import '../cards/stock.dart';
 import 'conversion_choice.dart';
 import '../manual.dart';
@@ -91,13 +91,17 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   );
   final _opening = GlobalKey<OpeningHandState>();
   void _present(PlayerView before, PlayerView after) {
-    if (_input.hasFocus) {
+    if (_input.hasFocus &&
+        !(before.phase == Phase.mulligan &&
+            after.phase == Phase.mulligan &&
+            before.side == after.side &&
+            before.active != before.side)) {
       _input.refresh(before, after);
     }
     setState(() => _shown = after);
   }
 
-  final _focus = ValueNotifier<({String id, int? uid})?>(null);
+  final _focus = ValueNotifier<Selection?>(null);
   PlayerView? _shown;
   bool _busy = false, _paused = false, _skip = false;
   bool _sending = false;
@@ -143,25 +147,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     _director = AnimationDirector(this);
     _input = BattleInput(
       _command,
-      (id, unit) {
-        final v = _shown;
-        final rules = widget.pack.rules;
-        inspectCard(
-          context,
-          widget.pack,
-          id,
-          piece: unit,
-          shielded: v?.homeImmune ?? false,
-          morale: unit == null && v != null && v.hand.contains(id)
-              ? v.moraleCost(rules[id])
-              : null,
-          mountain: unit == null && v != null && id != Piece.hiddenId
-              ? mountainBonus(rules, v.pieces, v.side, rules[id])
-              : 0,
-        );
-      },
       guide: browserAim,
-      docked: true,
       onMiss: () {
         if (!mounted) return;
         final why = _input.hint.value;
@@ -459,6 +445,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           // 热座直接替换整棵牌桌，交接确认前不绘制任何一方手牌。
           setState(() => _shown = null);
           break;
+        }
+        if (result.events.isEmpty && before.active != before.side) {
+          _shown = after;
+          continue;
         }
         record();
         _present(before, after);
@@ -809,6 +799,14 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     final n = k.keyId - LogicalKeyboardKey.digit1.keyId;
     final enter =
         k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter;
+    if (_input.enlarged != null) {
+      if (k == LogicalKeyboardKey.escape ||
+          enter ||
+          k == LogicalKeyboardKey.space) {
+        _input.back();
+      }
+      return KeyEventResult.handled;
+    }
     if (k == LogicalKeyboardKey.escape) {
       if (_input.hasFocus) {
         _input.back();
@@ -851,8 +849,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       } else {
         return KeyEventResult.ignored;
       }
-    } else if (n >= 0 && n < 9 && n < v.hand.length) {
-      _input.keys(v, Selection.hand(n));
+    } else if (n >= 0 && n < 9 && n < v.handOrder.length) {
+      _input.keys(v, Selection.hand(v.handOrder[n]));
     } else if (k == LogicalKeyboardKey.arrowLeft ||
         k == LogicalKeyboardKey.arrowUp) {
       _input.cycle(v, -1);
@@ -871,7 +869,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
 
   Widget _table(PlayerView v) => LayoutBuilder(
     builder: (context, c) {
-      final size = ScreenSize.of(c.biggest);
+      final portrait = c.maxHeight >= c.maxWidth;
+      final size = portrait && c.maxWidth >= 600
+          ? ScreenSize.medium
+          : ScreenSize.of(c.biggest);
       final short = size == ScreenSize.short && c.maxWidth >= 560;
       final narrow = size == ScreenSize.narrow;
       final rail = size == ScreenSize.wide || short;
@@ -880,7 +881,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           _sending ||
           game.botTurn ||
           !widget.connected ||
-          game.online && (!v.canAct || game.openingConfirmed);
+          game.online && !game.canInput;
       _input.locked = locked;
       final height = short
           ? c.maxHeight * .22
@@ -917,8 +918,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         director: _director,
         interactive: !locked,
         onFocus: rail
-            ? (p) =>
-                  _focus.value = p == null ? null : (id: p.cardId, uid: p.uid)
+            ? (p) => _focus.value = p == null ? null : Selection.unit(p.uid)
             : null,
       );
       final hand = SizedBox(
@@ -926,20 +926,21 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         child: ListenableBuilder(
           listenable: _input,
           builder: (context, _) {
-            if (!rail && _input.reading != null) {
+            if (!portrait && !rail && _input.reading != null) {
               return _dock(v, _input.reading!, false, true);
             }
-            return _training && v.hand.isEmpty
+            return _training && v.handOrder.isEmpty
                 ? _emptyBrief()
                 : HandFan(
                     pack: widget.pack,
                     view: v,
                     input: _input,
+                    onDisarm: (i) => _command(Disarm(i)),
                     interactive: !locked,
                     onFocus: rail
-                        ? (id) => _focus.value = id == null
+                        ? (i) => _focus.value = i == null
                               ? null
-                              : (id: id, uid: null)
+                              : Selection.hand(i)
                         : null,
                   );
           },
@@ -1056,6 +1057,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                         view: v,
                         pack: widget.pack,
                         submit: _command,
+                        enlarge: _input.inspect,
+                        simultaneous: game.online,
                         confirmed: game.openingConfirmed,
                         busy: locked,
                       ),
@@ -1147,6 +1150,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                   ),
                 ),
               ),
+              CardZoom(input: _input, pack: widget.pack, view: v),
             ],
           ),
         ),
@@ -1160,15 +1164,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         builder: (_, hover, _) => ListenableBuilder(
           listenable: _input,
           builder: (_, _) {
-            final i = hover == null ? -1 : v.hand.indexOf(hover.id);
-            final source =
-                _input.reading ??
-                _input.selection ??
-                (hover?.uid != null
-                    ? Selection.unit(hover!.uid!)
-                    : i >= 0
-                    ? Selection.hand(i)
-                    : null);
+            final source = _input.reading ?? _input.selection ?? hover;
             if (source != null) {
               return _dock(v, source, true, _input.reading != null);
             }
@@ -1281,7 +1277,6 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
               mine: true,
               stacked: hand != null,
               short: short || narrow,
-              onDisarm: locked ? null : (i) => _command(Disarm(i)),
             ),
           ),
           if (v.me.reserve && !locked)

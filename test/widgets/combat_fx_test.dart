@@ -9,6 +9,7 @@ import 'package:lscards/ui/battle/battle_effects.dart';
 import 'package:lscards/ui/battle/board.dart';
 import 'package:lscards/ui/battle/screen.dart';
 import 'package:lscards/ui/cards/stock.dart';
+import 'package:lscards/ui/cards/battle_card.dart';
 import 'package:lscards/ui/battle/selection.dart';
 import 'package:lscards/ui/cards/field_badge.dart';
 import 'package:lscards/ui/settings.dart';
@@ -79,8 +80,16 @@ void main() {
       find.descendant(of: by('unit-4'), matching: find.byType(BranchBadge)),
     );
     await t.pumpAndSettle();
-    expect(by('inspect-dialog-ridge.howitzer'), findsOneWidget);
-    expect(find.byType(Dialog), findsOneWidget);
+    expect(by('inspect-dialog-ridge.howitzer'), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
+    final zoom = find.descendant(
+      of: by('enlarged-card'),
+      matching: find.byType(BattleCardWidget),
+    );
+    expect(t.widget<BattleCardWidget>(zoom).inspected?.uid, 4);
+    await capture(t, 'unit-zoom');
+    await click(t, 'enlarged-card');
+    expect(by('card-zoom'), findsNothing);
   });
 
   for (final (viewport, scale) in const [
@@ -172,7 +181,7 @@ void main() {
           of: by('inspect-dialog-tide.tern'),
           matching: find.text(base.name('tide.tern')),
         ),
-        findsWidgets,
+        viewport.width > viewport.height ? findsWidgets : findsNothing,
       );
       expect(
         find.descendant(
@@ -244,7 +253,7 @@ void main() {
   testWidgets('抵挡、修复、状态、推进及离场可在连锁中跳过，关闭动画只播放一次重点提示', (t) async {
     final d = AnimationDirector(t);
     addTearDown(d.dispose);
-    final input = BattleInput((_) {}, (_, _) {});
+    final input = BattleInput((_) {});
     final view = PlayerView.project(
       position(),
       Side.a,

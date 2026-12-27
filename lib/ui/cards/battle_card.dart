@@ -36,8 +36,8 @@ IconData kindIcon(CardKind kind) => switch (kind) {
   CardKind.artillery => Icons.gps_fixed,
   CardKind.fighter => Icons.flight,
   CardKind.bomber => Icons.airplanemode_active,
-  CardKind.order => Icons.description_outlined,
-  CardKind.counter => Icons.radar,
+  CardKind.order => Icons.priority_high_rounded,
+  CardKind.counter => Icons.question_mark_rounded,
 };
 
 IconData traitIcon(Trait trait) => switch (trait) {
@@ -71,6 +71,7 @@ class BattleCardWidget extends StatefulWidget {
     this.image,
     this.mountain = 0,
     this.known = false,
+    this.reserved = false,
     this.morale = 0,
     this.burn = 0,
     this.flash = 0,
@@ -82,7 +83,7 @@ class BattleCardWidget extends StatefulWidget {
   /// uses the public piece for current numbers, including wounds.
   final Piece? unit, inspected;
   final int mountain, morale;
-  final bool known;
+  final bool known, reserved;
   final bool selected, available, tilt, hoverTilt;
   final double burn, flash;
   final String? title, text;
@@ -138,7 +139,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
       burn: widget.burn,
     );
     final edge = widget.selected
-        ? Stock.amber
+        ? Tone.mint
         : widget.available
         ? const Color(0xffe9c789)
         : look.foil
@@ -155,6 +156,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
                 live: widget.inspected,
                 mountain: widget.mountain,
                 known: widget.known,
+                reserved: widget.reserved,
                 morale: widget.morale,
                 title: title,
                 description: widget.text ?? pack.description(card.id),
@@ -168,7 +170,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
             p: unit,
             card: card,
             art: image,
-            available: widget.available || widget.selected,
+            available: widget.available,
             burn: widget.burn,
           );
     final body = Semantics(
@@ -179,13 +181,17 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
           boxShadow: [
             if (widget.selected || widget.available)
               BoxShadow(
-                color: edge.withValues(alpha: .42),
+                color: edge.withValues(alpha: widget.selected ? .72 : .42),
                 blurRadius: kIsWeb
                     ? 0
                     : widget.selected
                     ? 15
                     : 7,
-                spreadRadius: kIsWeb ? (widget.selected ? 2.5 : 1.5) : 0,
+                spreadRadius: widget.selected
+                    ? 2
+                    : kIsWeb
+                    ? 1.5
+                    : 0,
               ),
             BoxShadow(
               color: Colors.black.withValues(alpha: .48 * (1 - widget.burn)),
@@ -220,7 +226,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
                       width: widget.flash > 0
                           ? 4
                           : widget.selected
-                          ? 2.8
+                          ? 3.2
                           : widget.available
                           ? 2
                           : 1.1,

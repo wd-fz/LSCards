@@ -147,6 +147,7 @@ dart run tool/verify.dart assets/harbor.kpack
 | `assets/appearance.json`、`assets/art/` | 构图、图集网格、缩放、焦点、双色印刷、暗角、扫光和原始图片 |
 | `assets/presets.json` | 可选的联合预组。每条记录包含名称键、主国、盟国与按卡牌编号汇总的份数 |
 | `assets/training.json` | 内置训练的初始布局，独立于正式对局规则。工坊导入的包中这项可省略 |
+| `assets/support.json` | 记录十国支援的 20 张新牌，用于还原 1.7.1 的存档和回放 |
 | `assets/reinforcements.json` | 记录 1.7.1 新牌和前线时机调整前的 14 张牌，用于验证 1.7.0 的存档和回放 |
 | `assets/conversion.json` | 记录 1.7.0 新增牌和训练编号，供还原 1.6.x 牌表和验证旧记录 |
 | `assets/pre_counters.json` | 记录 1.6.0 调整前的反制效果和卡面文案。仅在旧规则摘要匹配时用于续局和回放 |

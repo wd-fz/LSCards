@@ -36,6 +36,7 @@ class FieldPrint extends StatelessWidget {
     required this.description,
     required this.mountain,
     required this.known,
+    this.reserved = false,
     required this.morale,
     required this.art,
     required this.tint,
@@ -46,7 +47,7 @@ class FieldPrint extends StatelessWidget {
   final Piece? live;
   final String title, description;
   final int mountain, morale;
-  final bool known;
+  final bool known, reserved;
   final Widget art;
   final Color tint;
 
@@ -91,8 +92,8 @@ class FieldPrint extends StatelessWidget {
           Positioned.fromRect(rect: frame.art, child: art),
           panel(
             PrintLayout.cost,
-            FieldStat.cost(hq ? null : card.cost),
-            color: Stock.black,
+            FieldStat.cost(hq ? null : card.cost, reserved: reserved),
+            color: reserved ? Stock.amber : Stock.black,
           ),
           if (frame.unit) ...[
             panel(

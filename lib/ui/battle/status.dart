@@ -321,13 +321,11 @@ class FieldStats extends StatelessWidget {
     this.short = false,
     this.showPiles = true,
     this.stacked = false,
-    this.onDisarm,
   });
   final PlayerView view;
   final KPack pack;
   final bool mine, short, showPiles, stacked;
   final String? caption;
-  final ValueChanged<int>? onDisarm;
 
   @override
   Widget build(BuildContext context) {
@@ -344,12 +342,8 @@ class FieldStats extends StatelessWidget {
     void open(List<String> ids, String title) {
       showDialog<void>(
         context: context,
-        builder: (_) => PileStrip(
-          pack: pack,
-          ids: ids,
-          title: context.tr(title),
-          onDisarm: title == 'battle.secrets' && view.canAct ? onDisarm : null,
-        ),
+        builder: (_) =>
+            PileStrip(pack: pack, ids: ids, title: context.tr(title)),
       );
     }
 
@@ -414,15 +408,6 @@ class FieldStats extends StatelessWidget {
           icon: Icons.layers_outlined,
           label: context.tr('battle.deck'),
           text: '${p.deckCount}',
-        ),
-      if (mine && (!short || p.secretCount > 0))
-        _Count(
-          key: const ValueKey('my-counters'),
-          icon: Icons.radar,
-          label: context.tr('battle.secret'),
-          text: '${p.secretCount}',
-          color: p.secretCount > 0 ? Tone.gold : Tone.dim,
-          onTap: showPiles ? () => open(view.secrets, 'battle.secrets') : null,
         ),
       if (!short)
         _Count(

@@ -13,18 +13,9 @@ class BranchMark extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
-    final aspect = switch (kind) {
-      CardKind.tank || CardKind.artillery => 1.7,
-      CardKind.bomber => 1.45,
-      CardKind.fighter => 1.18,
-      _ => 1.0,
-    };
-    final side = math.min(size.height, size.width / aspect);
-    canvas.translate(
-      (size.width - side * aspect) / 2,
-      (size.height - side) / 2,
-    );
-    canvas.scale(side * aspect / 24, side / 24);
+    final side = math.min(size.width, size.height);
+    canvas.translate((size.width - side) / 2, (size.height - side) / 2);
+    canvas.scale(side / 24);
     final ink = Paint()..color = color;
     void block(double x, double y, double w, double h) =>
         canvas.drawRect(Rect.fromLTWH(x, y, w, h), ink);
@@ -123,32 +114,20 @@ class BranchMark extends CustomPainter {
           block(x, 6, 2.5, 8);
         }
       case CardKind.order:
-        // dart format off
-        silhouette(const [
-          13, 2,  6, 13,  10, 13,  8, 22,  19, 9,
-          14, 9,  18, 2,
-        ]);
-        // dart format on
-        block(2, 6, 5, 1.7);
-        block(16, 16, 6, 1.7);
-        block(18, 19, 4, 1.7);
-        block(2, 3, 7, 1.7);
+        silhouette(const [9, 2, 15, 2, 14, 15, 10, 15]);
+        canvas.drawCircle(const Offset(12, 20), 2.6, ink);
       case CardKind.counter:
-        canvas.drawCircle(const Offset(12, 12), 2.6, ink);
-        for (final radius in [6.1, 10.4]) {
-          for (final angle in [-.86, math.pi - .86]) {
-            canvas.drawArc(
-              Rect.fromCircle(center: const Offset(12, 12), radius: radius),
-              angle,
-              1.72,
-              false,
-              Paint()
-                ..color = color
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = 2.2,
-            );
-          }
-        }
+        canvas.drawPath(
+          Path()
+            ..moveTo(5, 7.5)
+            ..cubicTo(5, 0, 19, 0, 19, 7.5)
+            ..cubicTo(19, 12, 12, 11, 12, 15.5),
+          Paint()
+            ..color = color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4.2,
+        );
+        canvas.drawCircle(const Offset(12, 20), 2.6, ink);
     }
     canvas.restore();
   }

@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../cards/battle_card.dart';
-import '../cards/inspect.dart';
+
 import '../style.dart';
 import '../words.dart';
 import 'selection.dart';
@@ -20,12 +20,14 @@ class HandFan extends StatefulWidget {
     required this.view,
     required this.input,
     this.onFocus,
+    this.onDisarm,
     this.interactive = true,
   });
   final KPack pack;
   final PlayerView view;
   final BattleInput input;
-  final void Function(String?)? onFocus;
+  final ValueChanged<int?>? onFocus;
+  final ValueChanged<int>? onDisarm;
   final bool interactive;
   @override
   State<HandFan> createState() => _HandFanState();
@@ -44,23 +46,30 @@ class _HandFanState extends State<HandFan> {
 
   void _focus(int i) {
     if (widget.input.sight.value != null ||
-        widget.input.selection?.hand == i ||
-        i >= widget.view.hand.length) {
+        i >= widget.view.handOrder.length ||
+        widget.input.selection?.hand == widget.view.handOrder[i]) {
       return;
     }
     setState(() => _hover = i);
-    widget.onFocus?.call(widget.view.hand[i]);
+    widget.onFocus?.call(widget.view.handOrder[i]);
   }
 
   void _track(int i, PointerEvent event) {
-    if (_hover == i || widget.input.sight.value != null) return;
+    if (_hover == i ||
+        i >= widget.view.handOrder.length ||
+        widget.input.sight.value != null) {
+      return;
+    }
     if (!kIsWeb || event.kind != PointerDeviceKind.mouse) {
       _focus(i);
       return;
     }
     // Only expand the card under a resting mouse. Ignore slight hand jitter
     // and leave click, drag, touch and keyboard input on their usual path.
-    if (event.buttons != 0 || widget.input.selection?.hand == i) return;
+    if (event.buttons != 0 ||
+        widget.input.selection?.hand == widget.view.handOrder[i]) {
+      return;
+    }
     if (_pending case (index: final j, origin: final anchor)
         when j == i && (event.position - anchor).distanceSquared <= 36) {
       return;
@@ -89,7 +98,7 @@ class _HandFanState extends State<HandFan> {
 
   @override
   Widget build(BuildContext context) {
-    final hand = widget.view.hand;
+    final hand = widget.view.handOrder;
     if (hand.isEmpty) {
       return Center(
         child: Text(
@@ -113,7 +122,9 @@ class _HandFanState extends State<HandFan> {
           math.max(0.0, c.maxWidth - w - 22) / math.max(1, hand.length - 1),
         );
         final center = (hand.length - 1) / 2;
-        final focus = widget.input.selection?.hand ?? _hover;
+        final active =
+            widget.input.selection?.hand ?? widget.input.reading?.hand;
+        final focus = active == null ? _hover : hand.indexOf(active);
         // Paint from both edges toward the raised card. Even a full hand
         // keeps a tappable edge on each neighbor on narrow screens.
         final peak = (focus ?? hand.length - 1).clamp(0, hand.length - 1);
@@ -151,7 +162,7 @@ class _HandFanState extends State<HandFan> {
                     angle: i == focus || MediaQuery.disableAnimationsOf(context)
                         ? 0
                         : (i - center) * .028,
-                    child: _card(i),
+                    child: _card(i, hand[i]),
                   ),
                 ),
               ),
@@ -163,10 +174,31 @@ class _HandFanState extends State<HandFan> {
     );
   }
 
-  Widget _card(int i) {
+  Widget _card(int position, int i) {
     final source = Selection.hand(i);
     final v = widget.view, pack = widget.pack, input = widget.input;
-    final id = v.hand[i];
+    final id = v.handCard(i);
+    final reserved = v.reserved(i);
+    final secret = i - v.hand.length;
+    final selected = source.same(input.selection) || source.same(input.reading);
+    final face = BattleCardWidget(
+      pack: pack,
+      card: pack.rules[id],
+      known: v.me.revealed.containsKey(position),
+      reserved: reserved,
+      morale: v.homeImmune ? 0 : v.moraleCost(pack.rules[id]),
+      mountain: mountainBonus(pack.rules, v.pieces, v.side, pack.rules[id]),
+      available:
+          widget.interactive && !reserved && source.options(v).isNotEmpty,
+      selected: selected,
+      tilt: widget.interactive,
+      hoverTilt: !kIsWeb || _hover == position,
+    );
+    final canDisarm =
+        reserved &&
+        widget.interactive &&
+        widget.onDisarm != null &&
+        v.legal.whereType<Disarm>().any((a) => a.index == secret);
     return PickSource(
       pack: pack,
       source: source,
@@ -174,18 +206,31 @@ class _HandFanState extends State<HandFan> {
       view: v,
       id: id,
       enabled: widget.interactive,
-      onTap: () => input.read(v, source),
-      child: BattleCardWidget(
-        pack: pack,
-        card: pack.rules[id],
-        known: v.me.revealed.containsKey(i),
-        morale: v.homeImmune ? 0 : v.moraleCost(pack.rules[id]),
-        mountain: mountainBonus(pack.rules, v.pieces, v.side, pack.rules[id]),
-        available: widget.interactive && source.options(v).isNotEmpty,
-        selected: source.same(input.selection),
-        tilt: widget.interactive,
-        hoverTilt: !kIsWeb || _hover == i,
-      ),
+      onTap: () => input.read(source),
+      child: !canDisarm
+          ? face
+          : Stack(
+              fit: StackFit.expand,
+              children: [
+                face,
+                Align(
+                  alignment: Alignment.topLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: .30,
+                    heightFactor: .22,
+                    child: Semantics(
+                      button: true,
+                      label: context.tr('battle.disarm', pack.rules[id].cost),
+                      child: GestureDetector(
+                        key: ValueKey('disarm-$secret'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => widget.onDisarm!(secret),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -196,12 +241,16 @@ class OpeningHand extends StatefulWidget {
     required this.pack,
     required this.view,
     required this.submit,
+    required this.enlarge,
+    this.simultaneous = false,
     required this.confirmed,
     required this.busy,
   });
   final KPack pack;
   final PlayerView view;
   final void Function(Mulligan) submit;
+  final ValueChanged<String> enlarge;
+  final bool simultaneous;
   final bool confirmed;
   final bool busy;
   @override
@@ -212,14 +261,9 @@ class OpeningHandState extends State<OpeningHand> {
   final _replaced = <int>{};
 
   void confirm() {
-    if (!widget.busy &&
-        widget.view.legal.whereType<Mulligan>().any(
-          (a) =>
-              a.indices.length == _replaced.length &&
-              a.indices.every(_replaced.contains),
-        )) {
-      widget.submit(Mulligan(_replaced));
-    }
+    if (widget.busy || widget.confirmed) return;
+    final choice = Mulligan(_replaced);
+    if (widget.view.allowsOpening(choice)) widget.submit(choice);
   }
 
   void toggle(int i) {
@@ -233,21 +277,7 @@ class OpeningHandState extends State<OpeningHand> {
     final marked = _replaced.contains(i);
     final label = context.tr(marked ? 'mulligan.keep' : 'mulligan.swap');
     final width = height * BattleCardWidget.ratio;
-    void details() => inspectCard(
-      context,
-      widget.pack,
-      id,
-      actions: (c) => FilledButton(
-        key: ValueKey('inspect-toggle-$i'),
-        onPressed: widget.busy
-            ? null
-            : () {
-                Navigator.pop(c);
-                toggle(i);
-              },
-        child: Text(label),
-      ),
-    );
+    void details() => widget.enlarge(id);
     return SizedBox(
       width: width,
       child: Column(
@@ -257,6 +287,7 @@ class OpeningHandState extends State<OpeningHand> {
             key: ValueKey('mulligan-$i'),
             onTap: widget.busy ? null : () => toggle(i),
             onLongPress: details,
+            onSecondaryTap: details,
             child: SizedBox(
               height: height,
               child: Stack(
@@ -267,19 +298,9 @@ class OpeningHandState extends State<OpeningHand> {
                     card: widget.pack.rules[id],
                     selected: marked,
                   ),
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: IconButton.filledTonal(
-                      key: ValueKey('mulligan-zoom-$i'),
-                      onPressed: details,
-                      tooltip: context.tr('ui.big'),
-                      icon: const Icon(Icons.zoom_in, size: 18),
-                    ),
-                  ),
                   if (marked)
                     ColoredBox(
-                      color: Colors.black54,
+                      color: Colors.black26,
                       child: Icon(
                         Icons.sync,
                         size: math.min(46, width * .5),
@@ -351,11 +372,7 @@ class OpeningHandState extends State<OpeningHand> {
             )
             .clamp(50.0, 294.0)
             .toDouble();
-        final allowed = v.legal.whereType<Mulligan>().any(
-          (action) =>
-              action.indices.length == _replaced.length &&
-              action.indices.every(_replaced.contains),
-        );
+        final allowed = v.allowsOpening(Mulligan(_replaced));
         return Center(
           child: SingleChildScrollView(
             child: Column(
@@ -366,7 +383,9 @@ class OpeningHandState extends State<OpeningHand> {
                   const SizedBox(height: 6),
                 ],
                 Text(
-                  context.tr('ui.openingHelp'),
+                  context.tr(
+                    widget.simultaneous ? 'ui.openingHelp' : 'mulligan.help',
+                  ),
                   style: const TextStyle(color: Tone.secondary),
                 ),
                 SizedBox(height: compact ? 9 : 20),
@@ -382,9 +401,7 @@ class OpeningHandState extends State<OpeningHand> {
                 SizedBox(height: compact ? 9 : 22),
                 FilledButton.icon(
                   key: const ValueKey('mulligan-go'),
-                  onPressed: widget.busy || !allowed
-                      ? null
-                      : () => widget.submit(Mulligan(_replaced)),
+                  onPressed: widget.busy || !allowed ? null : confirm,
                   icon: Icon(_replaced.isEmpty ? Icons.done_all : Icons.sync),
                   label: Text(
                     context.tr(

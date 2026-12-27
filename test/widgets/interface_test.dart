@@ -129,13 +129,15 @@ void main() {
           Advance move => Selection.unit(move.unit),
           _ => throw StateError('Unexpected action $action'),
         };
-        final hand = source.hand;
+        final hand = source.hand == null
+            ? null
+            : view.handOrder.indexOf(source.hand!);
         if (hand != null && hand < numbers.length) {
           await key(numbers[hand]);
         } else {
           final index =
               hand ??
-              view.hand.length +
+              view.handOrder.length +
                   view.pieces.indexWhere((p) => p.uid == source.unit);
           for (var i = 0; i <= index; i++) {
             await key(right);
@@ -315,7 +317,12 @@ void main() {
           await click(t, 'hand-0');
           expect(t.getRect(by('play-field')), rect);
           expect(game.view!.revision, 0);
-          await click(t, 'dock-close');
+          if (viewport.height >= viewport.width) {
+            expect(by('dock-close'), findsNothing);
+            await click(t, 'hand-0');
+          } else {
+            await click(t, 'dock-close');
+          }
           await dragTo(t, 'hand-0', 'cell-2-0');
           expect(game.view!.revision, 1);
           await click(t, 'training-undo');

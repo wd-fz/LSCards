@@ -20,6 +20,37 @@ void main() {
   final pool = rules.cards.values.where((c) => c.collectible);
   final main = rules.mainFactions.map((f) => f.id);
 
+  test('十国支援牌各两张，每套联合预组四张', () {
+    final added = pool
+        .where((c) => !pack.beforeSupport!.rules.cards.containsKey(c.id))
+        .toList();
+    expect(added, hasLength(20));
+    expect(
+      added.map((c) => pack.style(c.id).index),
+      unorderedEquals(List.generate(20, (i) => i)),
+    );
+    for (final f in rules.factions.values) {
+      final pair = added.where((c) => c.faction == f.id);
+      expect(pair, hasLength(2));
+      expect(pair.where((c) => c.kind.isUnit), hasLength(1));
+      expect(
+        pair.where(
+          (c) => c.kind == (f.allyOnly ? CardKind.counter : CardKind.order),
+        ),
+        hasLength(1),
+      );
+    }
+    final ids = added.map((c) => c.id).toSet();
+    final decks = presets(pack, strict: true);
+    expect(
+      decks.expand((d) => d.cards).where(ids.contains),
+      unorderedEquals(ids),
+    );
+    for (final deck in decks) {
+      expect(deck.cards.where(ids.contains), hasLength(4));
+    }
+  });
+
   test('paired starters collectively showcase every nation and round trip', () {
     final templates = presets(pack, strict: true);
     expect(templates.map((d) => d.faction), unorderedEquals(main));
@@ -128,7 +159,7 @@ void main() {
     for (final f in rules.factions.values) {
       expect(
         pool.where((c) => c.faction == f.id),
-        hasLength(f.allyOnly ? 18 : 46),
+        hasLength(f.allyOnly ? 20 : 48),
       );
       for (final (rarity, max) in [
         (Rarity.standard, 4),
@@ -195,7 +226,7 @@ void main() {
   });
 
   test(
-    'no duplicate illustrations or reminders on the 320 collectible faces',
+    'no duplicate illustrations or reminders on the 340 collectible faces',
     () {
       expect(pool.map((c) => pack.name(c.id)).toSet().length, pool.length);
       final tiles = <(String, int)>{};

@@ -58,22 +58,27 @@ class FocusDock extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = source.unit == null ? null : view.piece(source.unit!);
     final i = source.hand;
-    if (p == null && (i == null || i >= view.hand.length)) {
+    if (p == null && (i == null || i >= view.handOrder.length)) {
       return const SizedBox.shrink();
     }
-    final id = p?.cardId ?? view.hand[i!];
+    final id = p?.cardId ?? view.handCard(i!);
     final hidden = p?.masked == true;
     final card = hidden ? null : pack.rules[id];
     final mountain = p == null && card != null
         ? mountainBonus(pack.rules, view.pieces, view.side, card)
         : 0;
-    final why = p == null
+    final reserved = i != null && view.reserved(i);
+    final why = reserved
+        ? null
+        : p == null
         ? explainCard(view, pack.rules, i!)
         : explainUnit(view, pack.rules, p.uid);
     final action = input.candidate(view);
     final morale = card == null ? 0 : view.moraleCost(card);
     final line = hidden
         ? c.tr('battle.covertHint')
+        : reserved
+        ? c.tr('battle.secrets')
         : why != null
         ? reasonText(c, why)
         : p != null
@@ -87,11 +92,14 @@ class FocusDock extends StatelessWidget {
           );
     void flip(int d) {
       if (i != null) {
-        input.read(view, Selection.hand((i + d) % view.hand.length));
+        final order = view.handOrder;
+        input.read(
+          Selection.hand(order[(order.indexOf(i) + d) % order.length]),
+        );
       }
     }
 
-    void zoom() => input.inspect(id, p);
+    void zoom() => input.inspect(id, p, reserved);
     final picture = card == null
         ? null
         : GestureDetector(
@@ -102,6 +110,7 @@ class FocusDock extends StatelessWidget {
                 pack: pack,
                 card: card,
                 inspected: p,
+                reserved: reserved,
                 mountain: mountain,
                 tilt: false,
                 look: pack.style(id).copyWith(foil: false),
@@ -238,7 +247,7 @@ class FocusDock extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    if (i != null && view.hand.length > 1) ...[
+                    if (i != null && view.handOrder.length > 1) ...[
                       IconButton(
                         key: const ValueKey('dock-prev'),
                         tooltip: MaterialLocalizations.of(c)
