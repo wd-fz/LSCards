@@ -82,7 +82,20 @@ void main() {
       expect(find.text('灯火暗哨'), findsNothing);
       expect(game.view!.legal.whereType<Play>(), isEmpty);
       await click(t, 'unit-5');
-      expect(by('inspect-hidden'), findsOneWidget);
+      expect(
+        by('inspect-hidden'),
+        vp.width > vp.height ? findsOneWidget : findsNothing,
+      );
+      await t.longPress(by('unit-5'));
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: by('enlarged-card'),
+          matching: find.byType(CardBack),
+        ),
+        findsOneWidget,
+      );
+      await click(t, 'enlarged-card');
       expect(find.text('灯火暗哨'), findsNothing);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
@@ -95,7 +108,11 @@ void main() {
       expect(game.view!.legal.whereType<Play>().single.target, 5);
       await capture(t, 'revealed-$w');
       await click(t, 'unit-5');
-      expect(by('inspect-dialog-ridge.lantern'), findsOneWidget);
+      expect(
+        by('inspect-dialog-ridge.lantern'),
+        vp.width > vp.height ? findsOneWidget : findsNothing,
+      );
+      expect(t.widget<BattleCardWidget>(by('unit-5')).selected, isTrue);
       await t.binding.handlePopRoute();
       await t.pumpAndSettle();
       for (final move in solutions['unveil']!.skip(1)) {
@@ -107,7 +124,7 @@ void main() {
   }
 
   testWidgets('协力警告来自回合快照。无支援的牌会消耗仅剩的 1 防', (t) async {
-    final game = await open(t, 'rally', const Size(390, 844));
+    final game = await open(t, 'rally', const Size(844, 390));
     expect(find.text('士气 −1'), findsOneWidget);
     await capture(t, 'rally-risk');
     await click(t, 'hand-1');
@@ -143,8 +160,9 @@ void main() {
     await issue(t, moves.first);
     expect(game.view!.piece(4)!.health, 1);
     await capture(t, 'wounded-board');
-    await click(t, 'unit-4');
-    final dialog = by('inspect-dialog-tide.guard');
+    await t.longPress(by('unit-4'));
+    await t.pumpAndSettle();
+    final dialog = by('enlarged-card');
     final fieldStats = find.descendant(
       of: dialog,
       matching: find.byType(FieldStat),
@@ -153,8 +171,7 @@ void main() {
         .widgetList<FieldStat>(fieldStats)
         .singleWhere((w) => w.wounded);
     expect(defense.number, 1);
-    expect(find.textContaining('防御 1'), findsOneWidget);
-    expect(find.textContaining('基础攻防   2/4'), findsOneWidget);
+    expect(find.textContaining('基础攻防'), findsNothing);
     expect(find.text('已抑制'), findsWidgets);
     expect(find.text('守护'), findsNothing);
     await capture(t, 'wounded-detail');
@@ -217,14 +234,26 @@ void main() {
     await click(t, 'replay-switch');
     expect(unit(3).health, 1);
     expect(t.widget(by('unit-5')), isA<CardBack>());
-    await click(t, 'unit-5');
-    expect(by('inspect-hidden'), findsOneWidget);
+    await t.longPress(by('unit-5'));
+    await t.pumpAndSettle();
+    expect(
+      find.descendant(of: by('enlarged-card'), matching: find.byType(CardBack)),
+      findsOneWidget,
+    );
     expect(find.text('雾港先遣队'), findsNothing);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
-    await click(t, 'unit-3');
-    expect(find.textContaining('防御 1'), findsOneWidget);
-    expect(find.textContaining('基础攻防   2/4'), findsOneWidget);
+    await t.longPress(by('unit-3'));
+    await t.pumpAndSettle();
+    final live = t.widget<BattleCardWidget>(
+      find.descendant(
+        of: by('enlarged-card'),
+        matching: find.byType(BattleCardWidget),
+      ),
+    );
+    expect(live.inspected?.health, 1);
+    expect(live.card.health, 4);
+    expect(find.textContaining('基础攻防'), findsNothing);
     expect(find.text('已抑制'), findsWidgets);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/state/session.dart';
 import 'package:lscards/ui/battle/screen.dart';
+import 'package:lscards/ui/cards/battle_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'battle_test.dart' show table;
@@ -120,13 +121,15 @@ void main() {
       expect(game.view!.revision, 0);
       expect(game.view!.me.credits, 5);
       await click(t, 'unit-2');
-      expect(by('inspect-dialog-ridge.hq'), findsOneWidget);
+      expect(by('inspect-dialog-ridge.hq'), findsNothing);
+      expect(t.widget<BattleCardWidget>(by('unit-2')).selected, isTrue);
       await back(t);
       expect(game.view!.revision, 0);
       await t.tap(find.byTooltip('取消选择'));
       await t.pumpAndSettle();
       await click(t, 'unit-3');
-      expect(by('inspect-dialog-tide.guard'), findsOneWidget);
+      expect(by('inspect-dialog-tide.guard'), findsNothing);
+      expect(t.widget<BattleCardWidget>(by('unit-3')).selected, isTrue);
       await back(t);
       expect(game.view!.revision, 0);
       await dragTo(t, 'hand-0', 'cell-2-2', kind: kind);

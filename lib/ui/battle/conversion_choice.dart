@@ -14,13 +14,19 @@ Future<Play?> chooseConversionCard(
   PlayerView view,
   Play route,
 ) {
-  final options = view.legal.whereType<Play>().where(
-    (p) =>
-        p.index == route.index &&
-        p.slot == route.slot &&
-        p.target == route.target &&
-        p.handTarget != null,
-  );
+  int position(Play p) => view.handOrder.indexOf(p.handTarget!);
+  final options =
+      view.legal
+          .whereType<Play>()
+          .where(
+            (p) =>
+                p.index == route.index &&
+                p.slot == route.slot &&
+                p.target == route.target &&
+                p.handTarget != null,
+          )
+          .toList()
+        ..sort((a, b) => position(a).compareTo(position(b)));
   final results = {
     for (final a in pack.rules[view.hand[route.index]].abilities)
       for (final e in a.effects)
@@ -75,7 +81,7 @@ Future<Play?> chooseConversionCard(
                       Semantics(
                         button: true,
                         label:
-                            '${option.handTarget! + 1} · ${pack.name(view.hand[option.handTarget!])}',
+                            '${position(option) + 1} · ${pack.name(view.hand[option.handTarget!])}',
                         child: InkWell(
                           key: ValueKey('convert-choice-${option.handTarget}'),
                           onTap: () => Navigator.pop(c, option),

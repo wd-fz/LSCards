@@ -365,6 +365,16 @@ final class Commander {
     );
   }
 
+  /// The hand and reserved counters share one row. Actions still address
+  /// their respective lists, even for duplicate copies of the same card.
+  List<int> get handOrder {
+    final order = List<int>.filled(handSize, 0);
+    for (var i = 0; i < handSize; i++) {
+      order[_slot(i).position] = i;
+    }
+    return List.unmodifiable(order);
+  }
+
   // If intel had exposed a card, arming it must not cause that face or
   // any other exposed card to disappear or move in the opponent's view.
   Map<int, String> get publicIntel {

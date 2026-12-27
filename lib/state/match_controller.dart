@@ -211,8 +211,11 @@ final class MatchController {
   Side? get winner => _state.winner;
   int get revision => _state.revision;
   String get stateHash => _state.hash;
-  PlayerView view(Side seat) =>
-      _engine.view(_state, seat, simultaneousOpening: _online);
+  PlayerView view(Side seat, {bool? simultaneousOpening}) => _engine.view(
+    _state,
+    seat,
+    simultaneousOpening: simultaneousOpening ?? _online,
+  );
   MatchHello get hello => MatchHello(
     matchId: matchId,
     rulesHash: _pack.rulesHash,

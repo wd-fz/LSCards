@@ -48,12 +48,10 @@ void main() {
     rules: pack.rules,
   );
   late BattleInput input;
-  String? inspected;
   late List<String?> previews;
   Future<TestGesture> showHand(WidgetTester t) async {
     previews = [];
-    inspected = null;
-    input = BattleInput((_) {}, (id, _) => inspected = id);
+    input = BattleInput((_) {});
     addTearDown(input.dispose);
     await t.pumpWidget(
       MaterialApp(
@@ -69,7 +67,8 @@ void main() {
                   pack: pack,
                   view: view,
                   input: input,
-                  onFocus: previews.add,
+                  onFocus: (i) =>
+                      previews.add(i == null ? null : view.handCard(i)),
                 ),
               ),
             ),
@@ -119,7 +118,8 @@ void main() {
     await mouse.up();
     await t.pump();
     expect(input.selection, isNull);
-    expect(inspected, 'first');
+    expect(input.reading?.hand, 0);
+    expect(input.enlarged, isNull);
     if (kIsWeb) expect(previews, isEmpty);
   });
 

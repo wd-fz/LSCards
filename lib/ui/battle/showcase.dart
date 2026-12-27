@@ -86,7 +86,9 @@ class CardShowcase extends StatelessWidget {
                       child: Row(
                         children: [
                           Icon(
-                            counter ? Icons.radar : Icons.description_outlined,
+                            counter
+                                ? Icons.question_mark_rounded
+                                : Icons.priority_high_rounded,
                             color: accent,
                             size: 17,
                           ),

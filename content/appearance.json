@@ -2120,5 +2120,125 @@
     "columns": 4,
     "rows": 4,
     "index": 15
+  },
+  "tide.swell": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 0
+  },
+  "ridge.tow": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 1
+  },
+  "river.ford": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 2
+  },
+  "ember.hillgun": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 3
+  },
+  "pine.cedar": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 4
+  },
+  "dune.halftrack": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 5
+  },
+  "reef.gannet": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 6
+  },
+  "frost.ski": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 7
+  },
+  "forge.railgun": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 8
+  },
+  "dusk.nighthawk": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 9
+  },
+  "tide.beacon": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 10
+  },
+  "ridge.viaduct": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 11
+  },
+  "river.airlift": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 12
+  },
+  "ember.crater": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 13
+  },
+  "pine.palisade": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 14
+  },
+  "dune.mirage": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 15
+  },
+  "reef.flak": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 16
+  },
+  "frost.derail": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 17
+  },
+  "forge.slag": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 18
+  },
+  "dusk.wiretap": {
+    "art": "support.webp",
+    "columns": 5,
+    "rows": 4,
+    "index": 19
   }
 }

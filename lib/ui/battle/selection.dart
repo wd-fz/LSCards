@@ -65,14 +65,8 @@ final class Selection {
 }
 
 final class BattleInput extends ChangeNotifier {
-  BattleInput(
-    this._submit,
-    this._inspect, {
-    this.guide,
-    this.docked = false,
-    this.onMiss,
-  });
-  final bool docked;
+  BattleInput(this._submit, {this.guide, this.onMiss, this.onZoom});
+  final VoidCallback? onZoom;
   final VoidCallback? onMiss;
   // Keep the moving caption on the same layer as the reticle. Recompute only
   // when crossing a hit zone, never on each pointer pixel.
@@ -93,26 +87,26 @@ final class BattleInput extends ChangeNotifier {
   Selection? _keyboard;
   int _cursor = 0;
   bool get targeting => _keyboard != null;
-  bool get hasFocus => reading != null || _selection != null;
+  ({String id, Piece? unit, bool reserved})? enlarged;
+  bool get hasFocus =>
+      enlarged != null || reading != null || _selection != null;
 
   // Pointer taps only inspect. Keyboard navigation previews one of the
   // projected actions and only Enter can commit that selection.
-  void read(PlayerView view, Selection item) {
+  void read(Selection item) {
     if (_disposed || dragging) return;
-    if (!docked) {
-      final p = item.unit == null ? null : view.piece(item.unit!);
-      inspect(p?.cardId ?? view.hand[item.hand!], p);
-      return;
-    }
     _keyboard = null;
     hot.value = null;
     if (_selection?.slot == null) _selection = null;
-    reading = item;
+    reading = item.same(reading) ? null : item;
     notifyListeners();
   }
 
   void back() {
-    if (reading != null && selection?.slot != null) {
+    if (enlarged != null) {
+      enlarged = null;
+      notifyListeners();
+    } else if (reading != null && selection?.slot != null) {
       reading = null;
       notifyListeners();
     } else {
@@ -123,6 +117,7 @@ final class BattleInput extends ChangeNotifier {
   void clear() {
     if (_disposed) return;
     stop();
+    enlarged = null;
     reading = null;
     _keyboard = null;
     choose(null);
@@ -156,12 +151,12 @@ final class BattleInput extends ChangeNotifier {
     if (locked || dragging) return;
     if (_keyboard == null) {
       final sources = [
-        for (final (i, _) in view.hand.indexed) Selection.hand(i),
+        for (final i in view.handOrder) Selection.hand(i),
         for (final u in view.pieces) Selection.unit(u.uid),
       ];
       if (sources.isEmpty) return;
       final old = sources.indexWhere((s) => s.same(reading));
-      read(view, sources[(old == -1 ? 0 : old + delta) % sources.length]);
+      read(sources[(old == -1 ? 0 : old + delta) % sources.length]);
       return;
     }
     _cursor += delta;
@@ -197,11 +192,12 @@ final class BattleInput extends ChangeNotifier {
         before.side == after.side &&
         old != null &&
         (index != null
-            ? index < after.hand.length &&
-                  index < before.hand.length &&
-                  after.hand[index] == before.hand[index]
+            ? index < after.handOrder.length &&
+                  index < before.handOrder.length &&
+                  after.handCard(index) == before.handCard(index)
             : after.piece(old.unit!) != null);
     stop();
+    enlarged = null;
     reading = keep ? old : null;
     _keyboard = null;
     choose(null);
@@ -209,6 +205,18 @@ final class BattleInput extends ChangeNotifier {
 
   void confirmKey(PlayerView view) {
     if (locked || dragging) return;
+    final index = reading?.hand;
+    if (index != null && view.reserved(index)) {
+      final disarm = view.legal
+          .whereType<Disarm>()
+          .where((a) => a.index == index - view.hand.length)
+          .firstOrNull;
+      if (disarm != null) {
+        clear();
+        _submit(disarm);
+      }
+      return;
+    }
     final next = candidate(view);
     if (next == null) {
       if (reading != null) keys(view, reading!);
@@ -221,7 +229,6 @@ final class BattleInput extends ChangeNotifier {
   final ValueChanged<Sight?>? guide;
   final surface = GlobalKey();
   final void Function(GameAction action) _submit;
-  final void Function(String id, Piece? piece) _inspect;
   final ValueNotifier<Sight?> sight = ValueNotifier(null);
   final overlay = GlobalKey();
 
@@ -276,7 +283,7 @@ final class BattleInput extends ChangeNotifier {
         return;
       }
     }
-    read(view, Selection.unit(piece.uid));
+    read(Selection.unit(piece.uid));
   }
 
   void confirmSolo(PlayerView view) {
@@ -287,8 +294,11 @@ final class BattleInput extends ChangeNotifier {
     _submit(action);
   }
 
-  void inspect(String id, [Piece? unit]) {
-    if (!dragging && !_disposed) _inspect(id, unit);
+  void inspect(String id, [Piece? unit, bool reserved = false]) {
+    if (dragging || _disposed) return;
+    onZoom?.call();
+    enlarged = (id: id, unit: unit, reserved: reserved);
+    notifyListeners();
   }
 
   Offset _local(Offset point) {
@@ -411,7 +421,10 @@ String describeSource(
           p.slot + 1,
         );
   if (p?.masked == true) return '${c.tr('ui.hidden')}，$position';
-  final card = pack.rules[p?.cardId ?? v.hand[item.hand!]];
+  final card = pack.rules[p?.cardId ?? v.handCard(item.hand!)];
+  if (p == null && v.reserved(item.hand!)) {
+    return '${pack.name(card.id)}，${c.tr('battle.secrets')}';
+  }
   final why = p == null
       ? explainCard(v, pack.rules, item.hand!)
       : explainUnit(v, pack.rules, p.uid);
@@ -459,6 +472,11 @@ class PickSource extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    void enlarge() => input.inspect(
+      id,
+      unit,
+      source.hand != null && view.reserved(source.hand!),
+    );
     final gesture = _CardFocus(
       onTap: onTap,
       label: describeSource(context, pack, view, source),
@@ -474,8 +492,8 @@ class PickSource extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        onLongPress: () => input.inspect(id, unit),
-        onSecondaryTap: () => input.inspect(id, unit),
+        onLongPress: enlarge,
+        onSecondaryTap: enlarge,
         child: child,
       ),
     );

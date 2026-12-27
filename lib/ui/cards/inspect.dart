@@ -249,12 +249,10 @@ class PileStrip extends StatelessWidget {
     required this.pack,
     required this.ids,
     required this.title,
-    this.onDisarm,
   });
   final KPack pack;
   final List<String> ids;
   final String title;
-  final ValueChanged<int>? onDisarm;
 
   @override
   Widget build(BuildContext context) => AlertDialog(
@@ -266,7 +264,7 @@ class PileStrip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (ids.isEmpty) Text(context.tr('battle.empty')),
-            for (final (i, id) in ids.reversed.indexed)
+            for (final id in ids.reversed)
               ListTile(
                 onTap: () => inspectCard(context, pack, id),
                 title: Text(pack.name(id)),
@@ -275,21 +273,10 @@ class PileStrip extends StatelessWidget {
                   kindIcon(pack.rules[id].kind),
                   color: factionColor(pack, pack.rules[id].faction),
                 ),
-                trailing: onDisarm != null
-                    ? TextButton(
-                        key: ValueKey('disarm-${ids.length - 1 - i}'),
-                        onPressed: () {
-                          Navigator.pop(context);
-                          onDisarm!(ids.length - 1 - i);
-                        },
-                        child: Text(
-                          context.tr('battle.disarm', pack.rules[id].cost),
-                        ),
-                      )
-                    : Text(
-                        '${pack.rules[id].cost}',
-                        style: figures(18, color: Tone.gold),
-                      ),
+                trailing: Text(
+                  '${pack.rules[id].cost}',
+                  style: figures(18, color: Tone.gold),
+                ),
               ),
           ],
         ),

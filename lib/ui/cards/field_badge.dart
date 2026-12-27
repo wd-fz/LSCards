@@ -6,13 +6,14 @@ import 'stock.dart';
 /// Dark enamel number plaques. Only changed values use a coloured backing.
 /// A corner arrow also conveys the change when colour is hard to distinguish.
 class FieldStat extends StatelessWidget {
-  const FieldStat.cost(this.number, {super.key})
+  const FieldStat.cost(this.number, {super.key, this.reserved = false})
     : cost = true,
       raised = false,
       wounded = false,
       headquarters = false;
   const FieldStat.attack(this.number, {super.key, this.raised = false})
     : cost = false,
+      reserved = false,
       wounded = false,
       headquarters = false;
   const FieldStat.defense(
@@ -21,14 +22,17 @@ class FieldStat extends StatelessWidget {
     this.raised = false,
     this.wounded = false,
     this.headquarters = false,
-  }) : cost = false;
+  }) : cost = false,
+       reserved = false;
 
   final int? number;
-  final bool cost, raised, wounded, headquarters;
+  final bool cost, raised, wounded, headquarters, reserved;
 
   @override
   Widget build(BuildContext context) {
-    if (cost) return _Number(number);
+    if (cost) {
+      return _Number(number, color: reserved ? Stock.black : Stock.ivory);
+    }
     final color = wounded
         ? const Color(0xff812c25)
         : raised

@@ -544,8 +544,9 @@ class BattleBoard extends StatelessWidget {
               card: pack.rules[piece.cardId],
               key: ValueKey('unit-${piece.uid}'),
               unit: piece,
-              selected: choice.same(selected),
-              available: available && selected == null,
+              selected: choice.same(selected) || choice.same(input.reading),
+              available:
+                  available && (selected == null || choice.same(selected)),
               tilt: false,
               burn: burn ? t : 0,
               flash: damaged ? math.pow(1 - t, 3).toDouble() : 0,
@@ -573,6 +574,15 @@ class BattleBoard extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             card,
+            if (piece.masked && choice.same(input.reading))
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: corners,
+                    border: Border.all(color: Tone.mint, width: 3),
+                  ),
+                ),
+              ),
             if (highlight)
               IgnorePointer(
                 child: DecoratedBox(
@@ -830,12 +840,9 @@ class _Lane extends StatelessWidget {
       1 => 'battle.front',
       _ => 'battle.self',
     });
-    final count = view.pieces
-        .where((p) => cellOf(p, view.side).row == row)
-        .length;
     final side = grid.sideLabels;
     return CustomPaint(
-      painter: _FormationLines(grid, count, front),
+      painter: _FormationLines(grid, front),
       child: side || grid.labelHeight > 0
           ? Align(
               alignment: side ? Alignment.centerLeft : Alignment.topCenter,
@@ -885,12 +892,9 @@ class _Lane extends StatelessWidget {
   }
 }
 
-/// Use the same centered formation as the pieces. Even formations leave a
-/// half-space on either side, so only outline complete, unoccupied slots.
 class _FormationLines extends CustomPainter {
-  const _FormationLines(this.grid, this.count, this.front);
+  const _FormationLines(this.grid, this.front);
   final _Grid grid;
-  final int count;
   final bool front;
 
   @override
@@ -899,15 +903,6 @@ class _FormationLines extends CustomPainter {
       ..color = const Color(0x55f5e9cf)
       ..strokeWidth = grid.sideLabels ? 1.5 : 1
       ..style = PaintingStyle.stroke;
-    final slots = count == 0 || count.isOdd ? 5 : 4;
-    for (var i = 0; i < slots; i++) {
-      if (i >= (slots - count) ~/ 2 && i < (slots + count) ~/ 2) continue;
-      final rect = grid.slot((row: 0, slot: i), slots).deflate(1);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(6)),
-        line,
-      );
-    }
     final w = size.width;
     final h = size.height;
     if (grid.sideLabels) {
@@ -949,7 +944,7 @@ class _FormationLines extends CustomPainter {
 
   @override
   bool shouldRepaint(_FormationLines old) =>
-      old.count != count || old.front != front || old.grid.size != grid.size;
+      old.front != front || old.grid.size != grid.size;
 }
 
 class _Insertion extends StatefulWidget {

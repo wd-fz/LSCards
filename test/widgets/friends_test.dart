@@ -39,6 +39,43 @@ void main() {
     });
   }
 
+  testWidgets('好友先确认时，后手已经勾选的牌和正在看的大图保持不变', (t) async {
+    final controller = MatchController.start(
+      base,
+      Lineup(
+        a: Deck.starter(base.rules, 'tide', '甲'),
+        b: Deck.starter(base.rules, 'ridge', '乙'),
+        seed: 107,
+        mode: MatchMode.online,
+      ),
+    );
+    addTearDown(controller.close);
+    final guest = PlaySession.online(base, controller, controller.active.other);
+    await mount(
+      t,
+      BattleScreen(session: guest, pack: base),
+      viewport: const Size(844, 390),
+    );
+    expect(by('mulligan-4'), findsOneWidget);
+    expect(find.text('等待好友换牌'), findsNothing);
+    await click(t, 'mulligan-1');
+    await click(t, 'mulligan-4');
+    await capture(t, 'simultaneous');
+    await t.longPress(by('mulligan-2'));
+    await t.pumpAndSettle();
+    expect(by('enlarged-card'), findsOneWidget);
+    await controller.dispatch(controller.active, Mulligan([2]));
+    await t.pumpAndSettle();
+    expect(by('enlarged-card'), findsOneWidget);
+    await click(t, 'enlarged-card');
+    expect(find.byIcon(Icons.sync), findsNWidgets(3));
+    await click(t, 'mulligan-go');
+    expect(controller.revision, 2);
+    expect((controller.log.actions.last.action as Mulligan).indices, [1, 4]);
+    expect(guest.view!.phase, Phase.battle);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets(
     'guest confirms first and enters battle when both seats confirm',
     (t) async {

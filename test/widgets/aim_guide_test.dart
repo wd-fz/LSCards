@@ -91,18 +91,12 @@ void main() {
   late BattleInput input;
   final guides = <Sight?>[];
   final actions = <GameAction>[];
-  final inspected = <String>[];
 
   Future<void> show(WidgetTester t) async {
     guides.clear();
     actions.clear();
-    inspected.clear();
     final director = AnimationDirector(t);
-    input = BattleInput(
-      actions.add,
-      (id, unit) => inspected.add(id),
-      guide: guides.add,
-    );
+    input = BattleInput(actions.add, guide: guides.add);
     addTearDown(director.dispose);
     addTearDown(input.dispose);
     await t.pumpWidget(
@@ -150,7 +144,8 @@ void main() {
     await show(t);
     await t.tap(by('hand-0'));
     await t.pumpAndSettle();
-    expect(inspected, ['scout']);
+    expect(input.reading?.hand, 0);
+    expect(input.enlarged, isNull);
     expect(actions, isEmpty);
     expect(guides, isEmpty);
     final from = center(t, 'hand-0');
@@ -220,7 +215,8 @@ void main() {
       }
       expect(guides.where((s) => s == null), hasLength(3));
       expect(actions, isEmpty);
-      expect(inspected, isEmpty);
+      expect(input.reading, isNull);
+      expect(input.enlarged, isNull);
     },
   );
 
@@ -287,7 +283,8 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(actions, [legal[5], legal[6]]);
-    expect(inspected, isEmpty);
+    expect(input.reading, isNull);
+    expect(input.enlarged, isNull);
   });
 
   testWidgets(
@@ -306,7 +303,8 @@ void main() {
       await t.tap(by('unit-4'));
       await t.pumpAndSettle();
       expect(actions, [legal[4]]);
-      expect(inspected, isEmpty);
+      expect(input.reading, isNull);
+      expect(input.enlarged, isNull);
       expect(input.selection, isNull);
     },
   );

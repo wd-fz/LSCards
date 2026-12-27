@@ -93,6 +93,7 @@ final class FriendVault {
     // Previous results remain viewable. A ticket can only resume under
     // the exact rules with which it was issued.
     for (final edition in [
+      _pack.beforeSupport,
       _pack.beforeReinforcements,
       _pack.beforeConvert,
       _pack.beforeCounters,

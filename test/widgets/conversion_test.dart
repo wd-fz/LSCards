@@ -81,17 +81,26 @@ void main() {
       );
       await click(t, 'hand-0');
       await capture(t, 'convert-detail-$w');
-      expect(by('inspect-dialog-river.barter'), findsOneWidget);
-      expect(by('inspect-convert-neutral.stock'), findsOneWidget);
-      await press(t, 'inspect-convert-neutral.stock');
-      expect(
-        t
-            .widgetList<BattleCardWidget>(find.byType(BattleCardWidget))
-            .any((w) => w.card.id == 'neutral.stock'),
-        true,
-      );
-      await capture(t, 'convert-result-$w');
-      await back(t);
+      if (vp.height >= vp.width) {
+        expect(by('inspect-dialog-river.barter'), findsNothing);
+        expect(by('inspect-convert-neutral.stock'), findsNothing);
+        await t.longPress(by('hand-0'));
+        await t.pumpAndSettle();
+        expect(by('card-zoom'), findsOneWidget);
+        await click(t, 'enlarged-card');
+      } else {
+        expect(by('inspect-dialog-river.barter'), findsOneWidget);
+        expect(by('inspect-convert-neutral.stock'), findsOneWidget);
+        await press(t, 'inspect-convert-neutral.stock');
+        expect(
+          t
+              .widgetList<BattleCardWidget>(find.byType(BattleCardWidget))
+              .any((w) => w.card.id == 'neutral.stock'),
+          true,
+        );
+        await capture(t, 'convert-result-$w');
+        await back(t);
+      }
       await back(t);
       expect(session.view!.revision, 0);
       for (final cancel in [true, false]) {

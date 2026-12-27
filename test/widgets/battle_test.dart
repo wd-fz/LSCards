@@ -1,4 +1,5 @@
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/deck/deck.dart';
@@ -218,9 +219,13 @@ void main() {
       final game = newGame(two: true);
       await mount(t, BattleScreen(session: game, pack: base));
       await capture(t, 'mulligan');
-      await click(t, 'mulligan-zoom-0');
-      expect(by('inspect-toggle-0'), findsOneWidget);
-      await click(t, 'inspect-toggle-0');
+      await t.longPress(by('mulligan-0'));
+      await t.pumpAndSettle();
+      expect(by('card-zoom'), findsOneWidget);
+      expect(find.byType(Dialog), findsNothing);
+      await click(t, 'enlarged-card');
+      expect(by('card-zoom'), findsNothing);
+      await click(t, 'mulligan-0');
       await click(t, 'mulligan-go');
       expect(find.byType(BattleCardWidget), findsNothing);
       expect(game.view, isNull);
@@ -318,7 +323,38 @@ void main() {
         expect(center(6), closeTo(start, .1));
         expect(by('cell-2-1'), findsNothing);
         await click(t, 'hand-0');
-        expect(by('inspect-dialog-${game.view!.hand.first}'), findsOneWidget);
+        final portrait = dimensions.height >= dimensions.width;
+        expect(
+          by('inspect-dialog-${game.view!.hand.first}'),
+          portrait ? findsNothing : findsOneWidget,
+        );
+        expect(
+          t
+              .widget<BattleCardWidget>(
+                find.descendant(
+                  of: by('hand-0'),
+                  matching: find.byType(BattleCardWidget),
+                ),
+              )
+              .selected,
+          isTrue,
+        );
+        if (portrait) {
+          expect(by('dock-reason'), findsNothing);
+          await click(t, 'hand-0');
+          expect(
+            t
+                .widget<BattleCardWidget>(
+                  find.descendant(
+                    of: by('hand-0'),
+                    matching: find.byType(BattleCardWidget),
+                  ),
+                )
+                .selected,
+            isFalse,
+          );
+          await click(t, 'hand-0');
+        }
         expect(game.view!.revision, 0);
         expect(by('cell-2-1'), findsNothing);
         await back(t);
@@ -337,7 +373,10 @@ void main() {
         expect(center(1), closeTo(start, .1));
         expect((center(8) + center(6)) / 2, closeTo(start, .1));
         await click(t, 'unit-8');
-        expect(find.text('当前词条 · 闪击'), findsOneWidget);
+        expect(
+          find.text('当前词条 · 闪击'),
+          portrait ? findsNothing : findsOneWidget,
+        );
         await back(t);
         final attack = await beginDrag(t, 'unit-8');
         expect(
@@ -382,45 +421,150 @@ void main() {
     );
   }
 
-  testWidgets('a primed counter can be cancelled and refunded from its pile', (
-    t,
-  ) async {
-    final game = PlaySession.sandbox(
-      base,
-      MatchState(
-        phase: Phase.battle,
-        active: Side.a,
-        turn: 5,
-        nextUid: 3,
-        rng: 71,
-        a: Commander(
-          faction: 'tide',
-          hand: ['tide.radar'],
-          credits: 3,
-          capacity: 3,
-        ),
-        b: Commander(faction: 'ridge'),
-        pieces: [
-          Piece.deploy(1, Side.a, base.rules['tide.hq'], 0, fresh: false),
-          Piece.deploy(2, Side.b, base.rules['ridge.hq'], 0, fresh: false),
-        ],
+  MatchState counterTable() => MatchState(
+    phase: Phase.battle,
+    turn: 5,
+    nextUid: 3,
+    rng: 71,
+    a: Commander(
+      faction: 'tide',
+      hand: ['tide.radar', 'tide.guard', 'tide.radar', 'tide.coast'],
+      credits: 8,
+      capacity: 8,
+      revealed: [0, 1],
+    ),
+    b: Commander(faction: 'ridge', hand: ['ridge.guard']),
+    pieces: [
+      Piece.deploy(1, Side.a, base.rules['tide.hq'], 0, fresh: false),
+      Piece.deploy(2, Side.b, base.rules['ridge.hq'], 0, fresh: false),
+    ],
+  );
+  testWidgets('两张同名反制按原位亮费，撤回、部署及重挂映射到正确的牌', (t) async {
+    final game = PlaySession.sandbox(base, counterTable());
+    await mount(
+      t,
+      BattleScreen(session: game, pack: base),
+      viewport: const Size(390, 844),
+    );
+    BattleCardWidget card(int position) => t.widget<BattleCardWidget>(
+      find.descendant(
+        of: by('hand-$position'),
+        matching: find.byType(BattleCardWidget),
       ),
     );
-    await mount(t, BattleScreen(session: game, pack: base));
-    await click(t, 'hand-0');
-    expect(game.view!.secrets, isEmpty);
-    expect(by('inspect-dialog-tide.radar'), findsOneWidget);
-    await back(t);
+    await dragTo(t, 'hand-2', 'play-field');
     await dragTo(t, 'hand-0', 'play-field');
-    expect(game.view!.secrets, ['tide.radar']);
-    expect(game.view!.me.credits, 1);
-    await click(t, 'my-counters');
-    await click(t, 'disarm-0');
-    expect(game.view!.hand, ['tide.radar']);
-    expect(game.view!.me.credits, 3);
-    expect(game.view!.secrets, isEmpty);
+    expect(game.view!.me.credits, 4);
+    expect(
+      [for (var i = 0; i < 4; i++) card(i).reserved],
+      [true, false, true, false],
+    );
+    expect(card(0).known, isTrue);
+    expect(card(2).known, isFalse);
+    expect(card(1).card.id, 'tide.guard');
+    expect(card(3).card.id, 'tide.coast');
+    await capture(t, 'counter-hand');
+    await t.longPress(by('hand-2'));
+    await t.pumpAndSettle();
+    expect(by('enlarged-card'), findsOneWidget);
+    await click(t, 'enlarged-card');
+    await click(t, 'disarm-1');
+    expect(game.view!.me.credits, 6);
+    expect(card(0).reserved, isFalse);
+    expect(card(2).reserved, isTrue);
+    await dragTo(t, 'hand-1', 'cell-2-0');
+    expect(game.view!.piece(3)?.cardId, 'tide.guard');
+    expect(card(1).reserved, isTrue);
+    await dragTo(t, 'hand-0', 'play-field');
+    expect(game.view!.secrets, ['tide.radar', 'tide.radar']);
+    expect(card(2).card.id, 'tide.coast');
+    await t.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await t.pumpAndSettle();
+    expect(card(1).selected, isTrue);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(card(1).reserved, isFalse);
+    expect(card(0).reserved, isTrue);
     expect(t.takeException(), isNull);
   });
+  testWidgets('敌方激活和撤回不关闭大图，不显示反制提示、费用或手牌变化', (t) async {
+    final controller = MatchController.sandbox(base, counterTable());
+    addTearDown(controller.close);
+    final guest = PlaySession.online(base, controller, Side.b);
+    await mount(t, BattleScreen(session: guest, pack: base));
+    await t.longPress(by('hand-0'));
+    await t.pumpAndSettle();
+    for (final action in [const Play(0), const Disarm(0)]) {
+      final update = await controller.dispatch(Side.a, action);
+      expect(update.accepted, isTrue);
+      expect(update.events, isEmpty);
+      await t.pumpAndSettle();
+      expect(by('enlarged-card'), findsOneWidget);
+      expect(guest.view!.opponent.handCount, 4);
+      expect(guest.view!.opponent.credits, 8);
+      expect(guest.view!.opponent.secretCount, 0);
+      expect(guest.view!.opponent.revealed, {0: 'tide.radar', 1: 'tide.guard'});
+      expect(find.textContaining('激活反制'), findsNothing);
+      expect(by('disarm-0'), findsNothing);
+    }
+    await click(t, 'enlarged-card');
+    await click(t, 'battle-log');
+    expect(find.textContaining('反制'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets(
+    'a primed counter remains in hand, tap the illuminated cost to refund',
+    (t) async {
+      final game = PlaySession.sandbox(
+        base,
+        MatchState(
+          phase: Phase.battle,
+          active: Side.a,
+          turn: 5,
+          nextUid: 3,
+          rng: 71,
+          a: Commander(
+            faction: 'tide',
+            hand: ['tide.radar'],
+            credits: 3,
+            capacity: 3,
+          ),
+          b: Commander(faction: 'ridge'),
+          pieces: [
+            Piece.deploy(1, Side.a, base.rules['tide.hq'], 0, fresh: false),
+            Piece.deploy(2, Side.b, base.rules['ridge.hq'], 0, fresh: false),
+          ],
+        ),
+      );
+      await mount(t, BattleScreen(session: game, pack: base));
+      await click(t, 'hand-0');
+      expect(game.view!.secrets, isEmpty);
+      expect(by('inspect-dialog-tide.radar'), findsOneWidget);
+      await back(t);
+      await dragTo(t, 'hand-0', 'play-field');
+      expect(game.view!.secrets, ['tide.radar']);
+      expect(game.view!.me.credits, 1);
+      expect(by('my-counters'), findsNothing);
+      expect(game.view!.me.handCount, 1);
+      final held = t.widget<BattleCardWidget>(
+        find.descendant(
+          of: by('hand-0'),
+          matching: find.byType(BattleCardWidget),
+        ),
+      );
+      expect(held.reserved, isTrue);
+      expect(held.available, isFalse);
+      expect(held.selected, isFalse);
+      expect(held.card.id, 'tide.radar');
+      await capture(t, 'reserved');
+      await click(t, 'disarm-0');
+      expect(game.view!.hand, ['tide.radar']);
+      expect(game.view!.me.credits, 3);
+      expect(game.view!.secrets, isEmpty);
+      expect(t.takeException(), isNull);
+    },
+  );
 
   testWidgets('pointer path deploys a card, advances and aims at a unit', (
     t,

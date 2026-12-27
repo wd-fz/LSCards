@@ -98,6 +98,32 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
   final base = endpoint == null ? null : Uri.parse(endpoint);
   for (final worker in [null, ?base]) {
     final transport = worker == null ? 'LAN' : 'Worker';
+    test('$transport 双方同时确认换牌，两个选择各提交一次', () async {
+      final pair = await _playing(load(), worker);
+      final a = pair.a, b = pair.b;
+      final first = a.session!.active;
+      for (final seat in [a, b]) {
+        expect(seat.sequence, 0);
+        expect(seat.session!.canInput, isTrue);
+        expect(seat.session!.view!.allowsOpening(Mulligan([0, 2])), isTrue);
+      }
+      final updates = await Future.wait([
+        a.session!.submit(Mulligan([0, 2])),
+        b.session!.submit(Mulligan([1])),
+      ]);
+      expect(updates.every((m) => m.accepted), isTrue);
+      expect(updates.where((m) => m.queued), hasLength(1));
+      await waitFor(a, () => a.sequence >= 2);
+      await waitFor(b, () => b.sequence >= 2);
+      expect(a.stateHash, b.stateHash);
+      for (final seat in [a, b]) {
+        expect(seat.sequence, 2);
+        expect(seat.ticket.opening, isNull);
+        expect(seat.session!.view!.phase, Phase.battle);
+        expect(seat.session!.active, first);
+      }
+    });
+
     test('$transport 手选转换按一次提交，双方重连后复现原手牌位置', () async {
       final source = load();
       // Every starter draw in this mod exercises a selection regardless of

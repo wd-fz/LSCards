@@ -421,6 +421,17 @@ void main() {
     await trial.session.close();
   });
 
+  test('1.7.1 随附实战回放按原版规则完整核验', () {
+    final log = MatchLog.decode(
+      File('docs/replays/v1.7.1.txt').readAsStringSync(),
+    );
+    final replay = ReplayTimeline.verify(pack, log);
+    expect(replay.turns, 27);
+    expect(replay.length, log.actions.length + 1);
+    expect(replay.historicalPack(0), same(pack.beforeSupport));
+    expect(replay.winner, isNotNull);
+  });
+
   for (final (version, old, hash, size) in [
     (
       '1.6.x',
@@ -433,6 +444,12 @@ void main() {
       pack.beforeReinforcements!,
       '8cb5d702a60ba318f2d05150f4df6f3a409c9a0f62d2653189b361ecec25c95f',
       321,
+    ),
+    (
+      '1.7.1',
+      pack.beforeSupport!,
+      'ed2c3cb9303ad3c5d698bdc9a08aabe57acf16a56018672c33d132f0b69d24d0',
+      337,
     ),
   ]) {
     test('$version 规则摘要和已下过的操作按旧版核验，存档可续局', () async {

@@ -109,6 +109,42 @@ void main() {
     await capture(t, 'rank-lineup');
   });
 
+  testWidgets('十国支援牌均有独立插画，指令和反制使用叹号和问号', (t) async {
+    final cards =
+        base.rules.cards.values
+            .where((c) => !base.beforeSupport!.rules.cards.containsKey(c.id))
+            .toList()
+          ..sort(
+            (a, b) => base.style(a.id).index.compareTo(base.style(b.id).index),
+          );
+    expect(cards, hasLength(20));
+    expect(kindIcon(CardKind.order), Icons.priority_high_rounded);
+    expect(kindIcon(CardKind.counter), Icons.question_mark_rounded);
+    await mount(
+      t,
+      Scaffold(
+        backgroundColor: Stock.leather,
+        body: Center(
+          child: Wrap(
+            spacing: 16,
+            runSpacing: 16,
+            children: [
+              for (final card in cards)
+                SizedBox(
+                  width: 240,
+                  height: 336,
+                  child: BattleCardWidget(card: card, pack: base, tilt: false),
+                ),
+            ],
+          ),
+        ),
+      ),
+      viewport: const Size(1296, 1424),
+    );
+    expect(t.takeException(), isNull);
+    await capture(t, 'support-lineup');
+  });
+
   if (const bool.fromEnvironment('CAPTURE')) {
     for (final id in [
       'ridge.guard',

@@ -11,17 +11,10 @@ final class PublicCommander {
       capacity = p.capacity,
       fatigue = p.fatigue,
       morale = p.morale,
-      revealed = opponent
-          ? p.publicIntel
-          : p.revealed.isEmpty
-          ? const {}
-          : Map.unmodifiable({
-              for (final i in p.revealed)
-                if (i >= 0 && i < p.hand.length) i: p.hand[i],
-            }),
+      revealed = p.publicIntel,
       reserve = p.reserve,
       deckCount = p.deck.length,
-      handCount = opponent ? p.handSize : p.hand.length,
+      handCount = p.handSize,
       secretCount = opponent ? 0 : p.secrets.length,
       discard = p.discard;
 
@@ -52,6 +45,7 @@ final class PlayerView {
          opponent: true,
        ),
        hand = state.player(side).hand,
+       handOrder = state.player(side).handOrder,
        secrets = state.player(side).secrets,
        homeImmune = state.pieces.any(
          (u) =>
@@ -78,11 +72,19 @@ final class PlayerView {
   final int turn, revision;
   final PublicCommander me, opponent;
   final List<String> hand, secrets;
+  final List<int> handOrder;
+  bool reserved(int index) => index >= hand.length;
+  String handCard(int index) =>
+      reserved(index) ? secrets[index - hand.length] : hand[index];
   final List<Piece> pieces;
   final List<GameAction> legal, afterReserve;
   final Set<String> _formation;
   final bool homeImmune;
   int moraleCost(CardDef card) => cooperationCost(card, _formation, me.morale);
+
+  bool allowsOpening(Mulligan choice) =>
+      phase == Phase.mulligan &&
+      legal.whereType<Mulligan>().any((a) => a.sameSelection(choice));
 
   bool get canAct => phase == Phase.mulligan
       ? legal.any((a) => a is Mulligan)

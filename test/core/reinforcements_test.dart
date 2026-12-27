@@ -19,7 +19,11 @@ void main() {
 
   test('十个阵营各两张可组转换牌，专属盟国无精英，所有新牌进入联合预组', () {
     final additions = pack.rules.cards.values
-        .where((c) => !pack.beforeReinforcements!.rules.cards.containsKey(c.id))
+        .where(
+          (c) =>
+              pack.beforeSupport!.rules.cards.containsKey(c.id) &&
+              !pack.beforeReinforcements!.rules.cards.containsKey(c.id),
+        )
         .toList();
     expect(additions, hasLength(16));
     expect(additions.singleWhere((c) => !c.collectible).id, 'neutral.launch');

@@ -8176,5 +8176,638 @@
     "traits": [
       "blitz"
     ]
+  },
+  {
+    "id": "tide.swell",
+    "faction": "tide",
+    "kind": "fighter",
+    "cost": 3,
+    "rarity": "limited",
+    "operation": 1,
+    "attack": 2,
+    "health": 3,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      },
+      {
+        "trigger": "death",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ridge.tow",
+    "faction": "ridge",
+    "kind": "tank",
+    "cost": 4,
+    "rarity": "limited",
+    "operation": 1,
+    "attack": 2,
+    "health": 4,
+    "traits": [
+      "armor"
+    ],
+    "armor": 1,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "heal",
+            "selector": {
+              "target": "adjacent",
+              "side": "ally"
+            },
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "river.ford",
+    "faction": "river",
+    "kind": "infantry",
+    "cost": 2,
+    "rarity": "standard",
+    "operation": 1,
+    "attack": 1,
+    "health": 2,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "buff",
+            "selector": {
+              "target": "adjacent",
+              "side": "ally",
+              "kind": "infantry"
+            },
+            "amount": 1,
+            "defense": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ember.hillgun",
+    "faction": "ember",
+    "kind": "artillery",
+    "cost": 4,
+    "rarity": "special",
+    "operation": 1,
+    "attack": 3,
+    "health": 2,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "enemyHq"
+            },
+            "amount": 2
+          }
+        ]
+      },
+      {
+        "trigger": "death",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pine.cedar",
+    "faction": "pine",
+    "kind": "tank",
+    "cost": 5,
+    "rarity": "special",
+    "operation": 2,
+    "attack": 4,
+    "health": 4,
+    "traits": [
+      "ambush"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "grant",
+            "selector": {
+              "target": "adjacent",
+              "side": "ally"
+            },
+            "amount": 1,
+            "trait": "smoke"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dune.halftrack",
+    "faction": "dune",
+    "kind": "tank",
+    "cost": 3,
+    "rarity": "limited",
+    "operation": 1,
+    "attack": 3,
+    "health": 2,
+    "traits": [
+      "blitz"
+    ],
+    "abilities": [
+      {
+        "trigger": "death",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reef.gannet",
+    "faction": "reef",
+    "kind": "bomber",
+    "cost": 4,
+    "rarity": "limited",
+    "operation": 1,
+    "attack": 3,
+    "health": 3,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "pin",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "frost.ski",
+    "faction": "frost",
+    "kind": "infantry",
+    "cost": 2,
+    "rarity": "standard",
+    "operation": 1,
+    "attack": 2,
+    "health": 1,
+    "traits": [
+      "mountain"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ],
+        "condition": {
+          "test": "frontline",
+          "side": "enemy"
+        }
+      }
+    ]
+  },
+  {
+    "id": "forge.railgun",
+    "faction": "forge",
+    "kind": "artillery",
+    "cost": 6,
+    "rarity": "special",
+    "operation": 2,
+    "attack": 4,
+    "health": 5,
+    "traits": [
+      "armor"
+    ],
+    "armor": 1,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "allEnemies"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dusk.nighthawk",
+    "faction": "dusk",
+    "kind": "fighter",
+    "cost": 4,
+    "rarity": "limited",
+    "operation": 1,
+    "attack": 3,
+    "health": 3,
+    "traits": [
+      "blitz"
+    ],
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tide.beacon",
+    "faction": "tide",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "summon",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2,
+            "token": "tide.sailor"
+          }
+        ]
+      },
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ],
+        "condition": {
+          "test": "frontline"
+        }
+      }
+    ]
+  },
+  {
+    "id": "ridge.viaduct",
+    "faction": "ridge",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "standard",
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "summon",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1,
+            "token": "ridge.reserve"
+          },
+          {
+            "type": "heal",
+            "selector": {
+              "target": "allAllies",
+              "kind": "infantry"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "river.airlift",
+    "faction": "river",
+    "kind": "order",
+    "cost": 2,
+    "rarity": "standard",
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "heal",
+            "selector": {
+              "target": "manual",
+              "side": "ally"
+            },
+            "amount": 3
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ember.crater",
+    "faction": "ember",
+    "kind": "order",
+    "cost": 3,
+    "rarity": "limited",
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "damage",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 3
+          },
+          {
+            "type": "pin",
+            "selector": {
+              "target": "manual",
+              "side": "enemy"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pine.palisade",
+    "faction": "pine",
+    "kind": "order",
+    "cost": 4,
+    "rarity": "limited",
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "deploy",
+        "effects": [
+          {
+            "type": "summon",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1,
+            "token": "pine.warden"
+          },
+          {
+            "type": "heal",
+            "selector": {
+              "target": "allAllies"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dune.mirage",
+    "faction": "dune",
+    "kind": "counter",
+    "cost": 2,
+    "rarity": "standard",
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "enemyAttack",
+        "effects": [
+          {
+            "type": "cancel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          },
+          {
+            "type": "retreat",
+            "selector": {
+              "target": "source",
+              "side": "enemy"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reef.flak",
+    "faction": "reef",
+    "kind": "counter",
+    "cost": 2,
+    "rarity": "limited",
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "enemyPlay",
+        "effects": [
+          {
+            "type": "cancel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          },
+          {
+            "type": "draw",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          }
+        ],
+        "condition": {
+          "test": "kind",
+          "kind": "bomber"
+        }
+      }
+    ]
+  },
+  {
+    "id": "frost.derail",
+    "faction": "frost",
+    "kind": "counter",
+    "cost": 3,
+    "rarity": "special",
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "enemyPlay",
+        "effects": [
+          {
+            "type": "cancel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          },
+          {
+            "type": "heal",
+            "selector": {
+              "target": "ownHq"
+            },
+            "amount": 3
+          }
+        ],
+        "condition": {
+          "test": "kind",
+          "kind": "tank"
+        }
+      }
+    ]
+  },
+  {
+    "id": "forge.slag",
+    "faction": "forge",
+    "kind": "counter",
+    "cost": 3,
+    "rarity": "limited",
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "enemyAttack",
+        "effects": [
+          {
+            "type": "cancel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          },
+          {
+            "type": "damage",
+            "selector": {
+              "target": "allEnemies"
+            },
+            "amount": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dusk.wiretap",
+    "faction": "dusk",
+    "kind": "counter",
+    "cost": 2,
+    "rarity": "limited",
+    "operation": 0,
+    "attack": 0,
+    "health": 0,
+    "abilities": [
+      {
+        "trigger": "enemyPlay",
+        "effects": [
+          {
+            "type": "cancel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 1
+          },
+          {
+            "type": "intel",
+            "selector": {
+              "target": "self"
+            },
+            "amount": 2
+          }
+        ],
+        "condition": {
+          "test": "kind",
+          "kind": "order"
+        }
+      }
+    ]
   }
 ]

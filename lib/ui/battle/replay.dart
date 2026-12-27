@@ -11,7 +11,7 @@ import '../../state/animation_director.dart';
 import '../../state/desk.dart';
 import '../../state/match_controller.dart';
 import '../../state/session.dart';
-import '../cards/inspect.dart';
+import 'card_zoom.dart';
 import '../style.dart';
 import '../words.dart';
 import 'audio.dart';
@@ -43,10 +43,7 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen>
     with TickerProviderStateMixin {
   late final _sound = TableAudio(widget.pack);
   late final _director = AnimationDirector(this);
-  late final _input = BattleInput((_) {}, (id, unit) {
-    _stop();
-    inspectCard(context, _displayPack, id, piece: unit);
-  });
+  late final _input = BattleInput((_) {}, onZoom: _stop);
   late int _frame = widget.startAt;
   KPack get _displayPack =>
       widget.timeline.historicalPack(_frame) ?? widget.pack;
@@ -72,6 +69,7 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen>
 
   void _seek(int value) {
     _stop();
+    _input.clear();
     setState(() => _frame = value);
   }
 
@@ -109,6 +107,12 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen>
       onEffect: _sound.play,
     );
     if (!mounted || _timer != playback) return;
+    if (_input.hasFocus) {
+      _input.refresh(
+        widget.timeline.view(_frame, _side),
+        widget.timeline.view(next, _side),
+      );
+    }
     setState(() => _frame = next);
     if (_frame == _last) _stop(finished: true);
   }
@@ -167,6 +171,7 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen>
 
   void _switchSide() {
     _stop();
+    _input.clear();
     setState(() => _side = _side.other);
   }
 
@@ -185,7 +190,7 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen>
     final width = MediaQuery.sizeOf(context).width;
     final small = width < 650;
     final tiny = width < 365;
-    return CallbackShortcuts(
+    final page = CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
             _seek(math.max(0, _frame - 1)),
@@ -335,11 +340,14 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen>
                   ),
                   SizedBox(
                     height: math.min(160, c.maxHeight * (short ? .20 : .24)),
-                    child: HandFan(
-                      pack: _displayPack,
-                      view: v,
-                      input: _input,
-                      interactive: false,
+                    child: ListenableBuilder(
+                      listenable: _input,
+                      builder: (context, _) => HandFan(
+                        pack: _displayPack,
+                        view: v,
+                        input: _input,
+                        interactive: false,
+                      ),
                     ),
                   ),
                   _controls(small),
@@ -349,6 +357,23 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen>
           ),
         ),
       ),
+    );
+    return ListenableBuilder(
+      listenable: _input,
+      builder: (_, child) => PopScope(
+        canPop: _input.enlarged == null,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) _input.back();
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ExcludeFocus(excluding: _input.enlarged != null, child: child!),
+            CardZoom(input: _input, pack: _displayPack, view: v),
+          ],
+        ),
+      ),
+      child: page,
     );
   }
 

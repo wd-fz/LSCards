@@ -5,6 +5,7 @@ import 'package:lscards/core/core.dart';
 import 'package:lscards/state/session.dart';
 import 'package:lscards/state/store.dart';
 import 'package:lscards/ui/battle/screen.dart';
+import 'package:lscards/ui/cards/battle_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'harness.dart';
@@ -13,6 +14,15 @@ import 'playthrough_test.dart' show issue;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(prepareUi);
+  BattleCardWidget enlarged(WidgetTester t) {
+    expect(find.byType(Dialog), findsNothing);
+    return t.widget<BattleCardWidget>(
+      find.descendant(
+        of: by('enlarged-card'),
+        matching: find.byType(BattleCardWidget),
+      ),
+    );
+  }
 
   Future<PlaySession> open(
     WidgetTester t,
@@ -70,14 +80,19 @@ void main() {
     await issue(t, const Play(0));
     await t.longPress(by('hand-0'));
     await t.pumpAndSettle();
-    expect(find.textContaining('山地 +4/+4 · 预计入场 7/8'), findsOneWidget);
+    expect(enlarged(t).mountain, 4);
+    expect(
+      find.descendant(of: by('enlarged-card'), matching: find.text('+4/+4')),
+      findsOneWidget,
+    );
     await capture(t, 'reinforce-phone');
     await t.tapAt(const Offset(12, 12));
     await t.pumpAndSettle();
     await issue(t, const Play(0, slot: 0));
     await t.longPress(by('unit-7'));
     await t.pumpAndSettle();
-    expect(find.textContaining('攻击 7   /   防御 8'), findsOneWidget);
+    expect(enlarged(t).inspected!.attack, 7);
+    expect(enlarged(t).inspected!.health, 8);
     expect(find.textContaining('预计入场'), findsNothing);
     await capture(t, 'reinforce-phone-stats');
   });
@@ -101,7 +116,7 @@ void main() {
         await capture(t, 'link-result');
         await t.longPress(by('unit-3'));
         await t.pumpAndSettle();
-        expect(find.textContaining('钳击 +2 攻击'), findsWidgets);
+        expect(enlarged(t).inspected!.links, isNotEmpty);
       }
       expect(game.view!.revision, 1);
       expect(game.view!.me.credits, 4);
@@ -115,8 +130,8 @@ void main() {
     expect(find.byIcon(Icons.shield), findsWidgets);
     await t.longPress(by('unit-3'));
     await t.pumpAndSettle();
-    expect(find.textContaining('当前词条'), findsOneWidget);
-    expect(find.textContaining('免疫'), findsWidgets);
+    expect(find.textContaining('当前词条'), findsNothing);
+    expect(enlarged(t).inspected!.immune, isTrue);
     await t.tapAt(const Offset(12, 12));
     await t.pumpAndSettle();
     await issue(t, const Attack(3, 2));
@@ -143,7 +158,8 @@ void main() {
     expect(game.view!.piece(3)!.health, 6);
     await t.longPress(by('unit-3'));
     await t.pumpAndSettle();
-    expect(find.textContaining('攻击 3   /   防御 6'), findsOneWidget);
+    expect(enlarged(t).inspected!.attack, 3);
+    expect(enlarged(t).inspected!.health, 6);
     await t.tapAt(const Offset(12, 12));
     await t.pumpAndSettle();
     await click(t, 'battle-log');

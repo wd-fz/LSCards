@@ -18,6 +18,23 @@ final class FieldAudit {
       final id = before.player(before.active).hand[index];
       played[id] = (played[id] ?? 0) + 1;
     }
+    final actor = before.active;
+    final changedReserve =
+        action is Disarm ||
+        state.player(actor).secrets.length >
+            before.player(actor).secrets.length;
+    if (changedReserve) {
+      if (next.events.isNotEmpty) fail('public event on private counter');
+      final previous = engine.view(before, actor);
+      final current = engine.view(state, actor);
+      final row = previous.handOrder.map(previous.handCard).toList();
+      if (current.handOrder.length != row.length ||
+          current.handOrder.indexed.any(
+            (e) => current.handCard(e.$2) != row[e.$1],
+          )) {
+        fail('counter changed hand positions');
+      }
+    }
     for (final e in next.events) {
       counts[e.type] = (counts[e.type] ?? 0) + 1;
       if (e.type == EventType.deploy &&
@@ -41,7 +58,18 @@ final class FieldAudit {
       if (p.lane == Lane.front && p.owner != state.front) fail('split front');
       if (!ids.add(p.uid) || !lines[row].add(p.slot)) fail('duplicate piece');
       if (before.piece(p.uid) case final old?) {
-        if (old.origin != p.origin || old.cardId != p.cardId) fail('identity');
+        final changed = old.cardId != p.cardId;
+        if (old.origin != p.origin ||
+            changed &&
+                !next.events.any(
+                  (e) =>
+                      e.type == EventType.convert &&
+                      e.source == p.uid &&
+                      e.code == 'unit' &&
+                      e.cardId == (p.has(Trait.covert) ? null : p.cardId),
+                )) {
+          fail('identity');
+        }
       }
       for (final uid in p.links.keys) {
         final partner = state.piece(uid);
@@ -86,20 +114,47 @@ final class FieldAudit {
           fail('visible unit');
         }
       }
+      if (view.opponent.secretCount != 0) fail('visible reserve');
+      final own = state.player(seat);
+      if (view.handOrder.length != own.handSize ||
+          view.handOrder.toSet().length != own.handSize ||
+          view.handOrder.any((i) => i < 0 || i >= own.handSize)) {
+        fail('hand positions');
+      }
       for (final side in Side.values) {
         final real = state.player(side);
         final public = side == seat ? view.me : view.opponent;
-        if (real.hand.length != public.handCount ||
-            real.revealed.length != public.revealed.length) {
-          fail('hand length');
-        }
+        if (real.handSize != public.handCount) fail('hand length');
+        final cards = [...real.hand, ...real.secrets];
+        final order = real.handOrder;
         for (final i in real.revealed) {
-          known++;
           if (i < 0 ||
               i >= real.hand.length ||
-              public.revealed[i] != real.hand[i]) {
+              public.revealed[order.indexOf(i)] != real.hand[i]) {
+            fail('missing intel');
+          }
+        }
+        // Previously identified counters remain publicly known in their
+        // original position, including while excluded from new intel draws.
+        for (final e in public.revealed.entries) {
+          known++;
+          if (e.key < 0 ||
+              e.key >= order.length ||
+              cards[order[e.key]] != e.value) {
             fail('intel index');
           }
+        }
+      }
+      if (changedReserve && seat != actor) {
+        final previous = engine.view(before, seat).opponent;
+        final current = view.opponent;
+        if (current.credits != previous.credits ||
+            current.handCount != previous.handCount ||
+            current.revealed.length != previous.revealed.length ||
+            previous.revealed.entries.any(
+              (e) => current.revealed[e.key] != e.value,
+            )) {
+          fail('counter revealed before trigger');
         }
       }
     }

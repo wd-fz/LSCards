@@ -1,5 +1,7 @@
 part of 'kpack.dart';
 
+const _priorSupport =
+    'ed2c3cb9303ad3c5d698bdc9a08aabe57acf16a56018672c33d132f0b69d24d0';
 const _priorReinforcements =
     '8cb5d702a60ba318f2d05150f4df6f3a409c9a0f62d2653189b361ecec25c95f';
 const _priorConvert =

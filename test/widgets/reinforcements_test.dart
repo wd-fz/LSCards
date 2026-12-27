@@ -198,7 +198,15 @@ void main() {
     await capture(t, 'conversion-hand');
     expect(session.view!.hand.first, 'neutral.stock');
     await click(t, 'hand-0');
-    expect(by('inspect-dialog-neutral.stock'), findsOneWidget);
+    expect(by('inspect-dialog-neutral.stock'), findsNothing);
+    final changed = t.widget<BattleCardWidget>(
+      find.descendant(
+        of: by('hand-0'),
+        matching: find.byType(BattleCardWidget),
+      ),
+    );
+    expect(changed.selected, isTrue);
+    expect(changed.card.id, 'neutral.stock');
     expect(active(t).conversions, isNull);
     expect(session.view!.revision, 1);
     await back(t);
