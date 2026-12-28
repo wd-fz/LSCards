@@ -37,6 +37,38 @@ extension _WorkspaceActions on _WorkshopState {
     });
   }
 
+  Future<void> _lab() async {
+    if (!_valid()) return;
+    await _run('editor.packFail', () async {
+      final source = _candidate();
+      final cards = source.rules.cards;
+      // A change of kind may invalidate a previously selected companion.
+      if ([
+            _labSetup.support,
+            _labSetup.enemy,
+          ].any((id) => id != null && cards[id]?.kind.isUnit != true) ||
+          cards[_labSetup.sparringCard]?.kind == CardKind.headquarters) {
+        _labSetup = const TrialSetup();
+      }
+      final board = trialBoard(
+        source,
+        _bench.id,
+        builtInPack,
+        setup: _labSetup,
+      );
+      await showDialog<void>(
+        context: context,
+        builder: (_) => RuleLabDialog(
+          source: source,
+          testId: _bench.id,
+          board: board,
+          onConfigure: (setup) => _labSetup = setup,
+          fallback: builtInPack,
+        ),
+      );
+    });
+  }
+
   Future<void> _trial() async {
     if (!_valid()) return;
     await _run('editor.packFail', () async {

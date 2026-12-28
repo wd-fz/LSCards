@@ -11,6 +11,7 @@ import 'credits.dart';
 import 'development.dart';
 import '../models/maneuver.dart';
 import 'exchange.dart';
+import 'filters.dart';
 import 'legal.dart';
 import 'random.dart';
 import 'view.dart';
@@ -23,6 +24,11 @@ part 'operations.dart';
 part 'signals.dart';
 part 'conversion.dart';
 part '../tcte/interpreter.dart';
+part '../tcte/values.dart';
+part '../tcte/advanced_effects.dart';
+part '../tcte/observers.dart';
+part '../tcte/schedules.dart';
+part '../tcte/trace.dart';
 
 typedef Loadout = ({String faction, List<String> cards});
 
@@ -174,6 +180,7 @@ final class GameEngine {
     Side actor,
     GameAction action, {
     bool allowOffTurnResign = false,
+    List<RuleTrace>? trialTrace,
   }) {
     Transition rejected(String code) => Transition(state, [
       GameEvent(EventType.error, side: actor, code: code),
@@ -197,6 +204,7 @@ final class GameEngine {
       rules,
       ExecutionBudget(maxDepth: maxDepth, steps: maxSteps),
       _creditRules,
+      trialTrace,
     );
     try {
       if (concede) {
@@ -220,7 +228,8 @@ final class GameEngine {
 /// This transient transaction is local to one apply(). All published states,
 /// including every value that can be retained by a replay, are immutable.
 final class _Resolution {
-  _Resolution(this.s, this.rules, this.budget, this.creditRules);
+  _Resolution(this.s, this.rules, this.budget, this.creditRules, this.trace);
+  final List<RuleTrace>? trace;
   final CreditRules creditRules;
   bool get legacy => creditRules == CreditRules.v2;
   int _pendingCounter = 0;
@@ -382,6 +391,8 @@ final class _Resolution {
           );
         }
         closeCampaignTurn(side);
+        clearLimits();
+        expireRules();
         begin(side.other);
       case Resign():
         win(side.other);
@@ -396,7 +407,9 @@ final class _Resolution {
 
   void turnTriggers(Side side, Trigger trigger) {
     // 只处理阶段开始时还在场的单位。新召唤的单位不能重复插队。
-    for (final original in s.pieces.where((p) => p.owner == side)) {
+    final present = s.pieces;
+    scheduled(trigger, side, 0);
+    for (final original in present.where((p) => p.owner == side)) {
       if (finished) return;
       final unit = s.piece(original.uid);
       if (unit != null &&
@@ -449,6 +462,8 @@ final class _Resolution {
         GameEvent(EventType.immunity, side: side, target: u.uid, value: 0),
       );
     }
+    scheduled(Trigger.refill, side, 0);
+    if (finished) return;
     openCampaignTurn(side, grew: capacity > p.capacity);
     if (finished) return;
     if (s.turn > 2) draw(side, 1, 0);
@@ -463,7 +478,10 @@ final class _Resolution {
 
   Piece boost(Piece unit, int power, int defense, {String? code}) {
     final changed = unit.boost(
-      activeRule(rules, unit, Maneuver.puppet) ? 0 : power,
+      (activeRule(rules, unit, Maneuver.puppet) ||
+              passiveOn(rules, unit, Passive.fixedAttack))
+          ? 0
+          : power,
       defense,
     );
     replace(changed);
@@ -586,6 +604,7 @@ final class _Resolution {
         player(side, now.armFrom(p, action.index));
       case CardKind.order:
         discard(side, card.id);
+        final audience = s.pieces;
         execute(
           card,
           Trigger.deploy,
@@ -598,6 +617,14 @@ final class _Resolution {
             option: action.option,
           ),
           0,
+        );
+        announce(
+          Trigger.allyOrder,
+          Trigger.enemyOrder,
+          side,
+          0,
+          card: card,
+          audience: audience,
         );
       default:
         deploy(
@@ -632,6 +659,7 @@ final class _Resolution {
       return;
     }
     slot = min(slot, count);
+    final audience = s.pieces;
     var unit = Piece.deploy(s.nextUid, side, card, slot, legacy: legacy);
     if (lane == Lane.front) {
       if (s.front == null) {
@@ -675,7 +703,7 @@ final class _Resolution {
       unit = live;
     }
     if (card.resistance > 0) {
-      onResistance(side, depth + 1);
+      onResistance(side, depth + 1, source: unit);
       if (finished || s.piece(unit.uid) == null) return;
       unit = s.piece(unit.uid)!;
     }
@@ -687,6 +715,14 @@ final class _Resolution {
       held: held,
       option: option,
       depth: depth + 1,
+    );
+    announce(
+      Trigger.allyDeploy,
+      Trigger.enemyDeploy,
+      side,
+      depth,
+      source: unit,
+      audience: audience,
     );
   }
 }

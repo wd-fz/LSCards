@@ -3,9 +3,11 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
+import '../../pack/description.dart';
 import '../../pack/kpack.dart';
 import '../cards/battle_card.dart';
 import '../cards/card_back.dart';
+import '../words.dart';
 import 'selection.dart';
 
 /// A card on the table, without a route, scrim, text panel or dialog controls.
@@ -29,9 +31,25 @@ class CardZoom extends StatelessWidget {
       final unit = zoom.unit;
       final hidden = zoom.id == Piece.hiddenId || unit?.masked == true;
       final card = hidden ? null : pack.rules[zoom.id];
-      final marks = card?.kind == CardKind.headquarters && unit != null
-          ? (unit.owner == view.side ? view.me : view.opponent).marks
-          : const <String, int>{};
+      final commander = card?.kind == CardKind.headquarters && unit != null
+          ? (unit.owner == view.side ? view.me : view.opponent)
+          : null;
+      final words = RuleText(context.tr, pack.name);
+      final marks = <String>[
+        if (!hidden && unit != null) ...[
+          for (final e
+              in commander?.marks.entries ?? const <MapEntry<String, int>>[])
+            '${e.key}  ${e.value}',
+          for (final e in unit.marks.entries)
+            if (e.key.startsWith('mod:')) '${e.key.substring(4)}  ${e.value}',
+          for (final e in [
+            ...unit.marks.entries,
+            ...?commander?.pending.entries,
+          ])
+            if (pack.rules.schedules[e.key] case final pair?)
+              '${pack.name(pair.$1.id)} × ${e.value} · ${words.ability(pair.$2)}',
+        ],
+      ];
       return GestureDetector(
         key: const ValueKey('card-zoom'),
         behavior: HitTestBehavior.opaque,
@@ -106,9 +124,7 @@ class CardZoom extends StatelessWidget {
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.all(8),
                           child: Text(
-                            marks.entries
-                                .map((e) => '${e.key}  ${e.value}')
-                                .join('   ·   '),
+                            marks.join('\n'),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               color: Colors.white,

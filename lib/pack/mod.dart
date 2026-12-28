@@ -221,11 +221,12 @@ extension ModEditing on KPack {
         if (c.faction == factionId) c.id,
     };
     final left = rules.cards.values.where((c) => c.faction != factionId);
-    if (left.any((c) => c.exile == factionId) ||
-        left
-            .expand((c) => c.abilities)
-            .expand((a) => a.effects)
-            .any((e) => e.referencesCard && removed.contains(e.token))) {
+    if (left.any(
+      (c) =>
+          c.exile == factionId ||
+          c.referencedFactions.contains(factionId) ||
+          c.dependencies.any(removed.contains),
+    )) {
       throw ModIssue.referenced;
     }
     final styles = {...appearances}..removeWhere((k, _) => removed.contains(k));
@@ -370,9 +371,8 @@ KPack _addNation(
               (c.rarity == Rarity.standard ||
                   template == "china" && c.rarity == Rarity.limited) &&
               c.maneuver == null &&
-              !c.abilities
-                  .expand((a) => a.effects)
-                  .any((e) => e.referencesCard),
+              c.dependencies.isEmpty &&
+              c.referencedFactions.isEmpty,
         )
         .take(starterCount)
         .toList();

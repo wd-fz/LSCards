@@ -136,6 +136,31 @@ def verify_fullscreen():
     print('Verified immersive fullscreen and hidden status/navigation bars', flush=True)
 
 
+def check_editor():
+    # Start from a new task after both online matches on this disposable device.
+    package = 'org.wd_fz.lscards'
+    info = adb('shell', 'dumpsys', 'package', package)
+    version = re.search(rb'\bversionCode=(\d+)', info)
+    assert version, 'Installed APK has no version code'
+    if int(version[1]) < 26:
+        return
+    adb('shell', 'am', 'force-stop', package)
+    adb('shell', 'am', 'start', '-W', '-n', package + '/.MainActivity')
+    tap('模组工坊')
+    tap('自建卡牌')
+    tap('效果 · 0')
+    tap('高级编辑器')
+    tap('跨回合计数')
+    tap('规则文本')
+    tap('应用')
+    tap('规则试算')
+    tap('执行一步')
+    find('第 1 步')
+    tap('结束回合')
+    find('第 2 步')
+    print('PASS • Android workshop template, rule text and trial on both turns')
+
+
 def run(browser):
     web = Tab(browser, 'wasm')
     web.home()
@@ -217,3 +242,4 @@ if __name__ == '__main__':
     adb('shell', 'am', 'start', '-W', '-n', 'org.wd_fz.lscards/.MainActivity')
     with start_browser(live=True) as (browser, _):
         run(browser)
+    check_editor()

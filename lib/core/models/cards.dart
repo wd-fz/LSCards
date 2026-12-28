@@ -104,6 +104,32 @@ final class CardDef {
       if (a.branch == Branch.choice) 'plan.$i': a,
   });
 
+  late final Map<Passive, Effect> passives = Map.unmodifiable({
+    for (final a in abilities)
+      if (a.trigger == Trigger.passive)
+        for (final e in a.effects)
+          if (e.passive != null) e.passive!: e,
+  });
+  bool hasPassive(Passive effect) => passives.containsKey(effect);
+  bool listens(Trigger event) => abilities.any((a) => a.trigger == event);
+  Iterable<String> get dependencies sync* {
+    if (maneuver case final m?) yield* m.dependencies;
+    for (final a in abilities) {
+      yield* a.dependencies;
+    }
+  }
+
+  Iterable<String> get referencedFactions sync* {
+    for (final a in abilities) {
+      for (final f in a.filters) {
+        if (f.nation != null && f.nation != neutralFaction) yield f.nation!;
+      }
+    }
+  }
+
+  late final Effect? discovery = effects
+      .where((e) => e.type == EffectType.discover)
+      .firstOrNull;
   bool get choosesHand => abilities.any(
     (a) => a.trigger == Trigger.deploy && a.effects.any((e) => e.choosesHand),
   );
@@ -111,6 +137,9 @@ final class CardDef {
   bool get collectible => kind != CardKind.headquarters && !token;
   Iterable<Selector> get choices sync* {
     if (maneuver?.selector case final pick?) yield pick;
+    for (final a in abilities) {
+      if (a.bearer?.target == Target.manual) yield a.bearer!;
+    }
     yield* abilities
         .where((a) => a.trigger == Trigger.deploy)
         .expand((a) => a.effects)
@@ -216,6 +245,39 @@ final class RuleBook {
 
   final Map<String, CardDef> cards;
   final Map<String, Faction> factions;
+  late final Set<Trigger> customEvents = {
+    for (final c in cards.values)
+      for (final a in c.abilities)
+        if (a.trigger.observer) a.trigger,
+  };
+  late final Set<Passive> passiveKinds = {
+    for (final c in cards.values) ...c.passives.keys,
+  };
+  late final bool needsHistory = cards.values.any(
+    (card) => card.abilities.any(
+      (a) =>
+          a.effects.any(
+            (e) =>
+                e.origin == CopySource.lastLoss ||
+                e.expressions.any(_historical),
+          ) ||
+          a.checks.any((c) => _historical(c.measure)),
+    ),
+  );
+  static bool _historical(Formula? f) =>
+      f?.metric == Metric.casualties || f?.metric == Metric.lostSlots;
+  late final Map<String, (CardDef, Ability)> schedules = Map.unmodifiable({
+    for (final c in cards.values)
+      for (final (index, a) in c.abilities.indexed)
+        if (a.bound) 'rule:${c.id}:$index': (c, a),
+  });
+  late final bool quickActions = cards.values.any(
+    (c) => c.effects.any((e) => e.type == EffectType.quickAction),
+  );
+  late final bool limits = cards.values.any(
+    (c) => c.abilities.any((a) => a.limit != RepeatLimit.none),
+  );
+
   // A captured card with cooperation changes nation mid-turn. Track the
   // snapshot only if a card in play can actually enable salvage. Scanning
   // the entire catalogue at turn start would alter unrelated replay hashes.
@@ -225,7 +287,10 @@ final class RuleBook {
     for (final c in cards.values) {
       if (c.traits.contains(Trait.salvage) ||
           c.effects.any(
-            (e) => e.type == EffectType.grant && e.trait == Trait.salvage,
+            (e) =>
+                e.type == EffectType.grant && e.trait == Trait.salvage ||
+                e.adjust?.grant == Trait.salvage ||
+                e.adjust?.second == Trait.salvage,
           )) {
         ids.add(c.id);
       }
@@ -330,7 +395,7 @@ final class RuleBook {
     }
     final traits = {
       for (final t in Trait.values)
-        if (numbers.last & (1 << t.index) != 0) t,
+        if (t != Trait.resistance && numbers.last & (1 << t.index) != 0) t,
       if (numbers[4] > 0) Trait.resistance,
     };
     final copy = c.copyWith(
@@ -342,6 +407,7 @@ final class RuleBook {
       attack: numbers[2],
       health: numbers[3],
       resistance: numbers[4],
+      armor: traits.contains(Trait.armor) && c.armor == 0 ? 1 : c.armor,
       traits: traits,
     );
     if (_copies.length < 4096) _copies[id] = copy;

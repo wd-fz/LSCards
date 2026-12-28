@@ -12,6 +12,7 @@ final class _Context {
     this.option,
     this.neighbours,
     this.order = false,
+    this.value = 0,
   });
   final Set<int>? neighbours;
   final bool order;
@@ -20,7 +21,13 @@ final class _Context {
   final int? chosen, held;
   final CardDef? played, orderCard;
   final String? option;
-  bool cancelled = false;
+  bool cancelled = false, redirected = false;
+  final int value;
+  CardDef? executing;
+  Ability? current;
+  int step = 0;
+  Piece? selected;
+  List<int> previous = const [];
 }
 
 extension _Interpreter on _Resolution {
@@ -33,6 +40,8 @@ extension _Interpreter on _Resolution {
     String? option,
     Set<int>? neighbours,
     int depth = 0,
+    int value = 0,
+    CardDef? played,
   }) {
     if (unit.suppressed || finished) return;
     execute(
@@ -41,6 +50,8 @@ extension _Interpreter on _Resolution {
       _Context(
         unit.owner,
         self: unit,
+        value: value,
+        played: played,
         source: source,
         chosen: chosen,
         held: held,
@@ -52,6 +63,8 @@ extension _Interpreter on _Resolution {
   }
 
   void execute(CardDef card, Trigger trigger, _Context ctx, int depth) {
+    ctx.executing = card;
+    if (ctx.chosen != null) ctx.selected = s.piece(ctx.chosen!);
     if (card.maneuver case final rule?) {
       budget.spend(depth);
       if (ctx.self != null) {
@@ -84,7 +97,11 @@ extension _Interpreter on _Resolution {
       selected: selected,
       random: random,
     )) {
-      effects(a, ctx, depth + 1);
+      if (a.bound) {
+        bind(card, a, ctx);
+      } else {
+        effects(a, ctx, depth + 1);
+      }
     }
   }
 
@@ -100,22 +117,33 @@ extension _Interpreter on _Resolution {
   }) sync* {
     var failed = false;
     for (final a in card.abilities) {
+      ctx.step = 0;
       budget.spend(depth);
       if (finished) return;
       final fallback = failed;
       failed = false;
+      if (a.bound) {
+        if (trigger == Trigger.deploy) yield a;
+        continue;
+      }
       if (!a.trigger.respondsTo(trigger)) continue;
       if (a.branch == Branch.fallback) {
-        if (fallback) yield a;
+        if (fallback && useAbility(a, card, ctx)) yield a;
         continue;
       }
       if (a.branch == Branch.choice && !identical(selected, a) ||
           a.branch == Branch.random && !identical(random, a)) {
         continue;
       }
+      ctx.current = a;
       if (passes(a.condition, ctx, depth + 1)) {
-        yield a;
+        if (useAbility(a, card, ctx)) {
+          yield a;
+        } else if (trace != null) {
+          record(ctx, a, RuleStage.limited);
+        }
       } else {
+        if (trace != null) record(ctx, a, RuleStage.condition);
         failed = a.branch == Branch.sequence;
       }
     }
@@ -126,21 +154,31 @@ extension _Interpreter on _Resolution {
     required CardDef card,
     Piece? source,
     int? target,
+    int value = 0,
+    int depth = 0,
   }) {
     final side = s.active.other;
-    final ctx = _Context(side, source: source, played: card, order: true);
+    final ctx = _Context(
+      side,
+      source: source,
+      played: card,
+      order: true,
+      value: value,
+    );
     // 后盖先开。条件不符仍然保密，取消后不再消耗更早的反制。
     for (var i = s.player(side).secrets.length - 1; i >= 0; i--) {
       final playerNow = s.player(side);
+      if (i >= playerNow.secrets.length) continue;
       final secret = rules[playerNow.secrets[i]];
-      final matches = matching(secret, trigger, ctx, 0).toList();
+      ctx.executing = secret;
+      final matches = matching(secret, trigger, ctx, depth).toList();
       final special =
           secret.maneuver == Maneuver.blue && trigger == Trigger.enemyAttack ||
           secret.maneuver == Maneuver.quiet &&
               trigger == Trigger.enemyPlay &&
               card.kind == CardKind.order;
       if (matches.isEmpty && !special) continue;
-      final revealed = playerNow.revealCounter(i);
+      final revealed = s.player(side).revealCounter(i);
       final remaining = revealed.secrets.fold<int>(
         0,
         (n, id) => n + rules[id].cost,
@@ -168,10 +206,11 @@ extension _Interpreter on _Resolution {
         }
       }
       for (final a in matches) {
-        effects(a, ctx, 1);
+        effects(a, ctx, depth + 1);
       }
       // A lethal counter has already emitted the final victory event.
       if (finished) return true;
+      if (ctx.redirected) return true;
       if (ctx.cancelled) {
         events.add(
           GameEvent(EventType.cancel, side: side, source: source?.uid),
@@ -202,7 +241,18 @@ extension _Interpreter on _Resolution {
             ? s.piece(ctx.chosen!)
             : ctx.source ?? ctx.self;
         final card = subject == null ? ctx.played : rules[subject.cardId];
-        return switch (c.test) {
+        final valid = switch (c.test) {
+          Predicate.measure =>
+            c.measure != null &&
+                c.compare.test(measure(c.measure!, ctx, depth + 1), c.value),
+          Predicate.targetNation =>
+            subject != null && s.player(subject.owner).faction == c.key,
+          Predicate.nation => s.player(side).faction == c.key,
+          Predicate.selfTrait =>
+            ctx.self != null &&
+                (s.piece(ctx.self!.uid) ?? ctx.self!).has(c.trait!),
+          Predicate.cardTrait =>
+            ctx.executing?.traits.contains(c.trait) ?? false,
           Predicate.marks => c.compare.test(
             s.player(side).marks(c.key),
             c.value,
@@ -253,19 +303,51 @@ extension _Interpreter on _Resolution {
             c.value,
           ),
         };
+        if (trace != null && ctx.current != null) {
+          record(ctx, ctx.current!, RuleStage.checked, check: c, passed: valid);
+        }
+        return valid;
     }
   }
 
-  List<Piece> targets(Selector selector, _Context ctx) {
+  List<Piece> targets(Selector selector, _Context ctx, {int depth = 0}) {
     final side = ctx.side;
     final target = selector.target;
+    final center = selector.radius == 0 || ctx.chosen == null
+        ? null
+        : s.piece(ctx.chosen!);
     final options = s.pieces.where((u) {
       // 既检查手动目标，也过滤随机与范围指令。单位触发的能力仍可命中。
       if (ctx.order && u.has(Trait.covert)) return false;
-      if (!Legality(rules).matches(selector, side, u)) return false;
+      // Lock an explicitly filtered manual target at selection time. A
+      // preceding death ability may change its traits. Neighbours and new
+      // area searches still use their live state, and a missing UID is gone.
+      final subject =
+          target == Target.manual &&
+              selector.where != null &&
+              ctx.selected?.uid == u.uid
+          ? ctx.selected!
+          : u;
+      if (!Legality(rules).matches(selector, side, subject, self: ctx.self)) {
+        return false;
+      }
       final area = !selector.includeHq && !rules[u.cardId].kind.isUnit;
       return switch (target) {
-        Target.manual => u.uid == ctx.chosen && !area,
+        Target.matching =>
+          !area &&
+              ctx.selected != null &&
+              ctx.selected!.owner == u.owner &&
+              RuleBook.printId(ctx.selected!.cardId) ==
+                  RuleBook.printId(u.cardId),
+        Target.all => !area,
+        Target.previous => ctx.previous.contains(u.uid) && !area,
+        Target.manual =>
+          !area &&
+              (u.uid == ctx.chosen ||
+                  center != null &&
+                      u.owner == center.owner &&
+                      u.lane == center.lane &&
+                      (u.slot - center.slot).abs() <= selector.radius),
         Target.self => u.uid == ctx.self?.uid,
         Target.source => u.uid == ctx.source?.uid,
         Target.ownHq => u.uid == hq(side).uid,
@@ -280,76 +362,213 @@ extension _Interpreter on _Resolution {
                       : s.piece(ctx.self!.uid)?.adjacent(u) ?? false)),
       };
     }).toList();
+    // Preserve the order of a sampled group when it is reused, including
+    // for the remainder of split damage. The same unit can be struck many
+    // times by distribute, but is still a single target on the next step.
+    if (target == Target.previous && options.length > 1) {
+      options.sort(
+        (l, r) =>
+            ctx.previous.indexOf(l.uid).compareTo(ctx.previous.indexOf(r.uid)),
+      );
+    }
+    if (target == Target.all &&
+        selector.includeHq &&
+        options.length == 2 &&
+        options.every((p) => rules[p.cardId].kind == CardKind.headquarters) &&
+        options.first.owner != side) {
+      options.add(options.removeAt(0));
+    }
     if (options.isNotEmpty &&
         (target == Target.randomAlly || target == Target.randomEnemy)) {
       final (index, rng) = XorShift32(s.rng).take(options.length);
       s = s.copyWith(rng: rng.state);
       return [options[index]];
     }
-    return options;
+    if (!selector.extended) return options;
+    if (center != null && options.remove(center)) options.insert(0, center);
+    final ordered = selector.shuffled ? shuffled(options) : options;
+    final take = selector.takeFrom == null
+        ? (selector.take == 0 ? ordered.length : selector.take)
+        : measure(
+            selector.takeFrom!,
+            ctx,
+            depth,
+            RuleInput.take,
+          ).clamp(0, ordered.length);
+    final result = ordered.skip(selector.skip).take(take);
+    if (!selector.union) return result.toList();
+    return <Piece>{
+      for (final uid in ctx.previous)
+        if (s.piece(uid) case final live?)
+          if ((!ctx.order || !live.has(Trait.covert)) &&
+              (selector.includeHq || rules[live.cardId].kind.isUnit))
+            live,
+      ...result,
+    }.toList();
   }
 
   void effects(Ability ability, _Context ctx, int depth) {
-    for (final e in ability.effects) {
+    ctx.current = ability;
+    ctx.previous = const [];
+    ctx.step = 0;
+    for (final step in ability.effects) {
+      ctx.step++;
       if (finished) return;
-      budget.spend(depth);
-      if (e.type == EffectType.convert) {
-        convert(e, ctx, depth + 1);
-        continue;
+      final times = step.repeat == null
+          ? 1
+          : measure(step.repeat!, ctx, depth, RuleInput.repeat).clamp(0, 999);
+      if (times == 0) {
+        ctx.previous = const [];
+        if (trace != null) record(ctx, ability, RuleStage.zero, effect: step);
       }
-      if (e.type == EffectType.intel) {
-        intel(ctx.side, e.amount, depth + 1);
-        continue;
-      }
-      if (e.type == EffectType.cancel) {
-        ctx.cancelled = true;
-        continue;
-      }
-      final selector = e.selector;
-      final options = targets(selector, ctx);
-      if (e.type == EffectType.barrage || e.type == EffectType.destroy) {
-        // Freeze all eligible units before any hurt/death abilities or
-        // formation changes. Never sweep a replacement summoned mid-effect.
-        final units = options.where((p) => rules[p.cardId].kind.isUnit);
-        if (e.type == EffectType.barrage) {
-          hits(
-            [for (final u in units) (u, e.amount, ctx.self)],
+      for (var iteration = 0; iteration < times; iteration++) {
+        if (finished) return;
+        budget.spend(depth);
+        final e = evaluate(step, ctx, depth);
+        if (e == null) {
+          if (trace != null) record(ctx, ability, RuleStage.zero, effect: step);
+          ctx.previous = const [];
+          continue;
+        }
+        if (trace != null &&
+            (!e.type.boardEffect || e.type == EffectType.convert)) {
+          record(ctx, ability, RuleStage.resolved, effect: e);
+        }
+        if (e.type == EffectType.eraseRemembered) {
+          final owner = ctx.self;
+          final id = owner == null
+              ? 0
+              : (s.piece(owner.uid) ?? owner).mark('target:${e.key}');
+          final victim = s.piece(id);
+          if (victim != null) erase([victim]);
+          ctx.previous = victim == null ? const [] : [id];
+          continue;
+        }
+        if (e.type == EffectType.convert) {
+          convert(e, ctx, depth + 1);
+          ctx.previous = const [];
+          continue;
+        }
+        if (e.type == EffectType.intel) {
+          intel(ctx.side, e.amount, depth + 1);
+          ctx.previous = const [];
+          continue;
+        }
+        if (e.type == EffectType.redirect) {
+          ctx.redirected = true;
+          continue;
+        }
+        if (e.type == EffectType.cancel) {
+          ctx.cancelled = true;
+          ctx.previous = const [];
+          continue;
+        }
+        final selector = e.selector;
+        final options = targets(selector, ctx, depth: depth);
+        if (trace != null && e.type.boardEffect) {
+          record(ctx, ability, RuleStage.resolved, effect: e, targets: options);
+        }
+        if (e.type == EffectType.distribute) {
+          final struck = <int>[];
+          for (var i = 0; i < e.amount && !finished; i++) {
+            budget.spend(depth);
+            final pool = i == 0
+                ? options
+                : targets(selector, ctx, depth: depth);
+            if (pool.isEmpty) break;
+            final target = pool[roll(pool.length)];
+            struck.add(target.uid);
+            hits(
+              [(target, 1, ctx.self)],
+              depth + 1,
+              ignoreArmor: true,
+              order: ctx.orderCard,
+            );
+          }
+          ctx.previous = struck;
+          continue;
+        }
+        ctx.previous = [for (final p in options) p.uid];
+        if (e.type == EffectType.select) continue;
+        if (e.type == EffectType.topDeck || e.type == EffectType.redeploy) {
+          relocate(e, options, ctx, depth + 1);
+        } else if (e.type == EffectType.erase) {
+          erase(options);
+        } else if (e.type == EffectType.split || e.type == EffectType.volley) {
+          strike(
+            options,
+            e.amount,
             depth + 1,
-            ignoreArmor: true,
+            source: ctx.self,
+            divide: e.type == EffectType.split,
             order: ctx.orderCard,
           );
-        } else {
-          final casualties = <(Piece, Piece?)>[];
-          for (final u in units) {
-            budget.spend(depth);
-            final dead = u.copyWith(health: 0);
-            replace(dead);
-            casualties.add((dead, ctx.self));
+        } else if (e.type == EffectType.barrage ||
+            e.type == EffectType.destroy) {
+          // Freeze all eligible units before any hurt/death abilities or
+          // formation changes. Never sweep a replacement summoned mid-effect.
+          final units = options.where((p) => rules[p.cardId].kind.isUnit);
+          if (e.type == EffectType.barrage) {
+            hits(
+              [for (final u in units) (u, e.amount, ctx.self)],
+              depth + 1,
+              ignoreArmor: true,
+              order: ctx.orderCard,
+            );
+          } else {
+            final casualties = <(Piece, Piece?)>[];
+            for (final u in units) {
+              budget.spend(depth);
+              final dead = u.copyWith(health: 0);
+              replace(dead);
+              casualties.add((dead, ctx.self));
+            }
+            settle(casualties, depth + 1, order: ctx.orderCard);
           }
-          settle(casualties, depth + 1, order: ctx.orderCard);
-        }
-      } else if (e.type.playerEffect) {
-        // 玩家效果对每方只结算一次。指令、亡计没有场上实体，self 仍指施放者。
-        final sides = selector.target == Target.self
-            ? {ctx.side}
-            : options.map((p) => p.owner).toSet();
-        for (final side in sides) {
-          if (!finished) affectSide(e, side, depth + 1);
-        }
-      } else {
-        for (final original in options) {
-          if (finished) return;
-          budget.spend(depth);
-          // 上一段连锁可能已移除此目标，绝不让选择器命中新占位者。
-          final current = s.piece(original.uid);
-          if (current != null) affectUnit(e, current, ctx, depth + 1);
+        } else if (e.type.playerEffect) {
+          // 玩家效果对每方只结算一次。指令、亡计没有场上实体，self 仍指施放者。
+          final sides =
+              e.origin == CopySource.chosen &&
+                  selector.target == Target.manual &&
+                  ctx.selected != null
+              ? {ctx.selected!.owner}
+              : selector.target == Target.self
+              ? {ctx.side}
+              : options.map((p) => p.owner).toSet();
+          ctx.previous = [];
+          for (final side in sides) {
+            if (!finished) affectSide(e, side, depth + 1, ctx: ctx);
+          }
+        } else {
+          if (e.type == EffectType.duplicate || e.type == EffectType.control) {
+            ctx.previous = [];
+          }
+          for (final original in options) {
+            if (finished) return;
+            budget.spend(depth);
+            // 上一段连锁可能已移除此目标，绝不让选择器命中新占位者。
+            // Copies read the entire selected group before deploying the
+            // first copy. A copy can destroy another source during deployment.
+            final current = e.type == EffectType.duplicate
+                ? original
+                : s.piece(original.uid);
+            if (current != null) affectUnit(e, current, ctx, depth + 1);
+          }
         }
       }
     }
   }
 
-  void affectSide(Effect e, Side side, int depth) {
+  void affectSide(Effect e, Side side, int depth, {_Context? ctx}) {
     budget.spend(depth);
+    if (e.type.extended ||
+        e.type == EffectType.create &&
+            (e.adjust != null ||
+                e.origin != CopySource.specified ||
+                e.extra.isNotEmpty)) {
+      advancedSide(e, side, ctx!, depth);
+      return;
+    }
     switch (e.type) {
       case EffectType.mark:
         track(
@@ -372,7 +591,8 @@ extension _Interpreter on _Resolution {
         if (gained == 0) return;
         player(side, p.copyWith(capacity: slots));
         events.add(GameEvent(EventType.capacity, side: side, value: gained));
-        gainedSlots(side);
+        gainedSlots(side, gained: gained, depth: depth);
+        if (finished) return;
         // A filled slot pays only for slots actually created, even at 23/24.
         if (e.type == EffectType.filledCapacity) supply(side, gained);
       case EffectType.destroyCapacity:
@@ -383,7 +603,7 @@ extension _Interpreter on _Resolution {
         // credits, including temporary supply and concealed counter costs.
         player(side, p.copyWith(capacity: p.capacity - lost));
         events.add(GameEvent(EventType.capacity, side: side, value: -lost));
-        if (tracking) increment(side, "lost", lost);
+        if (tracking || rules.needsHistory) increment(side, "lost", lost);
       case EffectType.credits:
         supply(side, e.amount);
       case EffectType.summon:
@@ -393,7 +613,9 @@ extension _Interpreter on _Resolution {
               .where((p) => p.owner == side && p.lane == Lane.support)
               .length;
           if (count >= laneSize) return;
+          final uid = s.nextUid;
           deploy(side, token, count, depth);
+          if (ctx != null) ctx.previous.add(uid);
         }
       default:
         throw StateError('Expected player effect');
@@ -432,6 +654,10 @@ extension _Interpreter on _Resolution {
     final side = p.owner;
     final source = ctx.self;
     final target = p.uid;
+    if (e.type.extended) {
+      advancedUnit(e, p, ctx, depth);
+      return;
+    }
 
     switch (e.type) {
       case EffectType.promote:
@@ -453,7 +679,10 @@ extension _Interpreter on _Resolution {
           ),
         );
       case EffectType.control:
-        takeCommand(p, ctx.side);
+        if (canTakeCommand(s, ctx.side, p)) {
+          takeCommand(p, ctx.side);
+          ctx.previous.add(p.uid);
+        }
       case EffectType.damage:
         hits(
           [(p, e.amount, source)],
@@ -523,7 +752,7 @@ extension _Interpreter on _Resolution {
         );
         traitEvent(p, trait, stacks - previous);
         if (p.has(Trait.smoke) && !next.contains(Trait.smoke)) {
-          smokeLifted(s.piece(p.uid)!);
+          smokeLifted(s.piece(p.uid)!, depth: depth);
         }
       case EffectType.immunity:
         if (p.immune) return;
@@ -604,11 +833,23 @@ extension _Interpreter on _Resolution {
         } else {
           player(recipient, owner.copyWith(hand: [...owner.hand, p.cardId]));
         }
+        if (owner.handSize < handLimit && base.listens(Trigger.recalled)) {
+          fire(
+            p.copyWith(owner: recipient),
+            Trigger.recalled,
+            source: p,
+            depth: depth + 1,
+          );
+        }
         if (activeRule(rules, p, Maneuver.is2) && owner.handSize < handLimit) {
           summon(recipient, base, depth + 1);
         }
       case EffectType.suppress:
-        if (!base.kind.isUnit || p.mark('steadfast') > 0) return;
+        if (!base.kind.isUnit ||
+            p.mark('steadfast') > 0 ||
+            passiveOn(rules, p, Passive.suppressProof)) {
+          return;
+        }
         if (p.has(Trait.covert)) expose(p);
         unlinkPartners({target});
         replace(p.suppress(base).copyWith(marks: const {}));

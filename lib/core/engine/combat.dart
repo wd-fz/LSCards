@@ -17,6 +17,11 @@ extension _Combat on _Resolution {
     }
 
     // 宣告攻击即消耗行动次数并暴露烟幕。先反制，再结算攻击前能力。
+    if (finished ||
+        s.piece(action.unit) == null ||
+        s.piece(action.target) == null) {
+      return;
+    }
     if (interrupt(
           Trigger.enemyAttack,
           source: declared,
@@ -49,6 +54,7 @@ extension _Combat on _Resolution {
     rules,
     from,
     to,
+    roll: roll,
     bonus: activeRule(rules, from, Maneuver.katyusha) ? 1 + roll(2) : 1,
   );
 
@@ -84,6 +90,19 @@ extension _Combat on _Resolution {
       (target, power(attacker, target), attacker),
       if (strikeBack) (attacker, power(target, attacker), target),
     ], depth);
+    final survivor = s.piece(attacker.uid);
+    if (survivor != null &&
+        survivor.owner == attacker.owner &&
+        survivor.cardId == attacker.cardId &&
+        rules[survivor.cardId].listens(Trigger.afterAttack)) {
+      fire(
+        survivor,
+        Trigger.afterAttack,
+        source: target,
+        chosen: target.uid,
+        depth: depth + 1,
+      );
+    }
   }
 
   void hits(
@@ -95,10 +114,24 @@ extension _Combat on _Resolution {
   }) {
     final damaged = <(Piece, Piece?)>[];
     final responses = <(Side, int)>[];
+    final damage = <int, int>{};
     for (final (original, raw, source) in batch) {
       var target = s.piece(original.uid);
       if (target == null) continue;
-      if (tracking &&
+      if (raw > 0 &&
+          !target.immune &&
+          rules[target.cardId].kind == CardKind.headquarters &&
+          target.owner != s.active &&
+          rules.customEvents.contains(Trigger.beforeHqHurt) &&
+          interrupt(
+            Trigger.beforeHqHurt,
+            card: order ?? rules[source?.cardId ?? hq(s.active).cardId],
+            source: source,
+            value: raw,
+            depth: depth + 1,
+          )) {
+        target = hq(target.owner.other);
+      } else if (tracking &&
           raw > 0 &&
           !target.immune &&
           rules[target.cardId].kind == CardKind.headquarters &&
@@ -138,9 +171,11 @@ extension _Combat on _Resolution {
         if (target.has(Trait.mobilize)) traitEvent(target, Trait.mobilize, -1);
         damaged.removeWhere((entry) => entry.$1.uid == after.uid);
         damaged.add((after, source));
+        damage[target.uid] =
+            (damage[target.uid] ?? 0) + min(amount, target.health);
       }
     }
-    settle(damaged, depth, order: order);
+    settle(damaged, depth, order: order, damage: damage);
     for (final (side, amount) in responses) {
       if (finished) return;
       if (amount < 0) {
@@ -151,7 +186,12 @@ extension _Combat on _Resolution {
     }
   }
 
-  void settle(List<(Piece, Piece?)> damaged, int depth, {CardDef? order}) {
+  void settle(
+    List<(Piece, Piece?)> damaged,
+    int depth, {
+    CardDef? order,
+    Map<int, int> damage = const {},
+  }) {
     final dead = <int>{};
     for (final (piece, _) in damaged) {
       if (piece.health > 0) continue;
@@ -160,7 +200,7 @@ extension _Combat on _Resolution {
         return;
       }
       dead.add(piece.uid);
-      if (tracking) {
+      if (tracking || rules.needsHistory) {
         increment(piece.owner, 'casualties', 1);
         player(
           piece.owner,
@@ -201,15 +241,49 @@ extension _Combat on _Resolution {
         fire(
           piece,
           Trigger.death,
+          value: damage[piece.uid] ?? 0,
           source: source,
           depth: depth + 1,
           neighbours: {for (final p in formation.where(piece.adjacent)) p.uid},
         );
-        if (!finished && piece.marks.isNotEmpty) lastWords(piece, depth + 1);
+        if (!finished && piece.marks.isNotEmpty) {
+          lastWords(piece, depth + 1);
+          scheduled(
+            Trigger.death,
+            piece.owner,
+            depth + 1,
+            bearer: piece,
+            source: source,
+            value: damage[piece.uid] ?? 0,
+          );
+        }
+        announce(
+          Trigger.allyDeath,
+          Trigger.enemyDeath,
+          piece.owner,
+          depth,
+          source: piece,
+          audience: formation,
+          value: damage[piece.uid] ?? 0,
+        );
       } else {
         final alive = s.piece(piece.uid);
         if (alive != null) {
-          fire(alive, Trigger.hurt, source: source, depth: depth + 1);
+          final lost = damage[piece.uid] ?? 0;
+          fire(
+            alive,
+            Trigger.hurt,
+            source: source,
+            depth: depth + 1,
+            value: lost,
+            played: order,
+          );
+          if (lost > 0 &&
+              rules[piece.cardId].kind == CardKind.headquarters &&
+              (rules.customEvents.contains(Trigger.hqHurt) ||
+                  rules.customEvents.contains(Trigger.enemyHqHurt))) {
+            woundedHq(piece.owner, source, order, lost, depth, formation);
+          }
         }
       }
     }

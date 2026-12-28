@@ -2,11 +2,61 @@ import '../core/core.dart';
 import '../pack/kpack.dart';
 import 'session.dart';
 
+typedef TrialBoard = ({MatchState state, KPack pack, TrialSetup setup});
+
+/// Fixtures only. No changes are saved to the workshop, an active pack or a
+/// battle. Passing no overrides keeps the normal one-card trial layout.
+final class TrialSetup {
+  const TrialSetup({
+    this.credits,
+    this.capacity,
+    this.theirCredits = 5,
+    this.theirCapacity = 5,
+    this.hp,
+    this.theirHp,
+    this.front = Side.b,
+    this.copies = 2,
+    this.seed = 0x58ae0d,
+    this.support,
+    this.enemy,
+    this.sparringCard,
+    this.casualties = 0,
+    this.theirCasualties = 0,
+    this.marks = const {},
+    this.theirMarks = const {},
+    this.empty = false,
+  });
+  final int? credits, capacity, hp, theirHp;
+  final int theirCredits,
+      theirCapacity,
+      copies,
+      seed,
+      casualties,
+      theirCasualties;
+  final Side? front;
+  final String? support, enemy, sparringCard;
+  final Map<String, int> marks, theirMarks;
+  final bool empty;
+}
+
 typedef Trial = ({PlaySession session, KPack pack});
 
 /// The table is private to this trial. Its synthetic targets do not become
 /// collectible cards, alter the active rules hash, or enter match history.
 Trial sandbox(KPack source, String testId, KPack fallback) {
+  final trial = trialBoard(source, testId, fallback);
+  return (
+    session: PlaySession.sandbox(trial.pack, trial.state),
+    pack: trial.pack,
+  );
+}
+
+TrialBoard trialBoard(
+  KPack source,
+  String testId,
+  KPack fallback, {
+  TrialSetup setup = const TrialSetup(),
+}) {
   final test = source.rules[testId];
   final home =
       source.rules.factions[test.faction] ?? source.rules.mainFactions.first;
@@ -14,39 +64,10 @@ Trial sandbox(KPack source, String testId, KPack fallback) {
   final other =
       source.rules.mainFactions.where((f) => f.id != main.id).firstOrNull ??
       main;
-  final cards = <String, CardDef>{};
+  // Include all the mod's real cards for discovery, sampling and copying.
+  final cards = {...source.rules.cards};
   final locale = {...?source.locales['zh_CN']};
   final looks = {...source.appearances};
-
-  void retain(String id) {
-    if (cards.containsKey(id)) return;
-    final def = source.rules[id];
-    cards[id] = def;
-    if (def.maneuver case final rule?) {
-      for (final dep in rule.dependencies) {
-        retain(dep);
-      }
-      if (const {
-        Maneuver.base,
-        Maneuver.distance,
-        Maneuver.allied,
-      }.contains(rule)) {
-        for (final c in source.rules.cards.values) {
-          if (c.faction == 'china' && c.collectible) retain(c.id);
-        }
-      }
-    }
-    for (final a in def.abilities) {
-      for (final e in a.effects) {
-        if (e.referencesCard) retain(e.token!);
-      }
-    }
-  }
-
-  for (final faction in source.rules.mainFactions) {
-    retain(faction.hq);
-  }
-  retain(testId);
 
   CardDef target(
     String key,
@@ -77,6 +98,7 @@ Trial sandbox(KPack source, String testId, KPack fallback) {
       attack: attack,
       health: health,
       cost: 1,
+      token: true,
       operation: kind.isUnit ? 1 : 0,
       traits: traits,
       armor: traits.contains(Trait.armor) ? 2 : 0,
@@ -102,13 +124,15 @@ Trial sandbox(KPack source, String testId, KPack fallback) {
     ],
   );
 
-  final pack = source.change({
-    'rules/cards.json': jsonBytes(cards.values.map((c) => c.toJson()).toList()),
-    'locale/zh_CN.json': jsonBytes(locale),
-    'assets/appearance.json': jsonBytes(
-      looks.map((k, v) => MapEntry(k, v.toJson())),
-    ),
-  });
+  final pack = source.forTrial(cards.values, locale, looks);
+  final ally = setup.support ?? friend.id;
+  final rival = setup.enemy ?? guard.id;
+  final response = setup.sparringCard ?? order.id;
+  if (!pack.rules[ally].kind.isUnit ||
+      !pack.rules[rival].kind.isUnit ||
+      pack.rules[response].kind == CardKind.headquarters) {
+    throw const FormatException('Invalid trial card');
+  }
   Piece place(int uid, Side owner, String card, int slot) =>
       Piece.deploy(uid, owner, pack.rules[card], slot, fresh: false);
   final hq = test.kind == CardKind.headquarters;
@@ -120,39 +144,74 @@ Trial sandbox(KPack source, String testId, KPack fallback) {
           test.cost <= naturalCreditLimit
       ? naturalCreditLimit
       : creditLimit;
+  Piece headquarters(int uid, Side side, String id, int? hp) {
+    final unit = place(uid, side, id, 2);
+    if (hp == null) return unit;
+    final health = hp.clamp(1, 999);
+    return unit.copyWith(
+      health: health,
+      maxHealth: health > unit.maxHealth ? health : unit.maxHealth,
+    );
+  }
+
+  Map<String, int> campaign(int casualties, Map<String, int> marks) => {
+    if (casualties > 0) 'casualties': casualties.clamp(0, 999),
+    for (final e in marks.entries)
+      if (e.value > 0) 'mod:${e.key}': e.value.clamp(0, 999),
+  };
   final table = MatchState(
     phase: Phase.battle,
     active: Side.a,
     turn: 5,
     nextUid: 9,
-    rng: 0x58ae0d,
+    rng: setup.seed.clamp(1, 0x7fffffff),
     a: Commander(
       faction: main.id,
-      credits: startingCredits,
-      capacity: startingCredits,
-      hand: [if (!hq) testId, friend.id, if (!hq) testId],
-      deck: List.generate(12, (i) => hq || i.isOdd ? friend.id : testId),
+      credits: (setup.credits ?? startingCredits).clamp(0, creditLimit),
+      capacity: (setup.capacity ?? startingCredits).clamp(0, creditLimit),
+      campaign: campaign(setup.casualties, setup.marks),
+      lastLoss: setup.casualties > 0 ? ally : null,
+      hand: [
+        if (!hq) testId,
+        ally,
+        if (!hq)
+          for (var n = 1; n < setup.copies.clamp(1, 4); n++) testId,
+      ],
+      deck: List.generate(12, (i) => hq || i.isOdd ? ally : testId),
     ),
     b: Commander(
       faction: other.id,
-      credits: 5,
-      capacity: 5,
-      hand: [order.id, fighter.id],
-      deck: List.filled(12, order.id),
+      credits: setup.theirCredits.clamp(0, creditLimit),
+      capacity: setup.theirCapacity.clamp(0, creditLimit),
+      campaign: campaign(setup.theirCasualties, setup.theirMarks),
+      lastLoss: setup.theirCasualties > 0 ? rival : null,
+      hand: [response, fighter.id],
+      deck: List.filled(12, response),
     ),
     pieces: [
-      place(1, Side.a, hq ? testId : main.hq, 2),
-      place(2, Side.b, other.hq, 2),
-      place(3, Side.b, guard.id, 1),
-      place(4, Side.b, armor.id, 0),
-      place(5, Side.b, gun.id, 4),
-      place(6, Side.b, front.id, 2).copyWith(lane: Lane.front),
-      place(7, Side.a, friend.id, 4).copyWith(health: 3),
-      place(8, Side.b, fighter.id, 3),
+      headquarters(1, Side.a, hq ? testId : main.hq, setup.hp),
+      headquarters(2, Side.b, other.hq, setup.theirHp),
+      if (!setup.empty || setup.enemy != null) place(3, Side.b, rival, 1),
+      if (!setup.empty) ...[
+        place(4, Side.b, armor.id, 0),
+        place(5, Side.b, gun.id, 4),
+      ],
+      if (setup.front case final side?)
+        place(
+          6,
+          side,
+          side == Side.a ? ally : front.id,
+          2,
+        ).copyWith(lane: Lane.front),
+      if (!setup.empty || setup.support != null)
+        setup.support == null
+            ? place(7, Side.a, ally, 4).copyWith(health: 3)
+            : place(7, Side.a, ally, 4),
+      if (!setup.empty) place(8, Side.b, fighter.id, 3),
     ],
   );
   final opening = table.copyWith(
     a: table.a.copyWith(formation: table.startingFormation(pack.rules, Side.a)),
   );
-  return (session: PlaySession.sandbox(pack, opening), pack: pack);
+  return (state: opening, pack: pack, setup: setup);
 }

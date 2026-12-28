@@ -59,6 +59,7 @@ extension _Operations on _Resolution {
     int depth, {
     Piece? source,
     bool divide = false,
+    CardDef? order,
   }) {
     final targets = group.toList();
     if (targets.isEmpty || amount <= 0 || finished) return;
@@ -72,6 +73,7 @@ extension _Operations on _Resolution {
       ],
       depth,
       ignoreArmor: true,
+      order: order,
     );
   }
 
@@ -226,11 +228,13 @@ extension _Operations on _Resolution {
     );
   }
 
-  void drop(Side side, {bool all = false, String? only}) {
+  void drop(Side side, {bool all = false, String? only, CardFilter? match}) {
     final p = s.player(side);
     final options = [
       for (final (i, id) in p.hand.indexed)
         if (rules[id].maneuver != Maneuver.puppet &&
+            !rules[id].hasPassive(Passive.cannotDiscard) &&
+            fits(match, rules[id]) &&
             (only == null || RuleBook.printId(id) == only))
           i,
     ];

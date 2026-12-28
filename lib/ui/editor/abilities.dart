@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../pack/advanced.dart';
+import '../../pack/recipes.dart';
 import '../../pack/card_draft.dart';
 import '../../pack/description.dart';
 import '../../pack/kpack.dart';
@@ -9,10 +10,13 @@ import '../style.dart';
 import '../words.dart';
 import 'conditions.dart';
 import 'controls.dart';
+import 'rule_names.dart';
 import 'effect_dialog.dart';
-import 'conversion_picker.dart';
+import 'program_fields.dart';
+import 'source_editor.dart';
 
 part 'advanced.dart';
+part 'pattern_library.dart';
 
 class Abilities extends StatelessWidget {
   const Abilities({
@@ -20,7 +24,9 @@ class Abilities extends StatelessWidget {
     required this.draft,
     required this.pack,
     required this.onChanged,
+    this.onLab,
   });
+  final VoidCallback? onLab;
   final CardDraft draft;
   final KPack pack;
   final ValueChanged<CardDraft> onChanged;
@@ -32,89 +38,154 @@ class Abilities extends StatelessWidget {
     final abilities = card.abilities;
     void write(List<Ability> list) =>
         onChanged(draft.copyWith(card: card.copyWith(abilities: list)));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (card.maneuver != null) ...[
-          _SpecialRule(pack, draft, onChanged),
-          gutter,
-        ],
-        OutlinedButton.icon(
-          key: const ValueKey('advanced-open'),
-          icon: const Icon(Icons.account_tree_outlined),
-          label: Text(context.tr('advanced.title')),
-          onPressed: abilities.length >= 16
-              ? null
-              : () async {
-                  final result = await _patterns(context, pack, card);
-                  if (result == null || !context.mounted) return;
-                  if (abilities.length + result.length > 16) {
-                    notice(context, context.tr('lint.tree.large'));
-                    return;
-                  }
-                  write([if (!draft.hasStarter) ...abilities, ...result]);
-                },
-        ),
-        if (abilities.isNotEmpty || card.maneuver == null)
-          Note(
-            context.tr(
-              abilities.isEmpty ? 'editor.noEffect' : 'editor.dragHeader',
-            ),
-          ),
-        gutter,
-        for (final (i, a) in abilities.indexed) ...[
-          _AbilityBlock(
-            pack: pack,
-            card: card,
-            ability: a,
-            words: words,
-            index: i,
-            arrange: (action) {
-              final next = abilities.toList();
-              if (action == 'copy') {
-                next.insert(i + 1, Ability.fromJson(a.toJson()));
-              } else {
-                next.removeAt(i);
-                next.insert(action == 'up' ? i - 1 : i + 1, a);
-              }
-              write(next);
+    return DraftNames(
+      card: card,
+      title: draft.title,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (card.maneuver != null) ...[
+            _SpecialRule(pack, draft, onChanged),
+            gutter,
+          ],
+          LayoutBuilder(
+            builder: (c, box) {
+              final showIcons =
+                  box.maxWidth >= 344 || onLab == null || card.maneuver != null;
+              Widget action(
+                String id,
+                String label,
+                IconData icon,
+                VoidCallback? perform, {
+                bool primary = false,
+              }) => Expanded(
+                flex: primary ? 12 : 10,
+                child: OutlinedButton(
+                  key: ValueKey(id),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    backgroundColor: primary ? Tone.high : null,
+                    foregroundColor: primary ? Tone.gold : Tone.paper,
+                  ),
+                  onPressed: perform,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (showIcons) ...[
+                          Icon(icon, size: 17),
+                          const SizedBox(width: 5),
+                        ],
+                        Text(c.tr(label)),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+              return Row(
+                children: [
+                  action(
+                    'advanced-open',
+                    'advanced.title',
+                    Icons.account_tree_outlined,
+                    abilities.length >= 16
+                        ? null
+                        : () async {
+                            final result = await _patterns(context, pack, card);
+                            if (result == null || !context.mounted) return;
+                            if (abilities.length + result.length > 16) {
+                              notice(context, context.tr('lint.tree.large'));
+                              return;
+                            }
+                            write([
+                              if (!draft.hasStarter) ...abilities,
+                              ...result,
+                            ]);
+                          },
+                    primary: true,
+                  ),
+                  if (onLab != null) ...[
+                    const SizedBox(width: 6),
+                    action(
+                      'lab-open',
+                      'lab.title',
+                      Icons.science_outlined,
+                      onLab,
+                    ),
+                  ],
+                  if (card.maneuver == null) ...[
+                    const SizedBox(width: 6),
+                    action('source-open', 'source.title', Icons.code, () async {
+                      final next = await editSource(context, pack, card);
+                      if (next != null && context.mounted) write(next);
+                    }),
+                  ],
+                ],
+              );
             },
-            change: (value) {
-              final next = abilities.toList();
-              if (value == null) {
-                next.removeAt(i);
-              } else {
-                next[i] = value;
-              }
-              write(next);
-            },
           ),
-          gutter,
-        ],
-        FilledButton.icon(
-          key: const ValueKey('ability-add'),
-          icon: const Icon(Icons.add),
-          label: Text(context.tr('editor.addAbility')),
-          onPressed: abilities.length >= 16
-              ? null
-              : () async {
-                  final chosen = await _chooseAbility(context, card, words);
-                  if (chosen != null && context.mounted) {
-                    write([...abilities, chosen]);
-                  }
-                },
-        ),
-        if (abilities.isNotEmpty) ...[
-          gutter,
-          Note(
-            context.tr(
-              card.kind == CardKind.counter
-                  ? 'editor.priority'
-                  : 'editor.triggerHelp',
+          if (abilities.isNotEmpty || card.maneuver == null)
+            Note(
+              context.tr(
+                abilities.isEmpty ? 'editor.noEffect' : 'editor.dragHeader',
+              ),
             ),
+          gutter,
+          for (final (i, a) in abilities.indexed) ...[
+            _AbilityBlock(
+              pack: pack,
+              card: card,
+              ability: a,
+              words: words,
+              index: i,
+              arrange: (action) {
+                final next = abilities.toList();
+                if (action == 'copy') {
+                  next.insert(i + 1, Ability.fromJson(a.toJson()));
+                } else {
+                  next.removeAt(i);
+                  next.insert(action == 'up' ? i - 1 : i + 1, a);
+                }
+                write(next);
+              },
+              change: (value) {
+                final next = abilities.toList();
+                if (value == null) {
+                  next.removeAt(i);
+                } else {
+                  next[i] = value;
+                }
+                write(next);
+              },
+            ),
+            gutter,
+          ],
+          FilledButton.icon(
+            key: const ValueKey('ability-add'),
+            icon: const Icon(Icons.add),
+            label: Text(context.tr('editor.addAbility')),
+            onPressed: abilities.length >= 16
+                ? null
+                : () async {
+                    final chosen = await _chooseAbility(context, card, words);
+                    if (chosen != null && context.mounted) {
+                      write([...abilities, chosen]);
+                    }
+                  },
           ),
+          if (abilities.isNotEmpty) ...[
+            gutter,
+            Note(
+              context.tr(
+                card.kind == CardKind.counter
+                    ? 'editor.priority'
+                    : 'editor.triggerHelp',
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -155,6 +226,8 @@ class _AbilityBlock extends StatelessWidget {
       effect: at == null ? null : effects[at],
       card: card,
       trigger: ability.trigger,
+      previous: (at ?? effects.length) > 0,
+      granted: ability.granted,
     );
     if (!context.mounted || result == null) return;
     if (at == null) {
@@ -230,12 +303,20 @@ class _AbilityBlock extends StatelessWidget {
               ability.advanced
                   ? [
                       if (ability.skill.isNotEmpty) ability.skill,
-                      context.tr('branch.${ability.branch.name}'),
+                      if (ability.bound)
+                        context.tr('lifetime.${ability.lifetime.name}')
+                      else if (ability.limit != RepeatLimit.none)
+                        context.tr(
+                          'desc.limit.${ability.limit.name}',
+                          ability.uses,
+                        )
+                      else
+                        context.tr('branch.${ability.branch.name}'),
                     ].join(' · ')
                   : context.tr('advanced.configure'),
             ),
             onPressed: () async {
-              final next = await _editBranch(context, ability, card);
+              final next = await _editBranch(context, ability, card, pack);
               if (next != null && context.mounted) change(next);
             },
           ),
@@ -247,24 +328,65 @@ class _AbilityBlock extends StatelessWidget {
               for (final t in Trigger.values)
                 if (t != Trigger.capture || ability.trigger == t) t,
             ],
-            enabled: (trigger) => CardLinter.allowsTrigger(card.kind, trigger),
+            enabled: (trigger) => CardLinter.allowsTrigger(
+              card.kind,
+              trigger,
+              lifetime: ability.lifetime,
+            ),
             name: (v) => context.tr('trigger.${v.name}'),
-            onChanged: (t) => change(ability.copyWith(trigger: t)),
+            onChanged: (t) async {
+              if (t == ability.trigger) return;
+              const special = {Trigger.passive, Trigger.beforeHqHurt};
+              if (special.contains(t) || special.contains(ability.trigger)) {
+                if (!await ask(
+                      context,
+                      context.tr('program.replacePrompt'),
+                      context.tr('program.replace'),
+                    ) ||
+                    !context.mounted) {
+                  return;
+                }
+                change(
+                  Ability(t, [
+                    switch (t) {
+                      Trigger.passive => Effect(
+                        EffectType.passive,
+                        passive: card.kind == CardKind.order
+                            ? Passive.visible
+                            : Passive.incomingLimit,
+                      ),
+                      Trigger.beforeHqHurt => const Effect(EffectType.redirect),
+                      _ => const Effect(EffectType.draw),
+                    },
+                  ], skill: ability.skill),
+                );
+              } else {
+                change(ability.copyWith(trigger: t));
+              }
+            },
           ),
           gutter,
-          Text(
-            context.tr('editor.branch'),
-            style: heading(13, color: Tone.secondary),
-          ),
-          const SizedBox(height: 6),
-          ConditionTree(
-            path: 'a$index',
-            condition: ability.condition,
-            words: words,
-            onChanged: (c) => change(
-              ability.copyWith(condition: c, clearCondition: c == null),
+          if (ability.trigger != Trigger.passive &&
+              ability.branch == Branch.sequence) ...[
+            Text(
+              context.tr('editor.branch'),
+              style: heading(13, color: Tone.secondary),
             ),
-          ),
+            const SizedBox(height: 6),
+            ConditionTree(
+              pack: pack,
+              self:
+                  card.kind.isUnit ||
+                  ability.granted ||
+                  card.kind == CardKind.headquarters,
+              path: 'a$index',
+              condition: ability.condition,
+              words: words,
+              onChanged: (c) => change(
+                ability.copyWith(condition: c, clearCondition: c == null),
+              ),
+            ),
+          ],
           const Divider(height: 18),
           ReorderableListView(
             shrinkWrap: true,
@@ -275,7 +397,7 @@ class _AbilityBlock extends StatelessWidget {
             children: [
               for (final (i, e) in effects.indexed)
                 Padding(
-                  key: ObjectKey(e),
+                  key: ValueKey((i, e)),
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Material(
                     borderRadius: corners,
@@ -380,12 +502,13 @@ class _AbilityBlock extends StatelessWidget {
                 ),
             ],
           ),
-          TextButton.icon(
-            key: ValueKey('effect-add-$index'),
-            onPressed: effects.length >= 32 ? null : () => _edit(context),
-            icon: const Icon(Icons.add, size: 17),
-            label: Text(context.tr('editor.addEffect')),
-          ),
+          if (ability.trigger != Trigger.beforeHqHurt)
+            TextButton.icon(
+              key: ValueKey('effect-add-$index'),
+              onPressed: effects.length >= 32 ? null : () => _edit(context),
+              icon: const Icon(Icons.add, size: 17),
+              label: Text(context.tr('editor.addEffect')),
+            ),
         ],
       ),
     );

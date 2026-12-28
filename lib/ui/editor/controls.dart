@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../style.dart';
+import '../words.dart';
 
 const gutter = SizedBox(height: 14);
 
@@ -89,8 +90,10 @@ class BoundText extends StatefulWidget {
     required this.onChanged,
     this.lines = 1,
     this.hint,
+    this.suffix,
     this.maxLength,
   });
+  final Widget? suffix;
   final String id, label, value;
   final String? hint;
   final int lines;
@@ -125,6 +128,7 @@ class _BoundTextState extends State<BoundText> {
     decoration: InputDecoration(
       labelText: widget.label,
       hintText: widget.hint,
+      suffixIcon: widget.suffix,
       counterText: '',
     ),
   );
@@ -248,5 +252,81 @@ class Note extends StatelessWidget {
   Widget build(BuildContext context) => Text(
     text,
     style: const TextStyle(color: Tone.secondary, fontSize: 12.5, height: 1.55),
+  );
+}
+
+class BlockDialog extends StatelessWidget {
+  const BlockDialog({
+    super.key,
+    required this.title,
+    required this.fields,
+    required this.onApply,
+    this.width = 475,
+    this.applyId = 'apply-block',
+    this.summary,
+  });
+  final String title;
+  final List<Widget> fields;
+  final VoidCallback? onApply;
+  final double width;
+  final String applyId;
+  final String? summary;
+  @override
+  Widget build(BuildContext context) => Dialog(
+    insetPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: width),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
+            child: Text(title, style: heading(18)),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final field in fields) ...[field, gutter],
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (summary != null)
+                  Expanded(
+                    child: Tooltip(
+                      message: summary!,
+                      child: Text(
+                        summary!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12, color: Tone.mint),
+                      ),
+                    ),
+                  ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(context.tr('cancel')),
+                ),
+                const SizedBox(width: 12),
+                FilledButton(
+                  key: ValueKey(applyId),
+                  onPressed: onApply,
+                  child: Text(context.tr('editor.apply')),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }

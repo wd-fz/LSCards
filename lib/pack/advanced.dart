@@ -1,6 +1,8 @@
 import '../core/core.dart';
 import 'card_draft.dart';
 
+part 'expansions.dart';
+
 /// Building blocks only. Each template is an ordinary list of editable
 /// abilities. A match does not need to know which template produced a card.
 abstract final class AdvancedRules {
@@ -55,18 +57,15 @@ abstract final class AdvancedRules {
       condition: Check(
         Predicate.marks,
         key: name,
-        value: trigger.isReaction ? 2 : 3,
+        value: trigger.counterEvent ? 2 : 3,
       ),
     ),
   ];
 
-  /// Only replace rules with an exact data equivalent. Existing packs
-  /// stay byte-for-byte unchanged until an author chooses to convert.
-  static List<Ability>? expand(Maneuver? rule) => switch (rule) {
-    Maneuver.sabreChoice => tactics(Branch.choice),
-    Maneuver.liaison => supply(Maneuver.liaison.dependencies),
-    _ => null,
-  };
+  /// No legacy identifier survives an explicit conversion. These are the
+  /// same fields that an author can set independently in an empty mod.
+  static List<Ability>? expand(Maneuver? rule) =>
+      rule == null ? null : _expand(rule);
 
   static CardDraft replaceSpecial(CardDraft draft, List<Ability> list) =>
       draft.copyWith(

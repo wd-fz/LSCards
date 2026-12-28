@@ -6,14 +6,17 @@ extension _Campaign on _Resolution {
   bool onDraw(Side side, String id, int depth) {
     final p = s.player(side);
     final rule = rules[id].maneuver;
-    if (rule == Maneuver.puppet && space(side, Lane.support) > 0) {
+    if ((rule == Maneuver.puppet ||
+            rules[id].hasPassive(Passive.deployOnDraw)) &&
+        space(side, Lane.support) > 0) {
       player(side, p.copyWith(deck: p.deck.skip(1)));
       summon(side, rules[id], depth + 1);
       return true;
     }
-    if (rule == Maneuver.sphere) {
+    final hold = rules[id].passives[Passive.holdUntil];
+    if (rule == Maneuver.sphere || hold != null) {
       player(side, p.copyWith(deck: p.deck.skip(1)));
-      if (p.handSize == handLimit - 1) {
+      if (p.handSize == (hold?.amount ?? handLimit) - 1) {
         receive(side, id);
       } else {
         discard(side, id);
@@ -24,27 +27,41 @@ extension _Campaign on _Resolution {
   }
 
   void openCampaignTurn(Side side, {required bool grew}) {
-    if (!tracking) return;
     final p = s.player(side);
+    final campaign = tracking;
+    final automatic = rules.passiveKinds.contains(Passive.autoDraw);
+    if (!campaign &&
+        !automatic &&
+        p.campaign.isEmpty &&
+        !rules.customEvents.contains(Trigger.enemyGrowth)) {
+      return;
+    }
     if (p.count('speed') > 0) track(side, 'discount', 1);
     if (p.count('shield') > 0) {
       increment(side, 'shield', -1);
       applyTo(hq(side), EffectType.immunity, 1);
     }
-    final credit = p.count('income') - p.count('debt') - p.count('guerrillas');
+    final credit =
+        p.count('income') +
+        p.count('nextCredits') -
+        p.count('debt') -
+        p.count('guerrillas');
     if (credit != 0) supply(side, credit);
+    if (p.count('nextCredits') != 0) track(side, 'nextCredits', 0);
     if (p.count('debt') > 0) track(side, 'debt', 0);
     for (var i = 0; i < p.count('guerrillas') && !finished; i++) {
       muster(side, rules['china.partisan'], 1, 1, frontFirst: true);
     }
     if (finished) return;
     if (grew) gainedSlots(side);
+    if (finished) return;
     if (p.count('noDraw') < 0) track(side, 'noDraw', 1);
+    if (!campaign && !automatic) return;
     final turn = p.count('ownTurns') == 0
         ? (s.turn + 1) ~/ 2
         : p.count('ownTurns') + 1;
     track(side, 'ownTurns', turn);
-    if (turn == 5 || turn == 12) {
+    if (campaign && (turn == 5 || turn == 12)) {
       search(
         side,
         (card) =>
@@ -52,11 +69,28 @@ extension _Campaign on _Resolution {
         1,
       );
     }
+    if (automatic) {
+      final ids = <String>{
+        for (final id in s.player(side).deck)
+          if (rules[id].passives[Passive.autoDraw]?.amount == turn)
+            RuleBook.printId(id),
+      };
+      for (final id in ids) {
+        if (finished) return;
+        budget.spend(1, 1 + s.player(side).deck.length ~/ 16);
+        search(side, (c) => RuleBook.printId(c.id) == id, 1);
+      }
+    }
   }
 
   void closeCampaignTurn(Side side) {
-    if (!tracking) return;
     final p = s.player(side);
+    if (!tracking &&
+        p.count('noDraw') != 1 &&
+        p.count('discount') == 0 &&
+        !rules.quickActions) {
+      return;
+    }
     for (final key in ['victory', 'discount', 'sunan']) {
       if (p.count(key) > 0) track(side, key, 0);
     }
@@ -66,7 +100,9 @@ extension _Campaign on _Resolution {
       final deck = enemy.deck.toList();
       for (var i = 0; i < p.count('sphere'); i++) {
         final index = deck.indexWhere(
-          (id) => rules[id].maneuver == Maneuver.sphere,
+          (id) =>
+              rules[id].maneuver == Maneuver.sphere ||
+              RuleBook.printId(id) == 'china.sphere',
         );
         if (index < 0) break;
         discard(side.other, deck.removeAt(index));
@@ -89,13 +125,20 @@ extension _Campaign on _Resolution {
   }
 
   void publicCards() {
-    if (!tracking || s.phase == Phase.mulligan) return;
+    if ((!tracking && !rules.passiveKinds.contains(Passive.visible)) ||
+        s.phase == Phase.mulligan) {
+      return;
+    }
     for (final side in Side.values) {
       final p = s.player(side);
       final known = {...p.revealed};
       for (final (i, id) in p.hand.indexed) {
         final m = rules[id].maneuver;
-        if (m == Maneuver.august || m == Maneuver.youth) known.add(i);
+        if (m == Maneuver.august ||
+            m == Maneuver.youth ||
+            rules[id].hasPassive(Passive.visible)) {
+          known.add(i);
+        }
       }
       if (known.length > p.revealed.length) {
         player(side, p.copyWith(revealed: known));
@@ -104,17 +147,30 @@ extension _Campaign on _Resolution {
   }
 
   void checkReinforcements() {
-    if (!tracking || finished || s.phase != Phase.battle) return;
+    if ((!tracking && !rules.passiveKinds.contains(Passive.autoDeploy)) ||
+        finished ||
+        s.phase != Phase.battle) {
+      return;
+    }
     for (final side in Side.values) {
       while (space(side, Lane.support) > 0 && !finished) {
         final p = s.player(side);
-        final i = p.hand.indexWhere(
-          (id) => rules[id].maneuver == Maneuver.armed,
-        );
-        if (i < 0 ||
-            troops(side).where((u) => u.has(Trait.resistance)).length < 4) {
-          break;
-        }
+        final units = troops(side);
+        final i = p.hand.indexWhere((id) {
+          final c = rules[id];
+          if (c.maneuver == Maneuver.armed) {
+            return units.where((u) => u.has(Trait.resistance)).length >= 4;
+          }
+          final passive = c.passives[Passive.autoDeploy];
+          return passive != null &&
+              units
+                      .where(
+                        (u) => fits(passive.match, rules[u.cardId], piece: u),
+                      )
+                      .length >=
+                  passive.amount;
+        });
+        if (i < 0) break;
         player(side, p.withoutCard(i));
         summon(side, rules[p.hand[i]], 1);
       }
@@ -139,7 +195,10 @@ extension _Campaign on _Resolution {
     return true;
   }
 
-  void gainedSlots(Side side) {
+  void gainedSlots(Side side, {int gained = 1, int depth = 0}) {
+    final audience = s.pieces;
+    reaction(Trigger.enemyGrowth, side.other, depth, value: gained);
+    if (finished) return;
     if (reveal(side.other, Maneuver.parity)) {
       final p = s.player(side.other);
       final target = s.player(side).capacity;
@@ -152,11 +211,23 @@ extension _Campaign on _Resolution {
         ),
       );
     }
+    announce(
+      null,
+      Trigger.enemyGrowth,
+      side,
+      depth,
+      value: gained,
+      audience: audience,
+    );
   }
 
   void quiet(Side side) {
     final puppets = troops(side)
-        .where((p) => rules[p.cardId].maneuver == Maneuver.puppet)
+        .where(
+          (p) =>
+              rules[p.cardId].maneuver == Maneuver.puppet ||
+              RuleBook.printId(p.cardId) == 'china.puppet',
+        )
         .toList();
     if (puppets.isNotEmpty) {
       remove(puppets.map((p) => p.uid).toSet());
@@ -171,6 +242,9 @@ extension _Campaign on _Resolution {
 
   void onMarch(Piece mover) {
     final side = mover.owner.other;
+    final audience = s.pieces;
+    reaction(Trigger.enemyMarch, side, 0, source: mover);
+    if (finished || s.piece(mover.uid) == null) return;
     if (reveal(side, Maneuver.zhou, source: mover)) {
       final n = min(space(side, Lane.support), rules[mover.cardId].operation);
       for (var i = 0; i < n; i++) {
@@ -189,9 +263,22 @@ extension _Campaign on _Resolution {
         strike([live], 1, 1, source: gun);
       }
     }
+    announce(
+      Trigger.allyMarch,
+      Trigger.enemyMarch,
+      mover.owner,
+      0,
+      source: mover,
+      audience: audience,
+    );
   }
 
-  void smokeLifted(Piece unit) {
+  void smokeLifted(Piece unit, {int depth = 0}) {
+    if (rules[unit.cardId].listens(Trigger.smokeLifted)) {
+      fire(unit, Trigger.smokeLifted, source: unit, depth: depth + 1);
+      if (finished || s.piece(unit.uid) == null) return;
+      unit = s.piece(unit.uid)!;
+    }
     if (!activeRule(rules, unit, Maneuver.cadre)) return;
     replace(unit.marked('steadfast', 1));
     give(unit, Trait.guard, 1);
@@ -213,11 +300,12 @@ extension _Campaign on _Resolution {
       } else {
         hits([(u, u.resistance, u)], depth + 1, ignoreArmor: true, fixed: true);
       }
-      onResistance(side, depth + 1);
+      onResistance(side, depth + 1, source: u);
     }
   }
 
-  void onResistance(Side side, int depth) {
+  void onResistance(Side side, int depth, {Piece? source}) {
+    final audience = s.pieces;
     for (final original in troops(side)) {
       if (finished) return;
       final p = s.piece(original.uid);
@@ -225,6 +313,16 @@ extension _Campaign on _Resolution {
       final power = troops(side).fold(0, (n, u) => n + u.attack);
       strike(targetsOf(side.other), power, depth, source: p, divide: true);
     }
+    announce(
+      Trigger.resistance,
+      null,
+      side,
+      depth,
+      source: source,
+      excludeSource: false,
+      value: source?.resistance ?? 0,
+      audience: audience,
+    );
   }
 
   void lastWords(Piece piece, int depth) {

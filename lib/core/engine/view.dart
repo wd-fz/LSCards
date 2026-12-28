@@ -12,6 +12,12 @@ final class PublicCommander {
       capacity = p.capacity,
       fatigue = p.fatigue,
       marks = p.customMarks,
+      // Only publicly played orders schedule commander effects. Reserved
+      // counters and internal usage flags are never projected here.
+      pending = Map.unmodifiable({
+        for (final e in p.campaign.entries)
+          if (e.key.startsWith('rule:')) e.key: e.value,
+      }),
       morale = p.morale,
       revealed = p.publicIntel,
       reserve = p.reserve,
@@ -24,7 +30,7 @@ final class PublicCommander {
   final bool reserve;
   final int credits, capacity, fatigue, deckCount, handCount, secretCount;
   final int morale;
-  final Map<String, int> marks;
+  final Map<String, int> marks, pending;
   final Map<int, String> revealed;
   final List<String> discard;
 }

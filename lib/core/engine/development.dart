@@ -3,6 +3,8 @@ import '../models/maneuver.dart';
 import '../models/match.dart';
 import '../models/types.dart';
 import 'random.dart';
+import '../tcte/nodes.dart';
+import 'filters.dart';
 
 /// Public discounts are derived, never written back into the hand. Spending
 /// the first-order discount or losing a qualifying unit restores the price.
@@ -13,22 +15,33 @@ CardDef inHand(RuleBook rules, MatchState s, Side side, String id) {
     (u) => u.owner == side && rules[u.cardId].kind.isUnit,
   );
   var price = card.cost;
+  final discount = card.passives[Passive.discount];
+  if (discount != null) {
+    final count = own
+        .where((u) => fits(discount.match, rules[u.cardId], piece: u))
+        .length;
+    if (discount.defense == 0) {
+      price -= discount.amount * count;
+    } else if (count >= discount.defense) {
+      price -= discount.amount;
+    }
+  }
   if (card.maneuver == Maneuver.youth) price -= own.length;
   if (card.maneuver == Maneuver.b24d &&
       own.any((u) => rules[u.cardId].operation >= 3)) {
     price -= 3;
   }
   if (card.kind == CardKind.order && p.count('discount') > 0) {
-    price -=
+    final research =
         const {
           Maneuver.research,
           Maneuver.expanded,
           Maneuver.advanced,
           Maneuver.allied,
           Maneuver.kvStudy,
-        }.contains(card.maneuver)
-        ? 2
-        : 1;
+        }.contains(card.maneuver) ||
+        card.hasPassive(Passive.research);
+    price -= p.count('discount') * (research ? 2 : 1);
   }
   return price == card.cost ? card : rules.variant(card, cost: price);
 }
@@ -37,6 +50,19 @@ CardDef inHand(RuleBook rules, MatchState s, Side side, String id) {
 /// The submitted ID must match a legal option in the same state.
 List<String?> develop(RuleBook rules, MatchState state, CardDef c) {
   if (c.options.isNotEmpty) return c.options.keys.toList();
+  final offer = c.discovery;
+  if (offer != null) {
+    final choices = [
+      for (final card in rules.cards.values)
+        if (card.collectible && fits(offer.match, card)) card.id,
+    ]..sort();
+    return _sample(
+      state,
+      choices,
+      offer.key.isEmpty ? RuleBook.printId(c.id) : offer.key,
+      offer.amount,
+    );
+  }
   final List<String> pool;
   switch (c.maneuver) {
     case Maneuver.sabreChoice:
@@ -71,13 +97,22 @@ List<String?> develop(RuleBook rules, MatchState state, CardDef c) {
       return const [null];
   }
   pool.removeWhere((id) => !rules.cards.containsKey(id));
+  return _sample(state, pool, c.maneuver!.name, 3);
+}
+
+List<String?> _sample(
+  MatchState state,
+  List<String> pool,
+  String key,
+  int size,
+) {
   if (pool.isEmpty) return const [null];
-  if (pool.length <= 3) return pool;
-  final seed = c.maneuver!.name.codeUnits.fold(
+  if (pool.length <= size) return pool;
+  final seed = key.codeUnits.fold(
     state.turn * 131 + state.nextUid * 17,
     (n, v) => (n * 31 + v) & XorShift32.mask,
   );
-  return XorShift32(seed).shuffle(pool).$1.take(3).toList();
+  return XorShift32(seed).shuffle(pool).$1.take(size).toList();
 }
 
 bool activeRule(RuleBook rules, Piece unit, Maneuver rule) =>

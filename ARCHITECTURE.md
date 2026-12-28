@@ -34,11 +34,17 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 
 ## 工坊高级规则
 
-[模板](lib/pack/advanced.dart)在编辑时产生普通的能力列表，保存时由 [CardLinter](lib/pack/linter.dart) 验证。旧能力序列化不变。带名称或分支的能力将时机移入 `advanced`，使不认识分支的旧客户端在导入时失败。卡包规则哈希覆盖特性名称、条件、分支顺序和关联牌编号。
+[模板库](lib/pack/recipes.dart)、[专属规则拆解](lib/pack/expansions.dart)和[规则文本](lib/pack/rule_source.dart)产生同一种 [Ability](lib/core/tcte/nodes.dart) 列表。拆解只作用于正在编辑的草稿，不重写已下载的模组。名称索引从卡牌与当前草稿汇总，复制能力时一并保留相互依赖的分支。[校验器](lib/pack/program_lint.dart)在保存、文件导入和试算时检查引用、上下文、时机与数值范围。文本模式另行拒绝未知字段，只允许传递能力列表。
 
-[解释器](lib/core/tcte/interpreter.dart) 在既有结算预算内执行规则。普通能力按顺序检查条件，「否则」直接使用前一项的结果，反制仍在揭开前收集匹配的能力。玩家选择由 [develop](lib/core/engine/development.dart) 枚举并通过 `Play.option` 传递。新建分支与原专属规则的合法性检查使用同一个入口。
+不含新字段的能力仍按旧格式写入 `trigger` 或 `advanced`。新能力在 `program` 中保存触发参数，旧客户端缺少能解析的触发头时会拒绝导入。序列化后的规则参与卡包哈希，展示文案、插画、试算设置和诊断不参与。模组不能执行任意代码。
 
-同一方的计数在 `Commander.campaign` 中使用 `mod:` 前缀。零值移除，自定义计数不会启动旧战役统计。公开投影只提取这个前缀下的计数。状态快照与操作重放沿用原有编码。[例子与格式](docs/CONTENT.md#高级规则与专属规则的文件格式)和[协议](docs/MULTIPLAYER.md#自定义部署选择)列出了可用字段。
+[解释器](lib/core/tcte/interpreter.dart)在既有结算预算内执行所有规则。普通能力按顺序检查条件，「否则」直接复用前一项的结果，反制仍在揭开前收集匹配的能力。玩家选择由 [develop](lib/core/engine/development.dart) 枚举并通过 `Play.option` 传递。公式使用[整数运算](lib/core/tcte/values.dart)，[筛选器](lib/core/engine/filters.dart)用于场上目标、牌库检索、开发与常驻能力。合法性检查、AI、试算、联机、回放共用这些入口。
+
+[事件监听](lib/core/tcte/observers.dart)处理触发限次与双方事件。[持续指令](lib/core/tcte/schedules.dart)按卡牌和能力序号登记层数，执行时按稳定顺序从规则表查回定义。玩家计数放在 `Commander.campaign`，单位计数和附加亡计放在 `Piece.marks`。自定义计数用 `mod:` 前缀，零值移除。临时次数记录不直接展示。总部和单位详情仅解读当前可见的公开信息。
+
+[规则试算](lib/state/rule_lab.dart)把草稿与模组放入独立的试牌场面。通过 `GameEngine.apply` 的可选记录参数收集[判定、公式、选取与执行结果](lib/core/tcte/trace.dart)。最近 40 步的只读状态可回退，包含当时的随机状态。诊断仅在内存中保留，不写入操作信封、存档、房间或战绩。试牌用的陪练单位不进入正式模组的牌池。
+
+[工坊教程](docs/ADVANCED_EDITOR.md) · [卡包结构](docs/CONTENT.md#高级规则与专属规则的文件格式) · [联机协议](docs/MULTIPLAYER.md#自定义部署选择)
 
 ## 战斗表现
 

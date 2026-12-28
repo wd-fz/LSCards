@@ -331,78 +331,102 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
       );
     }
 
-    for (final advanced in [false, true]) {
-      test(
-        '$transport 部署选择同步至对手，断线后复现相同结果 · ${advanced ? '工坊自定义' : '原始专属'}',
-        () async {
-          final source = advanced ? load() : expandedCatalog();
-          final unit = advanced
-              ? CardDef(
-                  id: 'trial',
-                  faction: 'tide',
-                  kind: CardKind.infantry,
-                  health: 3,
-                  attack: 2,
-                  abilities: [
-                    Ability(Trigger.deploy, [
-                      const Effect(EffectType.draw),
-                    ], branch: Branch.choice),
-                    Ability(
-                      Trigger.deploy,
-                      [
+    for (final mode in ['原始专属', '工坊自定义', '公式与筛选']) {
+      final advanced = mode != '原始专属';
+      test('$transport 部署选择同步至对手，断线后复现相同结果 · $mode', () async {
+        final source = advanced ? load() : expandedCatalog();
+        final unit = advanced
+            ? CardDef(
+                id: 'trial',
+                faction: 'tide',
+                kind: CardKind.infantry,
+                health: 3,
+                attack: 2,
+                abilities: [
+                  Ability(Trigger.deploy, [
+                    const Effect(EffectType.draw),
+                  ], branch: Branch.choice),
+                  Ability(
+                    Trigger.deploy,
+                    [
+                      if (mode == '公式与筛选') ...[
+                        const Effect(
+                          EffectType.mark,
+                          key: '补给',
+                          amountFrom: Formula(
+                            Metric.units,
+                            where: CardFilter(kind: CardKind.infantry),
+                            offset: 1,
+                          ),
+                        ),
+                        const Effect(
+                          EffectType.buff,
+                          amountFrom: Formula(
+                            Metric.marks,
+                            key: '补给',
+                            offset: 1,
+                          ),
+                        ),
+                        const Effect(
+                          EffectType.pieceMark,
+                          key: '推进',
+                          amount: 2,
+                        ),
+                      ] else ...[
                         const Effect(EffectType.buff, amount: 3),
                         const Effect(EffectType.mark, key: '补给', amount: 2),
                       ],
-                      branch: Branch.choice,
-                      skill: '突破',
-                    ),
-                  ],
-                )
-              : source.rules['china.sabre'];
-          final pack = source.change({
-            'rules/cards.json': jsonBytes([
-              for (final c in source.rules.cards.values)
-                if (c.collectible &&
-                    (c.faction == 'tide' || c.faction == 'ridge'))
-                  unit
-                      .copyWith(
-                        id: c.id,
-                        cost: 1,
-                        faction: c.faction,
-                        rarity: c.rarity,
-                      )
-                      .toJson()
-                else
-                  c.toJson(),
-            ]),
-          });
-          final pair = await selectionPair(pack);
-          final a = pair.a, b = pair.b;
-          for (var i = 1; i <= 2; i++) {
-            final player = a.session!.active == Side.a ? a : b;
-            expect((await player.session!.submit(Mulligan())).accepted, isTrue);
-            await waitFor(a, () => a.sequence == i);
-            await waitFor(b, () => b.sequence == i);
+                    ],
+                    branch: Branch.choice,
+                    skill: '突破',
+                  ),
+                ],
+              )
+            : source.rules['china.sabre'];
+        final pack = source.change({
+          'rules/cards.json': jsonBytes([
+            for (final c in source.rules.cards.values)
+              if (c.collectible &&
+                  (c.faction == 'tide' || c.faction == 'ridge'))
+                unit
+                    .copyWith(
+                      id: c.id,
+                      cost: 1,
+                      faction: c.faction,
+                      rarity: c.rarity,
+                    )
+                    .toJson()
+              else
+                c.toJson(),
+          ]),
+        });
+        final pair = await selectionPair(pack);
+        final a = pair.a, b = pair.b;
+        for (var i = 1; i <= 2; i++) {
+          final player = a.session!.active == Side.a ? a : b;
+          expect((await player.session!.submit(Mulligan())).accepted, isTrue);
+          await waitFor(a, () => a.sequence == i);
+          await waitFor(b, () => b.sequence == i);
+        }
+        final actor = a.session!.active == Side.a ? a : b;
+        final result = await actor.session!.submit(
+          Play(0, slot: 0, option: advanced ? 'plan.1' : 'attack'),
+        );
+        expect(result.accepted, isTrue);
+        for (final client in [a, b]) {
+          await waitFor(client, () => client.sequence == 3);
+          client.resync();
+          await waitFor(client, () => client.live);
+          expect(client.session!.view!.piece(3)!.attack, 5);
+          if (advanced) {
+            final v = client.session!.view!;
+            expect((client == actor ? v.me : v.opponent).marks, {'补给': 2});
+            if (mode == '公式与筛选') expect(v.piece(3)!.mark('mod:推进'), 2);
           }
-          final actor = a.session!.active == Side.a ? a : b;
-          final result = await actor.session!.submit(
-            Play(0, slot: 0, option: advanced ? 'plan.1' : 'attack'),
-          );
-          expect(result.accepted, isTrue);
-          for (final client in [a, b]) {
-            await waitFor(client, () => client.sequence == 3);
-            client.resync();
-            await waitFor(client, () => client.live);
-            expect(client.session!.view!.piece(3)!.attack, 5);
-            if (advanced) {
-              final v = client.session!.view!;
-              expect((client == actor ? v.me : v.opponent).marks, {'补给': 2});
-            }
-            expect(client.sequence, 3);
-          }
-          expect(a.stateHash, b.stateHash);
-        },
-      );
+          expect(client.sequence, 3);
+        }
+        expect(a.stateHash, b.stateHash);
+      });
     }
     test('$transport 手选转换按一次提交，双方重连后复现原手牌位置', () async {
       final source = load();

@@ -1,5 +1,7 @@
 import '../core/core.dart';
 
+part 'program_text.dart';
+
 typedef Phrase = String Function(
   String key, [
   Object? first,
@@ -37,6 +39,8 @@ final class RuleText {
     final effects = [
       if (a.branch != Branch.sequence) tr('branch.${a.branch.name}'),
       if (a.skill.isNotEmpty) tr('desc.skill', a.skill),
+      if (a.limit != RepeatLimit.none) tr('desc.limit.${a.limit.name}', a.uses),
+      if (a.bound && a.stackLimit != 24) tr('desc.stackLimit', a.stackLimit),
       if (a.condition != null) tr('desc.if', condition(a.condition!)),
       for (final e in a.effects) effect(e),
     ].join(tr('sep.then'));
@@ -45,7 +49,11 @@ final class RuleText {
       Trigger.deploy || Trigger.death => tr('sep.keyword'),
       _ => tr('sep.then'),
     };
-    return tr('trigger.${a.trigger.name}') + separator + effects;
+    if (a.granted && a.bearer != null) {
+      return tr('desc.lifetime.granted', selector(a.bearer!), effects);
+    }
+    final text = tr('trigger.${a.trigger.name}') + separator + effects;
+    return a.bound ? tr('desc.lifetime.${a.lifetime.name}', text) : text;
   }
 
   String condition(Condition c) {
@@ -70,6 +78,16 @@ final class RuleText {
           Predicate.unitCount => tr(key, side, compare, c.value),
           Predicate.knownCards || Predicate.health => tr(key, compare, c.value),
           Predicate.kind => tr(key, tr('kind.${c.kind?.name}')),
+          Predicate.measure => tr(
+            key,
+            c.measure == null ? tr('predicate.measure') : formula(c.measure!),
+            compare,
+            c.value,
+          ),
+          Predicate.targetNation => tr(key, name(c.key)),
+          Predicate.nation => tr(key, side, name(c.key)),
+          Predicate.selfTrait ||
+          Predicate.cardTrait ||
           Predicate.trait => tr(key, tr('trait.${c.trait?.name}')),
           Predicate.inFront => tr(key),
         };
@@ -85,6 +103,17 @@ final class RuleText {
       if (s.lane != null) tr('lane.${s.lane!.name}'),
       if (s.maxAttack != null) tr('desc.maxAttack', s.maxAttack),
       if (s.includeHq) tr('editor.includeHq'),
+      if (s.where != null && filter(s.where).isNotEmpty) filter(s.where),
+      if (s.radius > 0) tr('desc.radius', s.radius),
+      if (s.allowEmpty) tr('program.allowEmpty'),
+      if (s.shuffled) tr('desc.targetShuffle'),
+      if (s.skip > 0) tr('desc.targetSkip', s.skip),
+      if (s.take > 0 || s.takeFrom != null)
+        tr(
+          'desc.targetTake',
+          s.takeFrom == null ? s.take : formula(s.takeFrom!),
+        ),
+      if (s.union) tr('desc.targetUnion'),
     ];
     return filters.isEmpty
         ? label
@@ -100,24 +129,113 @@ final class RuleText {
       _ => tr('desc.owner', target),
     };
     String signed(int n) => n >= 0 ? '+$n' : '$n';
-    return switch (e.type) {
+    final amount = e.amountFrom == null ? e.amount : formula(e.amountFrom!);
+    final delta = e.amountFrom == null ? signed(e.amount) : amount;
+    final defense = e.defenseFrom == null
+        ? signed(e.defense)
+        : formula(e.defenseFrom!);
+    final match = filter(e.match, fallback: tr('program.anyCard'));
+    final traits = e.traits
+        .map((t) => tr('trait.${t.name}'))
+        .join(tr('sep.list'));
+    final result = switch (e.type) {
+      EffectType.redirect => tr(key),
+      EffectType.victory => tr(key, owner),
+      EffectType.orderDiscount => tr(key, owner, amount),
+      EffectType.select ||
+      EffectType.topDeck ||
+      EffectType.adjustUnit => tr(key, target),
+      EffectType.scaleOperation => tr(key, target, amount, e.defense),
+      EffectType.quickAction => tr(key, target, amount),
+      EffectType.redeploy => tr(
+        key,
+        target,
+        e.token == null ? tr('editor.tokenName') : name(e.token!),
+        tr('farewell.${e.farewell.name}'),
+      ),
+      EffectType.discover => tr(key, amount, match),
+      EffectType.randomReward => tr(
+        key,
+        target,
+        tr('desc.strength', amount, e.defense),
+        traits,
+      ),
+      EffectType.passive => passiveText(e),
+      EffectType.skipDraw => tr(key, owner),
+      EffectType.income || EffectType.nextCredits => tr(key, owner, delta),
+      EffectType.setCapacity || EffectType.skipTurn => tr(key, owner, amount),
+      EffectType.seek => tr(key, owner, amount, match),
+      EffectType.discard =>
+        e.zone == Zone.deck
+            ? tr('desc.deckDrop', owner, amount, match)
+            : e.amountFrom == null && e.amount >= handLimit
+            ? tr('desc.allDiscard', owner, match)
+            : tr(key, owner, amount, match),
+      EffectType.modifyCards => tr(
+        key,
+        owner,
+        tr('zone.${e.zone.name}'),
+        match,
+      ),
+      EffectType.erase ||
+      EffectType.protect ||
+      EffectType.triggerResistance ||
+      EffectType.fight => tr(key, target),
+      EffectType.remember => tr(key, target, e.key),
+      EffectType.eraseRemembered => tr(key, e.key),
+      EffectType.pieceMark => tr(key, target, e.key, delta),
+      EffectType.setAttack ||
+      EffectType.setDefense ||
+      EffectType.setOperation ||
+      EffectType.duplicate ||
+      EffectType.distribute ||
+      EffectType.split ||
+      EffectType.volley => tr(key, target, amount),
       EffectType.promote => tr(key, e.amount, e.defense),
       EffectType.destroy => tr(key, target),
+      EffectType.damage when e.amountFrom != null => tr(
+        'desc.dynamicDamage',
+        target,
+        amount,
+      ),
       EffectType.barrage ||
       EffectType.damage ||
-      EffectType.heal => tr(key, target, e.amount),
-      EffectType.buff => tr(key, target, signed(e.amount), signed(e.defense)),
+      EffectType.heal => tr(key, target, amount),
+      EffectType.buff
+          when e.amountFrom == null && e.amount == 0 && e.defenseFrom != null =>
+        tr('desc.dynamicHealth', target, defense),
+      EffectType.buff
+          when e.defenseFrom == null &&
+              e.defense == 0 &&
+              e.amountFrom != null =>
+        tr('desc.dynamicPower', target, amount),
+      EffectType.buff => tr(key, target, delta, defense),
       EffectType.capacity ||
       EffectType.filledCapacity ||
       EffectType.destroyCapacity ||
-      EffectType.draw => tr(key, owner, e.amount),
-      EffectType.credits => tr(key, owner, signed(e.amount)),
-      EffectType.mark => tr(key, owner, e.key, signed(e.amount)),
-      EffectType.create || EffectType.summon => tr(
+      EffectType.draw => tr(key, owner, amount),
+      EffectType.credits => tr(key, owner, delta),
+      EffectType.mark => tr(key, owner, e.key, delta),
+      EffectType.shuffleIn ||
+      EffectType.reinforce ||
+      EffectType.create ||
+      EffectType.summon => tr(
         key,
         owner,
-        e.amount,
-        e.token == null ? tr('editor.tokenName') : name(e.token!),
+        amount,
+        e.type == EffectType.create && e.extra.isNotEmpty
+            ? tr(
+                'desc.choicePool',
+                [
+                  e.token,
+                  ...e.extra,
+                ].whereType<String>().map(name).join(tr('sep.list')),
+              )
+            : e.origin != CopySource.specified
+            ? tr('origin.${e.origin.name}')
+            : e.token == null
+            ? tr('editor.tokenName')
+            : name(e.token!),
       ),
       EffectType.grant || EffectType.remove => tr(
         key,
@@ -126,7 +244,7 @@ final class RuleText {
             ? tr('desc.${e.trait!.name}', e.amount)
             : tr('trait.${e.trait?.name}'),
       ),
-      EffectType.link => tr(key, target, e.amount),
+      EffectType.link => tr(key, target, amount),
       EffectType.immunity ||
       EffectType.pin ||
       EffectType.retreat ||
@@ -145,5 +263,17 @@ final class RuleText {
         ),
       }, e.token == null ? tr('editor.tokenName') : name(e.token!)),
     };
+    final text = [
+      result,
+      if (e.type.deploys) tr('destination.${e.destination.name}'),
+      if (e.adjust != null) adjustment(e.adjust!),
+      if (e.type == EffectType.modifyCards && traits.isNotEmpty)
+        tr('desc.traitSequence', traits),
+      if (e.type == EffectType.shuffleIn && e.extra.isNotEmpty)
+        tr('desc.additional', e.extra.map(name).join(tr('sep.list'))),
+    ].join(tr('sep.then'));
+    return e.repeat == null
+        ? text
+        : tr('desc.repeat', formula(e.repeat!), text);
   }
 }

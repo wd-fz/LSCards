@@ -14,6 +14,10 @@ on:
       - 'assets/**'
       - 'mods/**'
       - 'tool/build_deepshawn.dart'
+      - 'tool/example_rules.dart'
+      - 'tool/rule_reference.dart'
+      - 'docs/examples/buoy.*'
+      - 'test/browser/rules.py'
       - 'android/**'
       - 'shaders/**'
       - 'tool/test_*'
@@ -69,6 +73,10 @@ jobs:
       - name: Validate the built-in pack and replay every recorded rules revision
         run: |
           dart tool/verify.dart assets/harbor.kpack
+          dart tool/rule_reference.dart --check
+          dart tool/example_rules.dart
+          dart tool/verify.dart docs/examples/buoy.kpack
+          git diff --exit-code -- docs/examples/buoy.*
           dart tool/build_deepshawn.dart
           git diff --exit-code -- mods
           dart tool/verify.dart --mod assets/harbor.kpack docs/replays/*.txt
@@ -117,6 +125,8 @@ jobs:
           tool/with_worker.sh "$RUNNER_TEMP/qa/bin/python" tool/test_web_pair.py
       - name: Import external mods and restore stock in both renderers
         run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/external_mod.py'
+      - name: Author, diagnose and export a custom rule in both web renderers
+        run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/rules.py'
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
@@ -326,4 +336,5 @@ jobs:
           gh release create "$tag" --target "$GITHUB_SHA" --latest \
             --title "LSCards ${version%+*}" "${notes[@]}" \
             LSCards-arm64-v8a.apk SHA256SUMS.txt \
-            mods/deepshawn.kpack mods/china.kpack mods/japan.kpack
+            mods/deepshawn.kpack mods/china.kpack mods/japan.kpack \
+            docs/examples/buoy.kpack docs/examples/buoy.lscard docs/examples/buoy.json docs/examples/buoy.txt

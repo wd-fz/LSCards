@@ -252,6 +252,20 @@ final class KPack {
     return KPack._checked(newId ?? id, next, owned: true);
   }
 
+  /// The workshop adds temporary, uncollectible targets to a validated pack.
+  /// A full-size source must still have room for the fixtures. Keep the same
+  /// limits as other private overlays without changing archive import limits.
+  KPack forTrial(
+    Iterable<CardDef> table,
+    Map<String, String> locale,
+    Map<String, Appearance> looks,
+  ) => KPack._checked(id, {
+    ...files,
+    _cards: jsonBytes(table.map((c) => c.toJson()).toList()),
+    'locale/zh_CN.json': jsonBytes(locale),
+    _appearance: jsonBytes(looks.map((k, v) => MapEntry(k, v.toJson()))),
+  }, standalone: this);
+
   KPack withCard(
     CardDef card, {
     required String title,

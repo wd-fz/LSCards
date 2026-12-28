@@ -14,8 +14,7 @@ extension _Orders on _Resolution {
     final option = ctx.option;
     CardDef china(String name) => rules['china.$name'];
     CardKind kind(Piece p) => rules[p.cardId].kind;
-    bool tank(Piece p) =>
-        kind(p) == CardKind.tank || activeRule(rules, p, Maneuver.division511);
+    bool tank(Piece p) => countsAsTank(rules, p);
     void armyBuff(int a, int d) {
       for (final p in own) {
         boost(p, a, d);
@@ -351,7 +350,11 @@ extension _Orders on _Resolution {
         final n = s
             .player(enemy)
             .deck
-            .where((id) => rules[id].maneuver == Maneuver.puppet)
+            .where(
+              (id) =>
+                  rules[id].maneuver == Maneuver.puppet ||
+                  RuleBook.printId(id) == 'china.puppet',
+            )
             .length;
         strikeAll(enemy, n, depth, divide: true);
       case Maneuver.hundred:

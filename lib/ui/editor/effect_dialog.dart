@@ -4,8 +4,13 @@ import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../style.dart';
 import '../words.dart';
+import '../../pack/description.dart';
+import 'program_fields.dart';
 import 'controls.dart';
+import 'rule_names.dart';
 import 'conversion_picker.dart';
+
+part 'program_effect.dart';
 
 Future<Effect?> editEffect(
   BuildContext context,
@@ -13,10 +18,18 @@ Future<Effect?> editEffect(
   Effect? effect,
   required CardDef card,
   required Trigger trigger,
+  bool previous = false,
+  bool granted = false,
 }) => showDialog<Effect>(
   context: context,
-  builder: (_) =>
-      _EffectDialog(pack: pack, card: card, trigger: trigger, initial: effect),
+  builder: (_) => _EffectDialog(
+    pack: pack,
+    card: card,
+    trigger: trigger,
+    initial: effect,
+    previous: previous,
+    granted: granted,
+  ),
 );
 
 class _EffectDialog extends StatefulWidget {
@@ -25,8 +38,11 @@ class _EffectDialog extends StatefulWidget {
     required this.pack,
     required this.card,
     required this.trigger,
+    required this.previous,
+    required this.granted,
   });
   final Effect? initial;
+  final bool previous, granted;
   final KPack pack;
   final CardDef card;
   final Trigger trigger;
@@ -40,13 +56,69 @@ class _EffectDialogState extends State<_EffectDialog> {
       if (c.token && c.kind.isUnit && c.id != widget.card.id) c.id,
     if (widget.card.token && widget.card.kind.isUnit) widget.card.id,
   }.toList();
-  late EffectType _type = widget.initial?.type ?? EffectType.damage;
-  late Target _target = widget.initial?.selector.target ?? Target.enemyHq;
+  late EffectType _type =
+      widget.initial?.type ??
+      switch (widget.trigger) {
+        Trigger.passive => EffectType.passive,
+        Trigger.beforeHqHurt => EffectType.redirect,
+        _ => EffectType.damage,
+      };
+  late Formula? _amountFrom = widget.initial?.amountFrom,
+      _defenseFrom = widget.initial?.defenseFrom,
+      _repeat = widget.initial?.repeat;
+  late CardFilter? _match = widget.initial?.match;
+  late Adjustment? _adjust = widget.initial?.adjust;
+  late Zone _zone = widget.initial?.zone ?? Zone.hand;
+  late Destination _destination =
+      widget.initial?.destination ?? Destination.support;
+  late CopySource _origin = widget.initial?.origin ?? CopySource.specified;
+  late Farewell _farewell = widget.initial?.farewell ?? Farewell.none;
+  late List<String> _extra = [...?widget.initial?.extra];
+  late List<Trait> _traits = [...?widget.initial?.traits];
+  late Selector _advanced = widget.initial?.selector ?? Selector(_target);
+  late Passive _passive =
+      widget.initial?.passive ??
+      (widget.card.kind.isUnit
+          ? Passive.incomingLimit
+          : widget.card.kind == CardKind.headquarters
+          ? Passive.incomingLimit
+          : Passive.visible);
+  bool get _isPassive => _type == EffectType.passive;
+  bool get _isRedirect => _type == EffectType.redirect;
+  bool get _copy => _type.copyOrigin;
+  bool get _needsCard =>
+      _convert ||
+      _copy && _origin == CopySource.specified ||
+      _type == EffectType.redeploy;
+  bool get _piece =>
+      widget.granted ||
+      widget.card.kind.isUnit ||
+      widget.card.kind == CardKind.headquarters;
+  bool get _repeatable =>
+      !_isPassive &&
+      !_isRedirect &&
+      !_convert &&
+      !const {
+        EffectType.link,
+        EffectType.cancel,
+        EffectType.intel,
+        EffectType.discover,
+        EffectType.victory,
+      }.contains(_type);
+  late Target _target =
+      widget.initial?.selector.target ??
+      (_isPassive || _isRedirect ? Target.self : Target.enemyHq);
   late Allegiance _side = widget.initial?.selector.side ?? Allegiance.any;
   late CardKind? _kind = widget.initial?.selector.kind;
   late Lane? _lane = widget.initial?.selector.lane;
   late int? _cap = widget.initial?.selector.maxAttack;
-  bool get _sweep => _type == EffectType.barrage || _type == EffectType.destroy;
+  bool get _sweep => const {
+    EffectType.barrage,
+    EffectType.destroy,
+    EffectType.erase,
+    EffectType.topDeck,
+    EffectType.redeploy,
+  }.contains(_type);
   bool get _promote => _type == EffectType.promote;
   late Trait? _filter = widget.initial?.selector.trait;
   late bool _hq = widget.initial?.selector.includeHq ?? false;
@@ -58,10 +130,7 @@ class _EffectDialogState extends State<_EffectDialog> {
       : _tokens.firstOrNull;
   late ConvertScope _scope = widget.initial?.scope ?? ConvertScope.unit;
   late String _key = widget.initial?.key ?? '';
-  bool get _create => _type == EffectType.create;
-  late String? _into =
-      widget.initial?.type == EffectType.convert ||
-          widget.initial?.type == EffectType.create
+  late String? _into = widget.initial?.type != EffectType.summon
       ? widget.initial?.token
       : null;
   bool get _convert => _type == EffectType.convert;
@@ -72,7 +141,10 @@ class _EffectDialogState extends State<_EffectDialog> {
       ...widget.pack.rules.cards.values.where((c) => c.id != widget.card.id),
     ]) {
       if (card.kind == CardKind.headquarters ||
-          !_create && _scope.board && !card.kind.isUnit) {
+          (_convert && _scope.board ||
+                  _type == EffectType.reinforce ||
+                  _type == EffectType.redeploy) &&
+              !card.kind.isUnit) {
         continue;
       }
       yield card;
@@ -114,13 +186,16 @@ class _EffectDialogState extends State<_EffectDialog> {
 
   bool get _manual =>
       widget.trigger == Trigger.deploy &&
-      !widget.card.token &&
+      (!widget.card.token || widget.card.kind == CardKind.order) &&
       widget.card.kind != CardKind.headquarters;
 
   bool get _traitAction =>
       _type == EffectType.grant || _type == EffectType.remove;
   bool get _sideAction => _type.playerEffect;
   bool get _selectGroup => const {
+    Target.all,
+    Target.previous,
+    Target.matching,
     Target.allAllies,
     Target.allEnemies,
     Target.adjacent,
@@ -133,8 +208,44 @@ class _EffectDialogState extends State<_EffectDialog> {
     if (_type == type) return;
     setState(() {
       _type = type;
+      _amountFrom = null;
+      _defenseFrom = null;
+      _repeat = null;
+      _match = null;
+      _adjust = null;
+      _origin = CopySource.specified;
+      _zone = Zone.hand;
+      _destination = Destination.support;
+      _extra = [];
+      _traits = [];
+      _farewell = Farewell.none;
+      _into = null;
+      _key = '';
+      _advanced = const Selector(Target.self);
       _target = switch (type) {
-        EffectType.damage || EffectType.destroyCapacity => Target.enemyHq,
+        EffectType.damage ||
+        EffectType.destroyCapacity ||
+        EffectType.skipTurn => Target.enemyHq,
+        EffectType.fight ||
+        EffectType.remember => _manual ? Target.manual : Target.randomEnemy,
+        EffectType.duplicate ||
+        EffectType.erase ||
+        EffectType.volley ||
+        EffectType.split ||
+        EffectType.distribute ||
+        EffectType.redeploy ||
+        EffectType.topDeck => Target.allEnemies,
+        EffectType.triggerResistance ||
+        EffectType.select ||
+        EffectType.adjustUnit ||
+        EffectType.scaleOperation ||
+        EffectType.quickAction ||
+        EffectType.randomReward => Target.allAllies,
+        EffectType.setAttack ||
+        EffectType.setDefense ||
+        EffectType.setOperation ||
+        EffectType.protect ||
+        EffectType.pieceMark => _piece ? Target.self : Target.randomAlly,
         EffectType.barrage || EffectType.destroy => Target.allEnemies,
         EffectType.heal => Target.ownHq,
         EffectType.link ||
@@ -159,6 +270,7 @@ class _EffectDialogState extends State<_EffectDialog> {
         EffectType.suppress ||
         EffectType.recall ||
         EffectType.control ||
+        EffectType.fight ||
         EffectType.remove => Allegiance.enemy,
         _ => Allegiance.any,
       };
@@ -173,82 +285,120 @@ class _EffectDialogState extends State<_EffectDialog> {
       _cap = null;
       _defense = _promote ? 5 : 0;
       if (_promote) _amount = 4;
+      if (type == EffectType.quickAction) _amount = 0;
+      if (type == EffectType.discover) _amount = 3;
+      if (type == EffectType.scaleOperation) _amount = 2;
+      if (type == EffectType.randomReward) {
+        _traits = [Trait.blitz, Trait.guard, Trait.ambush];
+        _defense = 1;
+      }
+      if (type == EffectType.adjustUnit) _adjust = const Adjustment(attack: 1);
+      if (type == EffectType.modifyCards) _adjust = const Adjustment(cost: -1);
       _kind = null;
       _filter = null;
       if (_convert) _setScope(ConvertScope.unit);
     });
   }
 
-  void _save() {
-    if (_type == EffectType.cancel) {
-      Navigator.pop(context, const Effect(EffectType.cancel));
-      return;
-    }
-    Navigator.pop(
-      context,
-      Effect(
-        _type,
-        selector: Selector(
-          _target,
-          side: _side,
-          kind: _kind,
-          trait: _filter,
-          includeHq: _hq,
-          lane: _lane,
-          maxAttack: _cap,
-        ),
-        amount: _amount,
-        defense: _type == EffectType.buff || _promote ? _defense : 0,
-        trait: _traitAction ? _trait : null,
-        key: _type == EffectType.mark ? _key.trim() : '',
-        token: _type == EffectType.summon
-            ? _token
-            : _convert || _create
-            ? _into
-            : null,
-        scope: _convert ? _scope : ConvertScope.unit,
-      ),
-    );
-  }
+  Selector get _selector => Selector(
+    _target,
+    side: _side,
+    kind: _kind,
+    trait: _filter,
+    includeHq: _hq,
+    lane: _lane,
+    maxAttack: _cap,
+    where: _advanced.where,
+    radius: _advanced.radius,
+    allowEmpty: _advanced.allowEmpty,
+    skip: _advanced.skip,
+    take: _advanced.take,
+    takeFrom: _advanced.takeFrom,
+    shuffled: _advanced.shuffled,
+    union: _advanced.union,
+  );
+  Effect get _result => Effect(
+    _type,
+    selector: _selector,
+    amount: _amount,
+    defense: _defense,
+    trait: _traitAction ? _trait : null,
+    key: _type.usesKey || _type == EffectType.discover ? _key.trim() : '',
+    token: _type == EffectType.summon
+        ? _token
+        : _needsCard
+        ? _into
+        : null,
+    scope: _convert ? _scope : ConvertScope.unit,
+    amountFrom: _amountFrom,
+    defenseFrom: _defenseFrom,
+    repeat: _repeat,
+    match: _match,
+    adjust: _adjust,
+    passive: _isPassive ? _passive : null,
+    zone: _zone,
+    destination: _destination,
+    origin: _origin,
+    farewell: _farewell,
+    extra: List.unmodifiable(_extra),
+    traits: List.unmodifiable(_traits),
+  );
+
+  void _save() => Navigator.pop(context, _result);
 
   @override
   Widget build(BuildContext context) {
     final amount =
         _convert && _scope.counted ||
-        _sideAction ||
-        _type == EffectType.link ||
-        _type == EffectType.damage ||
-        _type == EffectType.barrage ||
-        _type == EffectType.heal ||
-        _type == EffectType.grant && _trait.stacked;
+        _type.hasFormula && _type != EffectType.buff ||
+        _type == EffectType.grant && _trait.stacked ||
+        _type == EffectType.discover ||
+        _type == EffectType.quickAction;
+    final words = RuleText(context.tr, widget.pack.name);
+    final valid =
+        !(_needsCard && !_candidates.any((c) => c.id == _into) ||
+            _type.usesKey && !CardLinter.validLabel(_key.trim()) ||
+            _type == EffectType.mark && _amount == 0 ||
+            _type == EffectType.randomReward && _traits.isEmpty);
     return BlockDialog(
       title: context.tr(
         widget.initial == null ? 'editor.addEffect' : 'editor.effect',
       ),
-      onApply:
-          (_convert || _create) && !_candidates.any((c) => c.id == _into) ||
-              _type == EffectType.mark &&
-                  (!CardLinter.validLabel(_key.trim()) || _amount == 0)
-          ? null
-          : _save,
+      width: 540,
+      summary: words.effect(_result),
+      onApply: valid ? _save : null,
       fields: [
-        PickField<EffectType>(
-          id: 'effect-type',
-          label: context.tr('editor.effect'),
-          options: EffectType.values,
-          enabled: (type) => switch (type) {
-            EffectType.cancel => widget.trigger.isReaction,
-            EffectType.promote =>
-              widget.card.kind.isUnit && widget.trigger != Trigger.death,
-            EffectType.link => _manual && widget.card.kind.isUnit,
-            EffectType.summon => _tokens.isNotEmpty,
-            _ => true,
-          },
-          value: _type,
-          name: (t) => context.tr('effect.${t.name}'),
-          onChanged: _choose,
-        ),
-        if (_type != EffectType.cancel) ...[
+        if (!_isPassive && !_isRedirect)
+          CatalogField<EffectType>(
+            section: (t) => effectSection(context, t),
+            id: 'effect-type',
+            label: context.tr('editor.effect'),
+            options: EffectType.values,
+            enabled: (type) => switch (type) {
+              EffectType.cancel => widget.trigger.isReaction,
+              EffectType.redirect => widget.trigger == Trigger.beforeHqHurt,
+              EffectType.passive => widget.trigger == Trigger.passive,
+              EffectType.remember ||
+              EffectType.eraseRemembered ||
+              EffectType.fight => widget.card.kind.isUnit,
+              EffectType.discover =>
+                widget.card.kind == CardKind.order && _manual,
+              EffectType.promote =>
+                widget.card.kind.isUnit && widget.trigger != Trigger.death,
+              EffectType.link => _manual && widget.card.kind.isUnit,
+              EffectType.summon => _tokens.isNotEmpty,
+              _ => true,
+            },
+            value: _type,
+            name: (t) => context.tr('effect.${t.name}'),
+            onChanged: _choose,
+          ),
+        if (_isPassive)
+          ..._passiveFields(context)
+        else if (_isRedirect)
+          Note(context.tr('desc.effect.redirect'))
+        else if (_type != EffectType.cancel) ...[
+          ..._options(context),
           if (_convert) ...[
             PickField<ConvertScope>(
               id: 'convert-scope',
@@ -260,22 +410,42 @@ class _EffectDialogState extends State<_EffectDialog> {
               onChanged: (s) => setState(() => _setScope(s)),
             ),
           ],
-          if (_type == EffectType.mark) ...[
-            BoundText(
+          if (_type.usesKey) ...[
+            RuleNameField(
+              pack: widget.pack,
+              kind: _type == EffectType.mark
+                  ? RuleName.counter
+                  : _type == EffectType.pieceMark
+                  ? RuleName.unit
+                  : RuleName.memory,
               id: 'effect-key',
-              label: context.tr('advanced.mark'),
+              label: context.tr(
+                _type == EffectType.mark
+                    ? 'advanced.mark'
+                    : _type == EffectType.pieceMark
+                    ? 'names.unit'
+                    : 'names.memory',
+              ),
               value: _key,
-              maxLength: 20,
+
               onChanged: (v) => setState(() => _key = v),
             ),
-            Note(context.tr('advanced.markHint')),
+            Note(
+              context.tr(
+                _type == EffectType.mark
+                    ? 'advanced.markHint'
+                    : _type == EffectType.pieceMark
+                    ? 'names.unitHint'
+                    : 'names.memoryHint',
+              ),
+            ),
           ],
-          if (_convert || _create) ...[
+          if (_needsCard) ...[
             ListTile(
               key: const ValueKey('convert-into'),
               contentPadding: EdgeInsets.zero,
               title: Text(
-                context.tr(_create ? 'advanced.into' : 'editor.convertInto'),
+                context.tr(!_convert ? 'advanced.into' : 'editor.convertInto'),
               ),
               subtitle: Text(
                 _into == null
@@ -286,6 +456,7 @@ class _EffectDialogState extends State<_EffectDialog> {
               onTap: _pickResult,
             ),
           ],
+          ..._copyFields(context),
           if (_convert && !_scope.board) ...[
             if (_scope != ConvertScope.chosenHand)
               PickField<Allegiance>(
@@ -310,7 +481,7 @@ class _EffectDialogState extends State<_EffectDialog> {
             Note(context.tr('help.veteran'))
           else if (_type == EffectType.link)
             Note(context.tr('editor.linkHelp'))
-          else
+          else if (_type != EffectType.eraseRemembered)
             PickField<Target>(
               id: 'target-type',
               label: context.tr('editor.target'),
@@ -325,6 +496,17 @@ class _EffectDialogState extends State<_EffectDialog> {
               value: _target,
               enabled: (target) =>
                   (target != Target.manual || _manual) &&
+                  (target != Target.previous || widget.previous) &&
+                  (target != Target.matching || _manual) &&
+                  (!_type.singleTarget ||
+                      const {
+                        Target.manual,
+                        Target.source,
+                        Target.randomAlly,
+                        Target.randomEnemy,
+                        Target.ownHq,
+                        Target.enemyHq,
+                      }.contains(target)) &&
                   (!(_convert || _sweep) ||
                       (target != Target.enemyHq &&
                           target != Target.ownHq &&
@@ -336,6 +518,7 @@ class _EffectDialogState extends State<_EffectDialog> {
                   : context.tr('target.${t.name}'),
               onChanged: (v) => setState(() {
                 _target = v;
+                _advanced = Selector(v);
                 _lane = null;
                 _cap = null;
                 _side = _type == EffectType.control
@@ -372,7 +555,7 @@ class _EffectDialogState extends State<_EffectDialog> {
           if (_type.addsSlots) Note(context.tr('editor.slotHelp')),
           if (_type == EffectType.destroyCapacity)
             Note(context.tr('editor.destroySlotHelp')),
-          if (amount)
+          if (amount && _amountFrom == null)
             StatField(
               id: 'effect-value',
               label: context.tr(
@@ -387,29 +570,53 @@ class _EffectDialogState extends State<_EffectDialog> {
                     : 'editor.value',
               ),
               value: _amount,
-              signed: _type == EffectType.credits || _type == EffectType.mark,
+              signed: const {
+                EffectType.credits,
+                EffectType.mark,
+                EffectType.pieceMark,
+                EffectType.income,
+                EffectType.nextCredits,
+              }.contains(_type),
               onChanged: (v) => setState(() => _amount = v),
             ),
-          if (_type == EffectType.buff || _promote)
+          if (_type == EffectType.buff ||
+              _promote ||
+              _type == EffectType.randomReward)
             Pair(
-              StatField(
-                id: 'effect-value',
-                label: context.tr(
-                  _promote ? 'editor.attack' : 'editor.attackDelta',
-                ),
-                signed: !_promote,
-                value: _amount,
-                onChanged: (v) => setState(() => _amount = v),
-              ),
-              StatField(
-                id: 'effect-defense',
-                label: context.tr(
-                  _promote ? 'editor.health' : 'editor.defenseDelta',
-                ),
-                signed: !_promote,
-                value: _defense,
-                onChanged: (v) => setState(() => _defense = v),
-              ),
+              _amountFrom != null
+                  ? _formula('amount')
+                  : StatField(
+                      id: 'effect-value',
+                      label: context.tr(
+                        _promote ? 'editor.attack' : 'editor.attackDelta',
+                      ),
+                      signed: !_promote,
+                      value: _amount,
+                      onChanged: (v) => setState(() => _amount = v),
+                    ),
+              _defenseFrom != null
+                  ? _formula('defense')
+                  : StatField(
+                      id: 'effect-defense',
+                      label: context.tr(
+                        _promote ? 'editor.health' : 'editor.defenseDelta',
+                      ),
+                      signed: !_promote,
+                      value: _defense,
+                      onChanged: (v) => setState(() => _defense = v),
+                    ),
+            ),
+          if (_type.hasFormula && _amountFrom == null ||
+              _type.hasFormula && _type != EffectType.buff)
+            _formula('amount'),
+          if (_type == EffectType.buff && _defenseFrom == null)
+            _formula('defense'),
+          if (_type == EffectType.scaleOperation)
+            StatField(
+              id: 'effect-defense',
+              label: context.tr('program.minimum'),
+              value: _defense,
+              onChanged: (v) => setState(() => _defense = v),
             ),
           if (_type != EffectType.link &&
               (!_convert || _scope.board) &&
@@ -515,66 +722,15 @@ class _EffectDialogState extends State<_EffectDialog> {
                   ),
               ],
             ),
+          if ((_selectGroup || _target == Target.source) &&
+              (!_convert || _scope.board) &&
+              _type != EffectType.link)
+            ..._targetFields(context),
+          if (_repeatable) _formula('repeat'),
         ],
       ],
     );
   }
-}
 
-class BlockDialog extends StatelessWidget {
-  const BlockDialog({
-    super.key,
-    required this.title,
-    required this.fields,
-    required this.onApply,
-  });
-  final String title;
-  final List<Widget> fields;
-  final VoidCallback? onApply;
-  @override
-  Widget build(BuildContext context) => Dialog(
-    insetPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 475),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
-            child: Text(title, style: heading(18)),
-          ),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final field in fields) ...[field, gutter],
-                ],
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(context.tr('cancel')),
-                ),
-                const SizedBox(width: 12),
-                FilledButton(
-                  key: const ValueKey('apply-block'),
-                  onPressed: onApply,
-                  child: Text(context.tr('editor.apply')),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+  void _change(VoidCallback action) => setState(action);
 }

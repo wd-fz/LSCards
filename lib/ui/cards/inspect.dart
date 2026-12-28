@@ -304,8 +304,16 @@ Iterable<Widget> conversionLinks(
   CardDef card, {
   Set<String> visited = const {},
 }) sync* {
-  final next = {...visited, card.id};
-  for (final id in card.maneuver?.dependencies ?? const <String>[]) {
+  final next = {...visited, RuleBook.printId(card.id)};
+  final conversions = {
+    for (final e in card.effects)
+      if (e.type == EffectType.convert &&
+          e.token != null &&
+          !next.contains(e.token) &&
+          pack.rules.cards.containsKey(e.token))
+        e.token!,
+  };
+  for (final id in card.dependencies.toSet().difference(conversions)) {
     if (next.contains(id) || !pack.rules.cards.containsKey(id)) continue;
     yield TextButton.icon(
       key: ValueKey('inspect-related-$id'),
@@ -314,15 +322,7 @@ Iterable<Widget> conversionLinks(
       label: Text('${context.tr('inspect.related')} · ${pack.name(id)}'),
     );
   }
-  for (final result in {
-    for (final a in card.abilities)
-      for (final e in a.effects)
-        if (e.type == EffectType.convert &&
-            e.token != null &&
-            !next.contains(e.token) &&
-            pack.rules.cards.containsKey(e.token))
-          e.token!,
-  }) {
+  for (final result in conversions) {
     yield TextButton.icon(
       key: ValueKey('inspect-convert-$result'),
       onPressed: () => inspectCard(context, pack, result, visited: next),
