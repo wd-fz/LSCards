@@ -127,7 +127,9 @@ final class CardDraft {
         if (effect.type == EffectType.summon) {
           return result.token && result.kind.isUnit;
         }
-        return !effect.scope.board || result.kind.isUnit;
+        return effect.type == EffectType.create ||
+            !effect.scope.board ||
+            result.kind.isUnit;
       });
 
   factory CardDraft.fromTemplate({
@@ -187,15 +189,19 @@ final class CardDraft {
       kind: defaultAbility(kind),
   };
 
+  bool get hasStarter =>
+      card.abilities.length == 1 &&
+      identical(card.abilities.single, _starters[card.kind]);
+
   CardDraft kind(CardKind kind) {
+    if (kind == card.kind) return this;
     final isUnit = kind.isUnit;
     final ability = card.abilities;
-    final initial =
-        ability.length == 1 && identical(ability.single, _starters[card.kind]);
+    final initial = hasStarter;
     return copyWith(
       card: card.copyWith(
         kind: kind,
-        removeManeuver: kind != card.kind,
+        removeManeuver: !(card.maneuver?.accepts(kind) ?? true),
         token: (isUnit || kind == CardKind.order) && card.token,
         health: isUnit ? card.health.clamp(1, 30) : 0,
         attack: isUnit ? (card.kind.isUnit ? card.attack : 1) : 0,

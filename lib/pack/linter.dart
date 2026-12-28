@@ -13,6 +13,11 @@ final class Diagnostic {
 
 final class CardLinter {
   const CardLinter();
+  static bool validLabel(String value) =>
+      value.isNotEmpty &&
+      value.length <= 20 &&
+      value.trim() == value &&
+      !RegExp(r'[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]').hasMatch(value);
   static const cardLimit = 768;
   static bool allowsTrigger(CardKind kind, Trigger trigger) =>
       (kind == CardKind.counter) == trigger.isReaction &&
@@ -170,6 +175,17 @@ final class CardLinter {
             condition(child, depth + 1);
           }
         case Check():
+          if ((c.test == Predicate.marks || c.test == Predicate.namedUnits) &&
+              !validLabel(c.key)) {
+            error('advanced.name');
+          }
+          if ((c.test == Predicate.marks ||
+                  c.test == Predicate.namedUnits ||
+                  c.test == Predicate.handSize ||
+                  c.test == Predicate.capacity) &&
+              (c.side == Allegiance.any || c.value < 0)) {
+            error('value.range');
+          }
           if (c.test == Predicate.kind && c.kind == null) {
             error('condition.kind');
           }
@@ -184,11 +200,42 @@ final class CardLinter {
       }
     }
 
+    for (final mode in [Branch.choice, Branch.random]) {
+      final n = card.abilities.where((a) => a.branch == mode).length;
+      if (n == 0) continue;
+      if (n < 2 ||
+          n > 6 ||
+          isHq ||
+          card.kind == CardKind.counter ||
+          card.maneuver != null ||
+          card.choosesHand ||
+          mode == Branch.choice &&
+              card.abilities.any((a) => a.branch == Branch.random)) {
+        error('advanced.options');
+      }
+    }
     var intelTotal = 0;
     for (final (index, a) in card.abilities.indexed) {
       path = '${index + 1}';
       if (!allowsTrigger(card.kind, a.trigger)) {
         error('trigger.invalid');
+      }
+      if (a.skill.isNotEmpty && !validLabel(a.skill)) error('advanced.name');
+      if (a.branch == Branch.fallback &&
+          (index == 0 ||
+              card.abilities[index - 1].trigger != a.trigger ||
+              card.abilities[index - 1].branch != Branch.sequence ||
+              card.abilities[index - 1].condition == null ||
+              a.condition != null)) {
+        error('advanced.fallback');
+      }
+      if ((a.branch == Branch.choice || a.branch == Branch.random) &&
+          (a.trigger != Trigger.deploy ||
+              a.condition != null ||
+              a.effects.any(
+                (e) => e.selector.target == Target.manual || e.choosesHand,
+              ))) {
+        error('advanced.branch');
       }
       condition(a.condition, 1);
       if (a.effects.isEmpty) error('effects.empty');
@@ -286,6 +333,17 @@ final class CardLinter {
                 e.amount < 1 ||
                 e.selector.kind == CardKind.headquarters)) {
           error('link.target');
+        }
+        if (e.type == EffectType.mark &&
+            (!validLabel(e.key) || e.amount == 0)) {
+          error('advanced.mark');
+        }
+        if (e.type == EffectType.create) {
+          final target = rules.cards[e.token];
+          if (target == null || target.kind == CardKind.headquarters) {
+            error('token.missing');
+          }
+          if (e.amount < 1 || e.amount > handLimit) error('value.range');
         }
         if (e.type == EffectType.summon) {
           final token = rules.cards[e.token];

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
+import '../../pack/advanced.dart';
 import '../../pack/card_draft.dart';
 import '../../pack/description.dart';
 import '../../pack/kpack.dart';
@@ -9,6 +10,9 @@ import '../words.dart';
 import 'conditions.dart';
 import 'controls.dart';
 import 'effect_dialog.dart';
+import 'conversion_picker.dart';
+
+part 'advanced.dart';
 
 class Abilities extends StatelessWidget {
   const Abilities({
@@ -31,11 +35,32 @@ class Abilities extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Note(
-          context.tr(
-            abilities.isEmpty ? 'editor.noEffect' : 'editor.dragHeader',
-          ),
+        if (card.maneuver != null) ...[
+          _SpecialRule(pack, draft, onChanged),
+          gutter,
+        ],
+        OutlinedButton.icon(
+          key: const ValueKey('advanced-open'),
+          icon: const Icon(Icons.account_tree_outlined),
+          label: Text(context.tr('advanced.title')),
+          onPressed: abilities.length >= 16
+              ? null
+              : () async {
+                  final result = await _patterns(context, pack, card);
+                  if (result == null || !context.mounted) return;
+                  if (abilities.length + result.length > 16) {
+                    notice(context, context.tr('lint.tree.large'));
+                    return;
+                  }
+                  write([if (!draft.hasStarter) ...abilities, ...result]);
+                },
         ),
+        if (abilities.isNotEmpty || card.maneuver == null)
+          Note(
+            context.tr(
+              abilities.isEmpty ? 'editor.noEffect' : 'editor.dragHeader',
+            ),
+          ),
         gutter,
         for (final (i, a) in abilities.indexed) ...[
           _AbilityBlock(
@@ -113,7 +138,7 @@ class _AbilityBlock extends StatelessWidget {
   final ValueChanged<String> arrange;
 
   void _write(List<Effect> effects) =>
-      change(Ability(ability.trigger, effects, condition: ability.condition));
+      change(ability.copyWith(effects: effects));
   void _move(int from, int to) {
     if (from == to) return;
     final effects = ability.effects.toList();
@@ -198,6 +223,22 @@ class _AbilityBlock extends StatelessWidget {
               ),
             ],
           ),
+          TextButton.icon(
+            key: ValueKey('branch-$index'),
+            icon: const Icon(Icons.account_tree_outlined, size: 16),
+            label: Text(
+              ability.advanced
+                  ? [
+                      if (ability.skill.isNotEmpty) ability.skill,
+                      context.tr('branch.${ability.branch.name}'),
+                    ].join(' · ')
+                  : context.tr('advanced.configure'),
+            ),
+            onPressed: () async {
+              final next = await _editBranch(context, ability, card);
+              if (next != null && context.mounted) change(next);
+            },
+          ),
           PickField<Trigger>(
             id: 'trigger-$index',
             label: context.tr('editor.trigger'),
@@ -208,8 +249,7 @@ class _AbilityBlock extends StatelessWidget {
             ],
             enabled: (trigger) => CardLinter.allowsTrigger(card.kind, trigger),
             name: (v) => context.tr('trigger.${v.name}'),
-            onChanged: (t) =>
-                change(Ability(t, effects, condition: ability.condition)),
+            onChanged: (t) => change(ability.copyWith(trigger: t)),
           ),
           gutter,
           Text(
@@ -221,8 +261,9 @@ class _AbilityBlock extends StatelessWidget {
             path: 'a$index',
             condition: ability.condition,
             words: words,
-            onChanged: (c) =>
-                change(Ability(ability.trigger, effects, condition: c)),
+            onChanged: (c) => change(
+              ability.copyWith(condition: c, clearCondition: c == null),
+            ),
           ),
           const Divider(height: 18),
           ReorderableListView(

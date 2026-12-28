@@ -57,7 +57,11 @@ class _EffectDialogState extends State<_EffectDialog> {
       ? widget.initial?.token
       : _tokens.firstOrNull;
   late ConvertScope _scope = widget.initial?.scope ?? ConvertScope.unit;
-  late String? _into = widget.initial?.type == EffectType.convert
+  late String _key = widget.initial?.key ?? '';
+  bool get _create => _type == EffectType.create;
+  late String? _into =
+      widget.initial?.type == EffectType.convert ||
+          widget.initial?.type == EffectType.create
       ? widget.initial?.token
       : null;
   bool get _convert => _type == EffectType.convert;
@@ -68,7 +72,7 @@ class _EffectDialogState extends State<_EffectDialog> {
       ...widget.pack.rules.cards.values.where((c) => c.id != widget.card.id),
     ]) {
       if (card.kind == CardKind.headquarters ||
-          _scope.board && !card.kind.isUnit) {
+          !_create && _scope.board && !card.kind.isUnit) {
         continue;
       }
       yield card;
@@ -196,9 +200,10 @@ class _EffectDialogState extends State<_EffectDialog> {
         amount: _amount,
         defense: _type == EffectType.buff || _promote ? _defense : 0,
         trait: _traitAction ? _trait : null,
+        key: _type == EffectType.mark ? _key.trim() : '',
         token: _type == EffectType.summon
             ? _token
-            : _convert
+            : _convert || _create
             ? _into
             : null,
         scope: _convert ? _scope : ConvertScope.unit,
@@ -220,7 +225,10 @@ class _EffectDialogState extends State<_EffectDialog> {
       title: context.tr(
         widget.initial == null ? 'editor.addEffect' : 'editor.effect',
       ),
-      onApply: _convert && !_candidates.any((c) => c.id == _into)
+      onApply:
+          (_convert || _create) && !_candidates.any((c) => c.id == _into) ||
+              _type == EffectType.mark &&
+                  (!CardLinter.validLabel(_key.trim()) || _amount == 0)
           ? null
           : _save,
       fields: [
@@ -251,10 +259,24 @@ class _EffectDialogState extends State<_EffectDialog> {
               name: (s) => context.tr('convert.${s.name}'),
               onChanged: (s) => setState(() => _setScope(s)),
             ),
+          ],
+          if (_type == EffectType.mark) ...[
+            BoundText(
+              id: 'effect-key',
+              label: context.tr('advanced.mark'),
+              value: _key,
+              maxLength: 20,
+              onChanged: (v) => setState(() => _key = v),
+            ),
+            Note(context.tr('advanced.markHint')),
+          ],
+          if (_convert || _create) ...[
             ListTile(
               key: const ValueKey('convert-into'),
               contentPadding: EdgeInsets.zero,
-              title: Text(context.tr('editor.convertInto')),
+              title: Text(
+                context.tr(_create ? 'advanced.into' : 'editor.convertInto'),
+              ),
               subtitle: Text(
                 _into == null
                     ? context.tr('editor.convertSearch')
@@ -365,7 +387,7 @@ class _EffectDialogState extends State<_EffectDialog> {
                     : 'editor.value',
               ),
               value: _amount,
-              signed: _type == EffectType.credits,
+              signed: _type == EffectType.credits || _type == EffectType.mark,
               onChanged: (v) => setState(() => _amount = v),
             ),
           if (_type == EffectType.buff || _promote)

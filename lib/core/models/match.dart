@@ -396,6 +396,11 @@ final class Commander {
   final String? lastLoss;
   final Map<String, int> campaign;
   int count(String key) => campaign[key] ?? 0;
+  int marks(String key) => count('mod:$key');
+  Map<String, int> get customMarks => {
+    for (final entry in campaign.entries)
+      if (entry.key.startsWith('mod:')) entry.key.substring(4): entry.value,
+  };
   final int credits, capacity, fatigue, morale;
   // Part of the concealed payment already absorbed by a balance hitting 0 or 24.
   final int coveredCost;

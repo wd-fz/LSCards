@@ -35,6 +35,8 @@ final class RuleText {
 
   String ability(Ability a, {bool order = false}) {
     final effects = [
+      if (a.branch != Branch.sequence) tr('branch.${a.branch.name}'),
+      if (a.skill.isNotEmpty) tr('desc.skill', a.skill),
       if (a.condition != null) tr('desc.if', condition(a.condition!)),
       for (final e in a.effects) effect(e),
     ].join(tr('sep.then'));
@@ -59,6 +61,10 @@ final class RuleText {
         final compare = tr('compare.${c.compare.name}');
         final key = 'desc.check.${c.test.name}';
         return switch (c.test) {
+          Predicate.marks ||
+          Predicate.namedUnits => tr(key, side, c.key, '$compare${c.value}'),
+          Predicate.handSize ||
+          Predicate.capacity => tr(key, side, compare, c.value),
           Predicate.frontline => tr('desc.front.${c.side.name}'),
           Predicate.hqHealth ||
           Predicate.unitCount => tr(key, side, compare, c.value),
@@ -106,7 +112,8 @@ final class RuleText {
       EffectType.destroyCapacity ||
       EffectType.draw => tr(key, owner, e.amount),
       EffectType.credits => tr(key, owner, signed(e.amount)),
-      EffectType.summon => tr(
+      EffectType.mark => tr(key, owner, e.key, signed(e.amount)),
+      EffectType.create || EffectType.summon => tr(
         key,
         owner,
         e.amount,

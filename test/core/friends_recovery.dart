@@ -331,47 +331,79 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
       );
     }
 
-    test('$transport 部署选择同步至对手，断线后复现相同结果', () async {
-      final source = expandedCatalog();
-      final unit = source.rules['china.sabre'];
-      final pack = source.change({
-        'rules/cards.json': jsonBytes([
-          for (final c in source.rules.cards.values)
-            if (c.collectible && (c.faction == 'tide' || c.faction == 'ridge'))
-              unit
-                  .copyWith(
-                    id: c.id,
-                    cost: 1,
-                    faction: c.faction,
-                    rarity: c.rarity,
-                  )
-                  .toJson()
-            else
-              c.toJson(),
-        ]),
-      });
-      final pair = await selectionPair(pack);
-      final a = pair.a, b = pair.b;
-      for (var i = 1; i <= 2; i++) {
-        final player = a.session!.active == Side.a ? a : b;
-        expect((await player.session!.submit(Mulligan())).accepted, isTrue);
-        await waitFor(a, () => a.sequence == i);
-        await waitFor(b, () => b.sequence == i);
-      }
-      final actor = a.session!.active == Side.a ? a : b;
-      final result = await actor.session!.submit(
-        const Play(0, slot: 0, option: 'attack'),
+    for (final advanced in [false, true]) {
+      test(
+        '$transport 部署选择同步至对手，断线后复现相同结果 · ${advanced ? '工坊自定义' : '原始专属'}',
+        () async {
+          final source = advanced ? load() : expandedCatalog();
+          final unit = advanced
+              ? CardDef(
+                  id: 'trial',
+                  faction: 'tide',
+                  kind: CardKind.infantry,
+                  health: 3,
+                  attack: 2,
+                  abilities: [
+                    Ability(Trigger.deploy, [
+                      const Effect(EffectType.draw),
+                    ], branch: Branch.choice),
+                    Ability(
+                      Trigger.deploy,
+                      [
+                        const Effect(EffectType.buff, amount: 3),
+                        const Effect(EffectType.mark, key: '补给', amount: 2),
+                      ],
+                      branch: Branch.choice,
+                      skill: '突破',
+                    ),
+                  ],
+                )
+              : source.rules['china.sabre'];
+          final pack = source.change({
+            'rules/cards.json': jsonBytes([
+              for (final c in source.rules.cards.values)
+                if (c.collectible &&
+                    (c.faction == 'tide' || c.faction == 'ridge'))
+                  unit
+                      .copyWith(
+                        id: c.id,
+                        cost: 1,
+                        faction: c.faction,
+                        rarity: c.rarity,
+                      )
+                      .toJson()
+                else
+                  c.toJson(),
+            ]),
+          });
+          final pair = await selectionPair(pack);
+          final a = pair.a, b = pair.b;
+          for (var i = 1; i <= 2; i++) {
+            final player = a.session!.active == Side.a ? a : b;
+            expect((await player.session!.submit(Mulligan())).accepted, isTrue);
+            await waitFor(a, () => a.sequence == i);
+            await waitFor(b, () => b.sequence == i);
+          }
+          final actor = a.session!.active == Side.a ? a : b;
+          final result = await actor.session!.submit(
+            Play(0, slot: 0, option: advanced ? 'plan.1' : 'attack'),
+          );
+          expect(result.accepted, isTrue);
+          for (final client in [a, b]) {
+            await waitFor(client, () => client.sequence == 3);
+            client.resync();
+            await waitFor(client, () => client.live);
+            expect(client.session!.view!.piece(3)!.attack, 5);
+            if (advanced) {
+              final v = client.session!.view!;
+              expect((client == actor ? v.me : v.opponent).marks, {'补给': 2});
+            }
+            expect(client.sequence, 3);
+          }
+          expect(a.stateHash, b.stateHash);
+        },
       );
-      expect(result.accepted, isTrue);
-      for (final client in [a, b]) {
-        await waitFor(client, () => client.sequence == 3);
-        client.resync();
-        await waitFor(client, () => client.live);
-        expect(client.session!.view!.piece(3)!.attack, 5);
-        expect(client.sequence, 3);
-      }
-      expect(a.stateHash, b.stateHash);
-    });
+    }
     test('$transport 手选转换按一次提交，双方重连后复现原手牌位置', () async {
       final source = load();
       // Every starter draw in this mod exercises a selection regardless of

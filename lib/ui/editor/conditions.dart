@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../pack/description.dart';
+import '../../pack/linter.dart';
 import '../style.dart';
 import '../words.dart';
 import 'controls.dart';
@@ -30,29 +31,37 @@ class _CheckDialogState extends State<_CheckDialog> {
   late CardKind _kind = widget.check.kind ?? CardKind.infantry;
   late Trait _trait = widget.check.trait ?? Trait.guard;
   late int _value = widget.check.value;
+  late String _key = widget.check.key;
+  bool get _named => _test == Predicate.marks || _test == Predicate.namedUnits;
+  bool get _oneSide =>
+      _named ||
+      _test == Predicate.capacity ||
+      _test == Predicate.handSize ||
+      _test == Predicate.hqHealth;
   bool get _number =>
       _test == Predicate.unitCount ||
-      _test == Predicate.hqHealth ||
+      _oneSide ||
       _test == Predicate.knownCards ||
       _test == Predicate.health;
   bool get _team =>
-      _test == Predicate.unitCount ||
-      _test == Predicate.hqHealth ||
-      _test == Predicate.frontline;
+      _test == Predicate.unitCount || _oneSide || _test == Predicate.frontline;
   @override
   Widget build(BuildContext context) => BlockDialog(
     title: context.tr('editor.check'),
-    onApply: () => Navigator.pop(
-      context,
-      Check(
-        _test,
-        side: _team ? _side : Allegiance.ally,
-        compare: _number ? _compare : Compare.atLeast,
-        value: _number ? _value : 1,
-        kind: _test == Predicate.kind ? _kind : null,
-        trait: _test == Predicate.trait ? _trait : null,
-      ),
-    ),
+    onApply: _named && !CardLinter.validLabel(_key.trim())
+        ? null
+        : () => Navigator.pop(
+            context,
+            Check(
+              _test,
+              key: _named ? _key.trim() : '',
+              side: _team ? _side : Allegiance.ally,
+              compare: _number ? _compare : Compare.atLeast,
+              value: _number ? _value : 1,
+              kind: _test == Predicate.kind ? _kind : null,
+              trait: _test == Predicate.trait ? _trait : null,
+            ),
+          ),
     fields: [
       PickField<Predicate>(
         id: 'predicate',
@@ -63,17 +72,27 @@ class _CheckDialogState extends State<_CheckDialog> {
         onChanged: (t) => setState(() {
           _test = t;
           if (t == Predicate.knownCards) _value = _value.clamp(0, handLimit);
-          if (t == Predicate.hqHealth && _side == Allegiance.any) {
+          if (_oneSide && _side == Allegiance.any) {
             _side = Allegiance.ally;
           }
         }),
       ),
+      if (_named)
+        BoundText(
+          id: 'check-key',
+          label: context.tr(
+            _test == Predicate.marks ? 'advanced.mark' : 'advanced.skill',
+          ),
+          value: _key,
+          maxLength: 20,
+          onChanged: (v) => setState(() => _key = v),
+        ),
       if (_team)
         PickField<Allegiance>(
           id: 'check-side',
           label: context.tr('editor.side'),
           value: _side,
-          options: _test == Predicate.hqHealth
+          options: _oneSide
               ? [Allegiance.ally, Allegiance.enemy]
               : Allegiance.values,
           name: (s) => context.tr(

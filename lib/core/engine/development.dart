@@ -36,6 +36,7 @@ CardDef inHand(RuleBook rules, MatchState s, Side side, String id) {
 /// Sample a reproducible public offer independently of the private deck RNG.
 /// The submitted ID must match a legal option in the same state.
 List<String?> develop(RuleBook rules, MatchState state, CardDef c) {
+  if (c.options.isNotEmpty) return c.options.keys.toList();
   final List<String> pool;
   switch (c.maneuver) {
     case Maneuver.sabreChoice:

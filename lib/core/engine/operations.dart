@@ -10,7 +10,7 @@ extension _Operations on _Resolution {
     bool relevant(String id) => rules.resolve(id)?.faction == 'china';
     for (final p in [s.a, s.b]) {
       if (p.faction == 'china' ||
-          p.campaign.isNotEmpty ||
+          p.campaign.keys.any((key) => !key.startsWith('mod:')) ||
           p.lastLoss != null ||
           p.hand.any(relevant) ||
           p.deck.any(relevant) ||

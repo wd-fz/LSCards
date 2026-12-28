@@ -34,6 +34,10 @@ enum Predicate {
   health,
   inFront,
   knownCards,
+  namedUnits,
+  marks,
+  handSize,
+  capacity,
 }
 
 enum Compare {
@@ -83,6 +87,7 @@ final class Check extends Condition {
     this.side = Allegiance.ally,
     this.compare = Compare.atLeast,
     this.value = 1,
+    this.key = '',
     this.kind,
     this.trait,
   });
@@ -90,6 +95,7 @@ final class Check extends Condition {
   final Allegiance side;
   final Compare compare;
   final int value;
+  final String key;
   final CardKind? kind;
   final Trait? trait;
 
@@ -97,6 +103,7 @@ final class Check extends Condition {
     Predicate.values.byName(json['test'] as String),
     side: enumOrNull(Allegiance.values, json['side']) ?? Allegiance.ally,
     compare: enumOrNull(Compare.values, json['compare']) ?? Compare.atLeast,
+    key: json['key'] as String? ?? '',
     value: json['value'] as int? ?? 1,
     kind: enumOrNull(CardKind.values, json['kind']),
     trait: enumOrNull(Trait.values, json['trait']),
@@ -108,6 +115,7 @@ final class Check extends Condition {
     'side': side.name,
     'compare': compare.name,
     'value': value,
+    if (key.isNotEmpty) 'key': key,
     'kind': ?kind?.name,
     'trait': ?trait?.name,
   };
@@ -189,12 +197,19 @@ enum EffectType {
   destroy,
   capacity,
   filledCapacity,
-  destroyCapacity;
+  destroyCapacity,
+  create,
+  mark;
 
   bool get addsSlots => this == capacity || this == filledCapacity;
   bool get changesSlots => addsSlots || this == destroyCapacity;
   bool get playerEffect =>
-      changesSlots || this == draw || this == credits || this == summon;
+      this == create ||
+      this == mark ||
+      changesSlots ||
+      this == draw ||
+      this == credits ||
+      this == summon;
 }
 
 /// Board conversions use normal selectors. Hidden zones never use a piece id:
@@ -223,6 +238,7 @@ final class Effect {
     this.defense = 0,
     this.trait,
     this.token,
+    this.key = '',
     this.scope = ConvertScope.unit,
   });
   final EffectType type;
@@ -231,9 +247,12 @@ final class Effect {
   final int defense;
   final Trait? trait;
   final String? token;
+  final String key;
   final ConvertScope scope;
   bool get referencesCard =>
-      type == EffectType.summon || type == EffectType.convert;
+      type == EffectType.summon ||
+      type == EffectType.create ||
+      type == EffectType.convert;
   bool get choosesHand =>
       type == EffectType.convert && scope == ConvertScope.chosenHand;
 
@@ -243,6 +262,7 @@ final class Effect {
     amount: json['amount'] as int? ?? 1,
     defense: json['defense'] as int? ?? 0,
     trait: enumOrNull(Trait.values, json['trait']),
+    key: json['key'] as String? ?? '',
     token: json['token'] as String?,
     scope: enumOrNull(ConvertScope.values, json['scope']) ?? ConvertScope.unit,
   );
@@ -254,27 +274,75 @@ final class Effect {
     'defense': defense,
     'trait': ?trait?.name,
     'token': ?token,
+    if (key.isNotEmpty) 'key': key,
     if (scope != ConvertScope.unit) 'scope': scope.name,
   };
 }
 
+/// A fallback belongs to the immediately preceding conditional ability.
+/// A play can carry one decision. Its alternatives are keyed by list index.
+enum Branch { sequence, fallback, choice, random }
+
 final class Ability {
-  Ability(this.trigger, Iterable<Effect> effects, {this.condition})
-    : effects = List.unmodifiable(effects);
+  Ability(
+    this.trigger,
+    Iterable<Effect> effects, {
+    this.condition,
+    this.branch = Branch.sequence,
+    this.skill = '',
+  }) : effects = List.unmodifiable(effects);
+
   final Trigger trigger;
   final Condition? condition;
   final List<Effect> effects;
+  final Branch branch;
+  final String skill;
+  bool get advanced => branch != Branch.sequence || skill.isNotEmpty;
 
-  factory Ability.fromJson(Json json) => Ability(
-    Trigger.values.byName(json['trigger'] as String),
-    readList(json['effects'], Effect.fromJson),
-    condition: json['condition'] == null
-        ? null
-        : Condition.fromJson(asJson(json['condition'])),
+  Ability copyWith({
+    Trigger? trigger,
+    Iterable<Effect>? effects,
+    Condition? condition,
+    bool clearCondition = false,
+    Branch? branch,
+    String? skill,
+  }) => Ability(
+    trigger ?? this.trigger,
+    effects ?? this.effects,
+    condition: clearCondition ? null : condition ?? this.condition,
+    branch: branch ?? this.branch,
+    skill: skill ?? this.skill,
   );
 
+  factory Ability.fromJson(Json json) {
+    // Older clients must reject an unfamiliar choice rather than silently
+    // firing every alternative. Legacy abilities retain their exact bytes.
+    final data = json['advanced'] == null ? json : asJson(json['advanced']);
+    if (json.containsKey('advanced') && json.containsKey('trigger') ||
+        json.containsKey('branch') ||
+        json.containsKey('skill')) {
+      throw const FormatException('Ambiguous ability');
+    }
+    return Ability(
+      Trigger.values.byName(data['trigger'] as String),
+      readList(json['effects'], Effect.fromJson),
+      branch: enumOrNull(Branch.values, data['branch']) ?? Branch.sequence,
+      skill: data['skill'] as String? ?? '',
+      condition: json['condition'] == null
+          ? null
+          : Condition.fromJson(asJson(json['condition'])),
+    );
+  }
+
   Json toJson() => {
-    'trigger': trigger.name,
+    if (advanced)
+      'advanced': {
+        'trigger': trigger.name,
+        'branch': branch.name,
+        if (skill.isNotEmpty) 'skill': skill,
+      }
+    else
+      'trigger': trigger.name,
     'condition': ?condition?.toJson(),
     'effects': effects.map((e) => e.toJson()).toList(),
   };

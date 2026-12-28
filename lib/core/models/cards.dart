@@ -98,6 +98,12 @@ final class CardDef {
 
   bool get neutral => token && faction == neutralFaction;
   static const neutralFaction = 'neutral';
+  // Generated locally on both peers from the same immutable rule list.
+  late final Map<String, Ability> options = Map.unmodifiable({
+    for (final (i, a) in abilities.indexed)
+      if (a.branch == Branch.choice) 'plan.$i': a,
+  });
+
   bool get choosesHand => abilities.any(
     (a) => a.trigger == Trigger.deploy && a.effects.any((e) => e.choosesHand),
   );

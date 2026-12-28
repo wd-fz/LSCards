@@ -212,7 +212,8 @@ class _WorkshopState extends ConsumerState<Workshop> {
 
   final _propertiesKey = GlobalKey();
   String _section(Diagnostic d) {
-    if (d.path.isNotEmpty ||
+    if (d.code.startsWith('advanced.') ||
+        d.path.isNotEmpty ||
         const {
           'spell.empty',
           'manual.empty',

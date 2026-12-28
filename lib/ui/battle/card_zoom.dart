@@ -29,60 +29,96 @@ class CardZoom extends StatelessWidget {
       final unit = zoom.unit;
       final hidden = zoom.id == Piece.hiddenId || unit?.masked == true;
       final card = hidden ? null : pack.rules[zoom.id];
+      final marks = card?.kind == CardKind.headquarters && unit != null
+          ? (unit.owner == view.side ? view.me : view.opponent).marks
+          : const <String, int>{};
       return GestureDetector(
         key: const ValueKey('card-zoom'),
         behavior: HitTestBehavior.opaque,
         onTap: input.back,
         child: LayoutBuilder(
           builder: (_, box) {
+            final footer = marks.isEmpty
+                ? 0.0
+                : math.min(box.maxHeight * .28, 96.0);
             final w = math.min(
               444.0,
               math.min(
                 box.maxWidth * .89,
-                box.maxHeight * .92 * BattleCardWidget.ratio,
+                (box.maxHeight - footer) * .92 * BattleCardWidget.ratio,
               ),
             );
             return Center(
-              child: SizedBox(
-                key: const ValueKey('enlarged-card'),
-                width: w,
-                height: w / BattleCardWidget.ratio,
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    boxShadow: [
-                      BoxShadow(
-                        blurRadius: 32,
-                        spreadRadius: 5,
-                        color: Colors.black87,
-                      ),
-                    ],
-                  ),
-                  child: IgnorePointer(
-                    child: card == null
-                        ? const CardBack()
-                        : BattleCardWidget(
-                            pack: pack,
-                            card: card,
-                            inspected: unit,
-                            tilt: false,
-                            reserved: zoom.reserved,
-                            resistance: unit == null
-                                ? resistanceEntry(view.pieces, view.side, card)
-                                : null,
-                            mountain: unit == null
-                                ? mountainBonus(
-                                    pack.rules,
-                                    view.pieces,
-                                    view.side,
-                                    card,
-                                  )
-                                : 0,
-                            morale: unit != null || view.homeImmune
-                                ? 0
-                                : view.moraleCost(card),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    key: const ValueKey('enlarged-card'),
+                    width: w,
+                    height: w / BattleCardWidget.ratio,
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(
+                        boxShadow: [
+                          BoxShadow(
+                            blurRadius: 32,
+                            spreadRadius: 5,
+                            color: Colors.black87,
                           ),
+                        ],
+                      ),
+                      child: IgnorePointer(
+                        child: card == null
+                            ? const CardBack()
+                            : BattleCardWidget(
+                                pack: pack,
+                                card: card,
+                                inspected: unit,
+                                tilt: false,
+                                reserved: zoom.reserved,
+                                resistance: unit == null
+                                    ? resistanceEntry(
+                                        view.pieces,
+                                        view.side,
+                                        card,
+                                      )
+                                    : null,
+                                mountain: unit == null
+                                    ? mountainBonus(
+                                        pack.rules,
+                                        view.pieces,
+                                        view.side,
+                                        card,
+                                      )
+                                    : 0,
+                                morale: unit != null || view.homeImmune
+                                    ? 0
+                                    : view.moraleCost(card),
+                              ),
+                      ),
+                    ),
                   ),
-                ),
+                  if (marks.isNotEmpty)
+                    SizedBox(
+                      width: w,
+                      height: footer,
+                      child: Material(
+                        color: Colors.black87,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(
+                            marks.entries
+                                .map((e) => '${e.key}  ${e.value}')
+                                .join('   ·   '),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             );
           },

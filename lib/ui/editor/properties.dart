@@ -110,7 +110,23 @@ class CardProperties extends StatelessWidget {
                   .where((k) => k != CardKind.headquarters)
                   .toList(),
               name: (k) => context.tr('kind.${k.name}'),
-              onChanged: (v) => onChanged(draft.kind(v)),
+              onChanged: (v) async {
+                if (v == card.kind) return;
+                final next = draft.kind(v);
+                if (card.maneuver != null && next.card.maneuver == null) {
+                  if (!await ask(
+                        context,
+                        context.tr('advanced.detach'),
+                        context.tr('advanced.switch'),
+                      ) ||
+                      !context.mounted) {
+                    return;
+                  }
+                  onChanged(next.copyWith(automatic: true, text: ''));
+                } else {
+                  onChanged(next);
+                }
+              },
             ),
           ),
           gutter,
@@ -278,12 +294,14 @@ class CardProperties extends StatelessWidget {
             style: heading(14, spacing: .2),
           ),
           value: draft.automatic,
-          onChanged: (v) => onChanged(
-            draft.copyWith(
-              automatic: v,
-              text: !v && draft.text.isEmpty ? description : draft.text,
-            ),
-          ),
+          onChanged: card.maneuver != null
+              ? null
+              : (v) => onChanged(
+                  draft.copyWith(
+                    automatic: v,
+                    text: !v && draft.text.isEmpty ? description : draft.text,
+                  ),
+                ),
         ),
         if (draft.automatic)
           Note(

@@ -11,6 +11,7 @@ final class PublicCommander {
     : faction = p.faction,
       capacity = p.capacity,
       fatigue = p.fatigue,
+      marks = p.customMarks,
       morale = p.morale,
       revealed = p.publicIntel,
       reserve = p.reserve,
@@ -23,6 +24,7 @@ final class PublicCommander {
   final bool reserve;
   final int credits, capacity, fatigue, deckCount, handCount, secretCount;
   final int morale;
+  final Map<String, int> marks;
   final Map<int, String> revealed;
   final List<String> discard;
 }

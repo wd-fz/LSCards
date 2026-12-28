@@ -176,8 +176,27 @@ final class Opponent {
                 ? 24
                 : 0);
       case Play(:final index, :final slot, :final target, :final handTarget):
-        final card = rules[v.hand[index]];
+        final original = rules[v.hand[index]];
+        final picked = original.options[action.option];
+        final card = picked == null
+            ? original
+            : original.copyWith(
+                abilities: [
+                  for (final a in original.abilities)
+                    if (a.branch != Branch.choice || identical(a, picked)) a,
+                ],
+              );
         var score = 26 + card.cost * 3;
+        if (picked != null) {
+          for (final e in picked.effects) {
+            if (e.type == EffectType.create) {
+              score += rules[e.token!].cost <= v.me.capacity ? 8 : 4;
+            }
+            if (e.type == EffectType.buff && e.selector.target == Target.self) {
+              score += e.amount * 3 + e.defense * 2;
+            }
+          }
+        }
         final risk = v.moraleCost(card);
         if (risk > 0) {
           final home = v.pieces.firstWhere(

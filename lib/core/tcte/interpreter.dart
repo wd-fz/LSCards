@@ -60,12 +60,63 @@ extension _Interpreter on _Resolution {
         resolveOrder(rule, ctx, depth + 1);
       }
     }
+    // A summoned unit has no interactive command. Resolve one option with
+    // the match RNG, as for the historic deployment-choice cards.
+    Ability? selected;
+    if (trigger == Trigger.deploy && card.options.isNotEmpty) {
+      selected = ctx.option == null
+          ? card.options.values.elementAt(roll(card.options.length))
+          : card.options[ctx.option];
+    }
+    Ability? random;
+    if (trigger == Trigger.deploy &&
+        card.abilities.any((a) => a.branch == Branch.random)) {
+      final pool = card.abilities
+          .where((a) => a.branch == Branch.random)
+          .toList();
+      random = pool[roll(pool.length)];
+    }
+    for (final a in matching(
+      card,
+      trigger,
+      ctx,
+      depth,
+      selected: selected,
+      random: random,
+    )) {
+      effects(a, ctx, depth + 1);
+    }
+  }
+
+  // Lazy for ordered effects, snapshotted by interrupt before revealing a
+  // counter. Fallback observes the original result even if effects changed it.
+  Iterable<Ability> matching(
+    CardDef card,
+    Trigger trigger,
+    _Context ctx,
+    int depth, {
+    Ability? selected,
+    Ability? random,
+  }) sync* {
+    var failed = false;
     for (final a in card.abilities) {
       budget.spend(depth);
       if (finished) return;
-      if (a.trigger.respondsTo(trigger) &&
-          passes(a.condition, ctx, depth + 1)) {
-        effects(a, ctx, depth + 1);
+      final fallback = failed;
+      failed = false;
+      if (!a.trigger.respondsTo(trigger)) continue;
+      if (a.branch == Branch.fallback) {
+        if (fallback) yield a;
+        continue;
+      }
+      if (a.branch == Branch.choice && !identical(selected, a) ||
+          a.branch == Branch.random && !identical(random, a)) {
+        continue;
+      }
+      if (passes(a.condition, ctx, depth + 1)) {
+        yield a;
+      } else {
+        failed = a.branch == Branch.sequence;
       }
     }
   }
@@ -82,11 +133,7 @@ extension _Interpreter on _Resolution {
     for (var i = s.player(side).secrets.length - 1; i >= 0; i--) {
       final playerNow = s.player(side);
       final secret = rules[playerNow.secrets[i]];
-      final matches = <Ability>[];
-      for (final a in secret.abilities) {
-        budget.spend(0);
-        if (a.trigger == trigger && passes(a.condition, ctx, 1)) matches.add(a);
-      }
+      final matches = matching(secret, trigger, ctx, 0).toList();
       final special =
           secret.maneuver == Maneuver.blue && trigger == Trigger.enemyAttack ||
           secret.maneuver == Maneuver.quiet &&
@@ -156,6 +203,32 @@ extension _Interpreter on _Resolution {
             : ctx.source ?? ctx.self;
         final card = subject == null ? ctx.played : rules[subject.cardId];
         return switch (c.test) {
+          Predicate.marks => c.compare.test(
+            s.player(side).marks(c.key),
+            c.value,
+          ),
+          Predicate.handSize => c.compare.test(
+            s.player(side).handSize,
+            c.value,
+          ),
+          Predicate.capacity => c.compare.test(
+            s.player(side).capacity,
+            c.value,
+          ),
+          Predicate.namedUnits => c.compare.test(
+            s.pieces
+                .where(
+                  (u) =>
+                      u.uid != ctx.self?.uid &&
+                      u.owner == side &&
+                      !u.masked &&
+                      !u.suppressed &&
+                      rules[u.cardId].kind.isUnit &&
+                      rules[u.cardId].abilities.any((a) => a.skill == c.key),
+                )
+                .length,
+            c.value,
+          ),
           Predicate.frontline =>
             s.front == (c.side == Allegiance.any ? null : side),
           Predicate.unitCount => c.compare.test(
@@ -278,6 +351,17 @@ extension _Interpreter on _Resolution {
   void affectSide(Effect e, Side side, int depth) {
     budget.spend(depth);
     switch (e.type) {
+      case EffectType.mark:
+        track(
+          side,
+          'mod:${e.key}',
+          (s.player(side).marks(e.key) + e.amount).clamp(0, 999),
+        );
+      case EffectType.create:
+        for (var i = 0; i < e.amount && !finished; i++) {
+          budget.spend(depth);
+          receive(side, e.token!);
+        }
       case EffectType.draw:
         draw(side, e.amount, depth);
       case EffectType.capacity:
