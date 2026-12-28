@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:lscards/ai/opponent.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/deck/deck.dart';
+import 'package:lscards/deck/presets.dart';
 import 'package:lscards/network/envelope.dart';
 import 'package:lscards/network/lan.dart';
 import 'package:lscards/network/room_client.dart';

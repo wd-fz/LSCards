@@ -87,7 +87,7 @@ void main() {
 
   testWidgets('窄屏能从预览及错误返回代码，横屏软键盘弹出后仍可改错', (t) async {
     await studio(t, const Size(390, 844));
-    await press(t, 'advanced-open');
+    await press(t, 'pattern-open');
     await press(t, 'pattern-accumulate');
     await press(t, 'source-open');
     final field = t.widget<TextField>(control('source-input'));
@@ -155,7 +155,7 @@ void main() {
     testWidgets('模板搜索、筛选、公式、限次与文本往返 $size', (t) async {
       await studio(t, size);
       final suffix = size.width.toInt();
-      await press(t, 'advanced-open');
+      await press(t, 'pattern-open');
       await capture(t, 'recipes-$suffix');
       await enter(t, 'recipe-query', '前线扩建');
       await press(t, 'pattern-front');
@@ -210,7 +210,7 @@ void main() {
 
   testWidgets('草稿中新建的计数能在条件中直接引用，不混入同名特性', (t) async {
     await studio(t, const Size(390, 844));
-    await press(t, 'advanced-open');
+    await press(t, 'pattern-open');
     await press(t, 'pattern-accumulate');
     await press(t, 'effect-0-0');
     await enter(t, 'effect-key', '新设航道');
@@ -232,7 +232,7 @@ void main() {
   testWidgets('长期效果可改为一次，副本改动与原有词条独立保存', (t) async {
     await studio(t, const Size(390, 844), id: 'china.longWar');
     await press(t, 'special-expand');
-    await press(t, 'advanced-open');
+    await press(t, 'pattern-open');
     await press(t, 'pattern-long');
     await press(t, 'branch-1');
     await press(t, 'lifetime');
@@ -242,7 +242,7 @@ void main() {
     await press(t, 'apply-block');
     expect(draft.card.abilities.last.lifetime, Lifetime.next);
     expect(draft.card.abilities.last.stackLimit, 1);
-    await press(t, 'advanced-open');
+    await press(t, 'pattern-open');
     await press(t, 'pattern-refit');
     await press(t, 'effect-2-0');
     await press(t, 'adjust');

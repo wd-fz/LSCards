@@ -1,5 +1,6 @@
 import '../engine/codec.dart';
 import '../tcte/nodes.dart';
+import '../script/language.dart';
 import 'types.dart';
 import 'maneuver.dart';
 
@@ -17,11 +18,14 @@ final class CardDef {
     this.health = 0,
     this.armor = 0,
     this.resistance = 0,
+    this.script = '',
+    Map<String, int> keywords = const {},
     this.token = false,
     this.maneuver,
     Iterable<Trait> traits = const [],
     Iterable<Ability> abilities = const [],
-  }) : traits = Set.unmodifiable(traits),
+  }) : keywords = keywords.isEmpty ? const {} : Map.unmodifiable(keywords),
+       traits = Set.unmodifiable(traits),
        abilities = List.unmodifiable(abilities);
 
   final String id, faction, exile;
@@ -91,6 +95,51 @@ final class CardDef {
   bool eliteOutside(String main) =>
       collectible && rarity == Rarity.elite && faction != main;
   final int cost, operation, attack, health, armor, resistance;
+  final String script;
+  late final CardScript program = CardScript.compile(script);
+  final Map<String, int> keywords;
+  late final Map<String, int> keywordLevels = resistance == 0
+      ? keywords
+      : Map.unmodifiable({...keywords, ScriptKeyword.resistanceId: resistance});
+  bool get programmable => script.isNotEmpty || keywords.isNotEmpty;
+  CardDef withKeyword(String id, int level) {
+    if (id == ScriptKeyword.resistanceId) {
+      return copyWith(
+        resistance: level,
+        traits: {
+          ...traits.where((t) => t != Trait.resistance),
+          if (level > 0) Trait.resistance,
+        },
+      );
+    }
+    return copyWith(
+      keywords: {...keywords, id: level}..removeWhere((k, v) => v == 0),
+    );
+  }
+
+  bool get usesResistance =>
+      resistance > 0 ||
+      (maneuver?.usesResistance ?? false) ||
+      traits.contains(Trait.resistance) ||
+      program.keywords.contains(ScriptKeyword.resistanceId) ||
+      abilities.any(
+        (a) =>
+            a.trigger == Trigger.resistance ||
+            a.checks.any((c) => c.trait == Trait.resistance) ||
+            a.filters.any(
+              (f) =>
+                  f.trait == Trait.resistance || f.without == Trait.resistance,
+            ) ||
+            a.effects.any(
+              (e) =>
+                  e.type == EffectType.triggerResistance ||
+                  e.trait == Trait.resistance ||
+                  e.selector.trait == Trait.resistance ||
+                  e.adjust?.resistance != null ||
+                  e.adjust?.grant == Trait.resistance ||
+                  e.expressions.any((f) => f.metric == Metric.selfResistance),
+            ),
+      );
   final bool token;
   final Maneuver? maneuver;
   final Set<Trait> traits;
@@ -111,8 +160,10 @@ final class CardDef {
           if (e.passive != null) e.passive!: e,
   });
   bool hasPassive(Passive effect) => passives.containsKey(effect);
-  bool listens(Trigger event) => abilities.any((a) => a.trigger == event);
+  bool listens(Trigger event) =>
+      abilities.any((a) => a.trigger == event) || program.handles(event.name);
   Iterable<String> get dependencies sync* {
+    yield* program.cards;
     if (maneuver case final m?) yield* m.dependencies;
     for (final a in abilities) {
       yield* a.dependencies;
@@ -136,6 +187,7 @@ final class CardDef {
 
   bool get collectible => kind != CardKind.headquarters && !token;
   Iterable<Selector> get choices sync* {
+    if (program.target case final selected?) yield selected;
     if (maneuver?.selector case final pick?) yield pick;
     for (final a in abilities) {
       if (a.bearer?.target == Target.manual) yield a.bearer!;
@@ -159,6 +211,8 @@ final class CardDef {
     int? health,
     int? armor,
     int? resistance,
+    String? script,
+    Map<String, int>? keywords,
     bool? token,
     bool removeManeuver = false,
     Iterable<Trait>? traits,
@@ -175,6 +229,8 @@ final class CardDef {
     health: health ?? this.health,
     armor: armor ?? this.armor,
     resistance: resistance ?? this.resistance,
+    script: script ?? this.script,
+    keywords: keywords ?? this.keywords,
     token: token ?? this.token,
     maneuver: removeManeuver ? null : maneuver,
     traits: traits ?? this.traits,
@@ -193,6 +249,10 @@ final class CardDef {
     health: j['health'] as int? ?? 0,
     armor: j['armor'] as int? ?? 0,
     resistance: j['resistance'] as int? ?? 0,
+    script: j['script'] as String? ?? '',
+    keywords: j.containsKey('keywords')
+        ? asJson(j['keywords']).cast<String, int>()
+        : const {},
     token: j['token'] as bool? ?? false,
     maneuver: enumOrNull(Maneuver.values, j['maneuver']),
     traits: strings(j['traits'] ?? []).map(Trait.values.byName),
@@ -211,6 +271,8 @@ final class CardDef {
     'health': health,
     'armor': armor,
     if (resistance != 0) 'resistance': resistance,
+    if (script.isNotEmpty) 'script': script,
+    if (keywords.isNotEmpty) 'keywords': keywords,
     'token': token,
     'maneuver': ?maneuver?.name,
     'traits': traits.map((t) => t.name).toList()..sort(),
@@ -236,16 +298,74 @@ final class Faction {
   Json toJson() => {'id': id, if (allyOnly) 'allyOnly': true else 'hq': hq};
 }
 
+typedef BoundScript = ({String keyword, int level, CardScript code});
+
 final class RuleBook {
   RuleBook({
     required Iterable<CardDef> cards,
     required Iterable<Faction> factions,
-  }) : cards = _byId(cards, (card) => card.id),
+    Iterable<ScriptKeyword> keywords = const [],
+  }) : definitions = _byId(keywords, (k) => k.id),
+       cards = _byId(cards, (card) => card.id),
        factions = _byId(factions, (faction) => faction.id);
 
   final Map<String, CardDef> cards;
+
+  /// Legacy packs have no keyword table. Resolve their old numeric slot
+  /// through the same definition API without changing their archive hashes.
+  final Map<String, ScriptKeyword> definitions;
+  late final Map<String, ScriptKeyword> keywords = Map.unmodifiable({
+    if (!definitions.containsKey(ScriptKeyword.resistanceId) &&
+        (cards.values.any((c) => c.usesResistance) ||
+            definitions.values.any(
+              (k) => k.program.keywords.contains(ScriptKeyword.resistanceId),
+            )))
+      ScriptKeyword.resistanceId: ScriptKeyword.resistance,
+    ...definitions,
+  });
+  late final bool programmable =
+      definitions.isNotEmpty || cards.values.any((c) => c.programmable);
+  bool knownKeyword(String id) =>
+      keywords.containsKey(id) || Trait.values.any((t) => t.name == id);
+  Iterable<BoundScript> programs(
+    CardDef card, {
+    Map<String, int>? levels,
+  }) sync* {
+    final stacks = levels ?? card.keywordLevels;
+    if (stacks.isNotEmpty) {
+      for (final id in stacks.keys.toList()..sort()) {
+        final keyword = keywords[id];
+        if (keyword == null || keyword.source.isEmpty || stacks[id]! <= 0) {
+          continue;
+        }
+        yield (keyword: id, level: stacks[id]!, code: keyword.program);
+      }
+    }
+    if (card.script.isNotEmpty) {
+      yield (keyword: '', level: 1, code: card.program);
+    }
+  }
+
+  late final List<CardScript> _scripts = [
+    for (final c in cards.values)
+      if (c.script.isNotEmpty) c.program,
+    for (final k in keywords.values) k.program,
+  ];
+  late final Set<String> scriptedEvents = {
+    for (final code in _scripts)
+      for (final h in code.handlers) h.event,
+  };
+  bool scripted(Trigger event) => scriptedEvents.contains(event.name);
+  bool listens(CardDef card, Trigger event, Map<String, int> levels) =>
+      card.listens(event) ||
+      scripted(event) &&
+          levels.keys.any(
+            (id) => keywords[id]?.program.handles(event.name) ?? false,
+          );
   final Map<String, Faction> factions;
   late final Set<Trigger> customEvents = {
+    for (final t in Trigger.values)
+      if (t.observer && scripted(t)) t,
     for (final c in cards.values)
       for (final a in c.abilities)
         if (a.trigger.observer) a.trigger,
@@ -253,17 +373,21 @@ final class RuleBook {
   late final Set<Passive> passiveKinds = {
     for (final c in cards.values) ...c.passives.keys,
   };
-  late final bool needsHistory = cards.values.any(
-    (card) => card.abilities.any(
-      (a) =>
-          a.effects.any(
-            (e) =>
-                e.origin == CopySource.lastLoss ||
-                e.expressions.any(_historical),
-          ) ||
-          a.checks.any((c) => _historical(c.measure)),
-    ),
-  );
+  late final bool needsHistory =
+      _scripts.any(
+        (s) => s.calls.contains('.losses') || s.calls.contains('.lostSlots'),
+      ) ||
+      cards.values.any(
+        (card) => card.abilities.any(
+          (a) =>
+              a.effects.any(
+                (e) =>
+                    e.origin == CopySource.lastLoss ||
+                    e.expressions.any(_historical),
+              ) ||
+              a.checks.any((c) => _historical(c.measure)),
+        ),
+      );
   static bool _historical(Formula? f) =>
       f?.metric == Metric.casualties || f?.metric == Metric.lostSlots;
   late final Map<String, (CardDef, Ability)> schedules = Map.unmodifiable({
@@ -430,10 +554,13 @@ final class RuleBook {
   factory RuleBook.fromJson(Json json) => RuleBook(
     cards: readList(json['cards'], CardDef.fromJson),
     factions: readList(json['factions'], Faction.fromJson),
+    keywords: readList(json['keywords'] ?? [], ScriptKeyword.fromJson),
   );
 
   Json toJson() => {
     'factions': factions.values.map((e) => e.toJson()).toList(),
+    if (definitions.isNotEmpty)
+      'keywords': definitions.values.map((e) => e.toJson()).toList(),
     'cards': cards.values.map((e) => e.toJson()).toList(),
   };
 }

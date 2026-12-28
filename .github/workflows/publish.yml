@@ -15,6 +15,11 @@ on:
       - 'mods/**'
       - 'tool/build_deepshawn.dart'
       - 'tool/example_rules.dart'
+      - 'tool/example_script.dart'
+      - 'tool/script_reference.dart'
+      - 'docs/examples/relay.*'
+      - 'test/browser/scripts.py'
+      - 'test/browser/custom_room.py'
       - 'tool/rule_reference.dart'
       - 'docs/examples/buoy.*'
       - 'test/browser/rules.py'
@@ -74,6 +79,10 @@ jobs:
         run: |
           dart tool/verify.dart assets/harbor.kpack
           dart tool/rule_reference.dart --check
+          dart tool/script_reference.dart --check
+          dart tool/example_script.dart
+          dart tool/verify.dart docs/examples/relay.kpack
+          git diff --exit-code -- docs/examples/relay.*
           dart tool/example_rules.dart
           dart tool/verify.dart docs/examples/buoy.kpack
           git diff --exit-code -- docs/examples/buoy.*
@@ -127,6 +136,10 @@ jobs:
         run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/external_mod.py'
       - name: Author, diagnose and export a custom rule in both web renderers
         run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/rules.py'
+      - name: Code a card, debug and share a keyword in both renderers
+        run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/scripts.py'
+      - name: Verify a scripted HQ kill, final animations and results using WebSockets
+        run: 'tool/with_worker.sh "$RUNNER_TEMP/qa/bin/python" -B test/browser/custom_room.py --relay'
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
@@ -337,4 +350,5 @@ jobs:
             --title "LSCards ${version%+*}" "${notes[@]}" \
             LSCards-arm64-v8a.apk SHA256SUMS.txt \
             mods/deepshawn.kpack mods/china.kpack mods/japan.kpack \
+            docs/examples/relay.kpack docs/examples/relay.lscard docs/examples/relay.ls docs/examples/relay.txt \
             docs/examples/buoy.kpack docs/examples/buoy.lscard docs/examples/buoy.json docs/examples/buoy.txt

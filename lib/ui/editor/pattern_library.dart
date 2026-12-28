@@ -162,7 +162,7 @@ class _PatternState extends State<_PatternLibrary> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      context.tr('advanced.title'),
+                      context.tr('editor.patterns'),
                       style: heading(18),
                     ),
                   ),

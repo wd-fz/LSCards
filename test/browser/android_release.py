@@ -1,7 +1,7 @@
 """End-to-end WSS match between a released APK and the public Pages client.
 
 Run on a clean portrait Android emulator with the released arm64-v8a APK installed.
-Only Android's accessibility tree and touch input are used. No debug build,
+Only the accessibility tree, taps and keyboard input are used. No debug build,
 modified trust store, accessibility dump, invitation or ticket in test output.
 """
 import os
@@ -20,7 +20,7 @@ def adb(*args):
     return subprocess.check_output(['adb', '-s', serial, *args], timeout=45)
 
 
-def screen(*, diagnostics=False):
+def screen(*, diagnostics=False, editors=False):
     # Some emulator builds do not provide a tty to adb exec-out. Use an
     # ephemeral file under the shell user's private test directory.
     data = adb('exec-out', 'f=$(mktemp /data/local/tmp/lscards.XXXXXX) || exit 1; '
@@ -37,6 +37,8 @@ def screen(*, diagnostics=False):
     nodes = []
     for node in tree.iter('node'):
         if node.get('package') != 'org.wd_fz.lscards':
+            continue
+        if editors and node.get('class') != 'android.widget.EditText':
             continue
         bounds = re.findall(r'\d+', node.get('bounds', ''))
         if len(bounds) != 4:
@@ -150,6 +152,29 @@ def check_editor():
     tap('自建卡牌')
     tap('效果 · 0')
     tap('高级编辑器')
+    if int(version[1]) >= 27:
+        find('试算')
+        # The phone layout has only one text editor, the blank script.
+        # Android's input utility decodes %s as a space.
+        deadline = time.monotonic() + 30
+        boxes = screen(editors=True)
+        while len(boxes) != 1 and time.monotonic() < deadline:
+            boxes = screen(editors=True)
+        assert len(boxes) == 1, 'Expected one script editor'
+        adb('shell', 'input', 'tap', *boxes[0][-2:])
+        time.sleep(1)
+        adb('shell', "input text 'on%sdeploy%s{trace(4);}'")
+        deadline = time.monotonic() + 45
+        while not any('已通过' in row[0] for row in screen()):
+            if time.monotonic() >= deadline:
+                raise AssertionError('Script did not compile on Android')
+        tap('试算')
+        tap('执行一步')
+        find('第 1 步')
+        tap('结束回合')
+        find('第 2 步')
+        print('PASS • Android script editor, compile and trial on both turns')
+        return
     tap('跨回合计数')
     tap('规则文本')
     tap('应用')

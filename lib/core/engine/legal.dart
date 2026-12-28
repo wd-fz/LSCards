@@ -4,6 +4,7 @@ import '../models/match.dart';
 import '../models/types.dart';
 import '../tcte/nodes.dart';
 import 'credits.dart';
+import '../script/board.dart';
 import 'development.dart';
 import 'filters.dart';
 import '../models/maneuver.dart';
@@ -117,6 +118,7 @@ final class Legality {
               ))) {
         continue;
       }
+      if (!acceptsScriptTarget(rules, s, card, p)) continue;
       if (choices.every(
         (c) =>
             matches(c, s.active, p) &&
@@ -126,6 +128,7 @@ final class Legality {
         yield p.uid;
       }
     }
+    if (card.program.target != null) return;
     if (card.maneuver?.selector != null || choices.every((c) => c.allowEmpty)) {
       if (!matched && card.kind.isUnit) yield null;
       return;

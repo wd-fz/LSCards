@@ -108,14 +108,20 @@ List<String> describeEvents(
       EventType.trait when event.code != null => context.tr(
         (event.value ?? 0) > 0 ? 'event.gainTrait' : 'event.loseTrait',
         target,
-        event.code == Trait.armor.name || event.code == Trait.resistance.name
+        event.code!.startsWith('kw:') || event.code == Trait.resistance.name
+            ? pack.rules.keywords[event.code!.replaceFirst('kw:', '')]?.label(
+                    event.value!.abs(),
+                  ) ??
+                  event.code!
+            : event.code == Trait.armor.name
             ? context.tr('desc.${event.code}', event.value!.abs())
             : context.tr('trait.${event.code}'),
       ),
       EventType.buff when event.code != null => context.tr(
         'event.keywordBoost',
         target,
-        context.tr('trait.${event.code}'),
+        pack.rules.keywords[event.code]?.name ??
+            context.tr('trait.${event.code}'),
         statChange(event),
       ),
       EventType.buff => context.tr('event.stats', target, statChange(event)),
@@ -300,22 +306,29 @@ class LogList extends StatelessWidget {
         );
 }
 
-Future<void> showJournal(BuildContext context, BattleJournal journal) =>
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(ctx.tr('battle.transcript')),
-        insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        contentPadding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-        content: SizedBox(width: 460, height: 490, child: journal.panel(ctx)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(ctx.tr('close')),
-          ),
-        ],
+Future<void> showJournal(
+  BuildContext context,
+  BattleJournal journal, {
+  bool hideVictory = false,
+}) => showDialog<void>(
+  context: context,
+  builder: (ctx) => AlertDialog(
+    title: Text(ctx.tr('battle.transcript')),
+    insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+    contentPadding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+    content: SizedBox(
+      width: 460,
+      height: 490,
+      child: journal.panel(ctx, hideVictory: hideVictory),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(ctx),
+        child: Text(ctx.tr('close')),
       ),
-    );
+    ],
+  ),
+);
 
 class FieldStats extends StatelessWidget {
   const FieldStats({
@@ -377,6 +390,20 @@ class FieldStats extends StatelessWidget {
           value: '${hq.health}',
           color: hq.health <= 5 ? Tone.red : color,
         ),
+      if (p.marks.isNotEmpty) ...[
+        const SizedBox(width: 8),
+        Tooltip(
+          message: p.marks.entries.map((e) => '${e.key} ${e.value}').join('\n'),
+          child: _Stat(
+            key: ValueKey(mine ? 'marks-home' : 'marks-away'),
+            compact: short,
+            icon: Icons.radio_button_checked,
+            label: p.marks.keys.first.characters.take(short ? 3 : 6).toString(),
+            value: '${p.marks.values.first}${p.marks.length > 1 ? '…' : ''}',
+            color: Tone.gold,
+          ),
+        ),
+      ],
     ];
     final points = _Stat(
       key: ValueKey(mine ? 'credits-home' : 'credits-away'),
@@ -698,7 +725,7 @@ class BattleJournal {
         .join(' · ');
   }
 
-  Widget panel(BuildContext c) {
+  Widget panel(BuildContext c, {bool hideVictory = false}) {
     if (_turns.isEmpty) return LogList(logs: const []);
     return ListView(
       children: [
@@ -707,8 +734,9 @@ class BattleJournal {
             turn == 0 ? c.tr('phase.mulligan') : c.tr('turn', turn),
             style: heading(16, color: Tone.gold),
           ),
-          for (final r in _turns[turn]!.where((r) => !r.routine))
-            RecordRow(record: r),
+          for (final r in _turns[turn]!)
+            if (!r.routine && (!hideVictory || r.type != EventType.victory))
+              RecordRow(record: r),
           if (_turns[turn]!.any((r) => r.routine))
             ExpansionTile(
               tilePadding: EdgeInsets.zero,

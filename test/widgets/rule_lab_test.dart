@@ -20,7 +20,7 @@ void main() {
     await press(t, 'new-card');
     await enter(t, 'edit-title', '烽火观测所');
     await press(t, 'choice-effects');
-    await press(t, 'advanced-open');
+    await press(t, 'pattern-open');
     await press(t, 'pattern-front');
     await press(t, 'lab-open');
     expect(

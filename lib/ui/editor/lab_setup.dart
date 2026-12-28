@@ -69,9 +69,9 @@ Future<TrialSetup?> _editSetup(
           onClear: selected == null ? null : () => update(() => change(null)),
         );
         final keys = <String>{
-          ...trialMarks(tested),
+          ...trialMarks(tested, rules: pack.rules),
           for (final choice in [ally, enemy, response].whereType<String>())
-            ...trialMarks(pack.rules[choice]),
+            ...trialMarks(pack.rules[choice], rules: pack.rules),
         };
         return BlockDialog(
           title: c.tr('lab.setup'),

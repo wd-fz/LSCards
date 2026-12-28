@@ -24,11 +24,12 @@ final class Workbench {
   String get id => current.card.id;
   // RuleBook and CardDef are immutable. A camera movement, an image upload or
   // a change between two valid titles does not change any rule diagnostics.
-  (CardDef, bool, bool)? _checked;
+  (CardDef, List<ScriptKeyword>?, bool, bool)? _checked;
   late List<Diagnostic> _issues;
   List<Diagnostic> get diagnostics {
     final key = (
       current.card,
+      current.definitions,
       current.invalidTitle,
       current.invalidDescription,
     );
@@ -102,9 +103,6 @@ final class Workbench {
     if (def.kind == CardKind.headquarters) {
       throw const FormatException('Cannot duplicate a headquarters');
     }
-    return current.copyWith(
-      title: title,
-      card: def.copyWith(id: CardDraft.freeId(pack)),
-    );
+    return current.withId(CardDraft.freeId(pack)).copyWith(title: title);
   }
 }

@@ -15,6 +15,7 @@ final class CardDraft {
     this.text = '',
     this.look = const Appearance(),
     this.image,
+    this.definitions,
   });
 
   final CardDef card;
@@ -23,13 +24,31 @@ final class CardDraft {
   final Appearance look;
   final Uint8List? image;
 
+  /// null keeps the stored library. A staged list and this card form one
+  /// undoable transaction, even when a new card creates its own keyword.
+  final List<ScriptKeyword>? definitions;
+  RuleBook book(KPack pack) =>
+      pack.rules.editing(card: card, library: definitions);
+
+  CardDraft withId(String id) => copyWith(
+    card: card.copyWith(id: id, script: card.program.replaceCard(card.id, id)),
+  );
+
+  CardDraft withProgram(String code) => copyWith(
+    card: card.copyWith(
+      script: code,
+      // Remove only the untouched example inserted by a kind switch.
+      abilities: hasStarter && code.isNotEmpty ? const [] : card.abilities,
+    ),
+  );
+
   bool get invalidTitle => title.trim().isEmpty || title.length > 64;
   bool get invalidDescription => !automatic && text.length > 2048;
 
   factory CardDraft.load(KPack pack, String id) => CardDraft(
     card: pack.rules[id],
     title: pack.name(id),
-    text: pack.description(id),
+    text: pack.lookup('text.$id') ?? '',
     automatic: pack.lookup('auto.$id') == '1',
     look: pack.style(id),
   );
@@ -67,6 +86,7 @@ final class CardDraft {
     Appearance? look,
     Uint8List? image,
     bool clearImage = false,
+    Iterable<ScriptKeyword>? definitions,
   }) => CardDraft(
     card: card ?? this.card,
     title: title ?? this.title,
@@ -74,6 +94,9 @@ final class CardDraft {
     automatic: automatic ?? this.automatic,
     look: look ?? this.look,
     image: clearImage ? null : image ?? this.image,
+    definitions: definitions == null
+        ? this.definitions
+        : List.unmodifiable(definitions),
   );
 
   /// A card imported from another mod can be reassigned in the same way
@@ -117,7 +140,11 @@ final class CardDraft {
   /// Do not silently import cards referenced by summons or conversions.
   static bool canUseTemplate(KPack target, CardDef card) =>
       card.collectible &&
-      card.dependencies.every(target.rules.cards.containsKey) &&
+      card.dependencies.every(
+        (id) => id == card.id || target.rules.cards.containsKey(id),
+      ) &&
+      card.keywords.keys.every(target.rules.knownKeyword) &&
+      card.program.keywords.every(target.rules.knownKeyword) &&
       card.referencedFactions.every(target.rules.factions.containsKey) &&
       (card.maneuver?.supportedBy(target.rules.cards.containsKey) ?? true) &&
       card.abilities.expand((a) => a.effects).every((effect) {
@@ -150,7 +177,7 @@ final class CardDraft {
     final copy = model
         .copyWith(
           title: title,
-          card: model.card.copyWith(id: freeId(target)),
+          card: model.withId(freeId(target)).card,
           automatic:
               model.card.maneuver == null && (builtIn || model.automatic),
           text: model.card.maneuver == null && (builtIn || model.automatic)
@@ -212,7 +239,12 @@ final class CardDraft {
         traits: isUnit ? card.traits : const [],
         armor: isUnit ? card.armor : 0,
         resistance: isUnit ? card.resistance : 0,
-        abilities: initial || ability.isEmpty ? [?_starters[kind]] : ability,
+        abilities:
+            (initial || ability.isEmpty) &&
+                card.script.isEmpty &&
+                card.keywords.isEmpty
+            ? [?_starters[kind]]
+            : ability,
       ),
     );
   }
@@ -236,11 +268,7 @@ final class CardDraft {
     }
     if (invalidTitle) error('name.invalid');
     if (invalidDescription) error('description.long');
-    final draft = RuleBook(
-      factions: pack.rules.factions.values,
-      cards: {...pack.rules.cards, id: card}.values,
-    );
-    issues.addAll(const CardLinter().check(draft));
+    issues.addAll(const CardLinter().check(book(pack)));
     return issues;
   }
 
@@ -251,6 +279,7 @@ final class CardDraft {
     appearance: look,
     image: image,
     generatedText: automatic,
+    definitions: definitions,
   );
 
   /// A reference to the bundled atlas avoids putting several megabytes into a
@@ -263,19 +292,44 @@ final class CardDraft {
         data != null &&
         (bundled == null ||
             !identical(data, bundled) && hashBytes(data) != hashBytes(bundled));
-    return compressCode('LSC1', {
-      'card': card.toJson(),
-      'title': title,
-      'automatic': automatic,
-      'text': text,
-      'look': look.toJson(),
-      if (include) 'image': base64.encode(data),
-    });
+    final rules = book(pack);
+    final used = rules.closure(card);
+    final exported = [
+      for (final k in rules.definitions.values)
+        if (used.contains(k.id)) k.toJson(),
+    ];
+    return compressCode(
+      card.programmable || exported.isNotEmpty ? 'LSC2' : 'LSC1',
+      {
+        if (exported.isNotEmpty) 'keywords': exported,
+        'card': card.toJson(),
+        'title': title,
+        'automatic': automatic,
+        'text': text,
+        'look': look.toJson(),
+        if (include) 'image': base64.encode(data),
+      },
+    );
   }
 
   factory CardDraft.fromCode(String input, {KPack? pack, KPack? base}) {
     try {
-      final json = expandCode('LSC1', input, limit: 12 * 1024 * 1024);
+      final scripted = input.trim().startsWith('LSC2.');
+      final json = expandCode(
+        scripted ? 'LSC2' : 'LSC1',
+        input,
+        limit: 12 * 1024 * 1024,
+      );
+      final card = CardDef.fromJson(asJson(json['card']));
+      final defs = readList(json['keywords'] ?? [], ScriptKeyword.fromJson);
+      if (!scripted && (card.programmable || defs.isNotEmpty) ||
+          !card.program.valid ||
+          defs.length > KeywordLibrary.maxDefinitions) {
+        throw const FormatException('Invalid card program');
+      }
+      final target =
+          pack?.rules ?? RuleBook(cards: const [], factions: const []);
+      final staged = defs.isEmpty ? null : target.mergeShared(card, defs);
       var look = Appearance.fromJson(asJson(json['look']));
       final raw = json['image'] as String?;
       Uint8List? bytes = raw == null ? null : base64.decode(raw);
@@ -322,7 +376,8 @@ final class CardDraft {
         throw const FormatException('Invalid art reference');
       }
       return CardDraft(
-        card: CardDef.fromJson(asJson(json['card'])),
+        card: card,
+        definitions: staged,
         title: json['title'] as String,
         text: json['text'] as String,
         automatic: json['automatic'] as bool,

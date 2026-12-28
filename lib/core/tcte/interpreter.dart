@@ -6,6 +6,7 @@ final class _Context {
     this.self,
     this.source,
     this.chosen,
+    this.scriptTarget,
     this.held,
     this.played,
     this.orderCard,
@@ -27,6 +28,9 @@ final class _Context {
   Ability? current;
   int step = 0;
   Piece? selected;
+  // Keep the public event target separate from manual effect selectors.
+  // Legacy counters must not be assigned a new implicit manual target.
+  final Piece? scriptTarget;
   List<int> previous = const [];
 }
 
@@ -36,6 +40,7 @@ extension _Interpreter on _Resolution {
     Trigger trigger, {
     Piece? source,
     int? chosen,
+    Piece? scriptTarget,
     int? held,
     String? option,
     Set<int>? neighbours,
@@ -54,6 +59,7 @@ extension _Interpreter on _Resolution {
         played: played,
         source: source,
         chosen: chosen,
+        scriptTarget: scriptTarget,
         held: held,
         option: option,
         neighbours: neighbours,
@@ -103,6 +109,8 @@ extension _Interpreter on _Resolution {
         effects(a, ctx, depth + 1);
       }
     }
+    final event = trigger == Trigger.capture ? Trigger.enterFront : trigger;
+    runScripts(card, event.name, ctx, depth + 1);
   }
 
   // Lazy for ordered effects, snapshotted by interrupt before revealing a
@@ -154,6 +162,7 @@ extension _Interpreter on _Resolution {
     required CardDef card,
     Piece? source,
     int? target,
+    Piece? scriptTarget,
     int value = 0,
     int depth = 0,
   }) {
@@ -163,6 +172,7 @@ extension _Interpreter on _Resolution {
       source: source,
       played: card,
       order: true,
+      scriptTarget: scriptTarget ?? (target == null ? null : s.piece(target)),
       value: value,
     );
     // 后盖先开。条件不符仍然保密，取消后不再消耗更早的反制。
@@ -177,7 +187,19 @@ extension _Interpreter on _Resolution {
           secret.maneuver == Maneuver.quiet &&
               trigger == Trigger.enemyPlay &&
               card.kind == CardKind.order;
-      if (matches.isEmpty && !special) continue;
+      // An opponent moving a card to the private counter zone is not
+      // observable even by an unconditional scripted enemyPlay handler.
+      final programs =
+          trigger == Trigger.enemyPlay && card.kind == CardKind.counter
+          ? const <_PendingScript>[]
+          : scriptHandlers(
+              secret,
+              trigger.name,
+              ctx,
+              depth + 1,
+              checkNow: true,
+            );
+      if (matches.isEmpty && programs.isEmpty && !special) continue;
       final revealed = s.player(side).revealCounter(i);
       final remaining = revealed.secrets.fold<int>(
         0,
@@ -207,6 +229,9 @@ extension _Interpreter on _Resolution {
       }
       for (final a in matches) {
         effects(a, ctx, depth + 1);
+      }
+      if (programs.isNotEmpty) {
+        runScripts(secret, trigger.name, ctx, depth + 1, pending: programs);
       }
       // A lethal counter has already emitted the final victory event.
       if (finished) return true;
@@ -739,7 +764,11 @@ extension _Interpreter on _Resolution {
             ? 0
             : switch (trait) {
                 Trait.armor => min(3, previous + max(1, e.amount)),
-                Trait.resistance => previous + max(1, e.amount),
+                Trait.resistance => min(
+                  rules.definitions[ScriptKeyword.resistanceId]?.maxStacks ??
+                      999,
+                  previous + max(1, e.amount),
+                ),
                 _ => 1,
               };
         if (p.has(trait) == grant && stacks == previous) return;
@@ -751,6 +780,9 @@ extension _Interpreter on _Resolution {
           ),
         );
         traitEvent(p, trait, stacks - previous);
+        if (trait == Trait.resistance) {
+          stacksChanged(p.uid, trait.name, stacks - previous, ctx, depth);
+        }
         if (p.has(Trait.smoke) && !next.contains(Trait.smoke)) {
           smokeLifted(s.piece(p.uid)!, depth: depth);
         }
@@ -833,7 +865,8 @@ extension _Interpreter on _Resolution {
         } else {
           player(recipient, owner.copyWith(hand: [...owner.hand, p.cardId]));
         }
-        if (owner.handSize < handLimit && base.listens(Trigger.recalled)) {
+        if (owner.handSize < handLimit &&
+            rules.listens(base, Trigger.recalled, p.keywordLevels)) {
           fire(
             p.copyWith(owner: recipient),
             Trigger.recalled,

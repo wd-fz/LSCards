@@ -331,6 +331,90 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
       );
     }
 
+    test('$transport 词条脚本发报、重复帧、重连、总部被击毁和逐步回放', () async {
+      final mod = KPack.decode(
+        File('docs/examples/relay.kpack').readAsBytesSync(),
+      );
+      final deck = presets(mod, strict: true).single;
+      final pack = load().withMod(mod);
+      final pair = await _playing(pack, worker, east: deck, west: deck);
+      final a = pair.a, b = pair.b;
+      var synced = false;
+      final played = <Side>{};
+      while (!a.session!.finished) {
+        final seq = a.sequence + 1;
+        expect(seq, lessThan(60));
+        final side = a.session!.active;
+        final actor = side == Side.a ? a : b;
+        final peer = side == Side.a ? b : a;
+        final view = actor.session!.view!;
+        final plays = view.legal
+            .whereType<Play>()
+            .where(
+              (p) => pack.rules[view.hand[p.index]].kind != CardKind.counter,
+            )
+            .toList();
+        int points(Play p) =>
+            pack.rules[view.hand[p.index]].keywords['radio'] ?? 1;
+        plays.sort((x, y) => points(y).compareTo(points(x)));
+        final GameAction move = view.phase == Phase.mulligan
+            ? Mulligan()
+            : plays.firstOrNull ?? const EndTurn();
+        if (move is Play) {
+          played.add(side);
+          if (!synced) pair.guest.repeat = 'commit';
+        }
+        final outcome = await actor.session!.submit(move);
+        expect(
+          outcome.accepted,
+          isTrue,
+          reason:
+              '$seq ${move.toJson()} ${outcome.error} ${actor.status} ${actor.problem}',
+        );
+        await waitFor(a, () => a.sequence == seq);
+        await waitFor(b, () => b.sequence == seq);
+        expect(a.stateHash, b.stateHash);
+        if (move is Play && !synced) {
+          expect(actor.session!.view!.me.marks['信号'], greaterThan(0));
+          expect(
+            peer.session!.view!.opponent.marks,
+            actor.session!.view!.me.marks,
+          );
+          peer.resync();
+          await waitFor(peer, () => peer.live);
+          await waitFor(actor, () => actor.live);
+          expect(peer.sequence, seq);
+          expect(a.stateHash, b.stateHash);
+          synced = true;
+        }
+        // Respect the room's per-socket burst limit during automated play.
+        await Future<void>.delayed(const Duration(milliseconds: 135));
+      }
+      expect(played, Side.values.toSet());
+      expect(a.saveFailed || b.saveFailed, isFalse);
+      expect(b.session!.view!.winner, a.session!.view!.winner);
+      expect(synced, isTrue);
+      expect(
+        a.session!.view!.pieces.any(
+          (u) =>
+              u.health <= 0 &&
+              pack.rules[u.cardId].kind == CardKind.headquarters,
+        ),
+        isTrue,
+      );
+      final result = a.session!.review().winner;
+      expect(b.session!.review().winner, result);
+      await a.close(leave: true);
+      await b.close(leave: true);
+      final left = (await a.vault.stats()).recent.single;
+      final right = (await b.vault.stats()).recent.single;
+      expect(left.code, right.code);
+      expect(
+        ReplayTimeline.verify(pack, MatchLog.decode(left.code)).winner,
+        result,
+      );
+    }, timeout: const Timeout(Duration(seconds: 115)));
+
     for (final mode in ['原始专属', '工坊自定义', '公式与筛选']) {
       final advanced = mode != '原始专属';
       test('$transport 部署选择同步至对手，断线后复现相同结果 · $mode', () async {

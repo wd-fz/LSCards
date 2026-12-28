@@ -7,6 +7,7 @@ import '../cards/battle_card.dart';
 import '../style.dart';
 import '../words.dart';
 import 'controls.dart';
+import 'keyword_manager.dart';
 
 class CardProperties extends StatelessWidget {
   const CardProperties({
@@ -54,7 +55,7 @@ class CardProperties extends StatelessWidget {
             label: context.tr('editor.newId'),
             value: card.id,
             maxLength: 64,
-            onChanged: (v) => change(card.copyWith(id: v)),
+            onChanged: (v) => onChanged(draft.withId(v)),
           ),
           const SizedBox(height: 4),
           Note(context.tr('editor.validId')),
@@ -212,7 +213,9 @@ class CardProperties extends StatelessWidget {
             runSpacing: 2,
             children: [
               for (final t in Trait.values)
-                if (!t.runtimeOnly && (!card.token || t != Trait.cooperation))
+                if (t != Trait.resistance &&
+                    !t.runtimeOnly &&
+                    (!card.token || t != Trait.cooperation))
                   FilterChip(
                     key: ValueKey('trait-${t.name}'),
                     label: Text(
@@ -239,24 +242,12 @@ class CardProperties extends StatelessWidget {
                           armor: t == Trait.armor
                               ? (active ? 1 : 0)
                               : card.armor,
-                          resistance: t == Trait.resistance
-                              ? (active ? 1 : 0)
-                              : card.resistance,
                         ),
                       );
                     },
                   ),
             ],
           ),
-          if (card.traits.contains(Trait.resistance)) ...[
-            gutter,
-            number(
-              'resistance',
-              card.resistance,
-              (v) => card.copyWith(resistance: v),
-            ),
-            Note(context.tr('help.resistance')),
-          ],
           if (card.traits.contains(Trait.armor)) ...[
             gutter,
             number('armor', card.armor, (v) => card.copyWith(armor: v)),
@@ -285,6 +276,35 @@ class CardProperties extends StatelessWidget {
                 ),
               ),
             ),
+        const Divider(height: 26),
+        OutlinedButton.icon(
+          key: const ValueKey('card-keywords'),
+          icon: const Icon(Icons.label_outline_rounded),
+          label: const Text('词条库'),
+          onPressed: () => assignKeywords(context, pack, draft, onChanged),
+        ),
+        if (card.keywordLevels.isNotEmpty)
+          Wrap(
+            spacing: 6,
+            runSpacing: 3,
+            children: [
+              for (final e in card.keywordLevels.entries)
+                InputChip(
+                  key: ValueKey('bound-${e.key}'),
+                  label: Text(
+                    (draft.definitions
+                                    ?.where((d) => d.id == e.key)
+                                    .firstOrNull ??
+                                pack.rules.keywords[e.key])
+                            ?.label(e.value) ??
+                        e.key,
+                  ),
+                  onPressed: () =>
+                      assignKeywords(context, pack, draft, onChanged),
+                  onDeleted: () => change(card.withKeyword(e.key, 0)),
+                ),
+            ],
+          ),
         const Divider(height: 26),
         SwitchListTile(
           key: const ValueKey('edit-auto'),

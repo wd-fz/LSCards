@@ -12,10 +12,11 @@ import 'controls.dart';
 Future<List<Ability>?> editSource(
   BuildContext context,
   KPack pack,
-  CardDef card,
-) => showDialog<List<Ability>>(
+  CardDef card, {
+  RuleBook? rules,
+}) => showDialog<List<Ability>>(
   context: context,
-  builder: (_) => _SourceEditor(pack, card),
+  builder: (_) => _SourceEditor(pack, card, rules ?? pack.rules),
 );
 
 // Keep the model plain text. Composing text needs Flutter's native IME
@@ -71,7 +72,8 @@ class _RuleController extends TextEditingController {
 }
 
 class _SourceEditor extends StatefulWidget {
-  const _SourceEditor(this.pack, this.card);
+  const _SourceEditor(this.pack, this.card, this.rules);
+  final RuleBook rules;
   final KPack pack;
   final CardDef card;
   @override
@@ -108,7 +110,7 @@ class _SourceEditorState extends State<_SourceEditor> {
     diagnostics = [];
     try {
       rules = RuleSource.parse(_source.text, locations: _positions);
-      diagnostics = RuleSource.check(widget.pack.rules, widget.card, rules);
+      diagnostics = RuleSource.check(widget.rules, widget.card, rules);
     } on FormatException catch (e) {
       _offset = e.offset;
       if (e.message.startsWith('source.')) {

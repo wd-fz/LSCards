@@ -67,8 +67,8 @@ class FocusDock extends StatelessWidget {
     final mountain = p == null && card != null
         ? mountainBonus(pack.rules, view.pieces, view.side, card)
         : 0;
-    final resistance = p == null && card != null && card.resistance > 0
-        ? resistanceEntry(view.pieces, view.side, card)
+    final resistance = p == null && card != null && card.kind.isUnit
+        ? resistanceEntry(view.pieces, view.side, card, rules: pack.rules)
         : null;
     final reserved = i != null && view.reserved(i);
     final why = reserved
@@ -169,10 +169,14 @@ class FocusDock extends StatelessWidget {
                 ),
               if (p.suppressed) Text(c.tr('battle.suppressed')),
               if (p.pinned) Text(c.tr('battle.pinned')),
-              if (p.immune || p.links.isNotEmpty || p.traits.isNotEmpty)
-                Text(activeTraits(c, p)),
+              if (p.immune ||
+                  p.links.isNotEmpty ||
+                  p.traits.isNotEmpty ||
+                  p.keywordLevels.isNotEmpty)
+                Text(activeTraits(c, p, pack: pack)),
             ] else ...[
-              if (resistance != null)
+              if (resistance != null &&
+                  (resistance.defense > 0 || resistance.damage > 0))
                 Text(
                   resistance.defense > 0
                       ? c.tr('battle.resistanceDefense', resistance.defense)
@@ -204,10 +208,11 @@ class FocusDock extends StatelessWidget {
               cardRules(
                 c,
                 pack.description(id),
+                library: pack.rules.keywords,
                 style: const TextStyle(fontSize: 14, height: 1.5),
               ),
             if (p?.suppressed != true) ...conversionLinks(c, pack, card),
-            TraitGlossary(card: card, piece: p),
+            TraitGlossary(card: card, piece: p, pack: pack),
             if (wide)
               Padding(
                 padding: const EdgeInsets.only(top: 10),

@@ -83,7 +83,12 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen>
       shielded: view.homeImmune,
       morale: unit == null ? view.moraleCost(pack.rules[id]) : null,
       resistance: unit == null
-          ? resistanceEntry(view.pieces, view.side, pack.rules[id])
+          ? resistanceEntry(
+              view.pieces,
+              view.side,
+              pack.rules[id],
+              rules: pack.rules,
+            )
           : null,
       mountain: unit == null
           ? mountainBonus(pack.rules, view.pieces, view.side, pack.rules[id])

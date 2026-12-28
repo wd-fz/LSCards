@@ -94,7 +94,11 @@ extension _Combat on _Resolution {
     if (survivor != null &&
         survivor.owner == attacker.owner &&
         survivor.cardId == attacker.cardId &&
-        rules[survivor.cardId].listens(Trigger.afterAttack)) {
+        rules.listens(
+          rules[survivor.cardId],
+          Trigger.afterAttack,
+          survivor.keywordLevels,
+        )) {
       fire(
         survivor,
         Trigger.afterAttack,
@@ -141,7 +145,13 @@ extension _Combat on _Resolution {
       budget.spend(depth);
       final amount = fixed
           ? raw
-          : effectiveDamage(rules, target, raw, ignoreArmor: ignoreArmor);
+          : incoming(
+              target,
+              effectiveDamage(rules, target, raw, ignoreArmor: ignoreArmor),
+              source,
+              order,
+              depth + 1,
+            );
       if (tracking &&
           amount > 0 &&
           rules[target.cardId].kind == CardKind.headquarters) {
@@ -296,8 +306,10 @@ extension _Combat on _Resolution {
           !dead.contains(victim.uid) ||
           source.owner == victim.owner ||
           source.suppressed ||
-          !rules[source.cardId].abilities.any(
-            (a) => a.trigger == Trigger.kill,
+          !rules.listens(
+            rules[source.cardId],
+            Trigger.kill,
+            source.keywordLevels,
           )) {
         continue;
       }
@@ -305,7 +317,13 @@ extension _Combat on _Resolution {
       if (live != null &&
           live.owner == source.owner &&
           live.cardId == source.cardId) {
-        fire(live, Trigger.kill, source: live, depth: depth + 1);
+        fire(
+          live,
+          Trigger.kill,
+          source: live,
+          scriptTarget: victim,
+          depth: depth + 1,
+        );
       }
     }
   }

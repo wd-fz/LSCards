@@ -10,15 +10,20 @@ import 'battle_card.dart';
 import 'card_back.dart';
 import 'rule_text.dart';
 
-String activeTraits(BuildContext c, Piece piece) {
+String activeTraits(BuildContext c, Piece piece, {KPack? pack}) {
+  final library = (pack ?? Words.of(c).pack).rules.keywords;
   final labels = [
     if (piece.immune) c.tr('effect.immunity'),
     if (piece.links.isNotEmpty) c.tr('battle.linkBonus', piece.linkedAttack),
+    for (final e in piece.keywordLevels.entries)
+      if (e.key != ScriptKeyword.resistanceId)
+        library[e.key]?.label(e.value) ?? e.key,
     for (final trait in piece.traits)
       if (trait == Trait.armor)
         c.tr('desc.armor', piece.armor)
       else if (trait == Trait.resistance)
-        c.tr('desc.resistance', piece.resistance)
+        library['resistance']?.label(piece.resistance) ??
+            c.tr('desc.resistance', piece.resistance)
       else if (trait == Trait.ambush && piece.ambushUsed)
         c.tr('battle.spent', c.tr('trait.ambush'))
       else
@@ -178,28 +183,33 @@ Future<void> inspectCard(
         if (pack.description(id).isNotEmpty &&
             (piece == null ||
                 (!piece.suppressed &&
-                    (card.abilities.isNotEmpty || card.maneuver != null))))
+                    (card.abilities.isNotEmpty ||
+                        card.maneuver != null ||
+                        card.script.isNotEmpty))))
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: cardRules(
               c,
               pack.description(id),
+              library: pack.rules.keywords,
               style: const TextStyle(height: 1.52, color: Tone.paper),
             ),
           ),
         if (piece?.suppressed != true)
           ...conversionLinks(c, pack, card, visited: visited),
-        TraitGlossary(card: card, piece: piece),
+        TraitGlossary(card: card, piece: piece, pack: pack),
         if (piece != null &&
             (piece.immune ||
                 piece.links.isNotEmpty ||
                 piece.traits.isNotEmpty ||
+                piece.keywordLevels.isNotEmpty ||
                 card.traits.isNotEmpty))
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: cardRules(
               c,
-              activeTraits(c, piece),
+              activeTraits(c, piece, pack: pack),
+              library: pack.rules.keywords,
               style: const TextStyle(color: Tone.gold),
             ),
           ),
@@ -333,20 +343,32 @@ Iterable<Widget> conversionLinks(
 }
 
 class TraitGlossary extends StatelessWidget {
-  const TraitGlossary({super.key, required this.card, this.piece});
+  const TraitGlossary({super.key, required this.card, this.piece, this.pack});
+  final KPack? pack;
   final CardDef card;
   final Piece? piece;
   @override
   Widget build(BuildContext context) {
+    final defs = (pack ?? Words.of(context).pack).rules;
+    final library = defs.keywords;
+    final current = piece?.keywordLevels ?? card.keywordLevels;
+    final expanded = {
+      for (final e in current.entries)
+        if (defs.definitions[e.key] case final k?) k.label(e.value),
+    };
     final labels = <String, String>{
+      for (final e in (piece?.keywordLevels ?? card.keywordLevels).entries)
+        if (library[e.key] case final k? when k.description.isNotEmpty)
+          k.label(e.value): k.explain(e.value),
       if (card.exile.isNotEmpty)
         context.tr('trait.exile'): context.tr('help.exile'),
       if (card.promotes && piece?.suppressed != true)
         context.tr('trait.veteran'): context.tr('help.veteran'),
       for (final t in piece?.traits ?? card.traits)
-        context.tr('trait.${t.name}'): context.tr(
-          t == Trait.armor ? 'help.armorGeneral' : 'help.${t.name}',
-        ),
+        if (!library.containsKey(t.name))
+          context.tr('trait.${t.name}'): context.tr(
+            t == Trait.armor ? 'help.armorGeneral' : 'help.${t.name}',
+          ),
       if (piece?.suppressed != true)
         for (final a in card.abilities)
           for (final e in a.effects)
@@ -366,8 +388,10 @@ class TraitGlossary extends StatelessWidget {
     return Column(
       children: [
         for (final e in labels.entries)
-          if (!e.value.startsWith('help.'))
+          if (expanded.contains(e.key) || !e.value.startsWith('help.'))
             ExpansionTile(
+              key: ValueKey('glossary-${e.key}'),
+              initiallyExpanded: expanded.contains(e.key),
               dense: true,
               tilePadding: EdgeInsets.zero,
               childrenPadding: const EdgeInsets.only(bottom: 8),

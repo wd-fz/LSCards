@@ -6,6 +6,8 @@ import '../models/cards.dart';
 import '../models/match.dart';
 import '../models/types.dart';
 import '../tcte/budget.dart';
+import '../script/board.dart';
+import '../script/language.dart';
 import '../tcte/nodes.dart';
 import 'credits.dart';
 import 'development.dart';
@@ -17,6 +19,7 @@ import 'random.dart';
 import 'view.dart';
 
 part 'combat.dart';
+part '../script/actions.dart';
 part 'campaign.dart';
 part 'orders.dart';
 part 'battalion.dart';
@@ -552,13 +555,19 @@ final class _Resolution {
         : selected > action.index
         ? selected - 1
         : selected;
+    // Only the preview may fall back to the printed cost. Paying a broken
+    // scripted price must reject the entire action and report its source.
+    final price = inHand(
+      rules,
+      s,
+      side,
+      card.id,
+      budget: budget,
+      logger: trace == null ? null : (b) => scriptLogger(card, b, 'price'),
+    ).cost;
     player(side, p.withoutCard(action.index));
     // 反制的扣费与退款不写入公共事件。己方从自己的视角读取余额。
-    pay(
-      side,
-      inHand(rules, s, side, card.id).cost,
-      concealed: card.kind == CardKind.counter,
-    );
+    pay(side, price, concealed: card.kind == CardKind.counter);
     if (card.kind == CardKind.order && p.count('discount') > 0) {
       track(side, 'discount', 0);
     }
@@ -575,7 +584,11 @@ final class _Resolution {
     // 反制还未入列时，在反应窗口内也要对对手隐藏这笔支付。
     if (card.kind == CardKind.counter) _pendingCounter = card.cost;
     // 先支付并离手，再进入反制窗口。被取消的卡直接进弃牌区。
-    final cancelled = interrupt(Trigger.enemyPlay, card: card);
+    final cancelled = interrupt(
+      Trigger.enemyPlay,
+      card: card,
+      scriptTarget: action.target == null ? null : s.piece(action.target!),
+    );
     _pendingCounter = 0;
     // 指令先亮牌。未被取消时，先播完反制，再在棋盘上表现原指令。
     if (card.kind == CardKind.order) {
@@ -668,7 +681,15 @@ final class _Resolution {
       unit = unit.copyWith(lane: lane);
     }
     // 召唤多个单位时依次入场。前一个已在队形中，后一个可以计入它。
-    final resistance = resistanceEntry(s.pieces, side, card);
+    final entry = entryDefense(
+      s.pieces,
+      side,
+      card,
+      rules: rules,
+      budget: budget,
+      depth: depth,
+      logger: trace == null ? null : (b) => scriptLogger(card, b, 'entry'),
+    );
     final n = legacy && unit.has(Trait.mountain)
         ? s.pieces.where((p) => p.owner == side && p.has(Trait.mountain)).length
         : mountainBonus(rules, s.pieces, side, card);
@@ -687,16 +708,16 @@ final class _Resolution {
       ),
     );
     if (n > 0) unit = boost(unit, n, n, code: Trait.mountain.name);
-    if (resistance.defense > 0) {
-      unit = boost(unit, 0, resistance.defense, code: Trait.resistance.name);
-    } else if (resistance.damage > 0) {
-      // 抵抗自伤按能力伤害结算，和受伤、亡计、死亡补位共用一次事务。
-      hits(
-        [(unit, resistance.damage, unit)],
-        depth + 1,
-        ignoreArmor: true,
-        fixed: true,
+    if (entry > 0) {
+      unit = boost(
+        unit,
+        0,
+        entry,
+        code: card.resistance > 0 ? Trait.resistance.name : null,
       );
+    } else if (entry < 0) {
+      // 抵抗自伤按能力伤害结算，和受伤、亡计、死亡补位共用一次事务。
+      hits([(unit, -entry, unit)], depth + 1, ignoreArmor: true, fixed: true);
       if (finished) return;
       final live = s.piece(unit.uid);
       if (live == null || live.cardId != card.id) return;

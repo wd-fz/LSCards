@@ -76,6 +76,7 @@ class BattleEffects extends CustomPainter {
           }
         }
       case EventType.damage:
+      case EventType.buff when cue.lethal:
         if (end != null) {
           if (cue.blocked) {
             frame.shield(end, hit: true);
@@ -83,7 +84,12 @@ class BattleEffects extends CustomPainter {
             frame.burst(
               end,
               t,
-              cue.headquarters ? 1.34 : .85 + .06 * (e.value ?? 1).clamp(0, 5),
+              cue.lethal
+                  ? 1.65
+                  : cue.headquarters
+                  ? 1.34
+                  : .85 + .06 * (e.value ?? 1).clamp(0, 5),
+              debris: cue.lethal,
             );
           }
         }

@@ -553,7 +553,9 @@ class BattleBoard extends StatelessWidget {
     final event = MediaQuery.disableAnimationsOf(context)
         ? null
         : director.event;
-    final burn = event?.source == piece.uid && event?.type == EventType.death;
+    final burn =
+        event?.source == piece.uid && event?.type == EventType.death ||
+        event?.target == piece.uid && director.cue?.lethal == true;
     final damaged =
         event?.target == piece.uid &&
         event?.type == EventType.damage &&

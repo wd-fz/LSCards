@@ -14,6 +14,8 @@ import 'rule_names.dart';
 import 'effect_dialog.dart';
 import 'program_fields.dart';
 import 'source_editor.dart';
+import 'script_editor.dart';
+import 'keyword_manager.dart';
 
 part 'advanced.dart';
 part 'pattern_library.dart';
@@ -31,6 +33,22 @@ class Abilities extends StatelessWidget {
   final KPack pack;
   final ValueChanged<CardDraft> onChanged;
 
+  Future<void> _program(BuildContext context) async {
+    final code = await editScript(
+      context,
+      book: draft.book(pack),
+      pack: pack,
+      name: draft.title,
+      source: draft.card.script,
+      kind: draft.card.kind,
+      trial: (c, s, locate) =>
+          trialDraft(c, pack, draft.withProgram(s), locate: locate),
+    );
+    if (code != null && context.mounted && code != draft.card.script) {
+      onChanged(draft.withProgram(code));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final card = draft.card;
@@ -44,6 +62,54 @@ class Abilities extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Row(
+            children: [
+              Expanded(
+                flex: 6,
+                child: FilledButton.icon(
+                  key: const ValueKey('advanced-open'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
+                  icon: const Icon(Icons.code_rounded, size: 20),
+                  label: FittedBox(child: Text(context.tr('advanced.title'))),
+                  onPressed: () => _program(context),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 4,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('ability-keywords'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                  ),
+                  icon: const Icon(Icons.label_outline_rounded, size: 19),
+                  label: const FittedBox(child: Text('词条库')),
+                  onPressed: () =>
+                      assignKeywords(context, pack, draft, onChanged),
+                ),
+              ),
+            ],
+          ),
+          if (card.script.isNotEmpty)
+            _ProgramSummary(
+              draft: draft,
+              onChanged: onChanged,
+              onOpen: () => _program(context),
+            )
+          else
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                '用代码编写卡牌行为，或绑定模组内共享的词条。',
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.5,
+                  color: Tone.secondary,
+                ),
+              ),
+            ),
           if (card.maneuver != null) ...[
             _SpecialRule(pack, draft, onChanged),
             gutter,
@@ -56,16 +122,13 @@ class Abilities extends StatelessWidget {
                 String id,
                 String label,
                 IconData icon,
-                VoidCallback? perform, {
-                bool primary = false,
-              }) => Expanded(
-                flex: primary ? 12 : 10,
+                VoidCallback? perform,
+              ) => Expanded(
                 child: OutlinedButton(
                   key: ValueKey(id),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    backgroundColor: primary ? Tone.high : null,
-                    foregroundColor: primary ? Tone.gold : Tone.paper,
+                    foregroundColor: Tone.paper,
                   ),
                   onPressed: perform,
                   child: FittedBox(
@@ -86,8 +149,8 @@ class Abilities extends StatelessWidget {
               return Row(
                 children: [
                   action(
-                    'advanced-open',
-                    'advanced.title',
+                    'pattern-open',
+                    'editor.patterns',
                     Icons.account_tree_outlined,
                     abilities.length >= 16
                         ? null
@@ -103,7 +166,6 @@ class Abilities extends StatelessWidget {
                               ...result,
                             ]);
                           },
-                    primary: true,
                   ),
                   if (onLab != null) ...[
                     const SizedBox(width: 6),
@@ -117,7 +179,12 @@ class Abilities extends StatelessWidget {
                   if (card.maneuver == null) ...[
                     const SizedBox(width: 6),
                     action('source-open', 'source.title', Icons.code, () async {
-                      final next = await editSource(context, pack, card);
+                      final next = await editSource(
+                        context,
+                        pack,
+                        card,
+                        rules: draft.book(pack),
+                      );
                       if (next != null && context.mounted) write(next);
                     }),
                   ],
@@ -125,7 +192,10 @@ class Abilities extends StatelessWidget {
               );
             },
           ),
-          if (abilities.isNotEmpty || card.maneuver == null)
+          if (abilities.isNotEmpty ||
+              card.maneuver == null &&
+                  card.script.isEmpty &&
+                  card.keywordLevels.isEmpty)
             Note(
               context.tr(
                 abilities.isEmpty ? 'editor.noEffect' : 'editor.dragHeader',
@@ -651,4 +721,93 @@ Future<Ability?> _chooseAbility(
       ],
     ),
   );
+}
+
+class _ProgramSummary extends StatelessWidget {
+  const _ProgramSummary({
+    required this.draft,
+    required this.onChanged,
+    required this.onOpen,
+  });
+  final CardDraft draft;
+  final ValueChanged<CardDraft> onChanged;
+  final VoidCallback onOpen;
+  @override
+  Widget build(BuildContext context) {
+    final card = draft.card;
+    final code = card.program;
+    return Container(
+      key: const ValueKey('script-summary'),
+      margin: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      decoration: BoxDecoration(
+        color: Tone.deep,
+        borderRadius: corners,
+        border: Border.all(color: Tone.stroke),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '卡牌脚本 · ${code.handlers.length} 个事件',
+                  style: heading(14, color: Tone.mint),
+                ),
+              ),
+              IconButton(
+                tooltip: '打开代码',
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                onPressed: onOpen,
+              ),
+            ],
+          ),
+          Text(
+            code.handlers
+                .map(
+                  (h) =>
+                      'on ${h.event}${h.signal.isEmpty ? '' : '(${h.signal})'}',
+                )
+                .join('   '),
+            style: const TextStyle(
+              fontFamily: 'NotoMono',
+              fontFamilyFallback: ['HarborSans'],
+              color: Tone.cyan,
+              fontSize: 13,
+            ),
+          ),
+          if (card.abilities.isNotEmpty || card.maneuver != null)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                '同一事件会先执行已有规则，再运行脚本。',
+                style: TextStyle(fontSize: 12, color: Tone.secondary),
+              ),
+            ),
+          if (card.maneuver == null) ...[
+            const SizedBox(height: 12),
+            BoundText(
+              id: 'script-description',
+              label: '卡面效果说明',
+              hint: '填写需要在牌面展示的特殊效果',
+              value: draft.automatic ? '' : draft.text,
+              maxLength: 2048,
+              lines: 4,
+              onChanged: (v) =>
+                  onChanged(draft.copyWith(text: v, automatic: v.isEmpty)),
+            ),
+            if (draft.automatic)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  '脚本不会显示在牌面上。共享词条名和层数会自动显示。',
+                  style: TextStyle(fontSize: 12, color: Tone.secondary),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
 }

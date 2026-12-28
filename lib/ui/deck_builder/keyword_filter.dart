@@ -8,6 +8,7 @@ import '../words.dart';
 class KeywordFilter {
   const KeywordFilter({
     this.traits = const {},
+    this.custom = const {},
     this.exile = false,
     this.sweep = false,
     this.ramp = false,
@@ -18,10 +19,12 @@ class KeywordFilter {
   });
 
   final Set<Trait> traits;
+  final Set<String> custom;
   final bool exile, sweep, ramp, disrupt;
   final int intel, armor, resistance;
   int get count =>
       traits.length +
+      custom.length +
       (exile ? 1 : 0) +
       (sweep ? 1 : 0) +
       (ramp ? 1 : 0) +
@@ -31,6 +34,7 @@ class KeywordFilter {
       (resistance != 0 ? 1 : 0);
 
   bool matches(CardDef card) =>
+      custom.every(card.keywords.containsKey) &&
       (!sweep || card.clearsBoard) &&
       (!ramp || card.addsSlots) &&
       (!disrupt || card.destroysSlots) &&
@@ -47,11 +51,18 @@ class KeywordFilter {
     if (ramp) yield c.tr('filter.ramp');
     if (disrupt) yield c.tr('filter.disrupt');
     if (exile) yield c.tr('trait.exile');
+    final library = Words.of(c).pack.rules.keywords;
+    for (final id in custom) {
+      yield library[id]?.name ?? id;
+    }
     for (final t in traits) {
-      yield c.tr('trait.${t.name}');
+      yield library[t.name]?.name ?? c.tr('trait.${t.name}');
     }
     if (intel > 0) yield c.tr('desc.effect.intel', intel);
-    if (resistance > 0) yield c.tr('desc.resistance', resistance);
+    if (resistance > 0) {
+      yield library['resistance']?.label(resistance) ??
+          c.tr('desc.resistance', resistance);
+    }
     if (armor > 0) yield c.tr('desc.armor', armor);
   }
 }
@@ -62,6 +73,8 @@ Future<KeywordFilter?> selectKeywords(
   List<CardDef> pool,
 ) {
   final traits = initial.traits.toSet();
+  final custom = initial.custom.toSet();
+  final library = Words.of(context).pack.rules.keywords;
   var exile = initial.exile, sweep = initial.sweep, ramp = initial.ramp;
   var disrupt = initial.disrupt;
   var intel = initial.intel,
@@ -73,6 +86,7 @@ Future<KeywordFilter?> selectKeywords(
       builder: (c, update) {
         final filter = KeywordFilter(
           traits: Set.unmodifiable(traits),
+          custom: Set.unmodifiable(custom),
           exile: exile,
           sweep: sweep,
           ramp: ramp,
@@ -173,7 +187,8 @@ Future<KeywordFilter?> selectKeywords(
                     ])
                       option(
                         t?.name ?? 'exile',
-                        c.tr('trait.${t?.name ?? 'exile'}'),
+                        library[t?.name]?.name ??
+                            c.tr('trait.${t?.name ?? 'exile'}'),
                         t == null ? exile : traits.contains(t),
                         (value) => update(() {
                           if (t == null) {
@@ -185,6 +200,20 @@ Future<KeywordFilter?> selectKeywords(
                           }
                         }),
                       ),
+                    for (final k in library.values)
+                      if (k.id != ScriptKeyword.resistanceId)
+                        option(
+                          'custom-${k.id}',
+                          k.name,
+                          custom.contains(k.id),
+                          (v) => update(() {
+                            if (v) {
+                              custom.add(k.id);
+                            } else {
+                              custom.remove(k.id);
+                            }
+                          }),
+                        ),
                     option(
                       'sweep',
                       c.tr('filter.sweep'),
@@ -209,7 +238,7 @@ Future<KeywordFilter?> selectKeywords(
                 counter('intel', c.tr('effect.intel'), intel, (v) => intel = v),
                 counter(
                   'resistance',
-                  c.tr('trait.resistance'),
+                  library['resistance']?.name ?? c.tr('trait.resistance'),
                   resistance,
                   (v) => resistance = v,
                   limit: 99,
@@ -222,6 +251,7 @@ Future<KeywordFilter?> selectKeywords(
             TextButton(
               onPressed: () => update(() {
                 traits.clear();
+                custom.clear();
                 exile = sweep = ramp = disrupt = false;
                 intel = armor = resistance = 0;
               }),

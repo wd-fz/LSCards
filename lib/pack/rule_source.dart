@@ -206,6 +206,7 @@ abstract final class RuleSource {
     final card = current.copyWith(abilities: rules);
     final draft = RuleBook(
       factions: pack.factions.values,
+      keywords: pack.definitions.values,
       cards: {...pack.cards, card.id: card}.values,
     );
     return const CardLinter().inspect(card, draft);

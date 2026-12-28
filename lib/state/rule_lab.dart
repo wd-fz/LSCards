@@ -80,8 +80,13 @@ final class RuleLab {
   }
 }
 
-Set<String> trialMarks(CardDef card) {
-  final names = <String>{};
+Set<String> trialMarks(CardDef card, {RuleBook? rules}) {
+  final names = <String>{
+    ...card.program.counters,
+    if (rules != null)
+      for (final id in rules.closure(card))
+        ...rules.keywords[id]!.program.counters,
+  };
   void add(Formula? f) {
     if (f?.metric == Metric.marks) names.add(f!.key);
   }

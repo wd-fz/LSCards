@@ -5,10 +5,19 @@ import '../models/types.dart';
 import 'random.dart';
 import '../tcte/nodes.dart';
 import 'filters.dart';
+import '../script/board.dart';
+import '../tcte/budget.dart';
 
 /// Public discounts are derived, never written back into the hand. Spending
 /// the first-order discount or losing a qualifying unit restores the price.
-CardDef inHand(RuleBook rules, MatchState s, Side side, String id) {
+CardDef inHand(
+  RuleBook rules,
+  MatchState s,
+  Side side,
+  String id, {
+  ExecutionBudget? budget,
+  ScriptLog? Function(BoundScript)? logger,
+}) {
   final card = rules[id];
   final p = s.player(side);
   final own = s.pieces.where(
@@ -43,6 +52,15 @@ CardDef inHand(RuleBook rules, MatchState s, Side side, String id) {
         card.hasPassive(Passive.research);
     price -= p.count('discount') * (research ? 2 : 1);
   }
+  price = scriptedPrice(
+    rules,
+    s,
+    side,
+    card,
+    price,
+    budget: budget,
+    logger: logger,
+  );
   return price == card.cost ? card : rules.variant(card, cost: price);
 }
 

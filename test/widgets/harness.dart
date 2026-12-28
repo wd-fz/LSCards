@@ -30,6 +30,7 @@ Future<void> prepareUi({bool expanded = false}) async {
   resources = await GameResources.load(base, store);
   await Shaders.load();
   for (final entry in {
+    'NotoMono': 'NotoMono-Regular.ttf',
     'HarborSans': 'HarborSans.otf',
     'HarborTitle': 'HarborTitle.otf',
     'HarborKeywords': 'HarborKeywords.otf',

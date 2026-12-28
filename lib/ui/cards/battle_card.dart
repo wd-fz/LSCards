@@ -71,6 +71,7 @@ class BattleCardWidget extends StatefulWidget {
     this.hoverTilt = true,
     this.title,
     this.text,
+    this.library,
     this.look,
     this.image,
     this.mountain = 0,
@@ -93,6 +94,7 @@ class BattleCardWidget extends StatefulWidget {
   final bool selected, available, tilt, hoverTilt;
   final double burn, flash;
   final String? title, text;
+  final Map<String, ScriptKeyword>? library;
   final Appearance? look;
   final Uint8List? image;
 
@@ -166,6 +168,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
                 reserved: widget.reserved,
                 morale: widget.morale,
                 title: title,
+                library: widget.library,
                 description: widget.text ?? pack.description(card.id),
                 art: image,
                 tint: tint,
@@ -316,6 +319,16 @@ class _TableFace extends StatelessWidget {
         if (p.suppressed) const Icon(Icons.block, color: Tone.red),
         if (p.fresh && !p.has(Trait.blitz) && !hq)
           const Icon(Icons.bedtime_rounded),
+        for (final e in p.keywordLevels.entries)
+          if (e.key != ScriptKeyword.resistanceId)
+            Semantics(
+              label: pack.rules.keywords[e.key]?.label(e.value) ?? e.key,
+              child: Text(
+                '${(pack.rules.keywords[e.key]?.name ?? e.key).characters.first}${e.value > 1 ? e.value : ''}',
+                style: heading(19, color: Tone.mint),
+                textScaler: TextScaler.noScaling,
+              ),
+            ),
         for (final trait in p.traits) ...[
           Icon(
             traitIcon(trait),

@@ -83,13 +83,34 @@ extension _LabReports on _LabState {
   Widget _trace(RuleTrace row, RuleText words) {
     final header = [
       lab.pack.name(row.card),
-      context.tr('trigger.${row.trigger.name}'),
-      context.tr('lab.ability', row.ability),
+      if (row.script case final s?)
+        '${s.event} · ${s.line}:${s.column}'
+      else ...[
+        context.tr('trigger.${row.trigger.name}'),
+        context.tr('lab.ability', row.ability),
+      ],
       if (row.skill.isNotEmpty) row.skill,
       if (row.step > 0) context.tr('lab.step', row.step),
       if (row.field != null) context.tr('lab.input.${row.field!.name}'),
     ].join(' · ');
+    final code = row.script;
+    final canLocate =
+        widget.locate != null &&
+        code != null &&
+        code.keyword == widget.scriptKeyword &&
+        (code.keyword.isNotEmpty ||
+            RuleBook.printId(row.card) == widget.testId);
     final detail = switch (row.stage) {
+      RuleStage.script when code?.operation == 'error' =>
+        switch (code!.display) {
+          'script.zero' => '运算失败，除数为 0',
+          'script.loop' => '循环超过 64 次',
+          'script.calls' => '函数调用层数超限',
+          'budget.steps' => '本次操作超出执行步数',
+          'budget.depth' => '连锁触发层数超限',
+          _ => '执行中止 · ${code.display}',
+        },
+      RuleStage.script => '${row.script!.operation}  →  ${row.script!.display}',
       RuleStage.waiting => context.tr('lab.waiting'),
       RuleStage.limited => context.tr('lab.limited'),
       RuleStage.condition => context.tr('lab.condition'),
@@ -117,10 +138,42 @@ extension _LabReports on _LabState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(header, style: const TextStyle(fontSize: 12, color: Tone.dim)),
+          if (canLocate)
+            InkWell(
+              onTap: () {
+                widget.locate!(code.offset);
+                Navigator.pop(context);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        header,
+                        style: const TextStyle(fontSize: 12, color: Tone.cyan),
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    const Tooltip(
+                      message: '跳到此行',
+                      child: Icon(
+                        Icons.open_in_new,
+                        size: 14,
+                        color: Tone.cyan,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            Text(header, style: const TextStyle(fontSize: 12, color: Tone.dim)),
           _line(
             detail,
             color: switch (row.stage) {
+              RuleStage.script =>
+                row.script!.operation == 'error' ? Tone.red : Tone.mint,
               RuleStage.measured => Tone.mint,
               RuleStage.checked => row.passed! ? Tone.mint : Tone.gold,
               RuleStage.zero ||
@@ -204,6 +257,9 @@ extension _LabReports on _LabState {
               '${context.tr('lane.${p.lane.name}')} ${p.slot + 1} · ${unit(s, p.uid)}   ${p.attack}/${p.health}',
               color: Tone.paper,
             ),
+            for (final binding in p.keywordLevels.entries)
+              if (lab.pack.rules.keywords[binding.key] case final k?)
+                _line('  ↳ ${k.label(binding.value)}', color: Tone.mint),
             for (final m in p.marks.entries)
               if (m.key.startsWith('mod:'))
                 _line(

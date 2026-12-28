@@ -23,7 +23,7 @@ void main() {
     await press(t, 'new-card');
     await enter(t, 'edit-title', '机动中队');
     await press(t, 'choice-effects');
-    await press(t, 'advanced-open');
+    await press(t, 'pattern-open');
     await capture(t, 'advanced-menu');
     await press(t, 'pattern-choice');
     await press(t, 'branch-2');

@@ -5,6 +5,7 @@ part of '../engine/engine.dart';
 enum RuleInput { condition, repeat, amount, defense, take }
 
 enum RuleStage {
+  script,
   checked,
   condition,
   limited,
@@ -23,6 +24,7 @@ final class RuleTrace {
     this.trigger, {
     required this.skill,
     required this.granted,
+    this.script,
     this.effect,
     this.targets = const [],
     this.formula,
@@ -33,6 +35,16 @@ final class RuleTrace {
     this.passed,
   });
   final RuleStage stage;
+  final ({
+    String event,
+    String keyword,
+    int offset,
+    int line,
+    int column,
+    String operation,
+    String display,
+  })?
+  script;
   final String card, skill;
   final bool granted;
   final int ability, step;

@@ -58,6 +58,7 @@ final class BattleCue {
     this.affected = const {},
     this.interrupted = false,
     this.headquarters = false,
+    this.lethal = false,
     this.viewer,
     this.pan = 0,
   });
@@ -163,6 +164,12 @@ final class BattleCue {
       interrupted: interrupted,
       kind: visibleKind(source),
       headquarters: visibleKind(target) == CardKind.headquarters,
+      lethal:
+          target != null &&
+          target.health > 0 &&
+          visibleKind(target) == CardKind.headquarters &&
+          (e.type == EventType.damage && target.health <= (e.value ?? 0) ||
+              e.type == EventType.buff && target.health <= -(e.defense ?? 0)),
       viewer: viewer,
       pan: pan,
     );
@@ -173,7 +180,7 @@ final class BattleCue {
   final CardDef? card;
   final Set<int> affected;
   final bool interrupted;
-  final bool headquarters;
+  final bool headquarters, lethal;
   final Side? viewer;
   final double pan;
 
@@ -192,6 +199,7 @@ final class BattleCue {
       _ => BattleSound.attack,
     },
     EventType.damage when blocked => BattleSound.ricochet,
+    EventType.buff when lethal => BattleSound.breach,
     EventType.damage when headquarters => BattleSound.breach,
     EventType.damage => BattleSound.impact,
     EventType.deploy => BattleSound.deploy,
@@ -274,6 +282,7 @@ final class BattleCue {
       EventType.unmask => 260,
       EventType.morale || EventType.intel => 575,
       EventType.advance || EventType.retreat => 310,
+      EventType.damage || EventType.buff when lethal => 780,
       EventType.damage when headquarters => 370,
       EventType.damage || EventType.heal => 310,
       EventType.death => 425,

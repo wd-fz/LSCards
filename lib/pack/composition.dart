@@ -57,6 +57,16 @@ extension PackComposition on KPack {
           f.id: mod.rules.factions[f.id] ?? f,
     };
     final cards = {...rules.cards, ...mod.rules.cards};
+    final library = {...rules.definitions};
+    for (final k in mod.rules.definitions.values) {
+      final original = rules.keywords[k.id];
+      if (!extension &&
+          original != null &&
+          canonicalJson(original.toJson()) != canonicalJson(k.toJson())) {
+        throw ModIssue.stockConflict;
+      }
+      library[k.id] = k;
+    }
     final merged = {...files};
     final renamed = <String, String>{};
     for (final e in mod.files.entries) {
@@ -111,6 +121,8 @@ extension PackComposition on KPack {
       restore ? id : mod.id,
       {
         ...merged,
+        if (library.isNotEmpty)
+          _keywords: KPack._encodeKeywords(library.values)!,
         _cards: jsonBytes(cards.values.map((c) => c.toJson()).toList()),
         _factions: jsonBytes(factions.values.map((f) => f.toJson()).toList()),
         ..._styles(looks),

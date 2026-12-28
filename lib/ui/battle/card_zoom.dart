@@ -36,6 +36,12 @@ class CardZoom extends StatelessWidget {
           : null;
       final words = RuleText(context.tr, pack.name);
       final marks = <String>[
+        if (card != null)
+          for (final binding
+              in (unit?.keywordLevels ?? card.keywordLevels).entries)
+            if (pack.rules.keywords[binding.key] case final k?
+                when k.description.isNotEmpty)
+              '${k.label(binding.value)} · ${k.explain(binding.value)}',
         if (!hidden && unit != null) ...[
           for (final e
               in commander?.marks.entries ?? const <MapEntry<String, int>>[])
@@ -98,6 +104,7 @@ class CardZoom extends StatelessWidget {
                                         view.pieces,
                                         view.side,
                                         card,
+                                        rules: pack.rules,
                                       )
                                     : null,
                                 mountain: unit == null

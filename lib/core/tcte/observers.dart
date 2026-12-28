@@ -71,7 +71,7 @@ extension _Observers on _Resolution {
       final trigger = old.owner == side ? ally : enemy;
       if (trigger == null ||
           (excludeSource && old.uid == source?.uid) ||
-          !rules[old.cardId].listens(trigger)) {
+          !rules.listens(rules[old.cardId], trigger, old.keywordLevels)) {
         continue;
       }
       final live = s.piece(old.uid);

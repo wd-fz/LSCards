@@ -32,6 +32,16 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - [存档](lib/state/desk.dart)以本地槽位隔离。卡组按模组 ID 归档，对局按规则哈希归档。首次读取旧的 `active.kpack` 或 IndexedDB 的 `active` 记录时复制旧卡组、存档和战报到 `legacy` 槽位。内置内容保留原存储键。设置和内置训练成绩跨模组共用。详见[模组指南](docs/CONTENT.md)。
 - 游戏状态保存 XorShift32 的完整进度。规范化 JSON 对对象键递归排序并保留数组顺序，UTF-8 编码后计算 SHA-256。系统时间只用于局外选种，动画和音效不会推进随机数。
 
+## 卡牌编程与词条库
+
+[高级编辑器](lib/ui/editor/script_editor.dart)把 `.ls` 源码作为草稿的一部分。编辑区只编译当前文本，试算走现有规则实验室。点「应用」后连同暂存的词条定义一起写入 [CardDraft](lib/pack/card_draft.dart)，可按历史撤回。模组总览的[词条库](lib/ui/editor/keyword_manager.dart)按固定编号维护名称、说明、层数上限和程序，批量分配先校验所有变更，再一次替换卡表和定义。通过[依赖索引](lib/pack/keyword_library.dart)计算直接引用、间接引用和单卡分享闭包，依赖冲突会停止导入。
+
+- [语言](lib/core/script/language.dart)仅加载 UTF-8 源码。[解析器](lib/core/script/parser.dart)从有界文本生成语法树，[静态检查](lib/core/script/check.dart)检查类型、变量作用域、所有返回路径、访问范围和调用图。副作用与随机函数不能通过包装函数绕过条件和查询的只读限制。函数、事件、属性和手选目标由[一份接口表](lib/core/script/api.dart)驱动，供编译器、补全、[参考文档](docs/SCRIPT_API.md)共同使用。
+- [解释器](lib/core/script/machine.dart)只有局部变量与受限的 `ScriptHost`。整数中间结果裁剪至 ±999999，乘积小于 JavaScript 的精确整数上限。没有反射、导入、宿主回调注册、系统时钟或 I/O。随机操作复用当前对局的随机序列。手选过滤、费用、入场预览与受伤前修正使用[只读视图](lib/core/script/board.dart)，不会提供隐藏单位、秘密反制和手牌内容。对局结束后只读计算仍可运行，支持战绩和回放读取最后一手牌。
+- [行动接口](lib/core/script/actions.dart)在现有 `_Resolution` 事务中调用相同的伤害、召唤、抽牌、撤退、钳击、转换和胜负逻辑。按标识重新查找单位，避免写入已经离场的对象。脚本和普通效果共享深度与步数预算。除零、超限等失败使整个行动回滚。真实出牌时严格计算费用，预览不能因异常脚本中断。仅本地试算记录源文件位置与局部值。
+- `rules/cards.json` 中的 `script` 和 `keywords` 都是可选字段。`rules/keywords.json` 存储共享定义，按编号调度后执行单卡脚本。原始 `resistance` 层数在读取时映射到统一定义，旧包不写入新字段。显式定义或脚本使用模组引擎格式 2 和单卡分享格式 LSC2。规则哈希覆盖代码、绑定和定义，读入时重新解析，文件不能提供字节码。`mod:` 计数和 `kw:` 在场层数通过原状态序列化路径保存。
+- [信号群岛](tool/example_script.dart)是独立的可运行样例。用 `dart tool/script_reference.dart --check` 检查接口表和教程语法。[教程回归](test/core/script_guide_test.dart)直接从 Markdown 提取代码并在引擎里验证。跨端验收见[部署说明](docs/DEPLOYMENT.md)。
+
 ## 工坊高级规则
 
 [模板库](lib/pack/recipes.dart)、[专属规则拆解](lib/pack/expansions.dart)和[规则文本](lib/pack/rule_source.dart)产生同一种 [Ability](lib/core/tcte/nodes.dart) 列表。拆解只作用于正在编辑的草稿，不重写已下载的模组。名称索引从卡牌与当前草稿汇总，复制能力时一并保留相互依赖的分支。[校验器](lib/pack/program_lint.dart)在保存、文件导入和试算时检查引用、上下文、时机与数值范围。文本模式另行拒绝未知字段，只允许传递能力列表。
@@ -47,6 +57,8 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 [工坊教程](docs/ADVANCED_EDITOR.md) · [卡包结构](docs/CONTENT.md#高级规则与专属规则的文件格式) · [联机协议](docs/MULTIPLAYER.md#自定义部署选择)
 
 ## 战斗表现
+
+总部防御从正数变为零或更低时，[BattleScreen](lib/ui/battle/screen.dart)优先播放终局这一批事件。旧队列可以跳过，最后一击由 [AnimationDirector](lib/state/animation_director.dart) 按实战事件推进。[房间](lib/ui/friends/lobby.dart)只对当前这局保留战场，直到动画完成或玩家跳过，再显示已提交的结果。投降和加载已结束的牌局没有额外等待。所有等待都限定在表现层，普通对局输入、状态提交、存档、联机确认和对端动画各自独立。
 
 [BattleScreen](lib/ui/battle/screen.dart) 把提交中的动作和播放中的特效分开。画面队列只保存前后视图和公开事件。轮到玩家时，手牌、单位和落点统一使用最新确认的视图，离场残影及亮牌层不拦截指针。按下时清空旧特效并停止声音，手势接收组件保持挂载，首个拖动可直接生效。联机确认中的操作仍会防止重复提交，热座交接仍会遮住手牌。电脑思考定时器在跳过和退出时立即取消。
 

@@ -274,7 +274,11 @@ extension _Campaign on _Resolution {
   }
 
   void smokeLifted(Piece unit, {int depth = 0}) {
-    if (rules[unit.cardId].listens(Trigger.smokeLifted)) {
+    if (rules.listens(
+      rules[unit.cardId],
+      Trigger.smokeLifted,
+      unit.keywordLevels,
+    )) {
       fire(unit, Trigger.smokeLifted, source: unit, depth: depth + 1);
       if (finished || s.piece(unit.uid) == null) return;
       unit = s.piece(unit.uid)!;
@@ -294,13 +298,7 @@ extension _Campaign on _Resolution {
           only != null && u.uid != only) {
         continue;
       }
-      budget.spend(depth);
-      if (troops(side).any((v) => v.uid != u.uid && v.has(Trait.resistance))) {
-        boost(u, 0, u.resistance, code: Trait.resistance.name);
-      } else {
-        hits([(u, u.resistance, u)], depth + 1, ignoreArmor: true, fixed: true);
-      }
-      onResistance(side, depth + 1, source: u);
+      activateKeyword(u, ScriptKeyword.resistanceId, depth, source: u);
     }
   }
 

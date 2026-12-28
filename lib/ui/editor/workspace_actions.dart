@@ -160,9 +160,7 @@ extension _WorkspaceActions on _WorkshopState {
       final originalRarity = next.card.rarity;
       next = next.forFaction(pack, faction);
       if (conflict) {
-        next = next.copyWith(
-          card: next.card.copyWith(id: CardDraft.freeId(pack)),
-        );
+        next = next.withId(CardDraft.freeId(pack));
       }
       _replace(Workbench.newCard(pack, next));
       final changes = [

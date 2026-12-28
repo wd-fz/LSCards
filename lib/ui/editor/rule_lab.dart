@@ -25,10 +25,13 @@ class RuleLabDialog extends StatefulWidget {
     required this.board,
     required this.fallback,
     this.onConfigure,
+    this.locate,
+    this.scriptKeyword = '',
   });
   final KPack source, fallback;
   final ValueChanged<TrialSetup>? onConfigure;
-  final String testId;
+  final String testId, scriptKeyword;
+  final ValueChanged<int>? locate;
   final TrialBoard board;
   @override
   State<RuleLabDialog> createState() => _LabState();

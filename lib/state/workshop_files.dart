@@ -8,7 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 enum WorkshopFile {
   artwork(['png', 'jpg', 'jpeg', 'webp'], 8),
   pack(['kpack', 'zip'], 50),
-  card(['lscard', 'txt'], 24);
+  card(['lscard', 'txt'], 24),
+  script(['ls', 'txt'], 1);
 
   const WorkshopFile(this.extensions, this.maxMiB);
   final List<String> extensions;

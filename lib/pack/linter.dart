@@ -1,4 +1,5 @@
 import '../core/core.dart';
+import 'keyword_library.dart';
 
 part 'program_lint.dart';
 
@@ -55,6 +56,21 @@ final class CardLinter {
         rules.cards.length > cardLimit * parts) {
       issues.add(const Diagnostic('pack', 'pack.size', Severity.error));
     }
+    if (rules.definitions.length > KeywordLibrary.maxDefinitions * parts) {
+      issues.add(const Diagnostic('pack', 'keyword.limit', Severity.error));
+    } else {
+      for (final k in rules.definitions.values) {
+        final problem = rules.checkDefinition(k);
+        if (problem != null) {
+          issues.add(
+            Diagnostic(k.id, 'keyword.invalid', Severity.error, problem),
+          );
+        }
+        if (rules.checkScript(k.program) case final error?) {
+          issues.add(_scriptError(k.id, k.source, error));
+        }
+      }
+    }
     for (final faction in rules.factions.values) {
       final hq = rules.cards[faction.hq];
       if (!identifier.hasMatch(faction.id)) {
@@ -71,6 +87,20 @@ final class CardLinter {
       issues.addAll(inspect(card, rules));
     }
     return issues;
+  }
+
+  static Diagnostic _scriptError(
+    String id,
+    String source,
+    ScriptProblem error,
+  ) {
+    final p = error.position(source);
+    return Diagnostic(
+      id,
+      'script.invalid',
+      Severity.error,
+      '${p.line}:${p.column}  ${error.message}',
+    );
   }
 
   List<Diagnostic> inspect(CardDef card, RuleBook rules) {
@@ -92,6 +122,30 @@ final class CardLinter {
       error('exile.invalid');
     }
     if (card.traits.any((t) => t.runtimeOnly)) error('trait.runtime');
+    if (card.script.isNotEmpty) {
+      if (rules.checkScript(card.program, kind: card.kind) case final issue?) {
+        issues.add(_scriptError(card.id, card.script, issue));
+      }
+      if (card.program.target != null && card.choosesHand) {
+        error('target.conflict');
+      }
+    }
+    if (card.keywordLevels.length > KeywordLibrary.maxBindings ||
+        card.keywords.containsKey(ScriptKeyword.resistanceId)) {
+      error('keyword.binding');
+    }
+    for (final e in card.keywordLevels.entries) {
+      final def = rules.keywords[e.key];
+      path = def?.name ?? e.key;
+      if (def == null) {
+        error('keyword.missing');
+      } else if (e.value < 1 ||
+          e.value > def.maxStacks ||
+          !allowsKeyword(card.kind, def)) {
+        error('keyword.binding');
+      }
+    }
+    path = '';
     if (card.maneuver case final m?) {
       if (!m.supportedBy(rules.cards.containsKey)) {
         error('token.missing');
@@ -169,7 +223,17 @@ final class CardLinter {
             ))) {
       error('spell.stats');
     }
-    if (!unit && !isHq && card.abilities.isEmpty && card.maneuver == null) {
+    if (!unit &&
+        !isHq &&
+        card.abilities.isEmpty &&
+        card.maneuver == null &&
+        !rules
+            .programs(card)
+            .any(
+              (b) => b.code.handlers.any(
+                (h) => !ScriptApi.queries.contains(h.event),
+              ),
+            )) {
       error('spell.empty');
     }
     if (card.cost == 0 && !card.token && !isHq) warn('cost.free');

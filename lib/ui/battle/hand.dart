@@ -184,7 +184,12 @@ class _HandFanState extends State<HandFan> {
       known: v.me.revealed.containsKey(position),
       reserved: reserved,
       morale: v.homeImmune ? 0 : v.moraleCost(pack.rules[id]),
-      resistance: resistanceEntry(v.pieces, v.side, pack.rules[id]),
+      resistance: resistanceEntry(
+        v.pieces,
+        v.side,
+        pack.rules[id],
+        rules: pack.rules,
+      ),
       mountain: mountainBonus(pack.rules, v.pieces, v.side, pack.rules[id]),
       available:
           widget.interactive && !reserved && source.options(v).isNotEmpty,

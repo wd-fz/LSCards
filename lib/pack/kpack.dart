@@ -7,9 +7,11 @@ import '../core/core.dart';
 import 'appearance.dart';
 import 'image_limits.dart';
 import 'linter.dart';
+import 'keyword_library.dart';
 
 export 'appearance.dart';
 export 'linter.dart';
+export 'keyword_library.dart';
 
 part 'previous.dart';
 part 'rarity_upgrade.dart';
@@ -17,6 +19,7 @@ part 'mod.dart';
 part 'composition.dart';
 
 const _cards = 'rules/cards.json';
+const _keywords = 'rules/keywords.json';
 const _factions = 'rules/factions.json';
 const _appearance = 'assets/appearance.json';
 const _manifest = 'manifest.json';
@@ -159,6 +162,9 @@ final class KPack {
 
   late final RuleBook rules = RuleBook(
     cards: readList(readJson(files[_cards]!), CardDef.fromJson),
+    keywords: files.containsKey(_keywords)
+        ? readList(readJson(files[_keywords]!), ScriptKeyword.fromJson)
+        : const [],
     factions: readList(readJson(files[_factions]!), Faction.fromJson),
   );
 
@@ -193,7 +199,7 @@ final class KPack {
 
   Json get manifest => {
     'format': 1,
-    'engine': 1,
+    'engine': rules.programmable ? 2 : 1,
     'id': id,
     'rulesHash': rulesHash,
     'cosmeticHash': cosmeticHash,
@@ -204,18 +210,19 @@ final class KPack {
 
   String name(String id) => lookup('name.${RuleBook.printId(id)}') ?? id;
   String description(String id) {
-    final text = lookup('text.${RuleBook.printId(id)}') ?? '';
-    if (!id.startsWith(':')) return text;
+    final raw = lookup('text.${RuleBook.printId(id)}') ?? '';
     final card = rules.resolve(id);
-    if (card == null) return text;
+    if (card == null) return raw;
     final original = rules[RuleBook.printId(id)];
+    final text = rules.definitions.isEmpty ? raw : rules.printed(original, raw);
+    if (!id.startsWith(':')) return text;
     final added = card.traits.difference(original.traits);
     if (added.isEmpty && original.resistance == card.resistance) return text;
     return [
       for (final t in added.where((t) => t != Trait.resistance))
         lookup('trait.${t.name}') ?? t.name,
       if (card.resistance > original.resistance)
-        '${lookup('trait.resistance')} +${card.resistance - original.resistance}',
+        '${rules.keywords['resistance']?.name ?? lookup('trait.resistance')} +${card.resistance - original.resistance}',
       if (text.isNotEmpty) text,
     ].join('\n');
   }
@@ -234,6 +241,8 @@ final class KPack {
   }) => KPack._checked(id, {
     ...assets,
     _cards: jsonBytes(rules.toJson()['cards']),
+    if (rules.definitions.isNotEmpty)
+      _keywords: jsonBytes(rules.toJson()['keywords']),
     _factions: jsonBytes(rules.toJson()['factions']),
     _appearance: jsonBytes(appearances.map((k, v) => MapEntry(k, v.toJson()))),
     for (final e in locales.entries) 'locale/${e.key}.json': jsonBytes(e.value),
@@ -266,6 +275,41 @@ final class KPack {
     _appearance: jsonBytes(looks.map((k, v) => MapEntry(k, v.toJson()))),
   }, standalone: this);
 
+  static Uint8List? _encodeKeywords(Iterable<ScriptKeyword> definitions) =>
+      definitions.isEmpty
+      ? null
+      : jsonBytes(definitions.map((k) => k.toJson()).toList());
+
+  /// Validate a library revision together with every affected card. No
+  /// intermediate pack with missing or out-of-range bindings can be saved.
+  KPack withKeywords(
+    Iterable<ScriptKeyword> definitions, {
+    Map<String, CardDef> bindings = const {},
+  }) {
+    for (final e in bindings.entries) {
+      if (!rules.cards.containsKey(e.key) || e.value.id != e.key) {
+        throw const FormatException('Unknown keyword binding');
+      }
+    }
+    final localized = <String, String>{};
+    for (final c in bindings.values) {
+      final key = 'text.${c.id}';
+      final old = locales['zh_CN']?[key];
+      if (old == null) continue;
+      final text = KeywordLibrary.rebindText(rules[c.id], c, old);
+      if (text != old) localized[key] = text;
+    }
+    return change({
+      if (localized.isNotEmpty)
+        'locale/zh_CN.json': jsonBytes({...?locales['zh_CN'], ...localized}),
+      _keywords: _encodeKeywords(definitions),
+      if (bindings.isNotEmpty)
+        _cards: jsonBytes([
+          for (final c in rules.cards.values) (bindings[c.id] ?? c).toJson(),
+        ]),
+    });
+  }
+
   KPack withCard(
     CardDef card, {
     required String title,
@@ -273,13 +317,14 @@ final class KPack {
     required Appearance appearance,
     Uint8List? image,
     bool? generatedText,
+    Iterable<ScriptKeyword>? definitions,
   }) {
     final cards = {...rules.cards, card.id: card};
     final existing = rules.cards[card.id];
     final locale = {
       ...?locales['zh_CN'],
       'name.${card.id}': title,
-      'text.${card.id}': text,
+      'text.${card.id}': KeywordLibrary.rebindText(existing, card, text),
     };
     final flag = 'auto.${card.id}';
     if (generatedText == true) {
@@ -292,6 +337,7 @@ final class KPack {
         existing != null &&
         canonicalJson(existing.toJson()) == canonicalJson(card.toJson());
     return change({
+      if (definitions != null) _keywords: _encodeKeywords(definitions),
       if (!sameRules)
         _cards: jsonBytes(cards.values.map((c) => c.toJson()).toList()),
       'locale/zh_CN.json': jsonBytes(locale),
@@ -451,7 +497,8 @@ final class KPack {
         files[f.name] = Uint8List.fromList(data).asUnmodifiableView();
       }
       final manifest = asJson(readJson(files.remove(_manifest)!));
-      if (manifest['format'] != 1 || manifest['engine'] != 1) {
+      if (manifest['format'] != 1 ||
+          !const {1, 2}.contains(manifest['engine'])) {
         throw const FormatException('Incompatible engine version');
       }
       final pack = KPack._checked(
@@ -460,6 +507,9 @@ final class KPack {
         owned: true,
         historical: true,
       );
+      if (manifest['engine'] != pack.manifest['engine']) {
+        throw const FormatException('Incompatible script engine');
+      }
       if (pack.rulesHash != manifest['rulesHash']) {
         throw const FormatException('rulesHash mismatch');
       }

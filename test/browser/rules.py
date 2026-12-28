@@ -15,7 +15,7 @@ def check(tab):
     tab.button('自建卡牌')
     tab.expect('保存卡牌')
     page.get_by_text('效果 · 0', exact=True).first.click(force=True)
-    tab.button('高级编辑器')
+    tab.button('效果模板')
     tab.expect('部署时选择')
     tab.type_text('前线扩建')
     tab.expect('每有一个前线友军')

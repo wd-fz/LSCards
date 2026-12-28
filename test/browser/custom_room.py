@@ -2,9 +2,10 @@
 
 Run from the repository root with the same tools as tool/test_web_pair.py.
 By default, use local workerd. LSCARDS_PUBLISHED=1 uses both deployed domains.
-Add --buoy to import the custom rules demo and play one of its cards per seat.
+Add --buoy for the rules demo, --relay for scripts, shared keywords and HQ defeat.
 """
 import argparse
+import json
 import os
 import re
 
@@ -12,17 +13,44 @@ from support import ROOT, Tab, start_browser
 from supply import drag
 
 
+# Observe the labels that actually reached the accessibility tree. This
+# works across both canvas renderers even when a short animation completes
+# while Playwright is still dragging or waiting for a network acknowledgement.
+IMPACT = """
+new MutationObserver(() => {
+  const labels = document.querySelectorAll('flt-semantics');
+  for (const node of labels) {
+    const label = node.getAttribute('aria-label') || node.innerText || '';
+    if (!label || label.length > 150) continue;
+    if (label.includes('最后一击')) window.finalFrames.impact ??= performance.now();
+    if (/^(胜利|战败)$/.test(label.trim())) window.finalFrames.result ??= performance.now();
+  }
+}).observe(document, {subtree:true, childList:true, attributes:true, characterData:true});
+window.finalFrames = {};
+"""
+
+
 class Player(Tab):
-    def install(self, program):
-        sample = ROOT / 'docs/examples' / ('buoy.kpack' if program else 'cape-defense.kpack')
+    def __init__(self, browser, renderer):
+        super().__init__(browser, renderer)
+        self.winner = None
+
+    def observe(self, frame):
+        super().observe(frame)
+        if frame != 'pong':
+            msg = json.loads(frame)
+            if msg['t'] == 'commit':
+                self.winner = msg['after'].get('winner')
+
+    def install(self, sample, name, hq, custom):
+        sample = ROOT / 'docs/examples' / (sample + '.kpack')
         deck = sample.with_suffix('.txt').read_text().strip()
-        name = '夜航信标' if program else '海角防线'
         self.button('模组工坊')
         self.page.once('filechooser', lambda dialog: dialog.set_files(sample))
         self.button('导入模组')
         self.expect(name)
         self.button('导入副本')
-        self.expect('灯船站' if program else '晨光港')
+        self.expect(hq)
         self.button('启用')
         self.expect('停用')
         self.home()
@@ -31,25 +59,28 @@ class Player(Tab):
         self.button('导入卡组')
         self.type_text(deck)
         self.button('确认')
-        self.expect('39 / 39' if program else '盟国 12 / 12')
+        self.expect('39 / 39' if custom else '盟国 12 / 12')
         self.button('完成')
         self.page.wait_for_timeout(700)
         self.home()
         print(self.renderer, name, 'sample mod and deck loaded', flush=True)
 
-    def play_custom(self):
+    def play_custom(self, relay=False):
         # The opening deck is shuffled by the actual room. Prefer a triggered
         # order or a card with counters. Each entry is a real accessible hand
         # control. Always land a unit on the host/guest's own support line.
         page = self.page
-        for name in ('领航炮手', '夜间接应', '潮汐观测站', '破浪巡兵', '近岸观察员',
-                     '岸线巡逻车', '校射炮组', '交接航图', '布标员'):
+        choices = (('群岛中继站', '流星通信车', '海风巡察机', '灯船守备队', '护航装甲车',
+                    '潮线报务员', '引水小队', '雾笛哨兵', '联络灯火') if relay else
+                   ('领航炮手', '夜间接应', '潮汐观测站', '破浪巡兵', '近岸观察员',
+                    '岸线巡逻车', '校射炮组', '交接航图', '布标员'))
+        for name in choices:
             label = name + '.*费.*可打出'
             if not page.get_by_role('button', name=re.compile('^' + label)).count():
                 continue
             target = None
-            if name not in ('夜间接应', '交接航图'):
-                hqs = page.get_by_role('button', name=re.compile('^灯船站')).all()
+            if name not in ('夜间接应', '交接航图', '联络灯火'):
+                hqs = page.get_by_role('button', name=re.compile('^主灯塔' if relay else '^灯船站')).all()
                 boxes = [button.bounding_box() for button in hqs]
                 hq = max((b for b in boxes if b), key=lambda b: b['y'])
                 target = (hq['x'] - 55, hq['y'] + hq['height'] / 2)
@@ -59,12 +90,23 @@ class Player(Tab):
         return False
 
 
-def exercise(browser, program=False):
-    name = '夜航编队' if program else '海崖驰援'
+def exercise(browser, program=False, relay=False):
+    if relay:
+        sample = ('relay', '信号群岛', '主灯塔', True)
+        name = '灯塔接力'
+    elif program:
+        sample = ('buoy', '夜航信标', '灯船站', True)
+        name = '夜航编队'
+    else:
+        sample = ('cape-defense', '海角防线', '晨光港', False)
+        name = '海崖驰援'
     a, b = Player(browser, 'wasm'), Player(browser, 'js')
     try:
+        if relay:
+            for player in (a, b):
+                player.page.add_init_script(IMPACT)
         a.home()
-        a.install(program)
+        a.install(*sample)
         a.button('好友联机')
         a.button('创建房间')
         a.expect('将邀请码发给好友')
@@ -79,7 +121,7 @@ def exercise(browser, program=False):
         b.errors.clear()
         print('mismatched pack rejected before seating', flush=True)
         b.home()
-        b.install(program)
+        b.install(*sample)
         b.join(code)
         b.expect(name)
         b.button('准备')
@@ -104,45 +146,69 @@ def exercise(browser, program=False):
         active = position('commit', 2)
         assert active is first
         seq = 2
+        def reconnect():
+            # Drop the entire document and verify the seat and revision.
+            a.home()
+            a.button('好友联机')
+            a.button('重连')
+            resumed = a.event('live', seq)
+            assert resumed[2:] == b.event('commit', seq)[2:]
+            a.page.wait_for_timeout(1400)
+
         played = set()
-        for _ in range(12 if program else 1):
+        for turn in range(26 if relay else 12 if program else 1):
+            if turn == 2 and relay:
+                reconnect()
             active.page.bring_to_front()
             active.page.wait_for_timeout(1500)
             active.expect('结束回合')
-            if program and active.renderer not in played and active.play_custom():
+            attempt = relay or (program and active.renderer not in played)
+            if attempt and active.play_custom(relay):
                 seq += 1
                 assert position('commit', seq) is active
-                active.page.wait_for_timeout(1200)
                 played.add(active.renderer)
-            active.capture('sample-board')
+                if a.winner:
+                    break
+                active.page.wait_for_timeout(1200)
+            if not relay or turn == 4:
+                active.capture('sample-board')
             active.button('结束回合')
             seq += 1
             active = position('commit', seq)
-            if len(played) == 2:
+            if a.winner or (not relay and len(played) == 2):
                 break
-        if program:
+        if program or relay:
             assert len(played) == 2
-        # Replace the host's entire browser document and verify the same seat.
-        a.home()
-        a.button('好友联机')
-        a.button('重连')
-        resumed = a.event('live', seq)
-        assert resumed[2:] == b.event('commit', seq)[2:]
-        a.page.wait_for_timeout(1400)
-        a.button('对局菜单')
-        a.button('认输')
-        a.button('确认')
-        position('commit', seq + 1)
-        a.expect('战败')
-        b.expect('胜利')
+        if not relay:
+            reconnect()
+            a.button('对局菜单')
+            a.button('认输')
+            a.button('确认')
+            position('commit', seq + 1)
+            assert a.winner == 'b'
+        assert a.winner and a.winner == b.winner
+        won, lost = (a, b) if a.winner == 'a' else (b, a)
+        lost.expect('战败')
+        won.expect('胜利')
         assert not a.errors and not b.errors
-        b.page.bring_to_front()
-        b.capture('sample-win')
-        b.button('返回联机大厅')
-        b.button('联机战绩')
-        b.page.get_by_text('1 胜    0 负', exact=True).first.wait_for()
-        b.capture('sample-history')
+        if relay:
+            for seat in (a, b):
+                times = seat.page.evaluate('() => window.finalFrames')
+                assert 'impact' in times and 'result' in times, (seat.renderer, times)
+                assert times['result'] - times['impact'] >= 350, (seat.renderer, times)
+                print(seat.renderer, 'final impact before result',
+                      round(times['result'] - times['impact']), 'ms', flush=True)
+        won.page.bring_to_front()
+        won.capture('sample-win')
+        won.button('返回联机大厅')
+        won.button('联机战绩')
+        won.page.get_by_text('1 胜    0 负', exact=True).first.wait_for()
+        won.capture('sample-history')
         print('PASS • Wasm host, JS guest,', name, 'reload and result', flush=True)
+    except Exception:
+        for player in (a, b):
+            player.capture('sample-error')
+        raise
     finally:
         a.context.close()
         b.context.close()
@@ -150,7 +216,9 @@ def exercise(browser, program=False):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--buoy', action='store_true', help='Play both seats with the rule-editor sample')
+    demo = parser.add_mutually_exclusive_group()
+    demo.add_argument('--relay', action='store_true', help='Script a lethal HQ hit and verify both animations')
+    demo.add_argument('--buoy', action='store_true', help='Play both seats with the rule-editor sample')
     args = parser.parse_args()
     with start_browser(live=os.environ.get('LSCARDS_PUBLISHED') == '1') as (browser, _):
-        exercise(browser, program=args.buoy)
+        exercise(browser, program=args.buoy, relay=args.relay)

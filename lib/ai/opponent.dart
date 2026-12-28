@@ -254,8 +254,8 @@ final class Opponent {
           );
           final mountain = mountainBonus(rules, v.pieces, v.side, card);
           score += 5 * mountain;
-          if (card.resistance > 0) {
-            final entry = resistanceEntry(v.pieces, v.side, card);
+          if (rules.scriptedEvents.contains('entry')) {
+            final entry = resistanceEntry(v.pieces, v.side, card, rules: rules);
             final lost = entry.healthAfter(card.health + mountain) == 0;
             score += lost ? -100 : 4 * entry.defense - 4 * entry.damage;
           }
