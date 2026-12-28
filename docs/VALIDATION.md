@@ -2,9 +2,29 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.14.0 独立阵营模组与高级编辑器
+
+[正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.14.0)对应[构建 25](https://github.com/wd-fz/LSCards/commit/7f79a002835bbe956d4e3298f8487f72b09805f0a4695072e3e81d0064dc3222)。客户端只带基础牌库。下表的总数含总部与衍生牌。
+
+| 导入并启用的原版模组 | 卡牌总数 | 可组牌 | 训练关卡 |
+| --- | ---: | ---: | ---: |
+| 无 | 407 | 390 | 28 |
+| [中国](../mods/china.kpack) | 556 | 520 | 29 |
+| [日本](../mods/japan.kpack) | 455 | 437 | 28 |
+| [中国与日本](../mods/deepshawn.kpack) | 604 | 567 | 31 |
+
+- [核心与界面](https://github.com/wd-fz/LSCards/actions/runs/52286400893/job/161698856332)通过 332 项 Dart 测试、205 项 Flutter 界面测试和 9 份历史回放的 861 步复核。两台原生客户端在无公网路由的环境中分别通过广播发现和手填地址完成 6 步操作、重连与认输。两端的最终哈希一致。
+- [网页构建](https://github.com/wd-fz/LSCards/actions/runs/52286400893/job/161698855875)通过 14 项 Chrome 测试。两个渲染器都与独立原生客户端完成重连、换卡组与再战。[导入与恢复测试](../test/browser/external_mod.py)验证了合包只从用户选择的文件导入，启用、刷新页面、恢复内置后牌数及训练数正确。
+- [编辑与对局](../test/core/advanced_rules_test.dart)逐项验证「大刀连」和「前线通信兵」的六个选项，转成分支后对局状态与原规则相同。另测了连锁分支、抑制、计数、卡码、模组存取、沙盒、随机召唤、缺失依赖与非法选项。[手机界面](../test/widgets/advanced_workshop_test.dart)验证命名、修改、保存，以及取消不扣费，确认只执行一次。
+- [示例](CONTENT.md#高级编辑器)使用独立阵营和可编辑规则。预组含 39 张可抽牌。实测把单卡文件导入另一个空白阵营，在沙盒选「突进」后攻击从 2 变为 5。
+- 在[正式站](https://cards.wd-fz.org/)分别用 Wasm 和 JavaScript [新建、保存、重新打开并导出](../test/browser/advanced.py)一张自定义牌。解压验证了三个选择分支、补给计数与阈值。导入示例后重载，共 418 张牌。空模组启用后，新建卡组仍默认选择海岬卫队。原来的两国附加包地址都返回 HTTP 404。
+- [正式 Worker](https://github.com/wd-fz/LSCards/actions/runs/52286400893/job/161702326488)通过 6 项公网测试，包括手选转换、原始部署选择、工坊分支和跨回合计数的重连同步。[正式站与原生端](https://github.com/wd-fz/LSCards/actions/runs/52286400893/job/161703732329)在 Wasm 和 JavaScript 客户端上分别完成公网对战、重连、换卡组、再战与战绩隔离。
+- [Android 构建](https://github.com/wd-fz/LSCards/actions/runs/52286400893/job/161698856382)通过 23 项界面检查。[正式 APK](https://github.com/wd-fz/LSCards/releases/download/v1.14.0/LSCards-arm64-v8a.apk)共 39,528,288 字节，SHA-256 为 `cdd016a049f522532e4a4c78a894367cce7be78c24f2a5b83ae84d1d51e393ff`。下载后核对了 v2、v3 签名，证书与 1.10.0 相同。5 个原生库均为 arm64-v8a。APK 中只有 `harbor.kpack`，字节与正式网页和源码相同。单独下载的三份模组与仓库中的文件逐字节相同。
+- [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52288320076/job/161705308682) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52288313709/job/161705287884) 分别在 x86_64 模拟器中经原生桥运行已发布的 ARM64 APK。两组都验证了状态栏与导航栏隐藏、正式站公网对局、网页重载恢复相同状态、第二局与结算记录。
+
 ## 1.13.0 模组与阵营附加包
 
-[正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.13.0)对应[构建 24](https://github.com/wd-fz/LSCards/commit/eec48c8a8eb3e49e223583f97012a87d5980701b709fd4bdc70d097176fc180e)。中国和日本默认关闭，可在[模组工坊](CONTENT.md#阵营附加包)分别开启。以下总数包含总部和衍生牌。
+[正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.13.0)对应[构建 24](https://github.com/wd-fz/LSCards/commit/eec48c8a8eb3e49e223583f97012a87d5980701b709fd4bdc70d097176fc180e)。中国和日本默认关闭，可在[模组工坊](https://github.com/wd-fz/LSCards/blob/v1.13.0/docs/CONTENT.md#阵营附加包)分别开启。以下总数包含总部和衍生牌。
 
 | 启用的附加包 | 卡牌总数 | 可组牌 | 训练关卡 |
 | --- | ---: | ---: | ---: |
