@@ -84,7 +84,7 @@ Future<void> exercise(
       rooms.any(
         (r) =>
             r.code == aTicket.code &&
-            r.rules == pack.rulesHash &&
+            r.rules == pack.networkRulesHash &&
             r.address.split(':').last == aTicket.uri.port.toString(),
       ),
       isTrue,

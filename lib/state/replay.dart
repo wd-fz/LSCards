@@ -10,11 +10,15 @@ final class MatchLog {
     this.rulesRevision = battleRulesRevision,
     this.legacy,
     this.cappedThrough,
+    this.pk36Through = 0,
   }) : actions = List.unmodifiable(actions);
   final int rulesRevision;
   final ({String hash, int count})? legacy;
   // 1.9 之前的存档按当时的槽数限制核验。续局后只对已记录的前缀生效。
   final int? cappedThrough;
+  // Only the recorded actions of a pre-1.13.1 game use the old PK36 copy
+  // minimum. New actions after resuming always use the corrected death rule.
+  final int pk36Through;
   int get cappedCount =>
       cappedThrough ??
       (rulesRevision == 3 || rulesRevision == 4 ? actions.length : 0);
@@ -30,6 +34,7 @@ final class MatchLog {
     'protocol': protocolVersion,
     'rulesRevision': rulesRevision,
     'cappedThrough': ?cappedThrough,
+    if (rulesRevision == 5) 'pk36Through': pk36Through,
     if (legacy != null)
       'legacy': {'hash': legacy!.hash, 'count': legacy!.count},
     'setup': setup.toJson(),
@@ -45,7 +50,12 @@ final class MatchLog {
     final edition = j['rulesRevision'] ?? 2;
     final prior = j['legacy'] == null ? null : asJson(j['legacy']);
     final capped = j['cappedThrough'];
+    final count = (j['actions'] as List).length;
+    final pk36 = j['pk36Through'] ?? (edition == 5 ? count : 0);
     if (!const {2, 3, 4, battleRulesRevision}.contains(edition) ||
+        pk36 is! int ||
+        pk36 < 0 ||
+        pk36 > count ||
         capped != null && (capped is! int || edition == 2 || edition == 4) ||
         prior != null &&
             (edition == 2 ||
@@ -56,6 +66,7 @@ final class MatchLog {
     return MatchLog(
       rulesRevision: edition as int,
       cappedThrough: capped as int?,
+      pk36Through: pk36,
       legacy: prior == null
           ? null
           : (hash: prior['hash'] as String, count: prior['count'] as int),
@@ -222,6 +233,7 @@ final class ReplayTimeline {
         envelope.playerId,
         envelope.action,
         allowOffTurnResign: online,
+        replayOldPk36: state.revision < log.pk36Through,
       );
       if (!result.accepted) {
         throw FormatException('Illegal action ${envelope.sequence}');

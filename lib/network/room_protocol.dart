@@ -105,7 +105,7 @@ final class RoomTicket {
     'key': _key,
     'protocol': protocolVersion,
     'rulesRevision': battleRulesRevision,
-    'rulesHash': pack.rulesHash,
+    'rulesHash': pack.networkRulesHash,
     'cosmeticHash': pack.cosmeticHash,
   };
 

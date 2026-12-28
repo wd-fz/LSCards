@@ -130,16 +130,16 @@ extension _Battalion on _Resolution {
               );
             }
           case Maneuver.pk36:
-            receive(
-              side,
-              rules
-                  .variant(
-                    card,
-                    attack: card.attack - 2,
-                    health: card.health - 2,
-                  )
-                  .id,
-            );
+            // Check this copy before variant() clamps unit defense to 1.
+            final defense = card.health - 2;
+            if (defense > 0 || replayOldPk36) {
+              final copy = rules.variant(
+                card,
+                attack: card.attack - 2,
+                health: defense,
+              );
+              receive(side, copy.id);
+            }
           case Maneuver.redGuard:
             destroy(
               troops().where((u) => u.lane == Lane.front),

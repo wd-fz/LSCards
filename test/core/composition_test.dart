@@ -41,6 +41,10 @@ void main() {
   test('两国可分别启用，按所属国编入山本五十六，合用时还原 1.12 排序和回放', () async {
     final cn = base.withAddons({FactionAddon.china: china});
     final jp = base.withAddons({FactionAddon.japan: japan});
+    expect(base.networkRulesHash, base.rulesHash);
+    expect(jp.networkRulesHash, jp.rulesHash);
+    expect(cn.networkRulesHash, isNot(cn.rulesHash));
+    expect(both.networkRulesHash, isNot(both.rulesHash));
     expect(cn.rules.cards, hasLength(556));
     expect(cn.rules.cards.containsKey('china.yamamoto'), isFalse);
     expect(cn.rules.factions.containsKey('japan'), isFalse);

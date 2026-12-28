@@ -182,7 +182,7 @@ final class LanHost {
           final text = ascii.decode(q.data);
           if (!RegExp(r'^LSC1\? [a-f0-9]{16}$').hasMatch(text)) return;
           final response =
-              'LSC1! ${text.substring(6)} ${_http.port} ${ticket.code} ${_relay.pack.rulesHash}';
+              'LSC1! ${text.substring(6)} ${_http.port} ${ticket.code} ${_relay.pack.networkRulesHash}';
           udp.send(ascii.encode(response), q.address, q.port);
         } on FormatException {
           return;

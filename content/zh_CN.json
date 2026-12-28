@@ -2269,7 +2269,7 @@
   "name.china.awaken": "觉醒",
   "text.china.awaken": "在“论持久战”“周恩来”“统一战线”中开发一张牌",
   "name.china.pk36": "PK36 CN",
-  "text.china.pk36": "抵抗1。友方抵抗触发时，将友方总攻击力均分为伤害，打击所有敌方目标。亡计，将−2−2的复制加入手牌。",
+  "text.china.pk36": "抵抗1。友方触发抵抗时，所有敌方目标平分等同于我方总攻击力的伤害。亡计：复制本牌，-2/-2 后防御大于 0 才加入手牌。",
   "name.china.redGuard": "红教导队",
   "text.china.redGuard": "守护，奋战。部署，每有1名抵抗友军，+1+1。亡计，消灭前线所有单位。",
   "name.china.tigers": "飞虎队",

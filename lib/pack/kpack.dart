@@ -181,6 +181,13 @@ final class KPack {
       e.key: readJson(e.value),
   });
 
+  // Archive IDs and saved games keep their existing keys. Only peers using
+  // the changed death trigger need to distinguish pre-1.13.1 clients.
+  late final String networkRulesHash =
+      rules.cards.values.any((card) => card.maneuver == Maneuver.pk36)
+      ? hashJson([rulesHash, 'pk36-positive-defense'])
+      : rulesHash;
+
   // change() shares immutable byte views between revisions. Every external
   // input is first copied, so a changed asset must always be hashed afresh.
   static final _digests = Expando<String>('artwork digests');

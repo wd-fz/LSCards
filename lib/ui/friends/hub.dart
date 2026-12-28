@@ -309,7 +309,9 @@ class _FriendHubState extends ConsumerState<FriendHub> {
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     title: Text(context.tr('ui.details')),
-                    children: [SelectableText(pack.rulesHash, style: _copy)],
+                    children: [
+                      SelectableText(pack.networkRulesHash, style: _copy),
+                    ],
                   ),
                   Text(
                     context.tr('room.private'),
@@ -422,12 +424,12 @@ class _FriendHubState extends ConsumerState<FriendHub> {
                 detail: room.address,
                 action: TextButton(
                   key: ValueKey('lan-join-${room.address}'),
-                  onPressed: _busy || room.rules != pack.rulesHash
+                  onPressed: _busy || room.rules != pack.networkRulesHash
                       ? null
                       : () => _enter(Admission.join, room: room),
                   child: Text(
                     context.tr(
-                      room.rules == pack.rulesHash
+                      room.rules == pack.networkRulesHash
                           ? 'room.join'
                           : 'room.incompatible',
                     ),

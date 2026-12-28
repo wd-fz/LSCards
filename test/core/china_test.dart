@@ -245,6 +245,53 @@ void main() {
     expect(s.piece(3)!.attack, 7);
   });
 
+  test('PK36 CN 亡计从 2/4 减为 0/2，再次阵亡不再回手', () {
+    var s = battle(['pk36', 'fireOnMe', 'fireOnMe']);
+    s = move(s, const Play(0, slot: 1));
+    expect(s.piece(10)!.health, 3); // 单独部署的抵抗自伤不计入复制。
+    s = move(s, const Play(0));
+    final copyId = s.a.hand.singleWhere(
+      (id) => RuleBook.printId(id) == 'china.pk36',
+    );
+    final copy = RuleBook.fromJson(rules.toJson())[copyId];
+    expect([copy.attack, copy.health, copy.resistance], [0, 2, 1]);
+    s = move(s, Play(s.a.hand.indexOf(copyId), slot: 1));
+    expect(s.piece(11)!.health, 1);
+    s = move(s, const Play(0));
+    expect(s.a.hand, ['china.northeast', 'china.militia']);
+    expect(s.a.count('casualties'), 2);
+  });
+
+  test('PK36 CN 强化过的复制逐次扣 2 攻 2 防，剩 1 防仍然回手', () {
+    final buffed = rules.variant(rules['china.pk36'], attack: 5, health: 5);
+    var s = battle(
+      ['fireOnMe', 'fireOnMe'],
+      pieces: [Piece.deploy(3, a, buffed, 1)],
+    );
+    s = move(s, const Play(0));
+    final first = rules[s.a.hand[1]];
+    expect([first.attack, first.health], [3, 3]);
+    s = move(s, const Play(1, slot: 1));
+    s = move(s, const Play(0));
+    final second = rules[s.a.hand[1]];
+    expect([second.attack, second.health], [1, 1]);
+    expect(rules['china.pk36'].health, 4);
+  });
+
+  test('PK36 CN 的旧 0/1 复制因抵抗阵亡时不会再获得一张', () {
+    final old = rules.variant(rules['china.pk36'], attack: 0, health: 1);
+    final s = battle([]);
+    final result = game.apply(
+      s.copyWith(a: s.a.copyWith(hand: [old.id])),
+      a,
+      const Play(0, slot: 1),
+    );
+    expect(result.accepted, isTrue);
+    expect(result.state.piece(10), isNull);
+    expect(result.state.a.hand, isEmpty);
+    expect(result.events.map((e) => e.type), isNot(contains(EventType.draw)));
+  });
+
   test('第511师连续亡计逐级减费减攻防，防御不足时停止', () {
     var s = battle(['fireOnMe', 'fireOnMe'], pieces: [unit('division511')]);
     s = move(s, const Play(0));

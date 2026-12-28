@@ -14,6 +14,56 @@ import '../../tool/bundled_pack.dart';
 
 void main() {
   final pack = expandedCatalog();
+  test('1.13.0 的 PK36 回放保留旧手牌，续局后不再产生 0/1 复制', () async {
+    final old = MatchLog.decode(
+      File('docs/replays/v1.13.0.txt').readAsStringSync(),
+    );
+    final replay = ReplayTimeline.verify(pack, old);
+    expect(replay.winner, Side.b);
+    // Resume immediately before resignation using the original state hash.
+    final pending = MatchLog.fromJson({
+      ...(old.toJson()..remove('pk36Through')),
+      'actions': old.actions
+          .take(old.actions.length - 1)
+          .map((a) => a.toJson())
+          .toList(),
+      'finalHash': old.actions.last.beforeHash,
+    });
+    final game = MatchController.resume(pack, pending);
+    addTearDown(game.close);
+    final hand = game.view(Side.a).hand;
+    final slot = hand.indexWhere((id) => RuleBook.printId(id) == 'china.pk36');
+    final copy = pack.rules[hand[slot]];
+    expect([copy.attack, copy.health], [0, 1]);
+    // The same moves in a new match must stop after the 0/2 copy dies.
+    final fresh = MatchController.start(pack, old.setup);
+    addTearDown(fresh.close);
+    for (final step in pending.actions) {
+      final applied = await fresh.dispatch(step.playerId, step.action);
+      expect(applied.accepted, isTrue);
+    }
+    expect(fresh.view(Side.a).hand, hand.toList()..removeAt(slot));
+    final current = MatchLog.decode(fresh.log.code);
+    expect(current.pk36Through, 0);
+    expect(ReplayTimeline.verify(pack, current).winner, isNull);
+
+    final next = await game.dispatch(Side.a, Play(slot, slot: 1));
+    expect(next.accepted, isTrue);
+    expect(game.view(Side.a).hand, hand.toList()..removeAt(slot));
+    final saved = MatchLog.decode(game.log.code);
+    expect(saved.pk36Through, pending.actions.length);
+    final again = MatchController.resume(pack, saved);
+    addTearDown(again.close);
+    expect(again.stateHash, game.stateHash);
+    expect(
+      () => MatchLog.fromJson({
+        ...saved.toJson(),
+        'pk36Through': saved.actions.length + 1,
+      }),
+      throwsFormatException,
+    );
+  });
+
   test('1.4 回放可从受伤、隐蔽、易主等节点接手，不改变状态与视野', () async {
     final saved = MatchLog.decode(
       File('docs/replays/v1.4.0.txt').readAsStringSync(),
