@@ -21,7 +21,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() => prepareUi(expanded: true));
 
-  test('每种主题在局部、全场、反制及攻击帧均可绘制', () {
+  test('每种主题在局部、全场、反制、攻击和总部摧毁帧均可绘制', () {
     for (final m in Motif.values) {
       for (final phase in [.1, .57, .73, .84, .99]) {
         final recording = ui.PictureRecorder();
@@ -30,11 +30,13 @@ void main() {
           EventType.order,
           EventType.reveal,
           EventType.attack,
+          EventType.victory,
         ]) {
           for (final area in [true, false]) {
             BattleEffects(
               cue: BattleCue(
                 GameEvent(kind, side: Side.b),
+                headquarters: kind == EventType.victory,
                 kind: CardKind.infantry,
                 viewer: Side.a,
               ),

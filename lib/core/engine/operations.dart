@@ -59,6 +59,7 @@ extension _Operations on _Resolution {
     int depth, {
     Piece? source,
     bool divide = false,
+    String? cause,
   }) {
     final targets = group.toList();
     if (targets.isEmpty || amount <= 0 || finished) return;
@@ -72,11 +73,12 @@ extension _Operations on _Resolution {
       ],
       depth,
       ignoreArmor: true,
+      cause: cause,
     );
   }
 
-  void strikeAll(Side side, int amount, int depth, {bool divide = false}) =>
-      strike(targetsOf(side, orders: true), amount, depth, divide: divide);
+  void strikeAll(Side side, int amount, int depth, {required String? cause}) =>
+      strike(targetsOf(side, orders: true), amount, depth, cause: cause);
 
   void destroy(Iterable<Piece> group, int depth, {Piece? source}) {
     if (finished) return;

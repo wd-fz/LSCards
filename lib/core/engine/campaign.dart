@@ -123,11 +123,11 @@ extension _Campaign on _Resolution {
 
   // Match only the newest eligible counter. Reuse the same hidden hand-slot
   // bookkeeping as ordinary enemy-play and enemy-attack reactions.
-  bool reveal(Side side, Maneuver rule, {Piece? source}) {
-    if (side == s.active || finished) return false;
+  String? reveal(Side side, Maneuver rule, {Piece? source}) {
+    if (side == s.active || finished) return null;
     final p = s.player(side);
     final i = p.secrets.lastIndexWhere((id) => rules[id].maneuver == rule);
-    if (i < 0) return false;
+    if (i < 0) return null;
     final id = p.secrets[i];
     final next = p.revealCounter(i);
     final held = next.secrets.fold(0, (sum, id) => sum + rules[id].cost);
@@ -136,11 +136,11 @@ extension _Campaign on _Resolution {
     events.add(
       GameEvent(EventType.reveal, side: side, cardId: id, source: source?.uid),
     );
-    return true;
+    return id;
   }
 
   void gainedSlots(Side side) {
-    if (reveal(side.other, Maneuver.parity)) {
+    if (reveal(side.other, Maneuver.parity) != null) {
       final p = s.player(side.other);
       final target = s.player(side).capacity;
       player(side.other, p.copyWith(capacity: target));
@@ -171,7 +171,7 @@ extension _Campaign on _Resolution {
 
   void onMarch(Piece mover) {
     final side = mover.owner.other;
-    if (reveal(side, Maneuver.zhou, source: mover)) {
+    if (reveal(side, Maneuver.zhou, source: mover) != null) {
       final n = min(space(side, Lane.support), rules[mover.cardId].operation);
       for (var i = 0; i < n; i++) {
         summon(side, rules['china.intelligence'], 1);
@@ -179,7 +179,7 @@ extension _Campaign on _Resolution {
     }
     if (s.player(side).count('mines') > 0) {
       increment(side, 'mines', -1);
-      strikeAll(mover.owner, 2, 1);
+      strikeAll(mover.owner, 2, 1, cause: 'china.mines');
       slots(side, -1, 1);
     }
     for (final gun in troops(side)) {

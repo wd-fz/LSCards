@@ -38,6 +38,8 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 
 [AnimationDirector](lib/state/animation_director.dart) 按公开事件顺序更新临时阵型。[BattleCue](lib/state/battle_cue.dart) 从当前事件发生前的可见单位读取兵种、声像和命中位置，隐蔽牌只使用通用反馈。翻面后才允许采用真实兵种。单机、联机和回放共用这条路径，不把视觉状态、音量或采样写入动作和存档。
 
+只有总部被摧毁时，`victory` 事件才携带总部的 `target`。结算伤害时记录公开的致命卡牌，反弹伤害归于已触发的反制，疲劳和隐蔽来源省略卡名。[终局动画](lib/ui/battle/headquarters_fall.dart)与坍塌音效共用战场时钟。胜负已写入对局，播放结束或跳过后切换到本地结算页或好友房间。
+
 [战场指引](lib/ui/battle/guide.dart)只根据当前座位的合法行动提示下一步手势。竖屏将回合和指引放在战场上方，横屏与桌面使用右侧栏，聚焦卡牌后让位给卡牌详情。卡面和详情共用 [词条排版](lib/ui/cards/rule_text.dart)，用局部粗体显示战斗词条及触发时机。模组文本、搜索和导出数据都保留原文。
 
 [CardShowcase](lib/ui/battle/showcase.dart) 在对战和回放中按事件顺序展示卡牌。指令在进入反制窗口前发出一次 `order`，反制实际触发时发出 `reveal`。战报按公开事件逐步更新单位身份，隐蔽单位显示牌背。未触发的反制不进入对方的战报、音效或播放队列。对局摘要可选保存最近五张公开出牌的编号，本地对局与好友联机仍分开存储。

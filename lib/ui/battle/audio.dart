@@ -70,9 +70,12 @@ final class TableAudio {
 
   void cue(GameEvent event) => play(BattleCue(event));
 
-  void play(BattleCue cue) {
+  void play(BattleCue cue) => _sample(cue.sound, cue.gain, cue.pan);
+
+  void collapse(double pan) => _sample(BattleSound.wreck, .68, pan);
+
+  void _sample(BattleSound? name, double gain, double pan) {
     if (_closed || !enabled || volume <= 0) return;
-    final name = cue.sound;
     if (name == null) return;
     final source = _sounds[name] ?? _sounds[name.fallback];
     if (source == null) return;
@@ -82,7 +85,7 @@ final class TableAudio {
     try {
       _playing.removeWhere((h) => !_mixer.active(h));
       if (_playing.length >= 4) unawaited(_stop(_playing.removeAt(0)));
-      _playing.add(_mixer.play(source, volume * cue.gain, cue.pan));
+      _playing.add(_mixer.play(source, volume * gain, pan));
       _previous = name;
       _last = now;
     } catch (_) {

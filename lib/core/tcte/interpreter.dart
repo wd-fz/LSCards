@@ -19,6 +19,7 @@ final class _Context {
   final Piece? self, source;
   final int? chosen, held;
   final CardDef? played, orderCard;
+  String? revealedCounter;
   final String? option;
   bool cancelled = false;
 }
@@ -103,6 +104,7 @@ extension _Interpreter on _Resolution {
         revealed.copyWith(coveredCost: min(remaining, revealed.coveredCost)),
       );
       discard(side, secret.id);
+      ctx.revealedCounter = secret.id;
       events.add(
         GameEvent(
           EventType.reveal,
@@ -114,7 +116,7 @@ extension _Interpreter on _Resolution {
       );
       if (special) {
         if (secret.maneuver == Maneuver.blue) {
-          strikeAll(side.other, card.operation + 2, 1);
+          strikeAll(side.other, card.operation + 2, 1, cause: secret.id);
         } else {
           quiet(side);
           ctx.cancelled = true;
@@ -376,6 +378,7 @@ extension _Interpreter on _Resolution {
           depth,
           ignoreArmor: true,
           order: ctx.orderCard,
+          cause: ctx.revealedCounter,
         );
       case EffectType.heal:
         // 恢复防御与总部一致，溢出部分保留为新的防御记录。
@@ -389,7 +392,12 @@ extension _Interpreter on _Resolution {
       case EffectType.buff:
         final changed = boost(p, e.amount, e.defense);
         if (changed.health <= 0) {
-          settle([(changed, source)], depth, order: ctx.orderCard);
+          settle(
+            [(changed, source)],
+            depth,
+            order: ctx.orderCard,
+            cause: ctx.revealedCounter,
+          );
         }
       case EffectType.grant || EffectType.remove:
         final trait = e.trait!;

@@ -85,20 +85,20 @@ class BattleBoard extends StatelessWidget {
             final faces = {
               for (final p in visible) p.uid: _unit(context, p, grid),
             };
-            final table = [
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: RepaintBoundary(
-                    child: Image.asset(
-                      'assets/field-map.webp',
-                      fit: BoxFit.cover,
-                      color: const Color(0x61202626),
-                      colorBlendMode: BlendMode.srcATop,
-                      excludeFromSemantics: true,
-                    ),
+            final mat = Positioned.fill(
+              child: IgnorePointer(
+                child: RepaintBoundary(
+                  child: Image.asset(
+                    'assets/field-map.webp',
+                    fit: BoxFit.cover,
+                    color: const Color(0x61202626),
+                    colorBlendMode: BlendMode.srcATop,
+                    excludeFromSemantics: true,
                   ),
                 ),
               ),
+            );
+            final lanes = [
               for (var row = 0; row < 3; row++)
                 Positioned.fromRect(
                   rect: grid.lane(row),
@@ -120,7 +120,8 @@ class BattleBoard extends StatelessWidget {
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      ...table,
+                      mat,
+                      ...lanes,
                       for (final piece in visible)
                         Positioned.fromRect(
                           key: ValueKey(piece.uid),
@@ -288,15 +289,17 @@ class BattleBoard extends StatelessWidget {
                   );
                 }
 
-                return Transform.translate(
+                final finale = cue.finale && focus != null;
+                final stage = Transform.translate(
                   offset: cue.headquarters ? shake * .21 : Offset.zero,
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [
-                      ...table,
+                      if (!finale) mat,
+                      ...lanes,
                       for (final p in visible) position(p),
                       ...zones,
-                      overlay,
+                      if (!finale) overlay,
                       if (focus != null && notice.isNotEmpty)
                         Positioned(
                           left: (focus.dx - labelWidth / 2)
@@ -393,6 +396,16 @@ class BattleBoard extends StatelessWidget {
                     ],
                   ),
                 );
+                return finale
+                    ? headquartersCamera(
+                        mat: mat,
+                        formation: stage,
+                        effects: overlay,
+                        size: c.biggest,
+                        focus: focus,
+                        t: t,
+                      )
+                    : stage;
               },
             );
           },
@@ -554,6 +567,13 @@ class BattleBoard extends StatelessWidget {
         ? null
         : director.event;
     final burn = event?.source == piece.uid && event?.type == EventType.death;
+    final falling = event?.target == piece.uid && director.cue?.finale == true;
+    final ruins =
+        event == null &&
+        view.phase == Phase.finished &&
+        !piece.masked &&
+        piece.health <= 0 &&
+        pack.rules[piece.cardId].kind == CardKind.headquarters;
     final damaged =
         event?.target == piece.uid &&
         event?.type == EventType.damage &&
@@ -575,11 +595,17 @@ class BattleBoard extends StatelessWidget {
               available:
                   available && (selected == null || choice.same(selected)),
               tilt: false,
-              burn: burn ? t : 0,
+              burn: ruins
+                  ? 1
+                  : falling
+                  ? headquartersBurn(t)
+                  : burn
+                  ? t
+                  : 0,
               flash: damaged ? math.pow(1 - t, 3).toDouble() : 0,
             ),
     );
-    final card = burn || damaged
+    final card = burn || damaged || falling
         ? AnimatedBuilder(
             animation: director.clock,
             builder: (_, _) => face(director.progress),
@@ -600,6 +626,8 @@ class BattleBoard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
+            if (falling || ruins)
+              const CustomPaint(painter: HeadquartersRuin()),
             card,
             if (piece.masked && choice.same(input.reading))
               IgnorePointer(

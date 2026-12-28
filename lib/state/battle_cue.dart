@@ -75,6 +75,7 @@ final class BattleCue {
         p == null || p.masked ? null : rules?.resolve(p.cardId)?.kind;
     final focus = switch (e.type) {
       EventType.promote ||
+      EventType.victory ||
       EventType.damage ||
       EventType.heal ||
       EventType.buff ||
@@ -98,6 +99,11 @@ final class BattleCue {
     // Only public identities at this boundary can select a visual. In
     // particular the source of a reveal is the attacker, not the counter.
     final id = switch (e.type) {
+      EventType.victory
+          when e.source == null ||
+              source == null ||
+              !source.masked && !source.has(Trait.covert) =>
+        e.cardId,
       EventType.order || EventType.reveal || EventType.deploy => e.cardId,
       EventType.attack ||
       EventType.retaliate ||
@@ -161,8 +167,11 @@ final class BattleCue {
       card: card,
       affected: affected,
       interrupted: interrupted,
-      kind: visibleKind(source),
-      headquarters: visibleKind(target) == CardKind.headquarters,
+      kind: e.type == EventType.victory ? card?.kind : visibleKind(source),
+      headquarters:
+          visibleKind(target) == CardKind.headquarters &&
+          (e.type != EventType.victory ||
+              target!.health <= 0 && target.owner != e.side),
       viewer: viewer,
       pan: pan,
     );
@@ -178,6 +187,8 @@ final class BattleCue {
   final double pan;
 
   bool get blocked => event.type == EventType.damage && event.value == 0;
+  bool get finale => event.type == EventType.victory && headquarters;
+  static const collapseAt = .36;
   bool get returning => event.type == EventType.retaliate;
   bool get negative => (event.value ?? 0) < 0 || (event.defense ?? 0) < 0;
   bool get air => kind == CardKind.fighter || kind == CardKind.bomber;
@@ -254,6 +265,7 @@ final class BattleCue {
   };
 
   int get durationMs {
+    if (finale) return 1800;
     if (event.type == EventType.attack || returning) {
       final ms = switch (kind) {
         CardKind.infantry => 340,

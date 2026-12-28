@@ -129,6 +129,7 @@ class _ReplayScreenState extends ConsumerState<ReplayScreen>
       quick: ref.read(deskProvider).display.speed == Motion.quick,
       reduce: MediaQuery.disableAnimationsOf(context),
       onEffect: _sound.play,
+      onCollapse: _sound.collapse,
     );
     if (!mounted || _timer != playback) return;
     if (_input.hasFocus) {

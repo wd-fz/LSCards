@@ -102,13 +102,14 @@ class _RoomState extends State<_Room> {
   @override
   Widget build(BuildContext context) {
     final game = room.session;
-    if (game != null && !game.finished) {
+    if (game != null) {
       return Stack(
         fit: StackFit.expand,
         children: [
           BattleScreen(
             key: ObjectKey(game),
             session: game,
+            roomResult: _roomPage,
             pack: desk.pack,
             localHost: widget.server != null,
             friendLan: _local,
@@ -152,13 +153,17 @@ class _RoomState extends State<_Room> {
               ReplayScreen(pack: desk.pack, timeline: timeline, startAt: frame),
             ),
           ),
-          if (room.problem == 'desync' || room.problem == 'hash')
+          if (!_post && (room.problem == 'desync' || room.problem == 'hash'))
             Positioned.fill(
               child: Material(color: const Color(0xc70a1415), child: _status()),
             ),
         ],
       );
     }
+    return _roomPage();
+  }
+
+  Widget _roomPage() {
     return PopScope<bool>(
       canPop: false,
       onPopInvokedWithResult: (popped, _) {

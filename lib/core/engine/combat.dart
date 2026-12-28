@@ -92,17 +92,22 @@ extension _Combat on _Resolution {
     bool ignoreArmor = false,
     bool fixed = false,
     CardDef? order,
+    String? cause,
   }) {
     final damaged = <(Piece, Piece?)>[];
-    final responses = <(Side, int)>[];
+    final responses = <(Side, int, String?)>[];
+    String? reflectedKill;
     for (final (original, raw, source) in batch) {
       var target = s.piece(original.uid);
       if (target == null) continue;
-      if (tracking &&
-          raw > 0 &&
-          !target.immune &&
-          rules[target.cardId].kind == CardKind.headquarters &&
-          reveal(target.owner, Maneuver.tooth, source: source)) {
+      final redirect =
+          tracking &&
+              raw > 0 &&
+              !target.immune &&
+              rules[target.cardId].kind == CardKind.headquarters
+          ? reveal(target.owner, Maneuver.tooth, source: source)
+          : null;
+      if (redirect != null) {
         target = hq(target.owner.other);
       }
       budget.spend(depth);
@@ -112,11 +117,16 @@ extension _Combat on _Resolution {
       if (tracking &&
           amount > 0 &&
           rules[target.cardId].kind == CardKind.headquarters) {
-        if (reveal(target.owner, Maneuver.alliance, source: source)) {
-          responses.add((target.owner, amount * 2));
+        final response = reveal(
+          target.owner,
+          Maneuver.alliance,
+          source: source,
+        );
+        if (response != null) {
+          responses.add((target.owner, amount * 2, response));
         }
         if (amount >= 3 && s.player(target.owner.other).count('victory') > 0) {
-          responses.add((target.owner.other, -3));
+          responses.add((target.owner.other, -3, null));
         }
       }
       final after = target.copyWith(
@@ -135,28 +145,46 @@ extension _Combat on _Resolution {
         ),
       );
       if (amount > 0) {
+        if (redirect != null && target.health > 0 && after.health == 0) {
+          reflectedKill = redirect;
+        }
         if (target.has(Trait.mobilize)) traitEvent(target, Trait.mobilize, -1);
         damaged.removeWhere((entry) => entry.$1.uid == after.uid);
         damaged.add((after, source));
       }
     }
-    settle(damaged, depth, order: order);
-    for (final (side, amount) in responses) {
+    settle(damaged, depth, order: order, cause: reflectedKill ?? cause);
+    for (final (side, amount, response) in responses) {
       if (finished) return;
       if (amount < 0) {
         boost(hq(side), 0, -amount);
       } else {
-        strikeAll(side.other, amount, depth + 1);
+        strikeAll(side.other, amount, depth + 1, cause: response);
       }
     }
   }
 
-  void settle(List<(Piece, Piece?)> damaged, int depth, {CardDef? order}) {
+  void settle(
+    List<(Piece, Piece?)> damaged,
+    int depth, {
+    CardDef? order,
+    String? cause,
+  }) {
     final dead = <int>{};
-    for (final (piece, _) in damaged) {
+    for (final (piece, source) in damaged) {
       if (piece.health > 0) continue;
       if (rules[piece.cardId].kind == CardKind.headquarters) {
-        win(piece.owner.other);
+        // A reflected hit belongs to the revealed counter, not its attacker.
+        // A unit's last words can still resolve after it has left the board.
+        final visible = cause == null && source?.has(Trait.covert) == false
+            ? source
+            : null;
+        win(
+          piece.owner.other,
+          target: piece.uid,
+          source: visible?.uid,
+          cardId: cause ?? visible?.cardId ?? order?.id,
+        );
         return;
       }
       dead.add(piece.uid);

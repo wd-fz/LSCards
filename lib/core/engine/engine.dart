@@ -397,10 +397,19 @@ final class _Resolution {
     }
   }
 
-  void win(Side side) {
+  void win(Side side, {int? target, int? source, String? cardId}) {
     if (finished) return;
     s = s.copyWith(phase: Phase.finished, winner: side);
-    events.add(GameEvent(EventType.victory, side: side));
+    // Only a destroyed HQ has a target. Concessions and alternate wins don't.
+    events.add(
+      GameEvent(
+        EventType.victory,
+        side: side,
+        target: target,
+        source: source,
+        cardId: cardId,
+      ),
+    );
   }
 
   void turnTriggers(Side side, Trigger trigger) {
