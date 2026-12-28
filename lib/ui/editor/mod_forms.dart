@@ -183,6 +183,14 @@ class _ModFormState extends ConsumerState<_ModForm> {
       }
       if (!widget.editingFaction) mod.validate();
       final original = widget.original;
+      final reserved = widget.base.occupiedIds;
+      if ((_new && reserved.contains(mod.id)) ||
+          ((_new || _adding) &&
+              _showNation &&
+              (reserved.contains(nation.id) ||
+                  reserved.contains('${nation.id}.hq')))) {
+        throw ModIssue.stockConflict;
+      }
       final next = widget.editingFaction
           ? _adding
                 ? original!.addFaction(

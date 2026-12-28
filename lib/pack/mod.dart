@@ -82,6 +82,7 @@ final class FactionProfile {
 enum ModIssue implements Exception {
   id,
   duplicateId,
+  stockConflict,
   title,
   duplicateTitle,
   profile,

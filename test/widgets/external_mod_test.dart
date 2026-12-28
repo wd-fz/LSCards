@@ -73,6 +73,56 @@ void main() {
     expect((await boot()).initial.pack, same(base));
   });
 
+  testWidgets('空模组保留所有内置预组，组牌默认选有牌的主国；重名编号不会替换原包', (t) async {
+    KPack blank(String nation) => base.newMod(
+      const ModProfile(id: 'empty', title: '空白模组'),
+      FactionProfile(
+        id: nation,
+        title: '新阵营',
+        headquarters: '前哨',
+        color: 0x345678,
+      ),
+      template: 'tide',
+    );
+    final shelf = MemoryShelf();
+    final repo = PackRepository(shelf);
+    final store = MemoryStore();
+    await repo.read();
+    final raw = blank('emptyNation');
+    final original = base.manifest;
+    final entry = await repo.add(raw);
+    final collision = await repo.add(blank('tide'));
+    await repo.select(entry.slot, builtIn: base);
+    await expectLater(
+      repo.select(collision.slot, builtIn: base),
+      throwsA(ModIssue.stockConflict),
+    );
+    expect(repo.activeSlot, entry.slot);
+    final game = await GameResources.load(
+      base,
+      store,
+      repository: PackRepository(shelf),
+    );
+    final desk = game.initial;
+    expect(desk.playable, hasLength(10));
+    expect(desk.pack.rules.cards.keys, containsAll(base.rules.cards.keys));
+    expect(desk.pack.name('tide.hq'), base.name('tide.hq'));
+    expect(
+      desk.pack.rules.cards.values.where((c) => c.collectible),
+      hasLength(390),
+    );
+    expect(desk.trainingPack, same(base));
+    expect((await repo.open(entry.slot)).rules.cards, hasLength(1));
+    await mount(t, null, data: game, viewport: const Size(1280, 800));
+    await press(t, 'home-decks');
+    await press(t, 'new-blank');
+    final select = t.widget<DropdownButton<String>>(by('main-faction'));
+    expect(select.value, base.rules.mainFactions.first.id);
+    expect(select.items!.map((e) => e.value), contains('emptyNation'));
+    expect(base.manifest, original);
+    expect(t.takeException(), isNull);
+  });
+
   for (final viewport in [const Size(390, 844), const Size(1280, 800)]) {
     testWidgets('导入合包，手动启用，导出原件再恢复内置 $viewport', (t) async {
       final files = Exchange()..files['deepshawn.kpack'] = bytes;

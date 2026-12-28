@@ -107,6 +107,32 @@ void main() {
     expect(base.rules['tide.scout'].attack, isNot(6));
   });
 
+  test('独立模组不能借用内置卡号、译文、音效和预组名覆盖原件', () {
+    final id = base.rules['tide.scout'].id;
+    final overwrite = cape.withCard(
+      cape.rules.cards.values.firstWhere((c) => c.collectible).copyWith(id: id),
+      title: '同编号',
+      text: '',
+      appearance: base.style(id),
+    );
+    expect(() => base.withMod(overwrite), throwsA(ModIssue.stockConflict));
+    final sfx = base.files.keys.firstWhere((k) => k.startsWith('assets/sfx/'));
+    final injected = cape.change({
+      'locale/zh_CN.json': jsonBytes({
+        ...cape.locales['zh_CN']!,
+        'name.tide.scout': '错误名称',
+      }),
+      'assets/presets.json': jsonBytes([
+        {'name': 'starter.tide', 'faction': 'faction'},
+      ]),
+      sfx: Uint8List(2),
+    });
+    final combined = base.withMod(injected);
+    expect(combined.name(id), base.name(id));
+    expect(combined.files[sfx], same(base.files[sfx]));
+    expect(presets(combined, strict: true), hasLength(5));
+  });
+
   test('合包只含中日两国，内置物料与训练互相隔离', () async {
     expect(
       combinedMod.rules.cards.keys,

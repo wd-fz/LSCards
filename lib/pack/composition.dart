@@ -24,8 +24,24 @@ extension PackComposition on KPack {
       identical(_standalone?.files, files) ? _standalone : null;
 
   /// Imported archives stay independent on disk and in the editor. Only the
-  /// game sees the union. Explicit edits to an existing ID win in this view.
+  /// game sees the union. Only edits to an extended stock catalog may
+  /// replace stock entries in that temporary view.
   KPack withMod(KPack mod) {
+    // "Extend built-in" and pre-1.14 copies carry the stock history.
+    // Blank/standalone mods never do. Validate before changing active slots.
+    final history = files['assets/previous.json'];
+    final copy = mod.files['assets/previous.json'];
+    final extension =
+        history != null &&
+        copy != null &&
+        KPack._contentDigest(history) == KPack._contentDigest(copy) &&
+        mod.rules.cards.values.any(
+          (c) => c.collectible && rules.cards.containsKey(c.id),
+        );
+    final reserved = occupiedIds;
+    if (!extension && mod.occupiedIds.any(reserved.contains)) {
+      throw ModIssue.stockConflict;
+    }
     final restore =
         id == 'harbor' &&
         rulesHash == _priorManuscript &&
@@ -58,6 +74,11 @@ extension PackComposition on KPack {
           continue;
         }
       }
+      if (!extension &&
+          path.startsWith('assets/sfx/') &&
+          files.containsKey(path)) {
+        continue;
+      }
       if (path.startsWith('assets/art/') ||
           path.startsWith('assets/sfx/') ||
           path.startsWith(_iconDir) ||
@@ -67,6 +88,7 @@ extension PackComposition on KPack {
     }
     final looks = {...appearances};
     for (final e in mod.appearances.entries) {
+      if (!extension && reserved.contains(e.key)) continue;
       final replacement = renamed[e.value.art];
       looks[e.key] = replacement == null
           ? e.value
@@ -77,7 +99,7 @@ extension PackComposition on KPack {
       try {
         for (final row in _rows(p, _presets)) {
           final key = row['name'];
-          if (key is String) {
+          if (key is String && (extension || !templates.containsKey(key))) {
             templates[key] = row;
           }
         }
@@ -95,7 +117,10 @@ extension PackComposition on KPack {
         for (final locale in mod.locales.entries)
           'locale/${locale.key}.json': jsonBytes({
             ...?locales[locale.key],
-            ...locale.value,
+            for (final e in locale.value.entries)
+              if (extension ||
+                  !(locales[locale.key]?.containsKey(e.key) ?? false))
+                e.key: e.value,
           }),
         _presets: jsonBytes(templates.values.toList()),
         if (restore) ...{

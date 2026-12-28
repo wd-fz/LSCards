@@ -24,6 +24,8 @@
 | [中国](https://github.com/wd-fz/LSCards/releases/download/v1.14.0/china.kpack) | 130 | 3 | 29 关 |
 | [日本](https://github.com/wd-fz/LSCards/releases/download/v1.14.0/japan.kpack) | 47 | 2 | 28 关 |
 
+普通模组与内置内容独立保存。新建空模组不会替换内置牌，空阵营也不会成为组牌默认选项。需要改内置牌时，请使用「扩展内置」编辑副本。
+
 下载一份 `.kpack`，打开 **模组工坊 → 导入模组 → 导入副本 → 启用**。一次可启用一个模组，想同时使用两国请选合包。联机双方使用同一份模组。停用或选择「恢复内置」即可回到基础牌库。
 
 [旧卡组与回放说明](docs/CONTENT.md#独立阵营模组) · [模组源文件](mods/deepshawn)
