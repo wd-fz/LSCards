@@ -53,7 +53,7 @@
 gh workflow run android-crossplay.yml --ref main -f release="$TAG"
 ```
 
-[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对正式发布状态、SHA-256、APK 签名、arm64-v8a 原生库、包名和 Pages 的版本号、构建号。随后在全新的 Android 模拟器上检查 ARM64 支持，通过原生桥运行正式包，并核对安装后选用的 ABI。默认用 Android 15，也可指定 `-f android_api=34` 使用 Android 14。测试会从无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。从构建号 26 起，还会在同一台模拟器上启动工坊，选择计数模板，应用规则文本，再逐步试算两次行动。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。上个版本的结果见[1.14.0 验证记录](VALIDATION.md#1140-独立阵营模组与高级编辑器)，其中包括 [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52288320076/job/161705308682) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52288313709/job/161705287884) 的完整联机步骤。
+[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对正式发布状态、SHA-256、APK 签名、arm64-v8a 原生库、包名和 Pages 的版本号、构建号。随后在全新的 Android 模拟器上检查 ARM64 支持，通过原生桥运行正式包，并核对安装后选用的 ABI。默认用 Android 15，也可指定 `-f android_api=34` 使用 Android 14。测试会从无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。从构建号 26 起，还会在同一台模拟器上启动工坊，选择计数模板，应用规则文本，再逐步试算两次行动。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。本次结果见[1.15.0 验证记录](VALIDATION.md#1150-自定义规则与逐步试算)，其中包括 [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52330144790/job/161846815505) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52330137445/job/161846809006) 的完整联机与编辑器验收步骤。
 
 ### Android 游戏分类与全屏
 

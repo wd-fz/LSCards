@@ -20,7 +20,7 @@
 
 **规则试算** 可以在保存前摆好双方的场面，换边操作，逐步查看条件、目标和数值。试试把「领航炮手」的航标改为 0、2、7，观察它何时积累、何时开火、伤害怎样封顶。也可以打开 **规则文本**，直接粘贴示例 JSON 并检查卡面说明。
 
-[图文教程与示例](docs/ADVANCED_EDITOR.md) · [下载「夜航信标」模组](https://github.com/wd-fz/LSCards/releases/download/v1.15.0/buoy.kpack) · [「领航炮手」单卡](https://github.com/wd-fz/LSCards/releases/download/v1.15.0/buoy.lscard) · [复制规则文本](docs/examples/buoy.json) · [预组卡组码](docs/examples/buoy.txt)
+[图文教程与示例](docs/ADVANCED_EDITOR.md) · [下载「夜航信标」模组](https://github.com/wd-fz/LSCards/releases/download/v1.15.0/buoy.kpack) · [「领航炮手」单卡](https://github.com/wd-fz/LSCards/releases/download/v1.15.0/buoy.lscard) · [复制规则文本](docs/examples/buoy.json) · [预组卡组码](docs/examples/buoy.txt) · [1.15.0 验证记录](docs/VALIDATION.md#1150-自定义规则与逐步试算)
 
 ## 1.14.0 · 独立阵营模组
 

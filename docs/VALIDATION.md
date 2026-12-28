@@ -2,6 +2,21 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.15.0 自定义规则与逐步试算
+
+[正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.15.0)对应[构建 26](https://github.com/wd-fz/LSCards/commit/60679aecade43386e5c476ef343473e6fdee1daa9965fff130b93617d942cc0f)。[工坊教程](ADVANCED_EDITOR.md)可直接配合[独立示例](examples/buoy.kpack)操作。内置包仍是 10 个阵营、407 张牌，规则哈希与 1.14.0 一致。
+
+- [核心、界面与离线联机](https://github.com/wd-fz/LSCards/actions/runs/52327551834/job/161837870175)通过 360 项 Dart 测试、220 项 Flutter 界面测试、6 项 Worker 测试以及 9 份历史回放的 861 步复核。隔离公网路由的两台原生客户端分别通过广播发现和手填地址入房。两种方式均完成 6 步操作、重连与认输，两端最终状态哈希相同。
+- [中日模组](../test/core/workshop_expansion_test.dart)的 121 种专属规则均可拆解、校验、转为文本并读回。在 120 张可主动打出的牌上，另用不同场面比对了 9,766 次行动，未发现拆解前后的结算差异。这个抽样不覆盖所有连锁组合。未主动拆解的原版卡牌仍沿用原规则。
+- [规则编辑](../test/widgets/rule_text_test.dart)覆盖未完成的 JSON、关闭确认、切换预览、横竖屏切换与撤销重做。[试算](../test/core/rule_lab_test.dart)覆盖随机分支、失败回滚和历史上限。实测用 7 个航标执行「定向射击」，伤害上限从 4 改为 3 后重新试算，起始航标仍为 7，结算后均剩 5 个。敌方总部从 20 分别降至 16 和 17。
+- [网页构建](https://github.com/wd-fz/LSCards/actions/runs/52327551834/job/161837870666)通过 14 项 Chrome 测试。Wasm 与 JavaScript 回退客户端均完成[模板搜索、错误定位、试算、撤回、重做、保存和导出](../test/browser/rules.py)。解压导出的卡包后，计数名、上限和条件分支与输入一致。两个版本都与原生端完成对局、重连、换卡组和再战。启用中日合包再恢复内置时，卡牌总数从 407 变为 604 再回到 407，训练关卡恢复为 28 关。
+- [公网 Worker](https://github.com/wd-fz/LSCards/actions/runs/52327551834/job/161843312219)通过 7 项测试，覆盖自定义阵营、手选转换和指挥点变化，另测了原版专属、工坊分支、带公式及筛选的自定义规则在选择部署和重连后的同步。[正式站和原生端](https://github.com/wd-fz/LSCards/actions/runs/52327551834/job/161845098990)在两个网页渲染器上都完成了公网对局、重连、换卡组、再战和战绩隔离。
+- [正式站](https://cards.wd-fz.org/)返回版本 1.15.0、构建号 26，HTTP 通过 301 转向 HTTPS。两个渲染器均复测了规则文本的错误定位、保存、重载、试算与导出，以及中日合包的[导入和停用](../test/browser/external_mod.py)。另导入空模组并启用，刷新后新建卡组仍默认选中内置的海岬卫队。页面只加载内置的 `harbor.kpack`，旧的两个附加包地址均返回 404。
+- [示例模组联机](../test/browser/custom_room.py)在正式站由 Wasm 创建房间、JavaScript 加入。只在房主启用「夜航信标」时，访客因卡包不同被拒绝。双方都启用后，两人用「夜航编队」在起手阶段分别选择保留全部。双方都确认后才进入战斗，随后各打出一张「夜间接应」。每步状态哈希一致，房主刷新网页并重连后恢复到相同进度。认输后对手的联机战绩为 1 胜 0 负。旧示例「海角防线」在本地 Worker 上也完成了导入、联机和重连。
+- [Android 构建](https://github.com/wd-fz/LSCards/actions/runs/52327551834/job/161837870765)通过 23 项测试。已下载[正式 APK](https://github.com/wd-fz/LSCards/releases/download/v1.15.0/LSCards-arm64-v8a.apk)并验证 v2、v3 签名，证书和 1.14.0 相同。包名为 `org.wd_fz.lscards`，5 个原生库均为 arm64-v8a。游戏类别、全屏主题、矢量图标和粗体字库均已检查。安装包只含 `harbor.kpack`，与源码和正式站上的文件逐字节相同。
+- [发布附件](https://github.com/wd-fz/LSCards/releases/tag/v1.15.0)共 9 个，下载后的长度和 SHA-256 与 GitHub 记录一致。三份中日模组及四份「夜航信标」示例均与仓库文件相同。APK 共 39,999,328 字节，SHA-256 为 `b6dd2032e6cddfe4638e9a8f6d4c0dd140feb6fa5edd87a239ae3ad5667504c0`。
+- [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52330144790/job/161846815505) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52330137445/job/161846809006) 在 x86_64 模拟器上通过原生桥运行上述正式签名 APK。两台模拟器均验证了游戏全屏和系统栏隐藏。各自与正式网页完成两局对战，检查了重连与结算后的战绩。随后重新启动应用，从工坊点击「跨回合计数」模板，打开「规则文本」并应用，再在「规则试算」中执行一步、结束回合，查看第 2 步。这部分使用模拟器，尚未覆盖实体设备。
+
 ## 1.14.0 独立阵营模组与高级编辑器
 
 [正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.14.0)对应[构建 25](https://github.com/wd-fz/LSCards/commit/7f79a002835bbe956d4e3298f8487f72b09805f0a4695072e3e81d0064dc3222)。客户端只带基础牌库。下表的总数含总部与衍生牌。
