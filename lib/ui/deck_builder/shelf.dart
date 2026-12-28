@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../deck/deck.dart';
 import '../../deck/drafts.dart';
 import '../../deck/edit.dart';
-import '../../pack/kpack.dart';
 import '../../state/desk.dart';
 import '../../state/store.dart';
 import '../cards/faction_mark.dart';
@@ -157,13 +156,11 @@ class _DeckShelfState extends ConsumerState<DeckShelf> {
         .where((id) => pack.rules.cards[id]?.eliteOutside(d.faction) == true)
         .length;
     final missing = [
-      for (final a in FactionAddon.values)
-        if ((d.faction == a.name || d.ally == a.name) &&
-            !pack.rules.factions.containsKey(a.name))
-          context.tr('mod.addon.${a.name}'),
+      for (final id in [d.faction, d.ally])
+        if (id != null && !pack.rules.factions.containsKey(id)) id,
     ];
     final status = missing.isNotEmpty
-        ? context.tr('mod.needsAddon', missing.join('、'))
+        ? context.tr('mod.needsFaction', missing.join('、'))
         : draft != null
         ? context.tr('ui.draft', d.cards.length)
         : issues.isEmpty

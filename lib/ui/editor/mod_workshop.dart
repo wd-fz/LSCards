@@ -399,8 +399,6 @@ class _LibraryState extends _Page<ModWorkshop> {
                 ),
               ),
               const SizedBox(height: 20),
-              _addons(state.builtIn),
-              const SizedBox(height: 20),
               Row(
                 children: [
                   Text(context.tr('mod.mine'), style: heading(19)),
@@ -452,65 +450,6 @@ class _LibraryState extends _Page<ModWorkshop> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _addons(KPack pack) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(context.tr('mod.addons'), style: heading(19)),
-      const SizedBox(height: 6),
-      Text(
-        context.tr('mod.addonsHint'),
-        style: const TextStyle(color: Tone.secondary, fontSize: 13),
-      ),
-      const SizedBox(height: 10),
-      LayoutBuilder(
-        builder: (context, box) {
-          final two =
-              box.maxWidth >= 690 &&
-              MediaQuery.textScalerOf(context).scale(14) <= 19;
-          return Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              for (final a in FactionAddon.values)
-                SizedBox(
-                  width: two ? (box.maxWidth - 12) / 2 : box.maxWidth,
-                  child: _addonSwitch(pack, a),
-                ),
-            ],
-          );
-        },
-      ),
-    ],
-  );
-
-  Widget _addonSwitch(KPack pack, FactionAddon addon) {
-    final id = addon.name;
-    final enabled = pack.rules.factions.containsKey(id);
-    return Material(
-      color: enabled ? Tone.high : Tone.panel,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: corners,
-        side: enabled ? const BorderSide(color: Tone.mint) : thin,
-      ),
-      child: SwitchListTile(
-        key: ValueKey('addon-$id'),
-        value: enabled,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-        secondary: ExcludeSemantics(
-          child: FactionMark(pack: pack, faction: id, size: 38),
-        ),
-        title: Text(context.tr('mod.addon.$id'), style: heading(17)),
-        subtitle: Text(
-          context.tr('mod.addon.$id.info'),
-          style: const TextStyle(color: Tone.secondary, fontSize: 13),
-        ),
-        onChanged: (on) =>
-            run(() => desk.setAddon(addon, on), error: 'mod.addonFail'),
       ),
     );
   }

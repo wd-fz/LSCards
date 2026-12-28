@@ -159,11 +159,8 @@ void main() {
     await otherTab.read();
     final changed = mod.withProfile(const ModProfile(id: 'sea', title: '改名'));
     shelf.fail = true;
-    await expectLater(
-      repo.setAddons({FactionAddon.china}),
-      throwsA(isA<FileSystemException>()),
-    );
-    expect(repo.addons, isEmpty);
+    await expectLater(repo.select(null), throwsA(isA<FileSystemException>()));
+    expect(repo.activeSlot, first.slot);
     await expectLater(
       repo.update(first, changed),
       throwsA(isA<FileSystemException>()),

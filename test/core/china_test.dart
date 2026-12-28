@@ -87,7 +87,7 @@ void main() {
 
   test('143 个位置逐项核对原稿，只有卡秋莎补了攻击力', () {
     final source = asJson(
-      readJson(File('content/manuscript-review.json').readAsBytesSync()),
+      readJson(File('mods/deepshawn/manuscript-review.json').readAsBytesSync()),
     );
     final mapping = asJson(
       asJson(readJson(pack.files['assets/manuscript.json']!))['positions'],
