@@ -1,7 +1,8 @@
-"""Play a training mission with Wasm and the JS fallback, measuring Web Audio.
+"""Exercise the final shot, result timing and Web Audio on both web clients.
 
 Run after a release build from the repository root. --published tests the live
-Pages site instead. All storage and audio probes belong to a fresh context.
+Pages site instead. Use --rounds 3 to compare the first shot with repeat plays.
+All storage and probes belong to a fresh context.
 """
 import argparse
 
@@ -50,7 +51,42 @@ AudioNode.prototype.connect = function(sink, ...args) {
 """
 
 
-def run(tab):
+# Start a fresh observer immediately before each shot. Look for the labels
+# delivered to assistive technology even if the drag itself takes several
+# frames on a software renderer. Neither sampling nor assertions assume a
+# particular duration. Avoid innerText, which may force synchronous layout.
+WATCH_SHOT = """
+() => {
+  const shot = window.shot = {frames: 0, maxGap: 0};
+  const tick = () => {
+    if (shot.end !== undefined) return;
+    const now = performance.now();
+    shot.maxGap = Math.max(shot.maxGap, Math.round(now - shot.last));
+    shot.last = now;
+    shot.frames++;
+    requestAnimationFrame(tick);
+  };
+  const watch = new MutationObserver(() => {
+    for (const node of document.querySelectorAll('flt-semantics')) {
+      const label = (node.getAttribute('aria-label') || node.textContent || '').trim();
+      // Training may merge the caption with an entire row of field stats.
+      if (label.includes('最后一击') && shot.start === undefined) {
+        shot.start = shot.last = performance.now();
+        requestAnimationFrame(tick);
+      }
+      if (label === '训练完成') {
+        shot.end = performance.now();
+        watch.disconnect();
+        return;
+      }
+    }
+  });
+  watch.observe(document, {subtree:true, childList:true, attributes:true, characterData:true});
+}
+"""
+
+
+def run(tab, rounds=1):
     page = tab.page
     page.add_init_script(PROBE)
     tab.home()
@@ -59,33 +95,49 @@ def run(tab):
         box = page.get_by_role('button', name=label).first.bounding_box()
         return box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
 
-    for label in ('战术训练', '越过哨线'):
-        page.get_by_role('button', name=label).first.click(force=True, timeout=60000)
-        page.wait_for_timeout(1000)
-
-    tab.expect('岬角岸炮')
-    tab.capture('before-artillery')
-    tab.wait(lambda: page.evaluate('battleMix.ready'), 'Web Audio meter')
-    page.evaluate('() => {battleMix.peak = 0; battleMix.buffers = 0;}')
-    page.mouse.move(*center('岬角岸炮'))
-    page.mouse.down()
-    page.mouse.move(*center('赤石要塞'), steps=12)
-    page.wait_for_timeout(180)
-    page.mouse.up()
-    tab.expect('训练完成')
-    tab.wait(lambda: page.evaluate('battleMix.peak > .001'), 'Web Audio output')
-    tab.capture('after-artillery')
-    assert not tab.errors, tab.errors
-    print(tab.renderer, page.evaluate('battleMix'))
+    for index in range(rounds):
+        if index:
+            tab.button('返回训练')
+        else:
+            page.get_by_role('button', name='战术训练').first.click(force=True, timeout=60000)
+        tab.expect('越过哨线')
+        page.get_by_role('button', name='越过哨线').first.click(force=True, timeout=60000)
+        tab.expect('岬角岸炮')
+        page.wait_for_timeout(900)
+        if index == 0:
+            tab.capture('before-artillery')
+        tab.wait(lambda: page.evaluate('battleMix.ready'), 'Web Audio meter')
+        page.evaluate('() => {battleMix.peak = 0; battleMix.buffers = 0;}')
+        page.evaluate(WATCH_SHOT)
+        page.mouse.move(*center('岬角岸炮'))
+        page.mouse.down()
+        page.mouse.move(*center('赤石要塞'), steps=12)
+        page.wait_for_timeout(180)
+        page.mouse.up()
+        tab.expect('训练完成')
+        tab.wait(lambda: page.evaluate('battleMix.peak > .001'), 'Web Audio output')
+        shot = page.evaluate('window.shot')
+        assert 'start' in shot and 'end' in shot, shot
+        assert shot['frames'] > 0 and shot['start'] < shot['end'], shot
+        longest = max(shot['maxGap'], round(shot['end'] - shot['last']))
+        if index == 0:
+            tab.capture('after-artillery')
+        assert not tab.errors, tab.errors
+        print(tab.renderer, 'round', index + 1, 'impact before result',
+              round(shot['end'] - shot['start']), 'ms, frames', shot['frames'],
+              'longest frame gap', longest, 'ms, audio', page.evaluate('battleMix'),
+              flush=True)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--published', action='store_true')
-    with start_browser(live=parser.parse_args().published) as (browser, _):
+    parser.add_argument('--rounds', type=int, choices=range(1, 11), default=1)
+    args = parser.parse_args()
+    with start_browser(live=args.published) as (browser, _):
         for renderer in ('wasm', 'js'):
             tab = Tab(browser, renderer)
             try:
-                run(tab)
+                run(tab, args.rounds)
             finally:
                 tab.context.close()

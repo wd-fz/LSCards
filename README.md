@@ -30,7 +30,7 @@ on enterFront {
 
 从 **模组总览 → 词条库** 定义「抵抗」等机制的行为、层数和说明，再按阵营或名称批量分配。改一次定义，所有绑定的牌一起更新。卡牌点击打开详情，拖动出牌。击毁总部时，先播完[最后一击](docs/images/final-impact.png)再显示结果，联机双方随后回到房间。普通操作仍然可以打断动画。
 
-[直接开始编程](docs/SCRIPTING.md) · [事件、函数与变量](docs/SCRIPT_API.md) · [下载信号群岛](https://github.com/wd-fz/LSCards/releases/download/v1.16.0/relay.kpack) · [潮线报务员单卡](docs/examples/relay.lscard) · [主灯塔源码](docs/examples/relay.ls) · [灯塔接力卡组码](docs/examples/relay.txt)
+[直接开始编程](docs/SCRIPTING.md) · [事件、函数与变量](docs/SCRIPT_API.md) · [下载信号群岛](https://github.com/wd-fz/LSCards/releases/download/v1.16.0/relay.kpack) · [潮线报务员单卡](docs/examples/relay.lscard) · [主灯塔源码](docs/examples/relay.ls) · [灯塔接力卡组码](docs/examples/relay.txt) · [1.16.0 验收记录](docs/VALIDATION.md#1160-卡牌编程词条库与最后一击)
 
 ![高级编辑器中的自定义函数、事件、条件和循环](docs/images/script-studio-wide.png)
 

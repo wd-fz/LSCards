@@ -2,6 +2,39 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.16.0 卡牌编程、词条库与最后一击
+
+[正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.16.0)对应[构建 27](https://github.com/wd-fz/LSCards/commit/788ce5ca5a784c0c6e63e9dbb864813f7d6d9f5ee493ae9d0d8b1468656c22e5)。[发布工作流](https://github.com/wd-fz/LSCards/actions/runs/52353467525)覆盖核心、网页、Worker、正式签名、部署与线上联机。
+
+### 编辑器与历史兼容
+
+- [核心与界面](https://github.com/wd-fz/LSCards/actions/runs/52353467525/job/161926793317)通过 390 项 Dart 测试、235 项 Flutter 界面测试和 6 项 Worker 测试。内置包保留 407 张牌，规则摘要 `9f27a0344e91026957e9c212710e6b6d698f4220c718e7584a94289dd9d776d3`。重建中日模组、夜航信标和信号群岛，所有附件逐字节一致。复核 9 份历史回放的 861 次操作。
+- [脚本测试](../test/core/script_test.dart)覆盖函数、循环、信号、费用、入场防御、指定总部的反制、击毁目标、层数归零和动态计数。编译器能拦截类型不匹配、递归函数和修改战局的只读查询。运行时遇到除零、递归广播或超出循环预算，整个操作都会回滚。测试核对了错误位置和回滚后的状态。[教程](../test/core/script_guide_test.dart)直接读取文档示例编译并试算。
+- [词条库](../test/core/keyword_library_test.dart)与[工坊](../test/widgets/script_editor_test.dart)验证了旧抵抗、批量绑定、跨卡更新、卡面及详情、撤销重做、分享依赖和编号冲突。旧包保持兼容，脚本变更会改变联机规则摘要。
+- [终局场景](../test/widgets/combat_fx_test.dart)覆盖标准、快速、关闭和手动跳过动画。连发两次攻击时，第二次击毁总部会中断旧动画，受击方保留战场直至爆破结束。[进攻视角](images/final-impact.png)的侧栏不会提前宣布胜负，[受击视角](images/final-impact-phone.png)不会误报对方行动。结算后能从战报中读到胜者。
+- [浏览器构建](https://github.com/wd-fz/LSCards/actions/runs/52353467525/job/161926793321)通过 14 项 Chrome 测试。两种网页客户端都完成了[输入脚本、定位错误、试算、导出后重新导入源码、绑定词条、保存和重载](../test/browser/scripts.py)。解压导出包核对卡牌源码、层数和词条定义。旧版规则文本与模板也完成导出回读。在正式站导入中日模组后，卡池从 407 张变为 604 张，恢复内置后回到 407 张。另以空模组新建卡组，两种客户端仍能选取内置主国。
+
+### 公网、局域网与正式包
+
+- [联机](../test/core/friends_recovery.dart)在局域网与 Worker 两种传输上验证发报、重复消息、重连、最终战绩和回放。另在无公网路由的独立网络命名空间中分别通过自动发现、手动地址完成原生对局、断线重连和认输，核对两端状态摘要。
+- [公网 Worker](https://github.com/wd-fz/LSCards/actions/runs/52353467525/job/161932408980)通过 7 项兼容性测试。部署后，两个原生客户端还在正式域名上验证了新词条的信号联动、去重、重连、总部被击毁与回放。[正式网页](https://github.com/wd-fz/LSCards/actions/runs/52353467525/job/161934369328)的两种客户端分别与原生端通过 WSS 完成对局、重连、换卡组、再来一局和战绩检查。
+- [信号群岛房间](../test/browser/custom_room.py)使用 Wasm 房主和 JavaScript 客户端。卡包不一致时房间拒绝加入。换用相同规则后，两端成功开局，房主重载后继续对局。脚本联动击毁总部，两端均先出现「最后一击」再出现胜负，回到联机大厅可读取战绩。
+- [正式 APK](https://github.com/wd-fz/LSCards/actions/runs/52353467525/job/161926792854)仅含 `arm64-v8a`，包名 `org.wd_fz.lscards`，大小 40,462,277 字节，SHA-256 `5bc24551e9aafaf5c751184c326f55fc71d8e133937fb2b7f260881a24e7971b`。[发布任务](https://github.com/wd-fz/LSCards/actions/runs/52353467525/job/161935819970)结束后从正式发布页重新下载，复核 v2、v3 签名，确认签名证书与 1.15.0 一致。APK 和 Pages 中的内置包与仓库一致，正式发布的示例与模组文件均与仓库逐字节相同。
+- [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52356254664/job/161936389746) 与 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52356247179/job/161936359416) 模拟器通过原生桥安装正式 ARM64 包，与正式网页完成公网对局、重连和再来一局。随后在同一设备从高级编辑器输入脚本，编译并试算出牌和结束回合。这两项检查使用模拟器，未覆盖实体手机。
+
+### 最后一击与声音
+
+[训练关复测](../test/browser/battle_audio.py)在每个网页客户端各开一个全新会话，进入「越过哨线」，把岬角岸炮拖到赤石要塞。回到训练列表再重打两次。用浏览器无障碍标签标记「最后一击」和「训练完成」，记录中间的帧回调，同时用 Web Audio 工作线程确认实际发声。[复测命令](DEPLOYMENT.md#发布后验收)
+
+在 1280 × 800 的无头 Chromium 中，SwiftShader 使用软件渲染。下表单位为毫秒，包含设备绘制开销。
+
+| 客户端 | 第一局 | 第二局 | 第三局 | Web Audio |
+| --- | ---: | ---: | ---: | --- |
+| Wasm | 2755 | 2240 | 1858 | 3 次均有输出 |
+| JavaScript 回退 | 3224 | 2155 | 2033 | 3 次均有输出 |
+
+公网房间另测两端从「最后一击」到胜负提示的间隔。发布工作流中分别为 1493 和 1740 毫秒。这台软件渲染主机同时运行多个浏览器测试时曾达到约 11 秒。单独运行双窗口对战时为 4958 和 5869 毫秒，每端只收到 5 次帧回调，主线程最长停顿约 2.5 秒。播放时长受设备负载影响。引擎先提交胜负与战绩，界面等动画结束后展示结果。终局动画期间仍可点「跳过」。
+
 ## 1.15.0 自定义规则与逐步试算
 
 [正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.15.0)对应[构建 26](https://github.com/wd-fz/LSCards/commit/60679aecade43386e5c476ef343473e6fdee1daa9965fff130b93617d942cc0f)。[工坊教程](ADVANCED_EDITOR.md)可直接配合[独立示例](examples/buoy.kpack)操作。内置包仍是 10 个阵营、407 张牌，规则哈希与 1.14.0 一致。
