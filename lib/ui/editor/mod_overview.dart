@@ -31,12 +31,12 @@ class _OverviewState extends _Page<_ModOverview> {
   }
 
   Future<void> _profile() => run(() async {
-    final changed = await modForm(context, data.base, original: _pack);
+    final changed = await modForm(context, builtInPack, original: _pack);
     if (changed != null && mounted) await _save(changed);
   });
 
   Future<void> _faction([Faction? f]) => run(() async {
-    final changed = await factionForm(context, data.base, _pack, faction: f);
+    final changed = await factionForm(context, builtInPack, _pack, faction: f);
     if (changed != null && mounted) await _save(changed);
   });
 

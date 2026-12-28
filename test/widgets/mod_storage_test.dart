@@ -102,6 +102,13 @@ void main() {
     final raw = mod.encode();
     await shelf.write(raw);
     await DeckLibrary(store, mod.id, mod.rules).save(deck);
+    final oldGame = MatchController.start(
+      mod,
+      Lineup(a: deck, b: deck, seed: 173),
+    );
+    await BattleVault(store, mod).save(oldGame);
+    final oldHash = oldGame.stateHash;
+    await oldGame.close();
     final res = await GameResources.load(
       base,
       store,
@@ -109,6 +116,13 @@ void main() {
     );
     expect(res.restoreFailed, isFalse);
     final slot = res.initial.slot!;
+    expect(res.initial.pending, isTrue);
+    final merged = res.initial.pack;
+    final pending = await BattleVault(ModStore(store, slot), merged).pending();
+    final resumed = MatchController.resume(merged, pending!);
+    expect(resumed.stateHash, oldHash);
+    expect(resumed.log.rulesHash, mod.rulesHash);
+    await resumed.close();
     expect(res.initial.mods.single.legacy, isTrue);
     expect(res.initial.saved.single.name, deck.name);
     expect(await shelf.read(), raw);
@@ -131,7 +145,7 @@ void main() {
       repository: PackRepository(shelf),
     );
     expect(active.initial.saved, isEmpty);
-    expect(active.initial.pack.rulesHash, mod.rulesHash);
+    expect(active.initial.pack.rulesHash, base.withMod(mod).rulesHash);
     expect(await DeckLibrary(store, mod.id, mod.rules).load(), hasLength(1));
   });
 
@@ -145,6 +159,11 @@ void main() {
     await otherTab.read();
     final changed = mod.withProfile(const ModProfile(id: 'sea', title: '改名'));
     shelf.fail = true;
+    await expectLater(
+      repo.setAddons({FactionAddon.china}),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(repo.addons, isEmpty);
     await expectLater(
       repo.update(first, changed),
       throwsA(isA<FileSystemException>()),

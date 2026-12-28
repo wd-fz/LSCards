@@ -40,7 +40,7 @@ extension _WorkspaceActions on _WorkshopState {
   Future<void> _trial() async {
     if (!_valid()) return;
     await _run('editor.packFail', () async {
-      final trial = sandbox(_candidate(), _bench.id, data.base);
+      final trial = sandbox(_candidate(), _bench.id, builtInPack);
       await push<bool>(
         context,
         BattleScreen(session: trial.session, pack: trial.pack),
@@ -72,7 +72,7 @@ extension _WorkspaceActions on _WorkshopState {
   Future<void> _share(bool toFile) async {
     if (!_valid()) return;
     await _run('editor.fileFail', () async {
-      final code = draft.share(pack, data.base);
+      final code = draft.share(pack, builtInPack);
       if (toFile) {
         final file = '${_bench.id}.lscard';
         final saved = await files.save(file, utf8.encode(code));
@@ -105,7 +105,7 @@ extension _WorkspaceActions on _WorkshopState {
         );
       }
       if (code == null || !mounted) return;
-      var next = CardDraft.fromCode(code, pack: pack, base: data.base);
+      var next = CardDraft.fromCode(code, pack: pack, base: builtInPack);
       if (next.image != null) await validateArtwork(next.image!);
       if (!mounted) return;
       final existing = pack.rules.cards[next.card.id];

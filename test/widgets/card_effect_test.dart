@@ -19,7 +19,7 @@ import 'harness.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(prepareUi);
+  setUpAll(() => prepareUi(expanded: true));
 
   test('每种主题在局部、全场、反制及攻击帧均可绘制', () {
     for (final m in Motif.values) {

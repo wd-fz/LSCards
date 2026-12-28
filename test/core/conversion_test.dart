@@ -10,9 +10,10 @@ import 'package:lscards/state/sandbox.dart';
 import 'package:test/test.dart';
 
 import 'fixture.dart';
+import '../../tool/bundled_pack.dart';
 
 void main() {
-  final pack = KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
+  final pack = expandedCatalog();
   final g = engine([
     ...pack.rules.cards.values,
     card('hidden', CardKind.tank, traits: [Trait.covert]),

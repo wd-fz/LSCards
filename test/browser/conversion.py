@@ -49,7 +49,7 @@ def lessons(tab):
         page.wait_for_timeout(940)
 
     find(page, '战术训练').click(force=True)
-    tab.expect('已完成 0 / 31')
+    tab.expect('已完成 0 / 28')
     page.wait_for_timeout(550)
     for _ in range(7):
         if find(page, '撕开空网').count():

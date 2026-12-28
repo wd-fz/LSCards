@@ -77,6 +77,7 @@ class _WorkshopState extends ConsumerState<Workshop> {
   KPack get pack => _bench.pack;
   CardDraft get draft => _bench.current;
   GameResources get data => ref.read(resourcesProvider);
+  KPack get builtInPack => ref.read(deskProvider).builtIn;
   WorkshopFiles get files => ref.read(workshopFilesProvider);
   bool get wide => ScreenSize.of(MediaQuery.sizeOf(context)) == ScreenSize.wide;
   String get description => draft.automatic
@@ -103,7 +104,7 @@ class _WorkshopState extends ConsumerState<Workshop> {
         active,
         CardDraft.newUnit(
           active,
-          data.base.lookup('editor.blank')!,
+          builtInPack.lookup('editor.blank')!,
           faction: _faction,
         ),
       );
@@ -186,7 +187,7 @@ class _WorkshopState extends ConsumerState<Workshop> {
       id: choice.id,
       target: pack,
       faction: faction,
-      builtIn: identical(choice.pack, data.base),
+      builtIn: identical(choice.pack, builtInPack),
       title: title.length <= 64 ? title : name,
     );
     _replace(Workbench.newCard(pack, next));

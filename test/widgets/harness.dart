@@ -15,11 +15,15 @@ import 'package:lscards/ui/style.dart';
 import 'package:lscards/ui/words.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../tool/bundled_pack.dart';
+
 late KPack base;
 late GameResources resources;
 
-Future<void> prepareUi() async {
-  base = KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
+Future<void> prepareUi({bool expanded = false}) async {
+  base = expanded
+      ? expandedCatalog()
+      : KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
   final store = MemoryStore();
   await store.put('sound', 'off');
   await store.put('fast', 'on');

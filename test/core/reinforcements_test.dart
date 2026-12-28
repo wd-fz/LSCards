@@ -1,14 +1,12 @@
-import 'dart:io';
-
 import 'package:lscards/core/core.dart';
 import 'package:lscards/deck/presets.dart';
-import 'package:lscards/pack/kpack.dart';
 import 'package:test/test.dart';
 
 import 'fixture.dart';
+import '../../tool/bundled_pack.dart';
 
 void main() {
-  final pack = KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
+  final pack = expandedCatalog();
   final g = engine(pack.rules.cards.values.toList());
   Transition go(MatchState s, GameAction a) => act(s, a, game: g);
   Piece troop(String id, {Side side = Side.a, int slot = 0}) =>

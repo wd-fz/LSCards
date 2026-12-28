@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:lscards/core/core.dart';
 import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/state/session.dart';
@@ -8,14 +6,13 @@ import 'package:lscards/state/vault.dart';
 import 'package:test/test.dart';
 
 import '../training_solutions.dart';
+import '../../tool/bundled_pack.dart';
 
 void main() {
   late KPack base;
   late List<TrainingLesson> lessons;
   late MemoryStore store;
-  setUpAll(
-    () => base = KPack.decode(File('assets/harbor.kpack').readAsBytesSync()),
-  );
+  setUpAll(() => base = expandedCatalog());
   setUp(() async {
     store = MemoryStore();
     lessons = await TrainingLesson.load(base, store);

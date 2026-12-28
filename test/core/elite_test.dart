@@ -12,8 +12,10 @@ import 'package:lscards/state/store.dart';
 import 'package:lscards/state/vault.dart';
 import 'package:test/test.dart';
 
+import '../../tool/bundled_pack.dart';
+
 void main() {
-  final pack = KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
+  final pack = expandedCatalog();
   final rules = pack.rules;
   final ids = rules.mainFactions.map((f) => f.id);
   final elite = rules.cards.values.where((c) => c.rarity == Rarity.elite);

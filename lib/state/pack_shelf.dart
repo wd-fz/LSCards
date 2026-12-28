@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
 import '../core/core.dart';
 import '../pack/kpack.dart';
@@ -121,6 +122,19 @@ final class PackRepository {
   Uint8List? _index;
   List<ModEntry> _mods = const [];
   String? _active;
+  Set<FactionAddon> _addons = const {};
+  Set<FactionAddon> get addons => _addons;
+
+  /// A disabled pack is never requested from the bundle (or over HTTP).
+  Future<KPack> loadBuiltIn(KPack base, Set<FactionAddon> enabled) async {
+    final layers = <FactionAddon, KPack>{};
+    for (final addon in enabled) {
+      final bytes = await rootBundle.load(addon.path);
+      layers[addon] = await decode(Uint8List.sublistView(bytes));
+    }
+    return base.withAddons(layers);
+  }
+
   List<ModEntry> get mods => _mods;
   String? get activeSlot => _active;
   ModEntry entry(String slot) =>
@@ -153,6 +167,9 @@ final class PackRepository {
           active != null && !items.any((e) => e.slot == active)) {
         throw const FormatException('Invalid mod catalog');
       }
+      _addons = Set.unmodifiable(
+        strings(json['addons'] ?? const []).map(FactionAddon.values.byName),
+      );
       _index = index;
       _mods = List.unmodifiable(items);
       _active = active;
@@ -170,6 +187,7 @@ final class PackRepository {
   Future<void> _commit(
     List<ModEntry> mods,
     String? active, {
+    Set<FactionAddon>? addons,
     String? file,
     Uint8List? bytes,
     String? obsolete,
@@ -180,6 +198,10 @@ final class PackRepository {
       final next = jsonBytes({
         'version': 1,
         'active': active,
+        'addons': [
+          for (final a in FactionAddon.values)
+            if ((addons ?? _addons).contains(a)) a.name,
+        ],
         'mods': mods.map((m) => m.toJson()).toList(),
       });
       if (next.length > 2 * 1024 * 1024) {
@@ -207,6 +229,7 @@ final class PackRepository {
         }
       }
       _index = next;
+      if (addons != null) _addons = Set.unmodifiable(addons);
       _mods = List.unmodifiable(mods);
       _active = active;
       if (shelf is! AtomicPackShelf && obsolete != null) {
@@ -248,8 +271,12 @@ final class PackRepository {
     );
   }
 
-  Future<KPack?> select(String? slot) async {
-    final pack = slot == null ? null : await open(slot);
+  Future<void> setAddons(Set<FactionAddon> addons) =>
+      _commit(_mods, _active, addons: addons);
+
+  Future<KPack?> select(String? slot, {KPack? builtIn}) async {
+    final raw = slot == null ? null : await open(slot);
+    final pack = raw == null ? null : builtIn?.withMod(raw) ?? raw;
     if (slot != _active) await _commit(_mods, slot);
     return pack;
   }

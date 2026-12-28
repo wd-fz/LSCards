@@ -31,7 +31,8 @@ class TrainingScreen extends ConsumerStatefulWidget {
 
 class _TrainingScreenState extends ConsumerState<TrainingScreen> {
   late final resources = ref.read(resourcesProvider);
-  late final course = TrainingLesson.load(resources.base, resources.store);
+  late final builtIn = ref.read(deskProvider).builtIn;
+  late final course = TrainingLesson.load(builtIn, resources.store);
 
   @override
   void initState() {
@@ -58,7 +59,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
       final game = lesson.start();
       final go = await push<bool>(
         context,
-        BattleScreen(pack: resources.base, session: game, tutorial: tutorial),
+        BattleScreen(pack: builtIn, session: game, tutorial: tutorial),
       );
       if (!mounted) return;
       setState(() {});
@@ -206,7 +207,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
     bool compact,
     VoidCallback onTap,
   ) {
-    final pack = resources.base;
+    final pack = builtIn;
     final title = context.tr('training.${lesson.id}.title');
     final topic = context.tr('training.${lesson.id}.topic');
     final def = pack.rules[lesson.cover];

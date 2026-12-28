@@ -56,7 +56,7 @@ class LSCards extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final base = ref.watch(resourcesProvider).base;
+    final base = ref.watch(deskProvider.select((d) => d.builtIn));
     final pack = ref.watch(deskProvider.select((d) => d.pack));
     final display = ref.watch(deskProvider.select((d) => d.display));
     return MaterialApp(

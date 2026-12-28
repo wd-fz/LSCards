@@ -1,15 +1,14 @@
-import 'dart:io';
-
 import 'package:lscards/core/core.dart';
 import 'package:lscards/pack/card_draft.dart';
 import 'package:lscards/pack/kpack.dart';
 import 'package:test/test.dart';
 
 import 'fixture.dart';
+import '../../tool/bundled_pack.dart';
 
 void main() {
   // 测试用例只引用独立夹具，不为未核对的手稿卡设定名称或数值。
-  final base = KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
+  final base = expandedCatalog();
   final pack = base.withCard(
     base.rules['tide.scout'].copyWith(
       id: 'tide.resist',

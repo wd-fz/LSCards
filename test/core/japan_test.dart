@@ -1,14 +1,13 @@
-import 'dart:io';
-
 import 'package:lscards/core/core.dart';
 import 'package:lscards/deck/presets.dart';
-import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/state/battle_cue.dart';
 import 'package:lscards/state/card_effect.dart';
 import 'package:test/test.dart';
 
+import '../../tool/bundled_pack.dart';
+
 void main() {
-  final pack = KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
+  final pack = expandedCatalog();
   final rules = pack.rules;
   final engine = GameEngine(rules);
   const a = Side.a, b = Side.b;

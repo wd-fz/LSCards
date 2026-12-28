@@ -18,7 +18,7 @@ import 'harness.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(prepareUi);
+  setUpAll(() => prepareUi(expanded: true));
 
   test('词条取规则值，筛选按交集，精确匹配情报和重甲', () {
     final cards = base.rules.cards.values.where((c) => c.collectible);

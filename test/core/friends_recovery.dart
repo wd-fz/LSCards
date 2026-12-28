@@ -332,7 +332,7 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
     }
 
     test('$transport 部署选择同步至对手，断线后复现相同结果', () async {
-      final source = load();
+      final source = expandedCatalog();
       final unit = source.rules['china.sabre'];
       final pack = source.change({
         'rules/cards.json': jsonBytes([

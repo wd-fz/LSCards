@@ -19,11 +19,12 @@ final class CardLinter {
       (kind != CardKind.order || trigger == Trigger.deploy);
   static final identifier = RegExp(r'^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$');
 
-  List<Diagnostic> check(RuleBook rules) {
+  List<Diagnostic> check(RuleBook rules, {bool composed = false}) {
+    final parts = composed ? 2 : 1;
     final issues = <Diagnostic>[];
     if (rules.mainFactions.isEmpty ||
-        rules.factions.length > 32 ||
-        rules.cards.length > cardLimit) {
+        rules.factions.length > 32 * parts ||
+        rules.cards.length > cardLimit * parts) {
       issues.add(const Diagnostic('pack', 'pack.size', Severity.error));
     }
     for (final faction in rules.factions.values) {

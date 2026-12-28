@@ -31,12 +31,13 @@ class CommandHome extends ConsumerStatefulWidget {
 class _CommandHomeState extends ConsumerState<CommandHome> {
   bool _starting = false;
   int _progress = 0;
-  int _total = 25;
+  int _total = 28;
   Future<void> _progressOfCourse() async {
     final r = ref.read(resourcesProvider);
     try {
-      final course = await TrainingLesson.load(r.base, r.store);
-      if (mounted) {
+      final base = ref.read(deskProvider).builtIn;
+      final course = await TrainingLesson.load(base, r.store);
+      if (mounted && identical(ref.read(deskProvider).builtIn, base)) {
         setState(() {
           _progress = course.where((l) => l.best != null).length;
           _total = course.length;
@@ -147,7 +148,11 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
   @override
   Widget build(BuildContext context) {
     final desk = ref.watch(deskProvider);
-    final base = ref.watch(resourcesProvider).base;
+    ref.listen(
+      deskProvider.select((d) => d.builtIn),
+      (_, _) => _progressOfCourse(),
+    );
+    final base = desk.builtIn;
     final pack = desk.pack;
     final cover = pack.artwork(pack.id);
     final art = cover != null && allowsArtwork(cover)

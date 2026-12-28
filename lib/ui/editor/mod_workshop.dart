@@ -30,6 +30,7 @@ abstract class _Page<T extends ConsumerStatefulWidget>
     extends ConsumerState<T> {
   bool _busy = false;
   GameResources get data => ref.read(resourcesProvider);
+  KPack get builtInPack => ref.read(deskProvider).builtIn;
   DeskController get desk => ref.read(deskProvider.notifier);
   WorkshopFiles get files => ref.read(workshopFilesProvider);
 
@@ -122,8 +123,8 @@ class _LibraryState extends _Page<ModWorkshop> {
         : await data.repository.open(entry.slot);
     if (!mounted) return;
     final next = original == null
-        ? await modForm(context, data.base, direct: true)
-        : await factionForm(context, data.base, original, direct: true);
+        ? await modForm(context, builtInPack, direct: true)
+        : await factionForm(context, builtInPack, original, direct: true);
     if (!mounted || next == null) return;
     if (entry != null &&
         !await allowRuleChange(context, desk, entry, original!, next)) {
@@ -139,7 +140,7 @@ class _LibraryState extends _Page<ModWorkshop> {
   Future<void> _quickCard(ModEntry? entry) => run(() async {
     // A new project remains in memory until the user saves their first card.
     final pack = entry == null
-        ? data.base.newMod(
+        ? builtInPack.newMod(
             ModProfile(
               id: 'mod.${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}',
               title: context.tr('mod.mine'),
@@ -150,7 +151,7 @@ class _LibraryState extends _Page<ModWorkshop> {
               color: 0x65dec2,
               headquarters: context.tr('mod.firstHq'),
             ),
-            template: data.base.rules.mainFactions.first.id,
+            template: builtInPack.rules.mainFactions.first.id,
           )
         : await data.repository.open(entry.slot);
     if (!mounted) return;
@@ -252,12 +253,12 @@ class _LibraryState extends _Page<ModWorkshop> {
     final seed = copy != null
         ? await data.repository.open(copy.slot)
         : builtIn
-        ? data.base
+        ? builtInPack
         : null;
     if (!mounted) return;
     final pack = await modForm(
       context,
-      data.base,
+      builtInPack,
       original: seed,
       duplicate: seed != null,
     );
@@ -358,7 +359,7 @@ class _LibraryState extends _Page<ModWorkshop> {
               _Banner(
                 pack: state.pack,
                 label: context.tr(
-                  state.slot == null ? 'mod.activeBase' : 'mod.active',
+                  state.slot == null ? 'mod.activeBase' : 'mod.activePool',
                 ),
                 footer: Wrap(
                   spacing: 8,
@@ -381,10 +382,14 @@ class _LibraryState extends _Page<ModWorkshop> {
                     IconButton(
                       key: const ValueKey('export-active'),
                       tooltip: context.tr('mod.export'),
-                      onPressed: () => run(
-                        () => exportMod(state.pack),
-                        error: 'editor.fileFail',
-                      ),
+                      onPressed: () => run(() async {
+                        final slot = state.slot;
+                        await exportMod(
+                          slot == null
+                              ? state.builtIn
+                              : await data.repository.open(slot),
+                        );
+                      }, error: 'editor.fileFail'),
                       icon: const Icon(
                         Icons.file_download_outlined,
                         color: Tone.gold,
@@ -393,7 +398,9 @@ class _LibraryState extends _Page<ModWorkshop> {
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
+              _addons(state.builtIn),
+              const SizedBox(height: 20),
               Row(
                 children: [
                   Text(context.tr('mod.mine'), style: heading(19)),
@@ -405,6 +412,11 @@ class _LibraryState extends _Page<ModWorkshop> {
                   const SizedBox(width: 14),
                   const Expanded(child: Divider()),
                 ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                context.tr('mod.overlay'),
+                style: const TextStyle(color: Tone.secondary, fontSize: 13),
               ),
               const SizedBox(height: 10),
               if (state.mods.isEmpty) ...[
@@ -440,6 +452,65 @@ class _LibraryState extends _Page<ModWorkshop> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _addons(KPack pack) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(context.tr('mod.addons'), style: heading(19)),
+      const SizedBox(height: 6),
+      Text(
+        context.tr('mod.addonsHint'),
+        style: const TextStyle(color: Tone.secondary, fontSize: 13),
+      ),
+      const SizedBox(height: 10),
+      LayoutBuilder(
+        builder: (context, box) {
+          final two =
+              box.maxWidth >= 690 &&
+              MediaQuery.textScalerOf(context).scale(14) <= 19;
+          return Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              for (final a in FactionAddon.values)
+                SizedBox(
+                  width: two ? (box.maxWidth - 12) / 2 : box.maxWidth,
+                  child: _addonSwitch(pack, a),
+                ),
+            ],
+          );
+        },
+      ),
+    ],
+  );
+
+  Widget _addonSwitch(KPack pack, FactionAddon addon) {
+    final id = addon.name;
+    final enabled = pack.rules.factions.containsKey(id);
+    return Material(
+      color: enabled ? Tone.high : Tone.panel,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: corners,
+        side: enabled ? const BorderSide(color: Tone.mint) : thin,
+      ),
+      child: SwitchListTile(
+        key: ValueKey('addon-$id'),
+        value: enabled,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+        secondary: ExcludeSemantics(
+          child: FactionMark(pack: pack, faction: id, size: 38),
+        ),
+        title: Text(context.tr('mod.addon.$id'), style: heading(17)),
+        subtitle: Text(
+          context.tr('mod.addon.$id.info'),
+          style: const TextStyle(color: Tone.secondary, fontSize: 13),
+        ),
+        onChanged: (on) =>
+            run(() => desk.setAddon(addon, on), error: 'mod.addonFail'),
       ),
     );
   }

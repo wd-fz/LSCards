@@ -12,7 +12,7 @@ import 'playthrough_test.dart' show issue;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(prepareUi);
+  setUpAll(() => prepareUi(expanded: true));
 
   testWidgets('竖屏训练列表可以直接进入刀锋开路和空中补给', (t) async {
     await mount(t, const TrainingScreen(), viewport: const Size(390, 844));
