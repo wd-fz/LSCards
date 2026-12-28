@@ -4,14 +4,14 @@ import 'package:lscards/core/core.dart';
 import 'package:lscards/deck/deck.dart';
 import 'package:lscards/deck/edit.dart';
 import 'package:lscards/deck/presets.dart';
-import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/state/match_controller.dart';
 import 'package:test/test.dart';
 
 import 'fixture.dart';
+import '../../tool/bundled_pack.dart';
 
 void main() {
-  final pack = KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
+  final pack = expandedCatalog();
   final book = pack.rules;
   final before = pack.beforeRally!;
   final recruit = card(

@@ -40,8 +40,10 @@ final class GameResources {
   }) async {
     final repo = repository ?? PackRepository(MemoryShelf());
     var failed = false;
+    var builtIn = base;
+    KPack? selected;
     try {
-      final selected = await repo.read();
+      selected = await repo.read();
       active ??= selected;
       if (selected != null && repo.entry(repo.activeSlot!).legacy) {
         await _migrateLegacy(store, repo.activeSlot!, selected);
@@ -49,12 +51,24 @@ final class GameResources {
     } catch (_) {
       failed = true;
     }
+    try {
+      builtIn = await repo.loadBuiltIn(base, repo.addons);
+    } catch (_) {
+      failed = true;
+    }
+    try {
+      if (active != null) active = builtIn.withMod(active);
+    } catch (_) {
+      active = null;
+      failed = true;
+    }
     return GameResources(
       base,
       store,
       await Desk.read(
-        active ?? base,
+        active ?? builtIn,
         store,
+        builtIn: builtIn,
         mods: repo.mods,
         slot: active == null ? null : repo.activeSlot,
       ),
@@ -118,6 +132,7 @@ Future<DisplayOptions> readDisplay(LocalStore store, bool legacyFast) async {
 final class Desk {
   Desk._(
     this.pack,
+    this.builtIn,
     this.saved,
     this.stats,
     this.pending,
@@ -132,7 +147,7 @@ final class Desk {
   final List<ModEntry> mods;
   final String? slot;
 
-  final KPack pack;
+  final KPack pack, builtIn;
   final List<Deck> saved;
   final Statistics stats;
   final bool pending, sound;
@@ -156,6 +171,7 @@ final class Desk {
   static Future<Desk> read(
     KPack pack,
     LocalStore store, {
+    KPack? builtIn,
     List<ModEntry> mods = const [],
     String? slot,
   }) async {
@@ -187,6 +203,7 @@ final class Desk {
     final fast = await or(() async => (await store.get('fast')) == 'on', false);
     return Desk._(
       pack,
+      builtIn ?? pack,
       List.unmodifiable(decks),
       stats,
       pending,
@@ -221,10 +238,11 @@ final class DeskController extends Notifier<Desk> {
       DeckLibrary(_local, state.pack.id, state.pack.rules);
   BattleVault get _vault => BattleVault(_local, state.pack);
 
-  Future<void> refresh({KPack? pack}) async {
+  Future<void> refresh({KPack? pack, KPack? builtIn}) async {
     final next = await Desk.read(
       pack ?? state.pack,
       _store,
+      builtIn: builtIn ?? state.builtIn,
       mods: _repo.mods,
       slot: pack == null ? state.slot : _repo.activeSlot,
     );
@@ -239,24 +257,48 @@ final class DeskController extends Notifier<Desk> {
 
   /// Inactive mods can still have their own live games. Check the original
   /// rules in the correct local slot before editing either kind of mod.
-  Future<bool> hasModCheckpoint(ModEntry entry, KPack original) =>
-      BattleVault(ModStore(_store, entry.slot), original).hasPending();
+  Future<bool> hasModCheckpoint(ModEntry entry, KPack original) => BattleVault(
+    ModStore(_store, entry.slot),
+    state.builtIn.withMod(original),
+  ).hasPending();
 
   Future<ModEntry> saveMod(ModEntry old, KPack pack) async {
     final repo = _repo;
+    final combined = old.slot == state.slot
+        ? state.builtIn.withMod(pack)
+        : null;
     await repo.update(old, pack);
-    if (ref.mounted) await refresh(pack: old.slot == state.slot ? pack : null);
+    if (ref.mounted) await refresh(pack: combined);
     return repo.entry(old.slot);
   }
 
+  Future<void> setAddon(FactionAddon addon, bool enabled) async {
+    final repo = _repo;
+    final choices = {...repo.addons};
+    if (enabled) {
+      choices.add(addon);
+    } else {
+      choices.remove(addon);
+    }
+    final slot = state.slot;
+    final base = await repo.loadBuiltIn(
+      ref.read(resourcesProvider).base,
+      choices,
+    );
+    final next = slot == null ? base : base.withMod(await repo.open(slot));
+    // Validate the entire combination before switching the durable catalog.
+    await repo.setAddons(choices);
+    if (ref.mounted) await refresh(pack: next, builtIn: base);
+  }
+
   Future<void> selectMod(String? slot) async {
-    final base = ref.read(resourcesProvider).base;
-    final pack = await _repo.select(slot);
+    final base = state.builtIn;
+    final pack = await _repo.select(slot, builtIn: base);
     if (ref.mounted) await refresh(pack: pack ?? base);
   }
 
   Future<void> deleteMod(String slot) async {
-    final base = ref.read(resourcesProvider).base;
+    final base = state.builtIn;
     final local = ModStore(_store, slot);
     await _repo.remove(slot);
     if (ref.mounted) await refresh(pack: state.slot == slot ? base : null);

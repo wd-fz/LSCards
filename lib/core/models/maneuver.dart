@@ -188,7 +188,8 @@ extension ManeuverTarget on Maneuver {
   };
 
   List<String> get dependencies => switch (this) {
-    Maneuver.azure => const ['china.yamamoto'],
+    // Azure only compares an ID in hand. Japan need not be installed.
+    Maneuver.azure => const [],
     Maneuver.liaison => const ['japan.smoke', 'japan.map', 'japan.ammo'],
     Maneuver.international => const ['china.sphere'],
     Maneuver.subvert => const ['china.puppet'],

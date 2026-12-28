@@ -1,11 +1,12 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/pack/kpack.dart';
 import 'package:test/test.dart';
+
+import '../../tool/bundled_pack.dart';
 
 Uint8List zip(Map<String, Uint8List> entries) {
   final archive = Archive();
@@ -20,7 +21,7 @@ void main() {
   late KPack pack;
   late KPack small;
   setUpAll(() {
-    bytes = File('assets/harbor.kpack').readAsBytesSync();
+    bytes = expandedCatalog().encode();
     pack = KPack.decode(bytes);
     small = pack.change({
       for (final path in pack.files.keys.where(

@@ -10,8 +10,10 @@ import 'package:lscards/state/store.dart';
 import 'package:lscards/state/vault.dart';
 import 'package:test/test.dart';
 
+import '../../tool/bundled_pack.dart';
+
 void main() {
-  final pack = KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
+  final pack = expandedCatalog();
   test('1.4 回放可从受伤、隐蔽、易主等节点接手，不改变状态与视野', () async {
     final saved = MatchLog.decode(
       File('docs/replays/v1.4.0.txt').readAsStringSync(),

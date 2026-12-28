@@ -11,7 +11,7 @@ import 'harness.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUpAll(prepareUi);
+  setUpAll(() => prepareUi(expanded: true));
 
   testWidgets('手稿中的名称与南京总部在标准卡面上显示', (t) async {
     final cards = [

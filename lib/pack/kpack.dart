@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' show min;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -14,6 +15,7 @@ export 'linter.dart';
 part 'previous.dart';
 part 'rarity_upgrade.dart';
 part 'mod.dart';
+part 'composition.dart';
 
 const _cards = 'rules/cards.json';
 const _factions = 'rules/factions.json';
@@ -47,7 +49,10 @@ Object? readJson(Uint8List bytes, {int limit = 2 * _mb}) {
 /// The ZIP is a transport. Only path + canonical rules JSON affect gameplay.
 /// The bytes are retained for lossless round trips, including custom locales.
 final class KPack {
-  KPack._(this.id, this.files);
+  KPack._(this.id, this.files, [this._standalone]);
+
+  // Pre-overlay saves used the unmodified workshop archive's rules.
+  final KPack? _standalone;
 
   final String id;
   final Map<String, Uint8List> files;
@@ -99,6 +104,8 @@ final class KPack {
   late final KPack? previousEdition = _readPredecessor(beforeCounters ?? this);
   late final KPack? beforeSignals = _beforeSignals(beforeCounters ?? this);
   KPack rulesForLog(String hash) {
+    if (hash == rulesHash) return this;
+    if (_standalone case final prior?) return prior.rulesForLog(hash);
     if (hash == _priorJapan && rulesHash != hash) {
       return beforeJapan ?? this;
     }
@@ -132,6 +139,11 @@ final class KPack {
   late final KPack? beforeAllyRule =
       beforeSignals?.beforeAllyRule ?? _historicalRarity(this);
   Iterable<KPack> get historicPacks sync* {
+    if (_standalone case final prior?) {
+      if (prior.rulesHash != rulesHash) yield prior;
+      yield* prior.historicPacks;
+      return;
+    }
     if (beforeJapan case final old?) yield old;
     if (beforeManuscript case final old?) yield old;
     if (beforeInterdiction case final old?) yield old;
@@ -315,18 +327,22 @@ final class KPack {
     Map<String, Uint8List> files, {
     bool owned = false,
     bool historical = false,
+    KPack? standalone,
   }) {
+    // A running overlay combines two already bounded, validated inputs.
+    // It is never persisted or exported in place of the user's archive.
+    final parts = standalone == null ? 1 : 2;
     if (!CardLinter.identifier.hasMatch(id) ||
         !files.containsKey(_cards) ||
         !files.containsKey(_factions) ||
-        files.length > 256) {
+        files.length > 256 * parts) {
       throw const FormatException('Invalid pack structure');
     }
     var total = 0;
     for (final entry in files.entries) {
       _validatePath(entry.key);
       total += entry.value.length;
-      if (entry.value.length > 8 * _mb || total > 48 * _mb) {
+      if (entry.value.length > 8 * _mb || total > 48 * _mb * parts) {
         throw const FormatException('Pack size limit');
       }
     }
@@ -340,8 +356,9 @@ final class KPack {
                   e.key: Uint8List.fromList(e.value).asUnmodifiableView(),
               },
       ),
+      standalone,
     );
-    if (pack.locales.isEmpty || pack.appearances.length > 1024) {
+    if (pack.locales.isEmpty || pack.appearances.length > 1024 * parts) {
       throw const FormatException('Invalid locale or appearance');
     }
     for (final path in files.keys.where((p) => p.startsWith(_iconDir))) {
@@ -351,7 +368,7 @@ final class KPack {
       }
     }
     final issues = const CardLinter()
-        .check(pack.rules)
+        .check(pack.rules, composed: standalone != null)
         .where(
           (i) => i.isError && !(historical && i.code == 'rarity.allyElite'),
         );

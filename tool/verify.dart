@@ -4,11 +4,17 @@ import 'package:lscards/core/core.dart';
 import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/state/match_controller.dart';
 
+import 'bundled_pack.dart';
+
 /// Verify a .kpack and optionally finished replays from simulate.dart (JSON)
 /// or the game's copy button (LSR1). Does not write or activate a pack.
 void main(List<String> args) {
+  final expanded = args.firstOrNull == '--addons';
+  if (expanded) args = args.skip(1).toList();
   if (args.isEmpty) {
-    stderr.writeln('Usage: dart run tool/verify.dart PACK [REPLAY ...]');
+    stderr.writeln(
+      'Usage: dart run tool/verify.dart [--addons] PACK [REPLAY ...]',
+    );
     exitCode = 64;
     return;
   }
@@ -18,7 +24,12 @@ void main(List<String> args) {
     if (source.lengthSync() > 50 * 1024 * 1024) {
       throw const FormatException('Pack size limit');
     }
-    final pack = KPack.decode(source.readAsBytesSync());
+    if (expanded && source.uri.pathSegments.last != 'harbor.kpack') {
+      throw const FormatException('Expected harbor.kpack for --addons');
+    }
+    final pack = expanded
+        ? expandedCatalog(directory: source.parent.path)
+        : KPack.decode(source.readAsBytesSync());
     stdout.writeln(canonicalJson(pack.manifest));
     final issues = const CardLinter().check(pack.rules);
     stdout.writeln(

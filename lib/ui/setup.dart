@@ -5,6 +5,7 @@ import '../ai/opponent.dart';
 import '../core/core.dart';
 import '../deck/deck.dart';
 import '../deck/edit.dart';
+import '../pack/kpack.dart';
 import '../state/desk.dart';
 import '../state/match_controller.dart';
 import 'cards/art.dart';
@@ -490,10 +491,13 @@ String deckTitle(BuildContext context, Desk desk, Deck d) =>
 
 String coalition(BuildContext context, Desk desk, Deck deck) {
   final ally = deck.partner(desk.pack.rules);
-  final home = desk.pack.name(deck.faction);
-  return ally == null
-      ? home
-      : context.tr('deck.coalition', home, desk.pack.name(ally));
+  String name(String id) =>
+      !desk.pack.rules.factions.containsKey(id) &&
+          FactionAddon.values.any((a) => a.name == id)
+      ? context.tr('mod.addon.$id')
+      : desk.pack.name(id);
+  final home = name(deck.faction);
+  return ally == null ? home : context.tr('deck.coalition', home, name(ally));
 }
 
 Future<Deck?> pickDeck(
