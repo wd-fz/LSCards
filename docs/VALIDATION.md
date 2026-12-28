@@ -2,6 +2,23 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.13.0 模组与阵营附加包
+
+[正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.13.0)对应[构建 24](https://github.com/wd-fz/LSCards/commit/eec48c8a8eb3e49e223583f97012a87d5980701b709fd4bdc70d097176fc180e)。中国和日本默认关闭，可在[模组工坊](CONTENT.md#阵营附加包)分别开启。以下总数包含总部和衍生牌。
+
+| 启用的附加包 | 卡牌总数 | 可组牌 | 训练关卡 |
+| --- | ---: | ---: | ---: |
+| 无 | 407 | 390 | 28 |
+| 中国 | 556 | 520 | 29 |
+| 日本 | 455 | 437 | 28 |
+| 中国和日本 | 604 | 567 | 31 |
+
+- [核心与界面](https://github.com/wd-fz/LSCards/actions/runs/52194644476/job/161402135613)通过 322 项 Dart 测试、201 项 Flutter 界面测试、6 项 Worker 测试和断网局域网检查。使用公开 APK 的三个卡包复核了 9 份旧回放，共 861 步。
+- [网页构建](https://github.com/wd-fz/LSCards/actions/runs/52194644476/job/161402135952)通过 14 项 Chrome 测试。正式站的 Wasm 和 JavaScript 客户端初次启动都只请求基础包。开启两国再导入「海角防线」后共有 626 张牌。关掉两个附加包、刷新网页后保留了 429 张，再停用模组后恢复为 407 张。
+- [公网房间](https://github.com/wd-fz/LSCards/actions/runs/52194644476/job/161404568079)通过 5 项实测。[正式站](https://github.com/wd-fz/LSCards/actions/runs/52194644476/job/161405672915)两种客户端都能与原生端重连和再战。另用「海角防线」验证了双方附加包不同会在入座前收到提示，按相反顺序启用相同的包后能正常换牌、重连和结算。两种模式均已通关「刀锋开路」与「空中补给」。
+- [公开 APK](https://github.com/wd-fz/LSCards/releases/download/v1.13.0/LSCards-arm64-v8a.apk)与[签名构建](https://github.com/wd-fz/LSCards/actions/runs/52194644476/job/161402136032)逐字节一致，共 45,496,346 字节，SHA-256 为 `63e165e37938f52e927d19299c4448967c0a8234a49ddd3cfc1025018f521087`。v2 和 v3 签名验证通过，证书与 1.12.0 相同。5 个原生库均为 arm64-v8a，三个卡包及两套卡面字体与正式网页一致。
+- [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52196109984/job/161406847501) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52196118953/job/161406879322) 模拟器分别安装公开 APK，与正式网页各打两局。首局由后手先确认换牌，网页刷新重连后双方局面一致。Android 端更换卡组再战，战绩为 1 胜 1 负。
+
 ## 1.12.0 海空协同与部署选择
 
 [正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.12.0)对应[构建 23](https://github.com/wd-fz/LSCards/commit/7f5cd5940f9706c418e0aa52a8b3591f756c63839c2324afe9502a8f31045940)。内置包共 604 张牌，567 张可构筑。[日本](JAPAN.md)有 26 张单位、15 张指令和 6 张反制。
