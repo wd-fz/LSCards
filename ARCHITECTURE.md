@@ -32,6 +32,14 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - [存档](lib/state/desk.dart)以本地槽位隔离。卡组按模组 ID 归档，对局按规则哈希归档。首次读取旧的 `active.kpack` 或 IndexedDB 的 `active` 记录时复制旧卡组、存档和战报到 `legacy` 槽位。内置内容保留原存储键。设置和内置训练成绩跨模组共用。详见[模组指南](docs/CONTENT.md)。
 - 游戏状态保存 XorShift32 的完整进度。规范化 JSON 对对象键递归排序并保留数组顺序，UTF-8 编码后计算 SHA-256。系统时间只用于局外选种，动画和音效不会推进随机数。
 
+## 工坊高级规则
+
+[模板](lib/pack/advanced.dart)在编辑时产生普通的能力列表，保存时由 [CardLinter](lib/pack/linter.dart) 验证。旧能力序列化不变。带名称或分支的能力将时机移入 `advanced`，使不认识分支的旧客户端在导入时失败。卡包规则哈希覆盖特性名称、条件、分支顺序和关联牌编号。
+
+[解释器](lib/core/tcte/interpreter.dart) 在既有结算预算内执行规则。普通能力按顺序检查条件，「否则」直接使用前一项的结果，反制仍在揭开前收集匹配的能力。玩家选择由 [develop](lib/core/engine/development.dart) 枚举并通过 `Play.option` 传递。新建分支与原专属规则的合法性检查使用同一个入口。
+
+同一方的计数在 `Commander.campaign` 中使用 `mod:` 前缀。零值移除，自定义计数不会启动旧战役统计。公开投影只提取这个前缀下的计数。状态快照与操作重放沿用原有编码。[例子与格式](docs/CONTENT.md#高级规则与专属规则的文件格式)和[协议](docs/MULTIPLAYER.md#自定义部署选择)列出了可用字段。
+
 ## 战斗表现
 
 [BattleScreen](lib/ui/battle/screen.dart) 把提交中的动作和播放中的特效分开。画面队列只保存前后视图和公开事件。轮到玩家时，手牌、单位和落点统一使用最新确认的视图，离场残影及亮牌层不拦截指针。按下时清空旧特效并停止声音，手势接收组件保持挂载，首个拖动可直接生效。联机确认中的操作仍会防止重复提交，热座交接仍会遮住手牌。电脑思考定时器在跳过和退出时立即取消。

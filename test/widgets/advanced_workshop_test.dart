@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/core/core.dart';
-import 'package:lscards/pack/advanced.dart';
 import 'package:lscards/pack/card_draft.dart';
 import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/state/session.dart';
@@ -76,17 +75,15 @@ void main() {
 
   for (final vp in [const Size(390, 844), const Size(844, 390)]) {
     testWidgets('自定义选项取消不扣费，确认一次只执行一项 $vp', (t) async {
-      final d = CardDraft.newUnit(base, '机动中队');
-      final options = AdvancedRules.tactics(Branch.choice);
-      options.last = options.last.copyWith(skill: '突进');
-      final pack = d
-          .copyWith(card: d.card.copyWith(abilities: options))
-          .apply(base, '');
+      final pack = base.withMod(
+        KPack.decode(File('docs/examples/watch.kpack').readAsBytesSync()),
+      );
+      final d = CardDraft.load(pack, 'watch.unit-3');
       final s = PlaySession.sandbox(
         pack,
         MatchState(
           a: Commander(
-            faction: 'tide',
+            faction: 'watch',
             credits: 5,
             capacity: 5,
             hand: [d.card.id],
@@ -97,7 +94,7 @@ void main() {
           rng: 34,
           nextUid: 3,
           pieces: [
-            Piece.deploy(1, Side.a, pack.rules['tide.hq'], 0),
+            Piece.deploy(1, Side.a, pack.rules['watch.hq'], 0),
             Piece.deploy(2, Side.b, pack.rules['ridge.hq'], 0),
           ],
         ),
@@ -116,7 +113,7 @@ void main() {
       expect(s.view!.revision, 0);
       await dragTo(t, 'hand-0', 'cell-2-1');
       await press(t, 'advanced-plan.2');
-      expect(s.view!.me.credits, 3);
+      expect(s.view!.me.credits, 2);
       expect(s.view!.revision, 1);
       expect(s.view!.piece(3)!.attack, 5);
       expect(s.view!.piece(3)!.has(Trait.guard), isFalse);

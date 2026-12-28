@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:lscards/ai/opponent.dart';
 import 'package:lscards/core/core.dart';
+import 'package:lscards/deck/presets.dart';
 import 'package:lscards/pack/advanced.dart';
 import 'package:lscards/pack/card_draft.dart';
 import 'package:lscards/pack/kpack.dart';
@@ -64,6 +65,30 @@ void main() {
     expect(replay.state.hash, t.state.hash);
     return t.state;
   }
+
+  test('雾港来信可独立组牌，单卡可以转入其他阵营并在沙盒选择突进', () async {
+    final demo = KPack.decode(
+      File('docs/examples/watch.kpack').readAsBytesSync(),
+    );
+    final deck = presets(demo, strict: true).single;
+    expect(deck.cards, hasLength(39));
+    expect(deck.inspect(base.withMod(demo).rules), isEmpty);
+    expect(demo.rules.cards.values.any((c) => c.maneuver != null), isFalse);
+    final file = File('docs/examples/watch.lscard');
+    final incoming = CardDraft.fromCode(
+      file.readAsStringSync(),
+      pack: mod,
+      base: base,
+    ).forFaction(mod, 'coast');
+    expect(incoming.inspect(mod), isEmpty);
+    expect(incoming.card.options['plan.2']!.skill, '突进');
+    final imported = incoming.apply(mod, incoming.text);
+    final game = sandbox(imported, incoming.card.id, base).session;
+    addTearDown(game.close);
+    final r = await game.submit(const Play(0, slot: 0, option: 'plan.2'));
+    expect(r.accepted, isTrue);
+    expect(game.view!.piece(9)!.attack, 5);
+  });
 
   test('独立工坊特性可随卡码、卡包和操作记录往返，拒绝漏选与越界选项', () {
     final d = draft(AdvancedRules.tactics(Branch.choice));

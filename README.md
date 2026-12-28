@@ -30,6 +30,12 @@
 
 [旧卡组与回放说明](docs/CONTENT.md#独立阵营模组) · [模组源文件](mods/deepshawn)
 
+### 工坊高级编辑器
+
+在 **卡牌编辑 → 效果 → 高级编辑器** 自定义特性、计数、条件分支和部署选项。试试把「机动中队」的第三项改成自己的效果，或让多张牌共用一个「补给」计数器。中日模组的「大刀连」和「前线通信兵」可以直接转成可编辑分支。
+
+[图文教程](docs/CONTENT.md#高级编辑器) · [下载示例模组「雾港来信」](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/watch.kpack) · [「机动中队」单卡](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/watch.lscard)
+
 ## 1.12.0 · 海空协同与部署选择
 
 日本以东京为总部，初始防御 20。47 种可组牌包括 26 种单位、15 种指令和 6 种反制。选「海空协同」组建护航编队，或用「山道先遣」推进山地部队与坦克。[日本卡表与预组](docs/JAPAN.md)列出了费用和效果。
