@@ -231,8 +231,23 @@ def check_official(browser):
     restart()
     tap('模组工坊')
     tap('官方仓库')
+    find('已验签')
     tap('玩法')
-    tap('查看信号群岛详情')
+    # Flutter's Android bridge joins Semantics.label and Semantics.hint
+    # in content-desc. Match the whole label, including the pack name, on
+    # its own or as a separate field. Never report a raw accessibility dump.
+    deadline = time.monotonic() + 90
+    while time.monotonic() < deadline:
+        rows = screen()
+        entry = next(((x, y) for text, enabled, x, y in rows if enabled and
+                      '查看信号群岛详情' in re.split(r'\s*[,，\n]\s*', text)), None)
+        if entry is not None:
+            adb('shell', 'input', 'tap', *entry)
+            print('Android 查看信号群岛详情', flush=True)
+            break
+    else:
+        raise AssertionError('No accessible 信号群岛 detail control after filtering')
+    find('官方只读')
 
     def choose(status, number=None):
         # Read the release number from the real picker. Never key a tap to
