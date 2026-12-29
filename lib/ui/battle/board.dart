@@ -15,6 +15,7 @@ import '../style.dart';
 import '../words.dart';
 import 'battle_effects.dart';
 import 'conversion_effects.dart';
+import 'damage_stamp.dart';
 import 'fx_surface.dart';
 import 'dock.dart';
 import 'selection.dart';
@@ -538,6 +539,13 @@ class BattleBoard extends StatelessWidget {
         children: [
           platform?.plate(Plate.formation, formation) ??
               RepaintBoundary(child: formation),
+          if (interactive)
+            IgnorePointer(
+              child: ListenableBuilder(
+                listenable: Listenable.merge([input, input.hot]),
+                builder: (_, _) => _forecasts(grid),
+              ),
+            ),
           ListenableBuilder(
             listenable: director,
             builder: (context, _) {
@@ -569,6 +577,14 @@ class BattleBoard extends StatelessWidget {
         final box = context.findRenderObject() as RenderBox;
         final local = box.globalToLocal(global);
         final hit = grid.locate(view, source, local, hitRects);
+        final focus = switch (hit?.action) {
+          Attack a => a.target,
+          Play p when p.slot == null => p.target,
+          _ => null,
+        };
+        input.aimTarget = hitRects[focus]?.shift(
+          box.localToGlobal(Offset.zero),
+        );
         final over = (Offset.zero & box.size).contains(local);
         final target = hit != null
             ? null
@@ -614,6 +630,7 @@ class BattleBoard extends StatelessWidget {
         onWillAcceptWithDetails: (d) => d.data.options(view).isNotEmpty,
         onMove: (d) => input.hot.value = locate(d.data, d.offset)?.cell,
         onLeave: (_) {
+          input.aimTarget = null;
           input.hot.value = null;
           input.hover(null, null, false, () => '');
         },
@@ -625,6 +642,87 @@ class BattleBoard extends StatelessWidget {
       );
     },
   );
+
+  Widget _forecasts(_Grid grid) {
+    final choice = input.selection;
+    if (choice == null) return const SizedBox.shrink();
+    final hot = input.hot.value;
+    final positions = grid.positions(view.pieces, view.side);
+    final target = view.pieces
+        .where((p) => cellOf(p, view.side) == hot)
+        .firstOrNull;
+    final action =
+        input.candidate(view) ??
+        (choice.untargeted(view)
+            ? choice.unselectedTarget(view)
+            : hot == null
+            ? null
+            : choice.match(view, hot, target));
+    final hits = <int, ProjectedHit>{};
+    if (action != null &&
+        (action is! Play ||
+            action.slot == null ||
+            choice.slot != null ||
+            action.target == null ||
+            input.targeting)) {
+      hits.addAll(previewHits(pack.rules, view, action));
+    } else if (choice.hand != null) {
+      // Before choosing a target show only each candidate's own direct hit.
+      // Splash and collateral damage appear when there is a definite aim.
+      for (final p in view.pieces) {
+        final option = choice.match(view, cellOf(p, view.side), p);
+        if (option is! Play || option.target != p.uid) continue;
+        final hit = previewHits(pack.rules, view, option)[p.uid];
+        if (hit != null) hits[p.uid] = hit;
+      }
+    }
+    return Stack(
+      children: [
+        if (action == null && choice.unit != null)
+          for (final attack in choice.options(view).whereType<Attack>())
+            if (view.piece(attack.target) case final p?)
+              Positioned.fromRect(
+                rect: positions[p.uid]!,
+                child: FractionallySizedBox(
+                  heightFactor: .32,
+                  child: p.masked
+                      ? const Icon(Icons.help, color: Tone.gold, size: 24)
+                      : _ExchangeTag(
+                          key: ValueKey('estimate-${p.uid}'),
+                          headquarters:
+                              pack.rules[p.cardId].kind ==
+                              CardKind.headquarters,
+                          compact: grid.cardWidth < 96 || grid.cardHeight < 80,
+                          estimate: estimateFire(pack.rules, view, attack),
+                        ),
+                ),
+              ),
+        for (final entry in hits.entries)
+          Positioned.fromRect(
+            rect: positions[entry.key]!,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: corners,
+                border: Border.all(
+                  color: entry.value.lethal
+                      ? const Color(0xffff583b)
+                      : Stock.trim,
+                  width: entry.value.lethal ? 2.5 : 1,
+                ),
+              ),
+              child: FractionallySizedBox(
+                heightFactor: .48,
+                widthFactor: .82,
+                child: DamageStamp(
+                  key: ValueKey('projected-hit-${entry.key}'),
+                  hit: entry.value,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 
   /// Hit areas join at each card's centre. Even a drop near a screen edge
   /// chooses the nearest legal gap. There are no permanent empty cells.
@@ -827,33 +925,6 @@ class BattleBoard extends StatelessWidget {
                     color: hitColor.withValues(alpha: .17),
                   ),
                 ),
-              ),
-            if (highlight && dest is Attack)
-              IgnorePointer(
-                child: piece.masked
-                    ? Center(
-                        child: Tooltip(
-                          message: context.tr('battle.unknownImpact'),
-                          child: const Icon(
-                            Icons.help,
-                            color: Tone.gold,
-                            size: 26,
-                          ),
-                        ),
-                      )
-                    : FractionallySizedBox(
-                        // Keep the estimate between the top and bottom badges
-                        // on short landscape tiles as well as portrait ones.
-                        heightFactor: .32,
-                        child: _ExchangeTag(
-                          key: ValueKey('estimate-${piece.uid}'),
-                          headquarters:
-                              pack.rules[piece.cardId].kind ==
-                              CardKind.headquarters,
-                          compact: grid.cardWidth < 96 || grid.cardHeight < 80,
-                          estimate: estimateFire(pack.rules, view, dest),
-                        ),
-                      ),
               ),
           ],
         ),

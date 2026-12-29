@@ -44,21 +44,28 @@
   // Pointer events can arrive faster than the display. Never queue input:
   // only the SVG writes are coalesced, with the first target drawn at once.
   let frame = null, latest = null;
-  function paint(x, y, u, v) {
+  function paint(x, y, u, v, clearance = 0) {
     const xMargin = Math.min(150, innerWidth / 2);
-    caption.setAttribute("transform", place(Math.max(xMargin, Math.min(innerWidth - xMargin, u)), Math.max(22, v-56)));
-    const distance = Math.hypot(u - x, v - y);
-    const bend = Math.min(100, distance * 0.24);
-    const back = (u - x) * 0.23;
+    caption.setAttribute("transform", place(Math.max(xMargin, Math.min(innerWidth - xMargin, u)), Math.max(22, v-Math.max(56, clearance + 20))));
     reticle.setAttribute("transform", place(u, v));
+    reticle.setAttribute("visibility", clearance ? "hidden" : "visible");
+    let distance = Math.hypot(u - x, v - y);
     arc.setAttribute("visibility", distance < 14 ? "hidden" : "visible");
     if (distance < 14) return;
-    const path = ["M", x, y, "C", x, y - bend, u - back, v - bend, u, v].join(" ");
+    // Leave the two projected losses readable even on adjacent cards.
+    const ratio = Math.min(.38, clearance / distance);
+    const dx = (u - x) * ratio, dy = (v - y) * ratio;
+    x += dx; y += dy; u -= dx; v -= dy;
+    distance *= 1 - 2 * ratio;
+    const bend = Math.min(100, distance * 0.24);
+    const back = (u - x) * 0.23;
+    const rise = clearance ? (v - y) * .25 : bend;
+    const path = ["M", x, y, "C", x, y - bend, u - back, v - rise, u, v].join(" ");
     line.setAttribute("d", path);
     edge.setAttribute("d", path);
     origin.setAttribute("cx", x);
     origin.setAttribute("cy", y);
-    const angle = Math.atan2(bend, back) * 180 / Math.PI;
+    const angle = Math.atan2(rise, back) * 180 / Math.PI;
     head.setAttribute("transform", place(u, v) + " rotate(" + angle + ")");
   }
   function flush() {
@@ -70,13 +77,13 @@
     caption(text) {
       if (caption.textContent !== text) caption.textContent = text;
     },
-    draw(x, y, u, v) {
+    draw(x, y, u, v, clearance) {
       if (!root.isConnected) {
         document.body.appendChild(root);
-        paint(x, y, u, v);
+        paint(x, y, u, v, clearance);
         return;
       }
-      latest = [x, y, u, v];
+      latest = [x, y, u, v, clearance];
       if (frame === null) frame = requestAnimationFrame(flush);
     },
     clear() {

@@ -133,7 +133,7 @@ jobs:
           version="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
           grep -Fq "V.${version%+*}" build/web/main.dart.js
           grep -Fq 'pack_storage.js?v=3' build/web/index.html
-          grep -Fq 'aim.js?v=3' build/web/index.html
+          grep -Fq 'aim.js?v=4' build/web/index.html
       - name: Pair both release renderers with an independent native client
         run: |
           npm ci --prefix worker --ignore-scripts --no-audit --no-fund

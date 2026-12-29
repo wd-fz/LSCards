@@ -67,7 +67,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   late final BattleInput _input;
   late final TableAudio _sound;
   // 延迟到首个可见视角，避免热座交接时显示记录。部署事件会补齐已离场单位的名称。
-  late final _journal = _initialJournal();
+  BattleJournal? _loadedJournal;
+  BattleJournal get _journal => _loadedJournal ??= _initialJournal();
   BattleJournal _initialJournal() {
     final v = _shown!;
     return BattleJournal()..append(
@@ -185,6 +186,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     _dismiss?.cancel();
     _miss.dispose();
     _director.dispose();
+    _loadedJournal?.dispose();
     _input.dispose();
     _focus.dispose();
     unawaited(_sound.close());
@@ -760,6 +762,11 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     return showJournal(context, _journal, hideVictory: _finalAnimation);
   }
 
+  Future<void> _showHistory() {
+    _input.clear();
+    return showBattleHistory(context, _journal);
+  }
+
   @override
   Widget build(BuildContext context) {
     final v = _shown;
@@ -865,6 +872,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       _skipQueue();
     } else if (k == LogicalKeyboardKey.keyL) {
       _showLog();
+    } else if (k == LogicalKeyboardKey.keyH) {
+      if (!_finalAnimation) _showHistory();
     } else if (k == LogicalKeyboardKey.keyI) {
       showDialog<void>(
         context: context,
@@ -1010,10 +1019,17 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                 children: [
                   Container(
                     height: 48,
-                    padding: const EdgeInsets.only(left: 8),
+                    padding: EdgeInsets.only(left: opening ? 8 : 0),
                     color: Stock.ink,
                     child: Row(
                       children: [
+                        if (!opening)
+                          IconButton(
+                            key: const ValueKey('battle-history'),
+                            tooltip: context.tr('ui.battleHistory'),
+                            onPressed: _finalAnimation ? null : _showHistory,
+                            icon: const Icon(Icons.history, color: Stock.amber),
+                          ),
                         Expanded(
                           flex: 6,
                           child: FieldStats(
@@ -1204,6 +1220,37 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                   child: CustomPaint(painter: AimPainter(_input.sight)),
                 ),
               ),
+              // A finger can hide the target. Keep a second, short summary
+              // above the board, away from either screen edge.
+              if (_input.guide == null)
+                Positioned(
+                  left: 48,
+                  right: 96,
+                  top: 0,
+                  height: 48,
+                  child: IgnorePointer(
+                    child: ListenableBuilder(
+                      listenable: Listenable.merge([_input, _input.hint]),
+                      builder: (context, _) {
+                        final text = _input.hint.value;
+                        if (!_input.dragging || text.isEmpty) {
+                          return const SizedBox.shrink();
+                        }
+                        return ColoredBox(
+                          color: Stock.ink,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              text,
+                              key: const ValueKey('aim-summary'),
+                              style: heading(16, color: Tone.gold),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
               Positioned.fill(
                 child: IgnorePointer(
                   ignoring: !locked || _finalAnimation,
@@ -1591,6 +1638,12 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
               spacing: 12,
               runSpacing: 10,
               children: [
+                OutlinedButton.icon(
+                  key: const ValueKey('result-history'),
+                  onPressed: _showHistory,
+                  icon: const Icon(Icons.history),
+                  label: Text(context.tr('ui.battleHistory')),
+                ),
                 OutlinedButton(
                   onPressed: _showLog,
                   child: Text(context.tr('battle.log')),

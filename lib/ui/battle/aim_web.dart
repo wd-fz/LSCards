@@ -6,7 +6,7 @@ import 'selection.dart';
 external _Guide? get _guide;
 
 extension type _Guide(JSObject _) implements JSObject {
-  external void draw(double x, double y, double u, double v);
+  external void draw(double x, double y, double u, double v, double clearance);
   external void clear();
   external JSFunction? get caption;
 }
@@ -25,7 +25,13 @@ void Function(Sight?)? get browserAim {
     if (sight == null) {
       guide.clear();
     } else {
-      guide.draw(sight.from.dx, sight.from.dy, sight.to.dx, sight.to.dy);
+      guide.draw(
+        sight.from.dx,
+        sight.from.dy,
+        sight.to.dx,
+        sight.to.dy,
+        sight.clearance,
+      );
     }
   };
 }
