@@ -45,7 +45,9 @@
 
 ### 独立发布模组
 
-[LSCards-Mods](https://github.com/wd-fz/LSCards-Mods) 独立验证、签名审核并发布 [catalog.json](https://cards-mods.wd-fz.org/catalog.json)、截图及可下载的所有历史版本。在该仓配置同名的两个 Cloudflare Secrets，令牌只需相应账户的 Pages 编辑权限。离线签名密钥由维护者单独保管。新模组沿用已支持的规则与包格式时，更新该仓即可。
+[LSCards-Mods](https://github.com/wd-fz/LSCards-Mods) 独立验证并发布 [catalog.json](https://cards-mods.wd-fz.org/catalog.json)、截图及所有历史版本。经审核的 PR 合并到 `main` 后，GitHub Actions 自动签署目录。另一个运行器从同一提交重建目录，通过 OpenSSL 与正式客户端验签后才会部署。普通模组只需在模组仓库提交更新。
+
+签名配置只放在 **LSCards-Mods** 的 `production` 环境。它仅允许 `main` 分支使用，环境 Secrets 为 `MOD_SIGNING_KEY_PEM`（已加密的 PKCS#8 PEM 全文）和 `MOD_SIGNING_KEY_PASSWORD`。维护者分开保管离线备份与密码。请勿将这两个值添加到游戏仓库。模组的部署任务使用模组仓库的 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`，令牌只需对应账户的 Pages 编辑权限。
 
 在 Pages 项目 `lscards-mods` 的自定义域名中关联 `cards-mods.wd-fz.org`。使用 Cloudflare DNS 时，核对 `cards-mods` 的代理 CNAME 指向 `lscards-mods.pages.dev`，等域名和 TLS 验证生效。此域名无需 Worker 路由。GitHub Pages 的 `/mods/china.kpack`、`/mods/japan.kpack` 是为 1.17.3 保留的原始个人副本。CI 仍会逐字节比对这两个文件。`lscards-api.wd-fz.org` 仍由 Wrangler 的 Worker Custom Domain 管理。发布流程和诊断方法见[官方模组文档](OFFICIAL_MODS.md)。
 

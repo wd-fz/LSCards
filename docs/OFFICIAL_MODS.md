@@ -53,4 +53,6 @@
 
 ## 独立发版
 
-[LSCards-Mods](https://github.com/wd-fz/LSCards-Mods) 维护投稿、审核、公钥、版本和截图。签发者使用仓库外的私钥。Actions 从已审核的输入重建目录，验证签名并直传到 `lscards-mods`。只使用现有的 Pages 项目与仓库 Secrets `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`。无需改动游戏仓库、房间服务或重新签发 APK。新增引擎能力或更换签名信任根时才需配合客户端升级。详细步骤见[模组仓库说明](https://github.com/wd-fz/LSCards-Mods#readme)。
+更新模组只需在 [LSCards-Mods](https://github.com/wd-fz/LSCards-Mods) 提交新的 `.kpack`、版本说明及相关素材，保留历史文件，并递增根目录的 `revision`。PR 会运行无密钥校验。维护者审核合并到 `main` 后，GitHub Actions 自动为整个目录签名。正式客户端复核签名、所有包和截图后，工作流才会发布到 Cloudflare Pages。投稿者无需接触私钥或提交 `catalog.sig`。
+
+普通模组更新无需改动游戏仓库、房间服务或重新签发 APK。新增引擎能力或更换签名信任根时才需配合客户端升级。签名环境配置、故障重试和公开复核见[模组仓库说明](https://github.com/wd-fz/LSCards-Mods#自动签名与发布)。
