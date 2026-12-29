@@ -184,6 +184,10 @@ void main() {
       }
       expect(paints, initial);
       expect(guides.length, greaterThanOrEqualTo(13));
+      expect(guides.last!.clearance, greaterThan(0));
+      expect(guides.last!.to, offsetMoreOrLessEquals(dest));
+      await t.pump();
+      expect(find.byKey(const ValueKey('projected-hit-4')), findsOneWidget);
       expect(input.hot.value, (row: 0, slot: 1));
       await mouse.up();
       await t.pumpAndSettle();

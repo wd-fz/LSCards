@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../pack/kpack.dart';
+import '../cards/art.dart';
 import '../cards/battle_card.dart';
 import '../cards/faction_mark.dart';
 import '../cards/field_badge.dart';
@@ -10,7 +13,10 @@ import '../cards/inspect.dart';
 import '../cards/stock.dart';
 import '../style.dart';
 import '../words.dart';
+import 'damage_stamp.dart';
 import 'intel.dart';
+
+part 'battle_history.dart';
 
 String signedStat(int n) => n > 0
     ? '+$n'
@@ -209,8 +215,9 @@ List<String> describeEvents(
 }
 
 class JournalEntry {
-  const JournalEntry(this.type, this.line, this.cards, this.pack);
-  final EventType type;
+  const JournalEntry(this.event, this.line, this.cards, this.pack);
+  final GameEvent event;
+  EventType get type => event.type;
   final String line;
   final List<String> cards;
   final KPack pack;
@@ -332,6 +339,12 @@ Future<void> showJournal(
       child: journal.panel(ctx, hideVictory: hideVictory),
     ),
     actions: [
+      TextButton.icon(
+        key: const ValueKey('journal-history'),
+        onPressed: () => showBattleHistory(ctx, journal),
+        icon: const Icon(Icons.history),
+        label: Text(ctx.tr('ui.battleHistory')),
+      ),
       TextButton(
         onPressed: () => Navigator.pop(ctx),
         child: Text(ctx.tr('close')),
@@ -675,12 +688,15 @@ class TurnBanner extends StatelessWidget {
 
 /// Record only projected events. A payment belongs to the next public action,
 /// never to a concealed counter or to the other player's turn.
-class BattleJournal {
+class BattleJournal extends ChangeNotifier {
   final _turns = <int, List<JournalEntry>>{};
   final records = <JournalEntry>[];
+  final history = <BattleTrace>[];
   void clear() {
     _turns.clear();
     records.clear();
+    history.clear();
+    notifyListeners();
   }
 
   void append(
@@ -696,6 +712,24 @@ class BattleJournal {
               .clamp(0, before.turn)
         : before.turn;
     int? cost;
+    final owners = {for (final p in before.pieces) p.uid: p.owner};
+    BattleTrace? current;
+    final deaths = <int, JournalEntry>{};
+    final deathEffects = <int, BattleTrace>{};
+    BattleTrace startTrace(JournalEntry line) {
+      final event = line.event;
+      final owner = event.side ?? owners[event.source] ?? before.active;
+      final trace = BattleTrace(turn, owner == before.side, who(owner), line);
+      history.add(trace);
+      return trace;
+    }
+
+    // A revealed counter has its own row. Resume the original order only
+    // after the public reaction window, never infer a private counter.
+    BattleTrace? order;
+    int? resume;
+    var position = -1;
+    final previousCount = history.length;
     describeEvents(
       c,
       pack,
@@ -704,9 +738,19 @@ class BattleJournal {
       events,
       whoIs: who,
       onLine: (e, text, cards) {
+        position = events.indexOf(e, position + 1);
+        if (resume != null && position >= resume!) {
+          current = order;
+          resume = null;
+        }
         if (e.type == EventType.turn) {
           turn++;
           cost = null;
+          current = null;
+          order = null;
+          resume = null;
+          deaths.clear();
+          deathEffects.clear();
         }
         if (e.type == EventType.credits &&
             (e.value ?? 0) < 0 &&
@@ -724,11 +768,63 @@ class BattleJournal {
           text = '$text（${c.tr('ui.costLine', cost)}）';
           cost = null;
         }
-        final item = JournalEntry(e.type, text, cards, pack);
+        final item = JournalEntry(e, text, cards, pack);
         records.add(item);
         (_turns[turn] ??= []).add(item);
+        if (e.source != null &&
+            e.side != null &&
+            (e.type == EventType.deploy || e.type == EventType.control)) {
+          owners[e.source!] = e.side!;
+        }
+        if (e.type == EventType.victory && current != null) {
+          // HQ destruction emits victory directly, without a death event.
+          final finalView = after ?? before;
+          for (final p in finalView.pieces) {
+            if (!p.masked &&
+                p.health <= 0 &&
+                pack.rules[p.cardId].kind == CardKind.headquarters &&
+                current!.loss(p.uid) != null) {
+              current!.fallenHq = p.uid;
+            }
+          }
+        }
+        if (item.routine ||
+            e.type == EventType.turn ||
+            e.type == EventType.victory ||
+            e.type == EventType.credits) {
+          return;
+        }
+        // Keep casualties with the action that caused them. Only open a
+        // separate death trace if the fallen unit actually fires an effect.
+        if (e.type == EventType.death && e.source != null) {
+          deaths[e.source!] = item;
+        } else if (e.type == EventType.damage && deaths[e.source] != null) {
+          current = deathEffects.putIfAbsent(
+            e.source!,
+            () => startTrace(deaths[e.source]!),
+          );
+        } else if (e.type == EventType.damage &&
+            e.source == null &&
+            order != null &&
+            resume == null) {
+          current = order;
+        }
+        if (current == null || BattleTrace.starts(item, current!)) {
+          current = startTrace(item);
+          if (e.type == EventType.order) {
+            order = current;
+            resume = e.responseEvents > 0
+                ? position + 1 + e.responseEvents
+                : null;
+          } else if (resume == null) {
+            order = null;
+          }
+        } else {
+          current!.effects.add(item);
+        }
       },
     );
+    if (history.length != previousCount && hasListeners) notifyListeners();
   }
 
   String summary(int turn) {

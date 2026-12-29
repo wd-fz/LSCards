@@ -11,7 +11,7 @@ import '../style.dart';
 import '../words.dart';
 
 typedef Cell = ({int row, int slot});
-typedef Sight = ({Offset from, Offset to});
+typedef Sight = ({Offset from, Offset to, double clearance});
 
 String hqLoss(BuildContext c, int dealt) =>
     dealt == 0 ? c.tr('battle.blocked') : '${c.tr('battle.defense')} −$dealt';
@@ -234,6 +234,7 @@ final class BattleInput extends ChangeNotifier {
   final surface = GlobalKey();
   final void Function(GameAction action) _submit;
   final ValueNotifier<Sight?> sight = ValueNotifier(null);
+  Rect? aimTarget;
   final overlay = GlobalKey();
 
   Selection? _selection;
@@ -258,7 +259,7 @@ final class BattleInput extends ChangeNotifier {
     hint.value = "";
     _drag = source;
     final start = guide == null ? _local(from) : from;
-    sight.value = (from: start, to: start);
+    sight.value = (from: start, to: start, clearance: 0.0);
     choose(source);
   }
 
@@ -314,16 +315,24 @@ final class BattleInput extends ChangeNotifier {
     if (_disposed) return;
     final current = sight.value;
     if (current == null) return;
+    final target = aimTarget;
+    final end = target?.center ?? to;
+    final next = (
+      from: current.from,
+      to: guide == null ? _local(end) : end,
+      clearance: target == null ? 0.0 : target.shortestSide * .41 + 6,
+    );
     if (guide != null) {
-      guide!((from: current.from, to: to));
+      guide!(next);
     } else {
-      sight.value = (from: current.from, to: _local(to));
+      sight.value = next;
     }
   }
 
   void stop() {
     if (dragging) guide?.call(null);
     _drag = null;
+    aimTarget = null;
     if (_disposed) return;
     hot.value = null;
     sight.value = null;
@@ -544,45 +553,7 @@ class PickSource extends StatelessWidget {
         data: source,
         maxSimultaneousDrags: input.dragging ? 0 : 1,
         dragAnchorStrategy: pointerDragAnchorStrategy,
-        feedback: FractionalTranslation(
-          translation: const Offset(-.5, -.5),
-          child: IgnorePointer(
-            child: Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.center,
-              children: [
-                const Icon(
-                  Icons.center_focus_strong,
-                  size: 36,
-                  color: Tone.gold,
-                  shadows: [Shadow(color: Colors.black, blurRadius: 6)],
-                ),
-                Positioned(
-                  bottom: 56,
-                  child: ValueListenableBuilder(
-                    valueListenable: input.hint,
-                    builder: (_, text, _) => text.isEmpty
-                        ? const SizedBox.shrink()
-                        : Material(
-                            color: Tone.deep,
-                            borderRadius: corners,
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: Text(
-                                text,
-                                style: const TextStyle(
-                                  color: Tone.gold,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                          ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        feedback: const SizedBox.shrink(),
         onDragStarted: begin,
         onDragUpdate: (e) => input.aim(e.globalPosition),
         onDragEnd: (_) => input.end(source),
@@ -645,7 +616,11 @@ class AimPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final aim = sight.value;
     if (aim == null || (aim.to - aim.from).distance < 14) return;
-    final a = aim.from, b = aim.to;
+    // Keep the arc off both cards' damage numbers on a direct hit.
+    final delta = aim.to - aim.from;
+    final margin = math.min(aim.clearance, delta.distance * .38);
+    final gap = delta / delta.distance * margin;
+    final a = aim.from + gap, b = aim.to - gap;
     final bend = math.min(100.0, (a - b).distance * .24);
     final path = Path()
       ..moveTo(a.dx, a.dy)
@@ -653,7 +628,7 @@ class AimPainter extends CustomPainter {
         a.dx,
         a.dy - bend,
         b.dx - (b.dx - a.dx) * .23,
-        b.dy - bend,
+        margin > 0 ? b.dy + (a.dy - b.dy) * .25 : b.dy - bend,
         b.dx,
         b.dy,
       );
@@ -669,7 +644,7 @@ class AimPainter extends CustomPainter {
         ..strokeWidth = 3
         ..color = Tone.gold,
     );
-    canvas.drawCircle(b, 22, edge..strokeWidth = 2);
+    if (margin == 0) canvas.drawCircle(b, 22, edge..strokeWidth = 2);
     canvas.drawCircle(a, 5, edge..style = PaintingStyle.fill);
     final metric = path.computeMetrics().first;
     final tangent = metric.getTangentForOffset(metric.length - 4);

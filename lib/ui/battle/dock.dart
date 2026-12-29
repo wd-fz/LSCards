@@ -34,10 +34,15 @@ String describeAction(
   }
   if (action is Advance) return '${c.tr('ui.advance')} · ${gap(action.slot)}';
   if (action is Play) {
+    final hit = action.target == null
+        ? null
+        : previewHits(pack.rules, v, action)[action.target];
     return [
       c.tr(action.slot == null ? 'ui.play' : 'ui.deploy'),
       if (action.slot != null) gap(action.slot!),
       if (action.target != null) name(action.target!),
+      if (hit != null && hit.loss != null)
+        '${hqLoss(c, hit.loss!)}${hit.uncertain ? " ?" : ""}',
     ].join(' · ');
   }
   return '';
