@@ -47,6 +47,10 @@ def downloads(tab, live=False):
     tab.expect('网页版已缓存，可在此浏览器离线重开')
     page.wait_for_function('navigator.serviceWorker.controller != null', timeout=90000)
     requests.clear()
+    # Playwright still serves intercepted routes when the context is
+    # offline. Fail those requests too, including the Pages fallback.
+    if fixture:
+        fixture.offline = True
     tab.context.set_offline(True)
     tab.open(reload=True)
     tab.expect('中国与日本')

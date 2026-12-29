@@ -128,6 +128,7 @@ class _OfficialShopState extends ConsumerState<OfficialShop> {
     final selectedFilter = filters.contains(_filter) ? _filter : '全部';
     final query = _search.text.trim().toLowerCase();
     final shown = mods.where((m) {
+      if (_loading && catalog == null && selectedFilter != '已安装') return false;
       final i = m.info;
       if (selectedFilter != '已安装' &&
           listed != null &&
@@ -277,7 +278,13 @@ class _OfficialShopState extends ConsumerState<OfficialShop> {
                           image: _image,
                           open: () => push<void>(
                             context,
-                            _OfficialDetails(mod: m, image: _image),
+                            _OfficialDetails(
+                              mod: m,
+                              image: _image,
+                              withdrawn:
+                                  listed != null &&
+                                  !listed.contains(m.info.slug),
+                            ),
                           ),
                         );
                         final start = (i - 1) * (wide ? 2 : 1);

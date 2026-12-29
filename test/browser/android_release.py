@@ -297,7 +297,7 @@ def check_official(browser):
         restart()
         active()
         tap('战术训练')
-        find('已完成 0 / 28')
+        find('已完成 0 / 31')
         print('PASS • Android cold boot with installed mod and no default network', flush=True)
     finally:
         adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable')

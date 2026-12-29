@@ -94,6 +94,31 @@ void main() {
     },
   );
 
+  testWidgets(
+    'withdrawn release warns before uninstall, supports local copies and never offers a redownload',
+    (t) async {
+      final repo = await open(
+        t,
+        const Size(1280, 800),
+        combined: true,
+        retired: true,
+      );
+      await press(t, 'official-filter-已安装');
+      await press(t, 'official-buoy');
+      expect(find.textContaining('此模组已下架'), findsOneWidget);
+      await press(t, 'official-copy');
+      expect(repo.mods.single.profile.title, '夜航信标');
+      await press(t, 'official-uninstall');
+      expect(find.textContaining('卸载后无法从官方仓库重新下载'), findsOneWidget);
+      await t.tap(find.text('确认卸载'));
+      await t.pumpAndSettle();
+      expect(repo.installed, isEmpty);
+      expect(repo.mods, hasLength(1));
+      expect(control('official-install'), findsNothing);
+      expect(find.text('此版本已下架'), findsOneWidget);
+    },
+  );
+
   for (final viewport in [const Size(320, 568), const Size(1280, 800)]) {
     testWidgets(
       'combined-only directory keeps withdrawn installs in the local filter $viewport',

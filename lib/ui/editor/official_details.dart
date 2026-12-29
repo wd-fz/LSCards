@@ -1,7 +1,12 @@
 part of 'official_shop.dart';
 
 class _OfficialDetails extends ConsumerStatefulWidget {
-  const _OfficialDetails({required this.mod, required this.image});
+  const _OfficialDetails({
+    required this.mod,
+    required this.image,
+    required this.withdrawn,
+  });
+  final bool withdrawn;
   final OfficialMod mod;
   final _LoadImage image;
 
@@ -92,7 +97,9 @@ class _OfficialDetailsState extends ConsumerState<_OfficialDetails> {
     if (!await ask(
           context,
           '卸载此版本？',
-          '将移除「${item.release.info.title}」v${item.release.version} 的安装文件。其他版本、卡组、训练进度和战绩都会保留。',
+          widget.withdrawn
+              ? '此模组已下架，卸载后无法从官方仓库重新下载。建议先创建副本。确定移除「${item.release.info.title}」v${item.release.version} 的安装文件吗？卡组、训练和战绩会保留。'
+              : '将移除「${item.release.info.title}」v${item.release.version} 的安装文件。其他版本、卡组、训练进度和战绩都会保留。',
           confirm: '确认卸载',
         ) ||
         !mounted) {
@@ -159,9 +166,18 @@ class _OfficialDetailsState extends ConsumerState<_OfficialDetails> {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          if (unavailable)
+                          if (widget.withdrawn) ...[
                             const _Callout(
-                              '未能读取此安装文件。可先停用，再卸载并重新安装，存档会保留。',
+                              '此模组已下架。卸载或换设备前，请先创建副本并导出。',
+                              warn: true,
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          if (unavailable)
+                            _Callout(
+                              widget.withdrawn
+                                  ? '未能读取此安装文件。请保留存档和备份。'
+                                  : '未能读取此安装文件。可先停用，再卸载并重新安装，存档会保留。',
                               warn: true,
                             )
                           else if (!_version.compatible)
@@ -397,7 +413,9 @@ class _OfficialDetailsState extends ConsumerState<_OfficialDetails> {
             ),
             const SizedBox(height: 8),
             LinearProgressIndicator(value: _progress),
-          ] else if (item == null)
+          ] else if (item == null && widget.withdrawn)
+            const Text('此版本已下架', style: TextStyle(color: Tone.secondary))
+          else if (item == null)
             Align(
               alignment: Alignment.centerRight,
               child: FilledButton.icon(
