@@ -81,10 +81,19 @@ Future<void> workshopFlow(
   await screenshot?.call(t, 'editor');
   await press(t, 'new-card');
   await enter(t, 'edit-title', '海峡联络队');
+  // Compact windows show the editor and its diagnostic preview in
+  // separate tabs. Check the actual preview for both cost values.
+  final tabbed = control('choice-preview').evaluate().isNotEmpty;
   await enter(t, 'stat-cost', '0');
+  if (tabbed) await press(t, 'choice-preview');
+  expect(control('lint-count'), findsOneWidget);
   expect(control('lint-cost.free'), findsOneWidget);
+  if (tabbed) await press(t, 'choice-edit');
   await enter(t, 'stat-cost', '2');
+  if (tabbed) await press(t, 'choice-preview');
+  expect(control('lint-count'), findsOneWidget);
   expect(control('lint-cost.free'), findsNothing);
+  if (tabbed) await press(t, 'choice-edit');
 
   await press(t, 'choice-effects');
   await press(t, 'ability-add');
@@ -101,6 +110,10 @@ Future<void> workshopFlow(
   await reveal(t, 'drag-effect-0-1');
   final first = control('drag-effect-0-0');
   final second = control('drag-effect-0-1');
+  if (tabbed) {
+    await Scrollable.ensureVisible(t.element(first), alignment: .25);
+    await t.pumpAndSettle();
+  }
   expect(first.hitTestable(), findsOneWidget);
   expect(second.hitTestable(), findsOneWidget);
   final from = t.getCenter(first);

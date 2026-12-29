@@ -61,9 +61,11 @@ void main() {
 
     await press(t, 'home-editor');
     await press(t, 'official-shop');
+    // The store builds rows lazily. At 800x600 the last row is initially
+    // off screen. Check the signed header before filtering the list.
     await awaitResult(
-      () => control('official-relay').evaluate().isNotEmpty,
-      'catalog',
+      () => find.text('已验签').evaluate().isNotEmpty,
+      'signed catalog',
     );
     expect(find.text('已验签'), findsOneWidget);
     final catalog = (await source.cached())!;
@@ -71,6 +73,9 @@ void main() {
         .singleWhere((m) => m.info.slug == 'relay')
         .versions;
     await press(t, 'official-filter-玩法');
+    await enter(t, 'official-search', '信号群岛');
+    expect(control('official-relay'), findsOneWidget);
+    expect(control('official-buoy'), findsNothing);
     await press(t, 'official-relay');
     expect(find.text('官方只读'), findsOneWidget);
     Future<void> choose(String version) async {

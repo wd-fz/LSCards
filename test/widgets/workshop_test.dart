@@ -1,4 +1,4 @@
-import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/rendering.dart' show RenderParagraph, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/state/desk.dart';
@@ -85,6 +85,25 @@ void main() {
     );
     expect(restored.initial.pack.rulesHash, saved.rulesHash);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('workshop diagnostics, trial and personal copies at 800x600', (
+    t,
+  ) async {
+    final disk = Exchange();
+    final store = MemoryStore();
+    await store.put('sound', 'off');
+    await store.put('fast', 'on');
+    final data = await GameResources.load(base, store);
+    await mount(
+      t,
+      null,
+      data: data,
+      viewport: const Size(800, 600),
+      files: disk,
+    );
+    await workshopFlow(t, disk);
+    expect(data.repository.mods, hasLength(2));
   });
 
   testWidgets('new compound card, linter, drag, trial, export and import', (

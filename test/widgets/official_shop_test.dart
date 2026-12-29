@@ -99,6 +99,7 @@ void main() {
 
   for (final viewport in const [
     Size(1280, 800),
+    Size(800, 600),
     Size(390, 844),
     Size(320, 568),
     Size(844, 390),
