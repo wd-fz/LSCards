@@ -45,10 +45,12 @@
 | 邀请码 | 安全随机生成，字符表 `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`，共 10 位 |
 | 房间层 | `v = 1`，新增房间消息单独演进 |
 | [ActionEnvelope 与 MatchHello](../lib/network/envelope.dart) | `protocol = 2`，`rulesRevision = 5`，与 1.4 的存档编码兼容 |
-| 规则 | `KPack.rulesHash` 必须完全一致。`cosmeticHash` 不同会提示，可继续 |
+| 规则 | `KPack.networkRulesHash` 必须完全一致。`cosmeticHash` 不同会提示，可继续 |
 | 消息 | UTF-8 JSON 文本，每个客户端帧最多 8192 字节。重连快照允许更大，客户端限制约 1.5 MiB、4096 个动作 |
 | 心跳 | 连接后约每 22 秒发送文本 `ping`，返回 `pong`。Worker 由 Hibernation API 自动处理。约 55 秒未收到消息时，在下一次心跳检测断线 |
 | 探活 | `GET https://lscards-api.wd-fz.org/health` 返回服务名、房间层、操作协议和规则版本，不产生房间 |
+
+1.17.2 修正 PK36 CN 的亡计。含该效果的牌库使用新的联机规则摘要，避免两端对复制是否回手得出不同结果。基础牌库及不含该效果的模组仍使用原来的 `rulesHash`。本地存档继续使用原来的键，旧对局中已经发生的动作按当时的规则核验，续局后的新动作采用修正规则。
 
 1.10.0 新增卡牌效果 `destroyCapacity`，沿用规则修订 5。内置卡包的规则哈希已变，双方需使用新版卡包。摧毁槽的实际变化量作为有符号的 `capacity` 事件在各端计算，重连按相同的行动顺序还原，不单独发送资源变动消息。
 

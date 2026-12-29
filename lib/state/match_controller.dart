@@ -116,6 +116,7 @@ final class MatchController {
     this.legacy,
     this._oldLineupHash,
     this._cappedThrough,
+    this._pk36Through = 0,
   }) : _engine = GameEngine(_pack.rules),
        _history = history {
     _remember(restoredEvents);
@@ -154,6 +155,7 @@ final class MatchController {
       transport ?? LocalLoopbackTransport(),
       log.actions.toList(),
       legacy: log.prefix,
+      pk36Through: log.pk36Through,
       cappedThrough: log.rulesRevision == 3 || log.rulesRevision == 4
           ? log.cappedCount
           : log.cappedThrough,
@@ -179,6 +181,7 @@ final class MatchController {
   KPack get pack => _pack;
   final String? _oldLineupHash;
   final int? _cappedThrough;
+  final int _pk36Through;
   final Lineup? _lineup;
   final GameEngine _engine;
   final MatchTransport _wire;
@@ -223,7 +226,7 @@ final class MatchController {
   );
   MatchHello get hello => MatchHello(
     matchId: matchId,
-    rulesHash: _pack.rulesHash,
+    rulesHash: _pack.networkRulesHash,
     cosmeticHash: _pack.cosmeticHash,
     stateHash: stateHash,
   );
@@ -245,6 +248,7 @@ final class MatchController {
       actions: _history,
       legacy: legacy,
       cappedThrough: _cappedThrough,
+      pk36Through: _pk36Through,
       finalHash: stateHash,
     );
   }

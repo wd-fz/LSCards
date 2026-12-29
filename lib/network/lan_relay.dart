@@ -170,7 +170,7 @@ final class _Relay {
       'protocol',
     );
     _check(data['rulesRevision'] == battleRulesRevision, 'rules');
-    _check(data['rulesHash'] == pack.rulesHash, 'pack');
+    _check(data['rulesHash'] == pack.networkRulesHash, 'pack');
     final key = data['key'] as String;
     final art = data['cosmeticHash'] as String;
     final op = Admission.values.byName(data['op'] as String);

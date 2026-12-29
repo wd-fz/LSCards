@@ -183,6 +183,7 @@ final class GameEngine {
     Side actor,
     GameAction action, {
     bool allowOffTurnResign = false,
+    bool replayOldPk36 = false,
     List<RuleTrace>? trialTrace,
   }) {
     Transition rejected(String code) => Transition(state, [
@@ -208,6 +209,7 @@ final class GameEngine {
       ExecutionBudget(maxDepth: maxDepth, steps: maxSteps),
       _creditRules,
       trialTrace,
+      replayOldPk36,
     );
     try {
       if (concede) {
@@ -231,7 +233,15 @@ final class GameEngine {
 /// This transient transaction is local to one apply(). All published states,
 /// including every value that can be retained by a replay, are immutable.
 final class _Resolution {
-  _Resolution(this.s, this.rules, this.budget, this.creditRules, this.trace);
+  _Resolution(
+    this.s,
+    this.rules,
+    this.budget,
+    this.creditRules,
+    this.trace,
+    this.replayOldPk36,
+  );
+  final bool replayOldPk36;
   final List<RuleTrace>? trace;
   final CreditRules creditRules;
   bool get legacy => creditRules == CreditRules.v2;

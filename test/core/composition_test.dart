@@ -39,6 +39,27 @@ void main() {
   test('两国可分别启用，按所属国编入山本五十六，合用时还原 1.12 排序和回放', () async {
     final cn = base.withMod(china);
     final jp = base.withMod(japan);
+    expect(base.networkRulesHash, base.rulesHash);
+    expect(jp.networkRulesHash, jp.rulesHash);
+    expect(cn.networkRulesHash, isNot(cn.rulesHash));
+    expect(both.networkRulesHash, isNot(both.rulesHash));
+    expect(china.networkRulesHash, isNot(china.rulesHash));
+    expect(combinedMod.networkRulesHash, isNot(combinedMod.rulesHash));
+    expect(japan.networkRulesHash, japan.rulesHash);
+    for (final p in [china, cn, combinedMod, both]) {
+      expect(p.description('china.pk36'), contains('-2/-2 后防御大于 0'));
+    }
+    final originalLocale = cn.locales['zh_CN']!['text.china.pk36'];
+    expect(originalLocale, contains('将−2−2的复制加入手牌'));
+    final custom = cn.change({
+      'locale/zh_CN.json': jsonBytes({
+        ...cn.locales['zh_CN']!,
+        'text.china.pk36': '自定义说明',
+      }),
+    });
+    expect(custom.description('china.pk36'), '自定义说明');
+    expect(custom.rulesHash, cn.rulesHash);
+    expect(custom.networkRulesHash, cn.networkRulesHash);
     expect(cn.rules.cards, hasLength(556));
     expect(cn.rules.cards.containsKey('china.yamamoto'), isFalse);
     expect(cn.rules.factions.containsKey('japan'), isFalse);

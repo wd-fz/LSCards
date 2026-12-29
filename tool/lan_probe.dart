@@ -46,7 +46,7 @@ Future<void> main(List<String> args) async {
     );
   } else {
     final room = (await discoverRooms()).single;
-    if (room.rules != pack.rulesHash ||
+    if (room.rules != pack.networkRulesHash ||
         room.address.split(':').first != '192.168.72.1') {
       throw StateError('Wrong room');
     }
