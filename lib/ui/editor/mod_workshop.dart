@@ -171,7 +171,8 @@ class _LibraryState extends _Page<ModWorkshop> {
   });
 
   Widget _shortcuts(Desk state, Map<String, String> titles, bool compact) {
-    final selected = _target ?? state.slot;
+    final selected =
+        _target ?? (state.slot == PackRepository.webSlot ? '' : state.slot);
     final entry = selected == ''
         ? null
         : state.mods.where((e) => e.slot == selected).firstOrNull ??
@@ -400,6 +401,10 @@ class _LibraryState extends _Page<ModWorkshop> {
                 ),
               ),
               const SizedBox(height: 20),
+              if (data.repository.hasWebMod) ...[
+                _webMod(state.slot == PackRepository.webSlot),
+                const SizedBox(height: 20),
+              ],
               Row(
                 children: [
                   Text(context.tr('mod.mine'), style: heading(19)),
@@ -454,6 +459,24 @@ class _LibraryState extends _Page<ModWorkshop> {
       ),
     );
   }
+
+  Widget _webMod(bool active) => Material(
+    color: Tone.panel,
+    shape: RoundedRectangleBorder(
+      borderRadius: corners,
+      side: BorderSide(color: active ? Tone.mint : Tone.stroke),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: SwitchListTile(
+      key: const ValueKey('web-deepshawn'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      secondary: Icon(Icons.public, color: active ? Tone.mint : Tone.gold),
+      title: Text('中国与日本', style: heading(17)),
+      subtitle: const Text('网页内置模组 · DeepShawn'),
+      value: active,
+      onChanged: (enabled) => use(enabled ? PackRepository.webSlot : null),
+    ),
+  );
 
   Widget _item(ModEntry m, int i, bool active, bool small, String displayName) {
     final info = m.profile;

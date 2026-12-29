@@ -1,5 +1,6 @@
-"""Import a real workshop archive without fetching a bundled expansion."""
+"""Check lazy web mod loading, switching and independent file imports."""
 import argparse
+import re
 from conversion import find
 from support import ROOT, Tab, start_browser
 
@@ -15,11 +16,32 @@ def check(tab):
         tab.home()
         tab.button('模组工坊')
         tab.expect('我的模组')
+        tab.expect('网页内置模组')
         tab.expect(f'{count} 张牌')
         assert '阵营附加包' not in page.locator('body').aria_snapshot()
 
+    switch = page.get_by_role('switch', name=re.compile('中国与日本'))
     workshop(407)
+    assert not switch.is_checked()
+    assert packs == {'harbor.kpack'}, packs
     tab.capture('stock')
+    switch.click(force=True)
+    tab.expect('604 张牌')
+    tab.expect('还没有本地模组')
+    assert packs == {'harbor.kpack', 'deepshawn.kpack'}, packs
+    workshop(604)
+    assert switch.is_checked()
+    tab.capture('web-mod')
+    tab.home()
+    find(page, '战术训练').click(force=True)
+    tab.expect('已完成 0 / 31')
+    workshop(604)
+    switch.click(force=True)
+    tab.expect('407 张牌')
+    packs.clear()
+    workshop(407)
+    assert not switch.is_checked()
+    assert packs == {'harbor.kpack'}, packs
     page.once('filechooser', lambda dialog: dialog.set_files(ROOT / 'mods/deepshawn.kpack'))
     tab.button('导入模组')
     tab.expect('中国与日本')
@@ -29,6 +51,7 @@ def check(tab):
     tab.button('启用')
     tab.expect('停用')
     workshop(604)
+    assert not switch.is_checked()
     tab.capture('combined')
     tab.home()
     find(page, '战术训练').click(force=True)
@@ -42,7 +65,7 @@ def check(tab):
     tab.expect('已完成 0 / 28')
     assert packs == {'harbor.kpack'}, packs
     assert not tab.errors, tab.errors
-    print(tab.renderer, 'PASS: local import, reload, 407 -> 604 -> 407, 31 -> 28 lessons', flush=True)
+    print(tab.renderer, 'PASS: web mod, local import, reload, 407 -> 604 -> 407, 31 -> 28 lessons', flush=True)
 
 
 if __name__ == '__main__':

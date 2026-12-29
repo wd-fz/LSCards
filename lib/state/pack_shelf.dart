@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show AssetBundle;
 
 import '../core/core.dart';
 import '../pack/kpack.dart';
@@ -114,9 +115,16 @@ final class ModEntry {
 /// The small index is written last. Until that succeeds, all old files and
 /// the selected mod remain usable, even if disk space or quota runs out.
 final class PackRepository {
-  PackRepository(this.shelf, {this.worker = false});
+  PackRepository(this.shelf, {this.worker = false, this.webAssets});
   final PackShelf shelf;
   final bool worker;
+
+  // A read-only slot outside the random local IDs. Its decks and checkpoints
+  // survive switching mods, even if an identical imported copy is deleted.
+  static const webSlot = 'web-deepshawn';
+  final AssetBundle? webAssets;
+  bool get hasWebMod => webAssets != null;
+  bool get activeLegacy => _active == _legacy;
   bool _loaded = false, _writing = false;
   Uint8List? _index;
   List<ModEntry> _mods = const [];
@@ -156,15 +164,27 @@ final class PackRepository {
       // 1.13 stored optional bundle switches here. Keep the mod slots only.
       _index = index;
       _mods = List.unmodifiable(items);
-      _active = active;
+      _active = active == null && hasWebMod && json['webMod'] == webSlot
+          ? webSlot
+          : active;
       _loaded = true;
     }
     return _active == null ? null : await open(_active!);
   }
 
-  Future<Uint8List> archive(String slot) async =>
-      await shelf.read(entry(slot).blob) ??
-      (throw const FormatException('Missing mod file'));
+  Future<Uint8List> archive(String slot) async {
+    if (slot == webSlot) {
+      final bundle = webAssets;
+      if (bundle == null) throw ModIssue.missing;
+      try {
+        return Uint8List.sublistView(await bundle.load('mods/deepshawn.kpack'));
+      } on FlutterError {
+        throw const FormatException('Unavailable web mod');
+      }
+    }
+    return await shelf.read(entry(slot).blob) ??
+        (throw const FormatException('Missing mod file'));
+  }
 
   Future<KPack> open(String slot) async => decode(await archive(slot));
 
@@ -180,7 +200,9 @@ final class PackRepository {
     try {
       final next = jsonBytes({
         'version': 1,
-        'active': active,
+        // Older clients only accept local IDs in the active field.
+        'active': active == webSlot ? null : active,
+        if (active == webSlot) 'webMod': webSlot,
         'mods': mods.map((m) => m.toJson()).toList(),
       });
       if (next.length > 2 * 1024 * 1024) {

@@ -44,7 +44,7 @@ final class GameResources {
     try {
       selected = await repo.read();
       active ??= selected;
-      if (selected != null && repo.entry(repo.activeSlot!).legacy) {
+      if (selected != null && repo.activeLegacy) {
         await _migrateLegacy(store, repo.activeSlot!, selected);
       }
     } catch (_) {
