@@ -5,6 +5,7 @@ import '../../core/core.dart';
 import '../../deck/deck.dart';
 import '../../pack/kpack.dart';
 import '../../state/desk.dart';
+import '../../state/mod_download.dart';
 import '../../state/pack_shelf.dart';
 import '../../state/workshop_files.dart';
 import '../cards/art.dart';
@@ -18,11 +19,13 @@ import 'mod_forms.dart';
 import 'workshop.dart';
 
 part 'mod_overview.dart';
+part 'mod_downloads.dart';
 
 /// The original pack is read-only. Only selecting a mod updates the current
 /// game. Opening, importing or editing an inactive copy never switches it.
 class ModWorkshop extends ConsumerStatefulWidget {
-  const ModWorkshop({super.key});
+  const ModWorkshop({super.key, this.startDownload = ModDownload.new});
+  final ModDownload Function(FactionMod) startDownload;
   @override
   ConsumerState<ModWorkshop> createState() => _LibraryState();
 }
@@ -117,6 +120,14 @@ abstract class _Page<T extends ConsumerStatefulWidget>
 class _LibraryState extends _Page<ModWorkshop> {
   // The editing destination is independent of the currently enabled pack.
   String? _target;
+
+  Future<void> _downloads() async {
+    final slot = await showDialog<String>(
+      context: context,
+      builder: (_) => _Downloads(widget.startDownload),
+    );
+    if (mounted && slot != null) await use(slot);
+  }
 
   Future<void> _quickFaction(ModEntry? entry) => run(() async {
     final original = entry == null
@@ -415,6 +426,13 @@ class _LibraryState extends _Page<ModWorkshop> {
                   ),
                   const SizedBox(width: 14),
                   const Expanded(child: Divider()),
+                  const SizedBox(width: 8),
+                  TextButton.icon(
+                    key: const ValueKey('mod-downloads'),
+                    onPressed: _downloads,
+                    icon: const Icon(Icons.cloud_download_outlined, size: 20),
+                    label: const Text('下载模组'),
+                  ),
                 ],
               ),
               const SizedBox(height: 6),

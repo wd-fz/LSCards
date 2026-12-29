@@ -99,7 +99,7 @@ void main() {
     expect(assets.reads, reads);
   });
 
-  testWidgets('旧中日卡组按平台提示网页开关或文件导入', (t) async {
+  testWidgets('旧中日卡组按平台提示网页开关或应用内下载', (t) async {
     final full = base.withMod(raw).restoredCatalog!;
     final deck = presets(full).firstWhere((d) => d.faction == 'china');
     for (final web in [true, false]) {
@@ -114,7 +114,7 @@ void main() {
       await mount(t, null, data: data);
       await press(t, 'home-decks');
       expect(
-        find.textContaining(web ? '开启「中国与日本」' : '导入并启用对应模组'),
+        find.textContaining(web ? '开启「中国与日本」' : '下载并启用「中国」'),
         findsOneWidget,
       );
       expect(assets.reads, 0);

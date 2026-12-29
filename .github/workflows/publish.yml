@@ -125,6 +125,9 @@ jobs:
           cmp assets/harbor.kpack build/web/assets/assets/harbor.kpack
           cmp mods/deepshawn.kpack build/web/assets/mods/deepshawn.kpack
           test "$(find build/web -name '*.kpack' -type f | wc -l)" -eq 2
+          # Separate, on-demand downloads. They are not Flutter assets.
+          mkdir -p build/web/mods
+          cp mods/china.kpack mods/japan.kpack build/web/mods/
           cmp web/pack_storage.js build/web/pack_storage.js
           cmp web/aim.js build/web/aim.js
           version="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
@@ -137,7 +140,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/qa"
           "$RUNNER_TEMP/qa/bin/pip" install -q playwright==1.62.0
           tool/with_worker.sh "$RUNNER_TEMP/qa/bin/python" tool/test_web_pair.py
-      - name: Switch the bundled web mod, import a copy and restore stock in both renderers
+      - name: Download the CN and JP mods, switch the web bundle and restore stock in both renderers
         run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/external_mod.py'
       - name: Author, diagnose and export a custom rule in both web renderers
         run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/rules.py'
@@ -244,6 +247,11 @@ jobs:
             sleep 15
           done
           test "$current" = "$expected"
+          for mod in china japan; do
+            curl -fsS --retry 4 --retry-all-errors --max-time 45 \
+              "https://cards.wd-fz.org/mods/$mod.kpack?build=$GITHUB_SHA" -o "$RUNNER_TEMP/$mod.kpack"
+            cmp "mods/$mod.kpack" "$RUNNER_TEMP/$mod.kpack"
+          done
           "$RUNNER_TEMP/qa/bin/python" tool/test_web_pair.py
 
   android:

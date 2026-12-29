@@ -14,6 +14,10 @@
 
 ![枫林哨兵、震地榴弹炮、冰锤突击坦克和燃云飞行队的完整卡面](docs/images/rank-lineup.webp)
 
+## 1.17.3 · 应用内下载阵营模组
+
+打开 **模组工坊 → 下载模组**，选择 **中国 CN** 或 **日本 JP**。下载完成后点「启用」，也可以稍后在「我的模组」里离线启用。下载不会切换正在使用的牌库。查看[模组文件](mods/)。
+
 ## 1.17.2 · PK36 CN 修复
 
 中国模组中的 PK36 CN 亡计在减去 2 点防御后，仅当剩余防御大于 0 时复制回手。旧对局按原规则核验已记录动作，续局的新操作采用修复后的规则。含该效果的牌库联机需要双方升级；其他牌库的联机规则摘要不变。已导入的官方模组无需重新导入，网页版内置中日合包继续可用。
@@ -22,7 +26,7 @@
 
 打开 **模组工坊 → 中国与日本** 即可启用 DeepShawn 的中日合包。开关默认关闭，首次启用时才下载。刷新网页会保留选择。关闭开关或点「恢复内置」可回到基础牌库。
 
-Android 等客户端仍可[下载模组](#1140--独立阵营模组)后手动导入。跨端联机时，网页内置合包与同版本的 `deepshawn.kpack` 可以一起玩。
+Android 等客户端仍可[下载合包](#1140--独立阵营模组)后手动导入。跨端联机时，网页内置合包与同版本的 `deepshawn.kpack` 可以一起玩。
 
 ## 1.17.0 · 积木编程与网页战斗
 
@@ -64,13 +68,13 @@ on enterFront {
 
 ## 1.14.0 · 独立阵营模组
 
-基础牌库包含 10 个阵营、390 张可组牌和 28 关训练。下表提供中日合包和两个单国包。网页版内置其中的合包，单国包仍需导入。
+基础牌库包含 10 个阵营、390 张可组牌和 28 关训练。网页版内置中日合包，各平台都可在工坊下载单国包。也可使用下表中的文件手动导入。
 
 | 模组 | 可组牌 | 预组 | 启用后的训练 |
 | --- | ---: | ---: | --- |
-| [中国与日本](https://github.com/wd-fz/LSCards/releases/download/v1.14.0/deepshawn.kpack) | 177 | 5 | 31 关，含两场中日对战 |
-| [中国](https://github.com/wd-fz/LSCards/releases/download/v1.14.0/china.kpack) | 130 | 3 | 29 关 |
-| [日本](https://github.com/wd-fz/LSCards/releases/download/v1.14.0/japan.kpack) | 47 | 2 | 28 关 |
+| [中国与日本](https://github.com/wd-fz/LSCards/releases/latest/download/deepshawn.kpack) | 177 | 5 | 31 关，含两场中日对战 |
+| [中国](https://github.com/wd-fz/LSCards/releases/latest/download/china.kpack) | 130 | 3 | 29 关 |
+| [日本](https://github.com/wd-fz/LSCards/releases/latest/download/japan.kpack) | 47 | 2 | 28 关 |
 
 普通模组与内置内容独立保存。新建空模组不会替换内置牌，空阵营也不会成为组牌默认选项。需要改内置牌时，请使用「扩展内置」编辑副本。
 

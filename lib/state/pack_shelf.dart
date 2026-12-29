@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show AssetBundle;
 
 import '../core/core.dart';
 import '../pack/kpack.dart';
+import 'mod_download.dart';
 
 /// Keys are generated locally. Neither a file name nor a mod ID from an
 /// import is ever used as a path. "active" is the original 1.2.0 slot.
@@ -64,14 +65,23 @@ final class ModEntry {
     this.profile,
     this.cards,
     this.factions,
+    this.downloadSha,
   );
-  factory ModEntry.of(String slot, String blob, KPack pack) => ModEntry._(
+  factory ModEntry.of(
+    String slot,
+    String blob,
+    KPack pack, {
+    String? downloadSha,
+  }) => ModEntry._(
     slot,
     blob,
     ModProfile.read(pack),
     pack.rules.cards.length,
     pack.rules.factions.length,
+    downloadSha,
   );
+  // Imports and edits are independent copies even if they reuse an author's ID.
+  final String? downloadSha;
   final String slot, blob;
   final ModProfile profile;
   final int cards, factions;
@@ -87,6 +97,7 @@ final class ModEntry {
     'summary': profile.summary,
     'cards': cards,
     'factions': factions,
+    if (downloadSha != null) 'downloadSha': downloadSha,
   };
 
   factory ModEntry.fromJson(Json j) {
@@ -108,6 +119,7 @@ final class ModEntry {
       ),
       j['cards'] as int,
       j['factions'] as int,
+      j['downloadSha'] as String?,
     );
   }
 }
@@ -248,9 +260,35 @@ final class PackRepository {
     }
   }
 
-  Future<ModEntry> add(KPack pack) async {
-    final entry = ModEntry.of(_key(), _key(), pack);
-    final bytes = await encode(pack);
+  Future<ModEntry> add(KPack pack) async => _add(pack, await encode(pack));
+
+  Future<ModEntry?> download(
+    ModDownload request,
+    void Function(int) progress,
+  ) async {
+    final mod = request.mod;
+    ModEntry? installed() =>
+        _mods.where((e) => e.downloadSha == mod.sha).firstOrNull;
+    final existing = installed();
+    if (existing != null) return existing;
+    final bytes = await request.fetch(progress);
+    if (request.cancelled) return null;
+    final pack = await decode(bytes);
+    if (request.cancelled) return null;
+    if (pack.id != 'deepshawn.${mod.name}' ||
+        pack.rules.factions.keys.singleOrNull != mod.name) {
+      throw const FormatException('Unexpected faction mod');
+    }
+    // Preserve the verified archive verbatim. Do not select it automatically.
+    return installed() ?? await _add(pack, bytes, downloadSha: mod.sha);
+  }
+
+  Future<ModEntry> _add(
+    KPack pack,
+    Uint8List bytes, {
+    String? downloadSha,
+  }) async {
+    final entry = ModEntry.of(_key(), _key(), pack, downloadSha: downloadSha);
     await _commit([entry, ..._mods], _active, file: entry.blob, bytes: bytes);
     return entry;
   }
