@@ -42,6 +42,12 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - `rules/cards.json` 中的 `script` 和 `keywords` 都是可选字段。`rules/keywords.json` 存储共享定义，按编号调度后执行单卡脚本。原始 `resistance` 层数在读取时映射到统一定义，旧包不写入新字段。显式定义或脚本使用模组引擎格式 2 和单卡分享格式 LSC2。规则哈希覆盖代码、绑定和定义，读入时重新解析，文件不能提供字节码。`mod:` 计数和 `kw:` 在场层数通过原状态序列化路径保存。
 - [信号群岛](tool/example_script.dart)是独立的可运行样例。用 `dart tool/script_reference.dart --check` 检查接口表和教程语法。[教程回归](test/core/script_guide_test.dart)直接从 Markdown 提取代码并在引擎里验证。跨端验收见[部署说明](docs/DEPLOYMENT.md)。
 
+### 可视化编程
+
+[积木树](lib/core/script/blocks.dart)是源代码的可编辑视图。打开画布时，原有扫描器和解析器记录注释和每个语法节点的源码范围。没有结构修改时保留原始字节。修改后由[写入器](lib/core/script/block_edit.dart)按运算优先级发射源码，重新检查解析预算。每次编辑保留未改动子树的身份，插入副本则创建新的节点。尚未写完事件的函数或手选目标可暂存于编辑会话内，进入对局仍须通过正常的编译和卡包校验。
+
+[作用域分析](lib/core/script/block_scope.dart)根据插入位置计算可见的绑定、循环上下文和插槽类型。重命名沿实际声明更新引用，函数参数按原索引迁移实参。[积木库](lib/pack/block_catalog.dart)从 ScriptApi、当前模组和局部定义生成候选项。界面、查找、诊断和试算共用源码偏移。[画布](lib/ui/editor/block_studio.dart)对长动作列表分段显示，源码预览仅构建视窗内的行。视图状态、剪贴板和历史记录均留在编辑会话中，模组、回放和联机协议没有新增字段。
+
 ## 工坊高级规则
 
 [模板库](lib/pack/recipes.dart)、[专属规则拆解](lib/pack/expansions.dart)和[规则文本](lib/pack/rule_source.dart)产生同一种 [Ability](lib/core/tcte/nodes.dart) 列表。拆解只作用于正在编辑的草稿，不重写已下载的模组。名称索引从卡牌与当前草稿汇总，复制能力时一并保留相互依赖的分支。[校验器](lib/pack/program_lint.dart)在保存、文件导入和试算时检查引用、上下文、时机与数值范围。文本模式另行拒绝未知字段，只允许传递能力列表。
@@ -57,6 +63,12 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 [工坊教程](docs/ADVANCED_EDITOR.md) · [卡包结构](docs/CONTENT.md#高级规则与专属规则的文件格式) · [联机协议](docs/MULTIPLAYER.md#自定义部署选择)
 
 ## 战斗表现
+
+游戏控制器先提交动作。界面不等待整段演出再交给下一名操作者。玩家接手会中止旧的表现队列，当前手势继续交给牌桌。只有击毁总部的那批事件占用结算入口。播放进度不写入对局、存档或传输消息。
+
+[战场绘图层](lib/ui/battle/stage.dart)通过条件导入只在浏览器中启用。[网页实现](lib/ui/battle/stage_web.dart)用独立的、穿透指针输入的 Canvas 2D 绘制战场，Flutter 控件继续负责布局、交互和无障碍。两条路径共用 BattleEffects、卡牌特效、位移曲线和震动。浏览器根据可见牌面及插画的变化更新贴图，不读取窗口、私有牌区或 Flutter 引擎内部节点。空闲时预备可操作单位的普通牌面和已公开攻击力对应的数字。复用前检查牌面、字号、方向、尺寸和插画变化。战场被完全覆盖时，Flutter 保留命中检测和无障碍，暂停合成被遮挡的阵型。闪卡着色器仍在变化时交回 Flutter。连续的射击和同目标伤害可以在同一次布局中准备，仍然分别完成和播放声音。亮牌只接收已公开的事件。牌桌切换、取消、读回失败和尺寸变化会释放或放弃当前绘制，过期异步结果不能替换后续动作。
+
+原生客户端以及浏览器绘图层不可用时用 Flutter 时钟。两种路径都向同一个 AnimationDirector 报告完成。网页最后一帧提交后再交回控制器。减少动态、即时模式和手动跳过继续生效。
 
 总部防御从正数变为零或更低时，[BattleScreen](lib/ui/battle/screen.dart)优先播放终局这一批事件。旧队列可以跳过，最后一击由 [AnimationDirector](lib/state/animation_director.dart) 按实战事件推进。[房间](lib/ui/friends/lobby.dart)只对当前这局保留战场，直到动画完成或玩家跳过，再显示已提交的结果。投降和加载已结束的牌局没有额外等待。所有等待都限定在表现层，普通对局输入、状态提交、存档、联机确认和对端动画各自独立。
 

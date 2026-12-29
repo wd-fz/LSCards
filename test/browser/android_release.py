@@ -168,6 +168,15 @@ def check_editor():
         while not any('已通过' in row[0] for row in screen()):
             if time.monotonic() >= deadline:
                 raise AssertionError('Script did not compile on Android')
+        if int(version[1]) >= 28:
+            tap('积木')
+            tap('编辑整数 · 4')
+            tap('设为')
+            find('编辑整数 · 4')
+            tap('代码')
+            tap('积木')
+            find('编辑整数 · 4')
+            print('PASS • Android visual editor, numeric socket and round trip')
         tap('试算')
         tap('执行一步')
         find('第 1 步')

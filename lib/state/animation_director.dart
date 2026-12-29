@@ -28,6 +28,15 @@ final class ConversionPulse {
   final zones = <(Side, String), int>{};
 }
 
+/// A surface can decline a cue, prepare it in the next layout, or already
+/// have its exact geometry and tiles. False returns to the Flutter ticker.
+typedef PlaybackPass = ({Future<bool> shown, bool prepared});
+
+abstract interface class BattlePlayback {
+  PlaybackPass? play(BattleCue cue, Duration duration);
+  void stop();
+}
+
 /// Serializes presentation only. The legal state has already advanced on the
 /// controller. Skipping completes the same transaction without replaying it.
 final class AnimationDirector extends ChangeNotifier {
@@ -43,6 +52,9 @@ final class AnimationDirector extends ChangeNotifier {
   }
 
   final AnimationController _clock, _pulseClock;
+  BattlePlayback? playback;
+  BattlePlayback? _running;
+  bool _next = false;
   ConversionPulse? _conversions;
   ConversionPulse? get conversions => _conversions;
   Animation<double> get conversionClock => _pulseClock.view;
@@ -55,6 +67,8 @@ final class AnimationDirector extends ChangeNotifier {
   }
 
   BattleCue? _cue;
+  BattleCue? _impact;
+  BattleCue? get upcomingImpact => _impact;
   bool _locked = false, _skip = false, _disposed = false;
   List<Piece>? _from, _to;
 
@@ -331,14 +345,47 @@ final class AnimationDirector extends ChangeNotifier {
         if (duration == 0) continue;
         _clock.duration = Duration(milliseconds: duration ~/ (quick ? 2 : 1));
         _clock.value = 0;
-        notifyListeners();
-        await _clock.forward().orCancel;
+        _next = false;
+        final surface = _running = reduce || _conversions != null
+            ? null
+            : playback;
+        // Firing does not move units in the rules engine. A direct hit on
+        // that same target can share the firing layout and texture upload.
+        // Both events keep their own sound, timing and interruption points.
+        _impact = null;
+        if (surface != null &&
+            (e.type == EventType.attack || e.type == EventType.retaliate) &&
+            index + 1 < frames.length) {
+          final hit = frames[index + 1];
+          if (hit.type == EventType.damage &&
+              hit.target == e.target &&
+              (hit.value ?? 0) > 0) {
+            _impact = BattleCue.visible(
+              hit,
+              start ?? const [],
+              rules,
+              from?.side ?? next?.side,
+            );
+          }
+        }
+        final pass = surface?.play(cue, _clock.duration!);
+        if (pass?.prepared != true) notifyListeners();
+        if (pass != null) {
+          final shown = await pass.shown;
+          _running = null;
+          if (shown || _skip || _disposed || _next) continue;
+          // A missing canvas, failed capture or inactive route uses the same
+          // Flutter presentation path as a native client.
+          notifyListeners();
+        }
+        _running = null;
+        if (!_skip && !_next && !_disposed) await _clock.forward().orCancel;
       }
       if (!_skip && !_disposed && best != null) onEffect?.call(best);
     } on TickerCanceled {
       // Explicit skip or route disposal.
     } finally {
-      _cue = null;
+      _cue = _impact = null;
       _from = _to = null;
       _locked = false;
       if (!_disposed) notifyListeners();
@@ -346,11 +393,14 @@ final class AnimationDirector extends ChangeNotifier {
   }
 
   void next() {
+    _next = true;
+    _running?.stop();
     if (_clock.isAnimating) _clock.stop(canceled: false);
   }
 
   void skip() {
     _skip = true;
+    _running?.stop();
     _clock.stop();
     _clearConversions();
   }
@@ -358,6 +408,7 @@ final class AnimationDirector extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _running?.stop();
     _clock.dispose();
     _pulseClock.dispose();
     super.dispose();

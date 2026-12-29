@@ -19,6 +19,9 @@ on:
       - 'tool/script_reference.dart'
       - 'docs/examples/relay.*'
       - 'test/browser/scripts.py'
+      - 'test/browser/blocks.py'
+      - 'test/browser/initiative.py'
+      - 'test/browser/battle_audio.py'
       - 'test/browser/custom_room.py'
       - 'tool/rule_reference.dart'
       - 'docs/examples/buoy.*'
@@ -125,7 +128,7 @@ jobs:
           version="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
           grep -Fq "V.${version%+*}" build/web/main.dart.js
           grep -Fq 'pack_storage.js?v=3' build/web/index.html
-          grep -Fq 'aim.js?v=2' build/web/index.html
+          grep -Fq 'aim.js?v=3' build/web/index.html
       - name: Pair both release renderers with an independent native client
         run: |
           npm ci --prefix worker --ignore-scripts --no-audit --no-fund
@@ -138,6 +141,14 @@ jobs:
         run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/rules.py'
       - name: Code a card, debug and share a keyword in both renderers
         run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/scripts.py'
+      - name: Build, run, and export a program visually on desktop and phone
+        run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/blocks.py'
+      - name: Play a second card during both an order and a triggered counter
+        run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/initiative.py'
+      - name: Check board paints, the final hit, Web Audio and the fallback
+        run: |
+          "$RUNNER_TEMP/qa/bin/python" -B test/browser/battle_audio.py
+          "$RUNNER_TEMP/qa/bin/python" -B test/browser/battle_audio.py --fallback
       - name: Verify a scripted HQ kill, final animations and results using WebSockets
         run: 'tool/with_worker.sh "$RUNNER_TEMP/qa/bin/python" -B test/browser/custom_room.py --relay'
       - uses: actions/upload-pages-artifact@v5

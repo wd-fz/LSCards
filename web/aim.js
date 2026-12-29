@@ -41,29 +41,47 @@
   });
   root.append(arc, reticle, caption);
   const place = (x, y) => "translate(" + x + " " + y + ")";
+  // Pointer events can arrive faster than the display. Never queue input:
+  // only the SVG writes are coalesced, with the first target drawn at once.
+  let frame = null, latest = null;
+  function paint(x, y, u, v) {
+    const xMargin = Math.min(150, innerWidth / 2);
+    caption.setAttribute("transform", place(Math.max(xMargin, Math.min(innerWidth - xMargin, u)), Math.max(22, v-56)));
+    const distance = Math.hypot(u - x, v - y);
+    const bend = Math.min(100, distance * 0.24);
+    const back = (u - x) * 0.23;
+    reticle.setAttribute("transform", place(u, v));
+    arc.setAttribute("visibility", distance < 14 ? "hidden" : "visible");
+    if (distance < 14) return;
+    const path = ["M", x, y, "C", x, y - bend, u - back, v - bend, u, v].join(" ");
+    line.setAttribute("d", path);
+    edge.setAttribute("d", path);
+    origin.setAttribute("cx", x);
+    origin.setAttribute("cy", y);
+    const angle = Math.atan2(bend, back) * 180 / Math.PI;
+    head.setAttribute("transform", place(u, v) + " rotate(" + angle + ")");
+  }
+  function flush() {
+    frame = null;
+    if (latest) paint(...latest);
+    latest = null;
+  }
   window.LSCardsAim = Object.freeze({
     caption(text) {
-      caption.textContent = text;
+      if (caption.textContent !== text) caption.textContent = text;
     },
     draw(x, y, u, v) {
-      const xMargin = Math.min(150, innerWidth / 2);
-      caption.setAttribute("transform", place(Math.max(xMargin, Math.min(innerWidth - xMargin, u)), Math.max(22, v-56)));
-      if (!root.isConnected) document.body.appendChild(root);
-      const distance = Math.hypot(u - x, v - y);
-      const bend = Math.min(100, distance * 0.24);
-      const back = (u - x) * 0.23;
-      reticle.setAttribute("transform", place(u, v));
-      arc.setAttribute("visibility", distance < 14 ? "hidden" : "visible");
-      if (distance < 14) return;
-      const path = ["M", x, y, "C", x, y - bend, u - back, v - bend, u, v].join(" ");
-      line.setAttribute("d", path);
-      edge.setAttribute("d", path);
-      origin.setAttribute("cx", x);
-      origin.setAttribute("cy", y);
-      const angle = Math.atan2(bend, back) * 180 / Math.PI;
-      head.setAttribute("transform", place(u, v) + " rotate(" + angle + ")");
+      if (!root.isConnected) {
+        document.body.appendChild(root);
+        paint(x, y, u, v);
+        return;
+      }
+      latest = [x, y, u, v];
+      if (frame === null) frame = requestAnimationFrame(flush);
     },
     clear() {
+      if (frame !== null) cancelAnimationFrame(frame);
+      latest = frame = null;
       caption.textContent = "";
       root.remove();
     }

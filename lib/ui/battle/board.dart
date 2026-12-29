@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../../state/animation_director.dart';
+import '../../state/battle_cue.dart';
 import '../../state/card_effect.dart';
 import '../cards/battle_card.dart';
 import '../cards/card_back.dart';
@@ -13,8 +15,10 @@ import '../style.dart';
 import '../words.dart';
 import 'battle_effects.dart';
 import 'conversion_effects.dart';
+import 'fx_surface.dart';
 import 'dock.dart';
 import 'selection.dart';
+import 'stage.dart';
 import 'status.dart' show signedStat, statChange;
 
 class BattleBoard extends StatelessWidget {
@@ -36,106 +40,185 @@ class BattleBoard extends StatelessWidget {
   final void Function(Piece? piece)? onFocus;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
+  Widget build(BuildContext context) => StageHost(
+    director: director,
+    builder: (context, platform) => _field(context, platform),
+  );
+
+  Widget _field(BuildContext context, BattleStage? platform) => LayoutBuilder(
     builder: (context, c) {
       final grid = _Grid(c.biggest);
-      final formation = RepaintBoundary(
-        child: ListenableBuilder(
-          listenable: Listenable.merge([director, input]),
-          builder: (context, _) {
-            final event = MediaQuery.disableAnimationsOf(context)
-                ? null
-                : director.event;
-            final start = director.before(view);
-            final end = director.after(view);
-            final from = grid.positions(start, view.side);
-            final to = identical(start, end)
-                ? from
-                : grid.positions(end, view.side);
-            // Use the live layout for input, but leave room on each affected
-            // line for departing units until their exit animations finish.
-            // Otherwise survivors slide over the very targets being hit.
-            final live = interactive && event != null
-                ? grid.positions(view.pieces, view.side)
-                : null;
-            final departing = {
-              if (live != null)
-                for (final p in start)
-                  if (!live.containsKey(p.uid)) from[p.uid]!.center.dy,
-            };
-            Rect? fixedRect(int? id) =>
-                departing.contains(from[id]?.center.dy) ? null : live?[id];
-            final visible = [
-              if (live != null) ...view.pieces,
+      final formation = ListenableBuilder(
+        listenable: Listenable.merge([director, input]),
+        builder: (context, _) {
+          final event = MediaQuery.disableAnimationsOf(context)
+              ? null
+              : director.event;
+          final start = director.before(view);
+          final end = director.after(view);
+          final from = grid.positions(start, view.side);
+          final to = identical(start, end)
+              ? from
+              : grid.positions(end, view.side);
+          // Use the live layout for input, but leave room on each affected
+          // line for departing units until their exit animations finish.
+          // Otherwise survivors slide over the very targets being hit.
+          final live = interactive && event != null
+              ? grid.positions(view.pieces, view.side)
+              : null;
+          final departing = {
+            if (live != null)
               for (final p in start)
-                if (live == null || !live.containsKey(p.uid)) p,
-              for (final p in end)
-                if (!from.containsKey(p.uid) &&
-                    (live == null || !live.containsKey(p.uid)))
-                  p,
-            ];
-            // The card making the move passes in front of the formation.
-            final actor = visible
-                .where((p) => p.uid == event?.source)
-                .firstOrNull;
-            if (actor != null) {
-              visible.remove(actor);
-              visible.add(actor);
-            }
-            final faces = {
-              for (final p in visible) p.uid: _unit(context, p, grid),
-            };
-            final table = [
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: RepaintBoundary(
-                    child: Image.asset(
-                      'assets/field-map.webp',
-                      fit: BoxFit.cover,
-                      color: const Color(0x61202626),
-                      colorBlendMode: BlendMode.srcATop,
-                      excludeFromSemantics: true,
-                    ),
+                if (!live.containsKey(p.uid)) from[p.uid]!.center.dy,
+          };
+          Rect? fixedRect(int? id) =>
+              departing.contains(from[id]?.center.dy) ? null : live?[id];
+          final visible = [
+            if (live != null) ...view.pieces,
+            for (final p in start)
+              if (live == null || !live.containsKey(p.uid)) p,
+            for (final p in end)
+              if (!from.containsKey(p.uid) &&
+                  (live == null || !live.containsKey(p.uid)))
+                p,
+          ];
+          // The card making the move passes in front of the formation.
+          final actor = visible
+              .where((p) => p.uid == event?.source)
+              .firstOrNull;
+          if (actor != null) {
+            visible.remove(actor);
+            visible.add(actor);
+          }
+          final stage = platform != null && platform.active && event != null
+              ? platform
+              : null;
+          Widget plate(Object id, Widget child, {Object? signature}) =>
+              platform?.plate(id, child, signature: signature) ?? child;
+          const damageTint = Color(0xffffcc9e);
+          Object numberKey(int n) => (
+            n,
+            MediaQuery.textScalerOf(context),
+            Localizations.maybeLocaleOf(context),
+            Directionality.of(context),
+          );
+          Widget number(String value, Color tint) => Text(
+            value,
+            maxLines: 1,
+            textAlign: TextAlign.center,
+            style: figures(38, color: tint).copyWith(
+              shadows: const [
+                Shadow(
+                  color: Colors.black,
+                  blurRadius: 5,
+                  offset: Offset(1, 2),
+                ),
+              ],
+            ),
+          );
+          final faces = {
+            for (final p in visible)
+              p.uid: _unit(context, p, grid, stage, platform),
+          };
+          final terrain = [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: RepaintBoundary(
+                  child: Image.asset(
+                    'assets/field-map.webp',
+                    fit: BoxFit.cover,
+                    color: const Color(0x61202626),
+                    colorBlendMode: BlendMode.srcATop,
+                    excludeFromSemantics: true,
                   ),
                 ),
               ),
-              for (var row = 0; row < 3; row++)
-                Positioned.fromRect(
-                  rect: grid.lane(row),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: input.clear,
-                    child: _Lane(view: view, row: row, grid: grid),
+            ),
+            for (var row = 0; row < 3; row++)
+              Positioned.fromRect(
+                rect: grid.lane(row),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: input.clear,
+                  child: _Lane(
+                    view: view,
+                    row: row,
+                    grid: grid,
+                    stage: platform,
                   ),
                 ),
-            ];
-            final zones = _destinations(context, grid);
-            if (event == null) {
-              // Keep the same element tree when an input stops the ticker.
-              // Replacing PickSource here would cancel the in-flight gesture.
-              return AnimatedBuilder(
-                animation: director.clock,
-                builder: (_, _) => Transform.translate(
-                  offset: Offset.zero,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      ...table,
-                      for (final piece in visible)
-                        Positioned.fromRect(
-                          key: ValueKey(piece.uid),
-                          rect: from[piece.uid]!,
-                          child: Transform.scale(
-                            scale: 1,
-                            child: faces[piece.uid]!,
+              ),
+          ];
+          final table = [
+            Positioned.fill(
+              child: plate(
+                Plate.field,
+                Stack(clipBehavior: Clip.none, children: terrain),
+              ),
+            ),
+          ];
+          final zones = _destinations(context, grid);
+          final warm = platform != null && director.playback == platform;
+          platform?.prime(
+            idle:
+                warm &&
+                event == null &&
+                input.selection == null &&
+                !input.hasFocus &&
+                !input.dragging,
+          );
+          if (event == null) {
+            // Keep the same element tree when an input stops the ticker.
+            // Replacing PickSource here would cancel the in-flight gesture.
+            return AnimatedBuilder(
+              animation: director.clock,
+              builder: (_, _) => Transform.translate(
+                offset: Offset.zero,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    ...table,
+                    if (warm)
+                      for (final n in {
+                        for (final p in visible)
+                          if (!p.masked && p.attack > 0) p.attack,
+                      })
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          width: 88,
+                          child: platform.standby(
+                            plate(
+                              (Plate.damage, numberKey(n)),
+                              number('−$n', damageTint),
+                              signature: numberKey(n),
+                            ),
                           ),
                         ),
-                      ...zones,
-                    ],
-                  ),
+                    for (final piece in visible)
+                      Positioned.fromRect(
+                        key: ValueKey(piece.uid),
+                        rect: from[piece.uid]!,
+                        child: Transform.scale(
+                          scale: 1,
+                          child: faces[piece.uid]!,
+                        ),
+                      ),
+                    ...zones,
+                  ],
                 ),
-              );
-            }
+              ),
+            );
+          }
+          ({
+            Widget overlay,
+            CardPose Function(Piece, double) pose,
+            Offset Function(double) boardShake,
+            bool hasLabel,
+            Widget Function(double) renderLabel,
+          })
+          plan(BattleCue cue, {bool ahead = false}) {
+            final event = cue.event;
             final shot =
                 event.type == EventType.attack ||
                 event.type == EventType.retaliate;
@@ -143,7 +226,6 @@ class BattleBoard extends StatelessWidget {
                 event.type == EventType.damage && (event.value ?? 0) > 0;
             final closing =
                 event.type == EventType.death || event.type == EventType.recall;
-            final cue = director.cue!;
             final focus =
                 (fixedRect(event.target) ?? from[event.target])?.center;
             final style = CardEffect.of(cue, pack.name);
@@ -200,209 +282,259 @@ class BattleBoard extends StatelessWidget {
               EventType.suppress => Tone.gold,
               EventType.link when (event.value ?? 0) < 0 => Tone.gold,
               EventType.immunity when event.value == 0 => Tone.gold,
-              EventType.damage when hit => const Color(0xffffcc9e),
+              EventType.damage when hit => damageTint,
               EventType.damage => Tone.cyan,
               EventType.buff
                   when (event.value ?? 0) < 0 || (event.defense ?? 0) < 0 =>
                 const Color(0xffffcc9e),
               _ => Tone.mint,
             };
-            final floating = Text(
-              notice,
-              maxLines: 1,
-              textAlign: TextAlign.center,
-              style: label
-                  ? heading(17, color: tint, spacing: .2)
-                  : figures(38, color: tint).copyWith(
-                      shadows: const [
-                        Shadow(
-                          color: Colors.black,
-                          blurRadius: 5,
-                          offset: Offset(1, 2),
-                        ),
-                      ],
-                    ),
-            );
+            final floating = label
+                ? Text(
+                    notice,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    style: heading(17, color: tint, spacing: .2),
+                  )
+                : number(notice, tint);
             final overlay = Positioned.fill(
               child: IgnorePointer(
                 child: RepaintBoundary(child: CustomPaint(painter: effects)),
               ),
             );
-            return AnimatedBuilder(
-              animation: director.clock,
-              builder: (context, _) {
-                final t = director.progress;
-                final progress = Curves.easeInOut.transform(
-                  closing ? ((t - .44) / .56).clamp(0, 1).toDouble() : t,
+            Offset hitShake(double t) => hit
+                ? Offset(math.sin(38 * t), math.sin(27 * t)) *
+                      (1 - t) *
+                      (1 - t) *
+                      (cue.headquarters
+                          ? 9.0
+                          : 3.5 + (event.value ?? 0).clamp(0, 5))
+                : Offset.zero;
+            Offset boardShake(double t) =>
+                cue.headquarters ? hitShake(t) * .21 : Offset.zero;
+            CardPose pose(Piece piece, double t) {
+              final progress = Curves.easeInOut.transform(
+                closing ? ((t - .44) / .56).clamp(0, 1).toDouble() : t,
+              );
+              final id = piece.uid;
+              final fixed = fixedRect(id);
+              final a = fixed ?? from[id] ?? to[id]!;
+              final b = fixed ?? to[id] ?? a;
+              var rect = a == b ? a : Rect.lerp(a, b, progress)!;
+              var scale = 1.0;
+              if (shot && event.source == id && focus != null) {
+                final wave = math.sin(t * math.pi);
+                rect = rect.shift(effects.recoil(t));
+                scale = 1 + (cue.air ? .02 : .06) * wave;
+              } else if (hit && event.target == id) {
+                rect = rect.shift(hitShake(t));
+                scale = 1 - .07 * math.sin(math.pi * t) * (1 - t);
+              } else if (fixed == null &&
+                  event.type == EventType.deploy &&
+                  event.source == id) {
+                scale = .32 + .68 * Curves.easeOutBack.transform(t);
+                rect = rect.shift(
+                  Offset(
+                    0,
+                    (1 - t) *
+                        grid.cardHeight *
+                        .55 *
+                        (piece.owner == view.side ? 1 : -1),
+                  ),
                 );
-                final shake = hit
-                    ? Offset(math.sin(38 * t), math.sin(27 * t)) *
-                          (1 - t) *
-                          (1 - t) *
-                          (cue.headquarters
-                              ? 9.0
-                              : 3.5 + (event.value ?? 0).clamp(0, 5))
-                    : Offset.zero;
-                Widget position(Piece piece) {
-                  final id = piece.uid;
-                  final fixed = fixedRect(id);
-                  final a = fixed ?? from[id] ?? to[id]!;
-                  final b = fixed ?? to[id] ?? a;
-                  var rect = a == b ? a : Rect.lerp(a, b, progress)!;
-                  var scale = 1.0;
-                  if (shot && event.source == id && focus != null) {
-                    final wave = math.sin(t * math.pi);
-                    rect = rect.shift(effects.recoil(t));
-                    scale = 1 + (cue.air ? .02 : .06) * wave;
-                  } else if (hit && event.target == id) {
-                    rect = rect.shift(shake);
-                    scale = 1 - .07 * math.sin(math.pi * t) * (1 - t);
-                  } else if (fixed == null &&
-                      event.type == EventType.deploy &&
-                      event.source == id) {
-                    scale = .32 + .68 * Curves.easeOutBack.transform(t);
-                    rect = rect.shift(
-                      Offset(
-                        0,
-                        (1 - t) *
-                            grid.cardHeight *
-                            .55 *
-                            (piece.owner == view.side ? 1 : -1),
-                      ),
-                    );
-                  } else if (event.type == EventType.recall &&
-                      event.target == id) {
-                    scale = 1 - .96 * t;
-                  }
-                  final face = faces[id]!;
-                  return Positioned.fromRect(
-                    key: ValueKey(id),
-                    rect: rect,
-                    child: Transform.scale(
-                      scale: scale,
-                      transformHitTests: false,
-                      child: live != null && !live.containsKey(id)
-                          ? IgnorePointer(child: face)
-                          : face,
-                    ),
-                  );
-                }
+              } else if (event.type == EventType.recall && event.target == id) {
+                scale = 1 - .96 * t;
+              }
+              return (rect: rect, scale: scale);
+            }
 
-                return Transform.translate(
-                  offset: cue.headquarters ? shake * .21 : Offset.zero,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      ...table,
-                      for (final p in visible) position(p),
-                      ...zones,
-                      overlay,
-                      if (focus != null && notice.isNotEmpty)
-                        Positioned(
-                          left: (focus.dx - labelWidth / 2)
-                              .clamp(
-                                0.0,
-                                math.max(0.0, c.maxWidth - labelWidth),
-                              )
-                              .toDouble(),
-                          top: (focus.dy - 26 - t * grid.cardHeight * .44)
-                              .clamp(0.0, math.max(0.0, c.maxHeight - 44)),
-                          width: labelWidth,
-                          child: IgnorePointer(
-                            child: Opacity(
-                              opacity: (1 - t * t * t).clamp(0, 1).toDouble(),
-                              child: label
-                                  ? Center(
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xf4102725),
-                                          borderRadius: corners,
-                                          border: Border.all(color: tint),
-                                        ),
-                                        child: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: floating,
-                                        ),
-                                      ),
-                                    )
-                                  : floating,
+            final hasLabel = focus != null && notice.isNotEmpty;
+            Offset labelAt(double t) => Offset(
+              (focus!.dx - labelWidth / 2)
+                  .clamp(0.0, math.max(0.0, c.maxWidth - labelWidth))
+                  .toDouble(),
+              (focus.dy - 26 - t * grid.cardHeight * .44)
+                  .clamp(0.0, math.max(0.0, c.maxHeight - 44))
+                  .toDouble(),
+            );
+            stage?.scene(
+              ahead: ahead,
+              markings: (canvas) {
+                for (var row = 0; row < 3; row++) {
+                  final lane = grid.lane(row);
+                  canvas.save();
+                  canvas.translate(lane.left, lane.top);
+                  _FormationLines(grid, row == 1).draw(canvas, lane.size);
+                  canvas.restore();
+                }
+              },
+              effects: effects,
+              pieces: visible,
+              pose: pose,
+              shake: boardShake,
+              label: hasLabel ? labelAt : null,
+            );
+
+            Widget renderLabel(double t) => Positioned(
+              left: labelAt(t).dx,
+              top: labelAt(t).dy,
+              width: labelWidth,
+              child: ExcludeSemantics(
+                excluding: ahead,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: (1 - t * t * t).clamp(0, 1).toDouble(),
+                    child: plate(
+                      Plate.label,
+                      label
+                          ? Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xf4102725),
+                                  borderRadius: corners,
+                                  border: Border.all(color: tint),
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: floating,
+                                ),
+                              ),
+                            )
+                          : floating,
+                      signature: hit && !label ? numberKey(event.value!) : null,
+                    ),
+                  ),
+                ),
+              ),
+            );
+            return (
+              overlay: overlay,
+              pose: pose,
+              boardShake: boardShake,
+              hasLabel: hasLabel,
+              renderLabel: renderLabel,
+            );
+          }
+
+          final (:overlay, :pose, :boardShake, :hasLabel, :renderLabel) = plan(
+            director.cue!,
+          );
+          Widget? impactLabel;
+          if (stage != null && director.upcomingImpact != null) {
+            final impact = plan(director.upcomingImpact!, ahead: true);
+            // Paint the future numeric label behind the opaque map so
+            // it joins this atlas, without announcing damage prematurely.
+            if (impact.hasLabel) impactLabel = impact.renderLabel(0);
+          }
+          return AnimatedBuilder(
+            animation: stage == null
+                ? director.clock
+                : kAlwaysDismissedAnimation,
+            builder: (context, _) {
+              final t = director.progress;
+              Widget position(Piece piece) {
+                final id = piece.uid;
+                final (:rect, :scale) = pose(piece, t);
+                final face = faces[id]!;
+                return Positioned.fromRect(
+                  key: ValueKey(id),
+                  rect: rect,
+                  child: Transform.scale(
+                    scale: scale,
+                    transformHitTests: false,
+                    child: live != null && !live.containsKey(id)
+                        ? IgnorePointer(child: face)
+                        : face,
+                  ),
+                );
+              }
+
+              return Transform.translate(
+                offset: boardShake(t),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    ?impactLabel,
+                    ...table,
+                    for (final p in visible) position(p),
+                    ...zones,
+                    if (stage == null) overlay,
+                    if (hasLabel) renderLabel(t),
+
+                    if ((event.type == EventType.cancel ||
+                        event.type == EventType.intel ||
+                        event.type == EventType.morale ||
+                        event.type == EventType.capacity ||
+                        (event.type == EventType.credits &&
+                            (event.value ?? 0) > 0)))
+                      Center(
+                        child: IgnorePointer(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 25,
+                              vertical: 13,
                             ),
-                          ),
-                        ),
-                      if ((event.type == EventType.cancel ||
-                          event.type == EventType.intel ||
-                          event.type == EventType.morale ||
-                          event.type == EventType.capacity ||
-                          (event.type == EventType.credits &&
-                              (event.value ?? 0) > 0)))
-                        Center(
-                          child: IgnorePointer(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 25,
-                                vertical: 13,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Tone.deep.withValues(alpha: .96),
-                                border: Border.all(color: Tone.gold),
-                                borderRadius: corners,
-                              ),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  event.type == EventType.capacity ||
-                                          event.type == EventType.intel ||
-                                          event.type == EventType.morale
-                                      ? context.tr(
-                                          'event.${event.type.name}',
-                                          context.tr(
-                                            'player.${event.side?.name}',
-                                          ),
-                                          event.type == EventType.capacity
-                                              ? signedStat(event.value!)
-                                              : event.value,
-                                        )
-                                      : event.type == EventType.credits
-                                      ? context.tr(
-                                          event.code == 'reserve'
-                                              ? 'event.reserve'
-                                              : 'event.supply',
-                                          context.tr(
-                                            'player.${event.side?.name}',
-                                          ),
-                                          '+${event.value}',
-                                        )
-                                      : context.tr('event.cancel'),
-                                  style: heading(
-                                    20,
-                                    color:
-                                        event.type == EventType.capacity &&
-                                            (event.value ?? 0) < 0
-                                        ? Tone.red
-                                        : Tone.gold,
-                                  ),
+                            decoration: BoxDecoration(
+                              color: Tone.deep.withValues(alpha: .96),
+                              border: Border.all(color: Tone.gold),
+                              borderRadius: corners,
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                event.type == EventType.capacity ||
+                                        event.type == EventType.intel ||
+                                        event.type == EventType.morale
+                                    ? context.tr(
+                                        'event.${event.type.name}',
+                                        context.tr(
+                                          'player.${event.side?.name}',
+                                        ),
+                                        event.type == EventType.capacity
+                                            ? signedStat(event.value!)
+                                            : event.value,
+                                      )
+                                    : event.type == EventType.credits
+                                    ? context.tr(
+                                        event.code == 'reserve'
+                                            ? 'event.reserve'
+                                            : 'event.supply',
+                                        context.tr(
+                                          'player.${event.side?.name}',
+                                        ),
+                                        '+${event.value}',
+                                      )
+                                    : context.tr('event.cancel'),
+                                style: heading(
+                                  20,
+                                  color:
+                                      event.type == EventType.capacity &&
+                                          (event.value ?? 0) < 0
+                                      ? Tone.red
+                                      : Tone.gold,
                                 ),
                               ),
                             ),
                           ),
                         ),
-                    ],
-                  ),
-                );
-              },
-            );
-          },
-        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
       );
       final layers = Stack(
         fit: StackFit.expand,
         clipBehavior: Clip.none,
         children: [
-          formation,
+          platform?.plate(Plate.formation, formation) ??
+              RepaintBoundary(child: formation),
           ListenableBuilder(
             listenable: director,
             builder: (context, _) {
@@ -544,7 +676,13 @@ class BattleBoard extends StatelessWidget {
     return result;
   }
 
-  Widget _unit(BuildContext context, Piece piece, _Grid grid) {
+  Widget _unit(
+    BuildContext context,
+    Piece piece,
+    _Grid grid,
+    BattleStage? stage,
+    BattleStage? platform,
+  ) {
     final at = cellOf(piece, view.side);
     final selected = input.selection;
     final dest = selected?.match(view, at, piece);
@@ -565,23 +703,69 @@ class BattleBoard extends StatelessWidget {
         : Tone.mint;
     final choice = Selection.unit(piece.uid);
     final available = interactive && choice.options(view).isNotEmpty;
-    Widget face(double t) => RepaintBoundary(
-      child: piece.masked
+    final marked = choice.same(selected) || choice.same(input.reading);
+    final ready = available && (selected == null || choice.same(selected));
+    final separate =
+        platform != null &&
+        !piece.masked &&
+        (burn || pack.rules[piece.cardId].kind == CardKind.headquarters);
+    final stable =
+        platform != null && (piece.masked || !pack.style(piece.cardId).foil);
+    final appearance = platform == null
+        ? null
+        : (
+            pack,
+            jsonEncode(piece.toJson()),
+            separate,
+            Localizations.maybeLocaleOf(context),
+            MediaQuery.textScalerOf(context),
+            Directionality.of(context),
+          );
+    Widget face(double t) {
+      final widget = piece.masked
           ? CardBack(unit: true, key: ValueKey('unit-${piece.uid}'))
           : BattleCardWidget(
               pack: pack,
               card: pack.rules[piece.cardId],
               key: ValueKey('unit-${piece.uid}'),
               unit: piece,
-              selected: choice.same(selected) || choice.same(input.reading),
-              available:
-                  available && (selected == null || choice.same(selected)),
+              selected: marked,
+              available: ready,
               tilt: false,
+              capture: platform == null
+                  ? null
+                  : (isArt, child) => isArt
+                        ? platform.plate((Plate.art, piece.uid), child)
+                        : separate
+                        ? platform.plate(
+                            (Plate.badges, piece.uid),
+                            child,
+                            signature: burn && stage == null
+                                ? null
+                                : (appearance, ready),
+                          )
+                        : child,
               burn: burn ? t : 0,
-              flash: damaged ? math.pow(1 - t, 3).toDouble() : 0,
-            ),
-    );
-    final card = burn || damaged
+              flash: damaged && stage == null
+                  ? math.pow(1 - t, 3).toDouble()
+                  : 0,
+            );
+      if (platform == null) return RepaintBoundary(child: widget);
+      return platform.plate(
+        piece.uid,
+        widget,
+        signature: stable
+            ? (
+                appearance,
+                ready,
+                marked,
+                ifStatic: stage != null || !(burn || damaged) ? 0.0 : t,
+              )
+            : null,
+      );
+    }
+
+    final card = (burn || damaged) && stage == null
         ? AnimatedBuilder(
             animation: director.clock,
             builder: (_, _) => face(director.progress),
@@ -603,6 +787,25 @@ class BattleBoard extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             card,
+            if (platform != null &&
+                director.playback == platform &&
+                event == null &&
+                available &&
+                stable &&
+                !piece.masked &&
+                !separate)
+              platform.standby(
+                platform.plate(
+                  (Plate.resting, piece.uid),
+                  BattleCardWidget(
+                    pack: pack,
+                    card: pack.rules[piece.cardId],
+                    unit: piece,
+                    tilt: false,
+                  ),
+                  signature: (appearance, false, false, ifStatic: 0.0),
+                ),
+              ),
             if (piece.masked && choice.same(input.reading))
               IgnorePointer(
                 child: DecoratedBox(
@@ -846,7 +1049,13 @@ class _Grid {
 }
 
 class _Lane extends StatelessWidget {
-  const _Lane({required this.view, required this.row, required this.grid});
+  const _Lane({
+    required this.view,
+    required this.row,
+    required this.grid,
+    required this.stage,
+  });
+  final BattleStage? stage;
   final PlayerView view;
   final int row;
   final _Grid grid;
@@ -870,6 +1079,13 @@ class _Lane extends StatelessWidget {
       _ => 'battle.self',
     });
     final side = grid.sideLabels;
+    Widget label(Widget child) =>
+        stage?.plate(
+          'lane$row',
+          child,
+          signature: (grid.size, status, color, title),
+        ) ??
+        child;
     return CustomPaint(
       painter: _FormationLines(grid, front),
       child: side || grid.labelHeight > 0
@@ -882,34 +1098,36 @@ class _Lane extends StatelessWidget {
                 child: SizedBox(
                   width: grid.size.width * (side ? .096 : .84),
                   height: side ? grid.rowHeight * .63 : grid.labelHeight,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: side ? Alignment.centerLeft : Alignment.center,
-                    child: Text.rich(
-                      TextSpan(
-                        text: title,
-                        children: [
-                          if (front)
-                            TextSpan(
-                              text: side ? '\n$status' : '   ·   $status',
-                              style: TextStyle(
-                                color: color,
-                                fontSize: side ? 13 : null,
+                  child: label(
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: side ? Alignment.centerLeft : Alignment.center,
+                      child: Text.rich(
+                        TextSpan(
+                          text: title,
+                          children: [
+                            if (front)
+                              TextSpan(
+                                text: side ? '\n$status' : '   ·   $status',
+                                style: TextStyle(
+                                  color: color,
+                                  fontSize: side ? 13 : null,
+                                ),
                               ),
-                            ),
-                        ],
-                      ),
-                      style: TextStyle(
-                        color: Stock.ivory,
-                        fontSize: side
-                            ? 17
-                            : grid.labelHeight > 18
-                            ? 12
-                            : 10,
-                        fontWeight: FontWeight.w600,
-                        height: 1.4,
-                        letterSpacing: .7,
-                        shadows: const [Shadow(blurRadius: 4)],
+                          ],
+                        ),
+                        style: TextStyle(
+                          color: Stock.ivory,
+                          fontSize: side
+                              ? 17
+                              : grid.labelHeight > 18
+                              ? 12
+                              : 10,
+                          fontWeight: FontWeight.w600,
+                          height: 1.4,
+                          letterSpacing: .7,
+                          shadows: const [Shadow(blurRadius: 4)],
+                        ),
                       ),
                     ),
                   ),
@@ -927,11 +1145,11 @@ class _FormationLines extends CustomPainter {
   final bool front;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final line = Paint()
+  void paint(Canvas canvas, Size size) => draw(FlutterFx(canvas), size);
+  void draw(FxSurface canvas, Size size) {
+    final line = FxInk()
       ..color = const Color(0x55f5e9cf)
-      ..strokeWidth = grid.sideLabels ? 1.5 : 1
-      ..style = PaintingStyle.stroke;
+      ..strokeWidth = grid.sideLabels ? 1.5 : 1;
     final w = size.width;
     final h = size.height;
     if (grid.sideLabels) {
@@ -949,14 +1167,14 @@ class _FormationLines extends CustomPainter {
     final margin = grid.sideLabels ? w * .065 : 0.0;
     final stripe = grid.sideLabels ? 2.3 : 1.4;
     line
-      ..style = PaintingStyle.fill
+      ..strokeWidth = 0
       ..color = const Color(0x3ce6d9bf);
-    final hatches = Path();
+    final hatches = canvas.path();
     for (var x = margin; x < w - margin - 10; x += 14) {
       hatches.moveTo(x, stripe);
-      hatches.relativeLineTo(5, -stripe * 2);
-      hatches.relativeLineTo(7, 0);
-      hatches.relativeLineTo(-5, stripe * 2);
+      hatches.lineTo(x + 5, -stripe);
+      hatches.lineTo(x + 12, -stripe);
+      hatches.lineTo(x + 7, stripe);
       hatches.close();
     }
     for (final dy in [0.0, h]) {
@@ -964,10 +1182,10 @@ class _FormationLines extends CustomPainter {
         Rect.fromLTRB(margin, dy - stripe, w - margin, dy + stripe),
         line,
       );
-      canvas.drawPath(
-        hatches.shift(Offset(0, dy)),
-        Paint()..color = const Color(0x68e6d9bf),
-      );
+      canvas.save();
+      canvas.translate(0, dy);
+      canvas.drawPath(hatches, FxInk()..color = const Color(0x68e6d9bf));
+      canvas.restore();
     }
   }
 

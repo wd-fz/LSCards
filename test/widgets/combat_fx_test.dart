@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/state/animation_director.dart';
@@ -68,9 +70,136 @@ BattleEffects currentEffect(WidgetTester t) => t
     .whereType<BattleEffects>()
     .single;
 
+// A surface which cannot finish a frame without explicit intervention.
+// Player input must still work and presentation can always fall back.
+class _HeldFrame implements BattlePlayback {
+  Completer<bool>? pending;
+  int starts = 0;
+
+  @override
+  PlaybackPass? play(BattleCue cue, Duration duration) {
+    starts++;
+    pending = Completer<bool>();
+    return (shown: pending!.future, prepared: false);
+  }
+
+  @override
+  void stop() {
+    if (pending?.isCompleted == false) pending!.complete(true);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(prepareUi);
+
+  testWidgets('表面不可用时同一段动画交还 Flutter，只响一次，快进和退出取消读回', (t) async {
+    final surface = _HeldFrame();
+    final d = AnimationDirector(const TestVSync())..playback = surface;
+    final cues = <BattleCue>[];
+    const hit = GameEvent(EventType.damage, target: 2, value: 3);
+    final action = d.play(const [hit], null, onEffect: cues.add);
+    expect(cues, hasLength(1));
+    expect(d.locked, isTrue);
+    await t.pump(const Duration(seconds: 1));
+    expect(d.progress, 0);
+    surface.pending!.complete(false);
+    await t.pump();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 60));
+    expect(d.progress, inExclusiveRange(0.0, 1.0));
+    expect(cues, hasLength(1));
+    d.skip();
+    await action;
+    expect(d.locked, isFalse);
+    final chain = d.play(const [hit, hit], null);
+    d.next();
+    await t.pump();
+    expect(surface.starts, 3);
+    expect(d.locked, isTrue);
+    d.dispose();
+    await chain;
+    expect(surface.pending!.isCompleted, isTrue);
+  });
+
+  testWidgets('动画仍在准备时接收下一次真实拖动，总部被击毁才等到收尾完成', (t) async {
+    final initial = position();
+    final game = PlaySession.sandbox(
+      base,
+      initial.copyWith(
+        pieces: [
+          for (final p in initial.pieces)
+            if (p.uid == 2) p.copyWith(health: 1) else p,
+        ],
+      ),
+    );
+    final data = MemoryStore();
+    await data.put('sound', 'off');
+    await mount(
+      t,
+      BattleScreen(session: game, pack: base),
+      data: await GameResources.load(base, data),
+      viewport: const Size(1280, 800),
+    );
+    final surface = _HeldFrame();
+    final board = t.widget<BattleBoard>(find.byType(BattleBoard));
+    board.director.playback = surface;
+    await dragTo(t, 'unit-8', 'unit-3', settle: false);
+    await t.pump();
+    expect(board.director.locked, isTrue);
+    final first = surface.pending!;
+    final revision = game.view!.revision;
+    await dragTo(t, 'unit-7', 'unit-2', settle: false);
+    await t.pump();
+    expect(game.view!.revision, revision + 1);
+    expect(game.finished, isTrue);
+    expect(first.isCompleted, isTrue);
+    await t.pump(const Duration(seconds: 4));
+    expect(by('final-result'), findsNothing);
+    await t.tapAt(const Offset(430, 300));
+    await t.pump();
+    expect(surface.pending!.isCompleted, isFalse);
+    for (var i = 0; i < 12 && board.director.locked; i++) {
+      surface.pending!.complete(true);
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+    expect(by('final-result'), findsOneWidget);
+  });
+
+  testWidgets('对手决策和交还行动权不等待演出，第一下就能操作', (t) async {
+    final game = formation();
+    final data = MemoryStore();
+    await data.put('sound', 'off');
+    await mount(
+      t,
+      BattleScreen(session: game, pack: base),
+      data: await GameResources.load(base, data),
+      viewport: const Size(1280, 800),
+    );
+    final surface = _HeldFrame();
+    BattleBoard board() => t.widget<BattleBoard>(find.byType(BattleBoard));
+    board().director.playback = surface;
+    final turn = game.view!.turn;
+    await t.tap(by('end-turn'));
+    await t.pump();
+    expect(game.botTurn, isTrue);
+    for (var i = 0; i < 30 && game.botTurn; i++) {
+      await t.pump(const Duration(milliseconds: 280));
+    }
+    await t.pump();
+    expect(game.view!.turn, greaterThan(turn));
+    expect(game.botTurn, isFalse);
+    expect(board().interactive, isTrue);
+    expect(board().director.locked, isTrue);
+    final held = surface.pending!;
+    await t.tap(by('unit-1'));
+    await t.pump();
+    expect(held.isCompleted, isTrue);
+    expect(board().director.locked, isFalse);
+    expect(board().input.reading, isNotNull);
+    await t.pumpAndSettle();
+  });
 
   for (final mode in ['standard', 'quick', 'instant', 'skip']) {
     testWidgets('总部被击毁先播放最后一击，结算不靠固定延时 · $mode', (t) async {

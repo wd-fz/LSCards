@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +6,7 @@ import '../../core/core.dart';
 import '../../state/battle_cue.dart';
 import '../../state/card_effect.dart';
 import '../style.dart';
+import 'fx_surface.dart';
 
 part 'card_motifs.dart';
 
@@ -53,8 +53,10 @@ class BattleEffects extends CustomPainter {
   }
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final t = clock.value;
+  void paint(Canvas canvas, Size size) =>
+      draw(FlutterFx(canvas), size, clock.value);
+
+  void draw(FxSurface canvas, Size size, double t) {
     if (t <= 0 || t >= 1 || size.isEmpty) return;
     final frame = _Frame(canvas, height.clamp(46, 152) / 100, t);
     final e = cue.event;
@@ -184,17 +186,15 @@ class BattleEffects extends CustomPainter {
 
 class _Frame {
   _Frame(this.canvas, this.u, this.t);
-  final Canvas canvas;
+  final FxSurface canvas;
   final double u, t;
-  final _brush = Paint();
+  final _brush = FxInk();
   double get envelope => math.sin(math.pi * t);
 
-  Paint ink(Color color, [double alpha = 1, double width = 0]) {
+  FxInk ink(Color color, [double alpha = 1, double width = 0]) {
     return _brush
       ..shader = null
       ..color = color.withValues(alpha: alpha.clamp(0, 1))
-      ..style = width == 0 ? PaintingStyle.fill : PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
       ..strokeWidth = width * u;
   }
 
@@ -208,7 +208,7 @@ class _Frame {
     if (r <= 0 || a <= 0) return;
     final radius = r * u;
     final fill = ink(c)
-      ..shader = ui.Gradient.radial(
+      ..shader = FxGradient.radial(
         p,
         radius,
         [
@@ -224,7 +224,7 @@ class _Frame {
   void flash(Offset p, double radius, double power) {
     if (power <= 0) return;
     haze(p, radius * 1.9, _ember, .76 * power);
-    final star = Path();
+    final star = canvas.path();
     for (var i = 0; i < 16; i++) {
       final v =
           p +
@@ -332,7 +332,7 @@ class _Frame {
       final v = _phase(t, .13, .82);
       final head = arc(v);
       final fade = 1 - _phase(t, .78, .99);
-      final smoke = Path()..moveTo(muzzle.dx, muzzle.dy);
+      final smoke = canvas.path()..moveTo(muzzle.dx, muzzle.dy);
       for (var i = 1; i <= 24; i++) {
         final q = arc(v * i / 24);
         smoke.lineTo(q.dx, q.dy);
@@ -464,7 +464,7 @@ class _Frame {
     for (final side in [1.0, -1.0]) {
       canvas.save();
       canvas.scale(side, 1);
-      final shape = Path()
+      final shape = canvas.path()
         ..moveTo(0, -length)
         ..quadraticBezierTo(6, -length, 6, -13)
         ..lineTo(span - 4, -8)
@@ -481,7 +481,7 @@ class _Frame {
       if (!shadow) {
         canvas.drawPath(shape, ink(Tone.paper, a, 1));
         canvas.drawPath(
-          Path()
+          canvas.path()
             ..moveTo(span - 11, -8)
             ..lineTo(span - 6, -8)
             ..lineTo(span - 6, 4)
@@ -537,7 +537,7 @@ class _Frame {
   void shield(Offset p, {bool hit = false, bool broken = false}) {
     final r = (37 + 14 * t) * u;
     final color = broken ? Tone.red : Tone.cyan;
-    final hex = Path()
+    final hex = canvas.path()
       ..addPolygon([
         for (var i = 0; i < 6; i++)
           p + Offset.fromDirection(i * math.pi / 3 - math.pi / 2, r),

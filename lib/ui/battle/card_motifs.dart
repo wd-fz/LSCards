@@ -218,7 +218,7 @@ extension _CardMotifs on _Frame {
     canvas.drawRect(
       Offset.zero & size,
       ink(color)
-        ..shader = ui.Gradient.linear(
+        ..shader = FxGradient.linear(
           Offset(0, y - dy),
           Offset(0, y + dy),
           [
@@ -230,7 +230,7 @@ extension _CardMotifs on _Frame {
         ),
     );
     for (var i = 0; i < 3; i++) {
-      final sweep = Path();
+      final sweep = canvas.path();
       for (var j = 0; j <= 48; j++) {
         final x = w * j / 48;
         final wave = art.motif == Motif.flood
@@ -429,7 +429,7 @@ extension _CardMarks on _Frame {
         }
       case Motif.searchlight:
         final a = p + Offset(64 * (t - .5), 105) * u;
-        final cone = Path()
+        final cone = canvas.path()
           ..addPolygon([a, p - Offset(25 * u, 0), p + Offset(25 * u, 0)], true);
         canvas.drawPath(cone, ink(_ivory, .44 * envelope));
         ring(p, 25, _ivory, 0, .53 * envelope);
@@ -467,7 +467,7 @@ extension _CardMarks on _Frame {
             ring(q, 3, _ivory, 0, envelope);
           }
           canvas.drawPath(
-            Path()..addPolygon(points, false),
+            canvas.path()..addPolygon(points, false),
             ink(_ivory, envelope, 2.5),
           );
         }
@@ -561,7 +561,7 @@ extension _CardMarks on _Frame {
       final v = side < 0 ? _phase(t, 0, .74) : _phase(t, .24, 1);
       final a = math.sin(math.pi * v);
       if (a <= 0) continue;
-      final shape = Path();
+      final shape = canvas.path();
       Offset at(double f, double width) =>
           p +
           Offset(
@@ -586,7 +586,7 @@ extension _CardMarks on _Frame {
 
   void _arc(Offset a, Offset b, int seed) {
     final normal = Offset.fromDirection((b - a).direction + math.pi / 2, u);
-    final bolt = Path()..moveTo(a.dx, a.dy);
+    final bolt = canvas.path()..moveTo(a.dx, a.dy);
     for (var i = 1; i <= 13; i++) {
       final s = math.sin(i * 143 + seed + (t * 7).floorToDouble() * 28);
       final p = Offset.lerp(a, b, i / 13)! + normal * (i == 13 ? 0 : s * 13);
@@ -623,7 +623,7 @@ extension _CardMarks on _Frame {
               Offset.lerp(from, to, r)! +
               n * (rockets ? math.sin(r * math.pi) * (i - 2) * 15 : 0);
           if (rockets) {
-            final trail = Path()
+            final trail = canvas.path()
               ..addPolygon([
                 for (var j = 0; j <= 12; j++) at(v * j / 12),
               ], false);
