@@ -1,11 +1,9 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show Size;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:lscards/state/desk.dart';
 import 'package:lscards/state/mod_download.dart';
 import 'package:lscards/state/pack_shelf.dart';
@@ -16,6 +14,10 @@ import '../support/workshop_flow.dart';
 import 'harness.dart';
 
 Uint8List source(FactionMod mod) => File('mods/${mod.file}').readAsBytesSync();
+
+http.StreamedResponse response([Uint8List? bytes]) => bytes == null
+    ? http.StreamedResponse(const Stream.empty(), 503)
+    : http.StreamedResponse(Stream.value(bytes), 200);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -31,11 +33,10 @@ void main() {
       final calls = <Uri>[];
       ModDownload request() => ModDownload(
         mod,
-        open: () => MockClient((r) async {
-          calls.add(r.url);
-          if (r.url == mod.site) return http.Response('offline', 503);
-          return http.Response.bytes(bytes, 200);
-        }),
+        request: (url, _) async {
+          calls.add(url);
+          return response(url == mod.site ? null : bytes);
+        },
       );
       final before = repo.activeSlot;
       final progress = <int>[];
@@ -64,11 +65,7 @@ void main() {
     final imported = await repo.add(original);
     expect(imported.downloadSha, isNull);
     final next = await repo.download(
-      ModDownload(
-        jp,
-        open: () =>
-            MockClient((r) async => http.Response.bytes(source(jp), 200)),
-      ),
+      ModDownload(jp, request: (_, _) async => response(source(jp))),
       (_) {},
     );
     expect(next!.slot, isNot(anyOf(entry.slot, imported.slot)));
@@ -90,7 +87,7 @@ void main() {
     ]) {
       final download = ModDownload(
         cn,
-        open: () => MockClient((r) async => http.Response.bytes(bytes, 200)),
+        request: (_, _) async => response(bytes),
       );
       await expectLater(repo.download(download, (_) {}), throwsFormatException);
     }
@@ -102,18 +99,17 @@ void main() {
     final repo = PackRepository(MemoryShelf());
     await repo.read();
     final calls = <Uri>[];
-    final ready = Completer<http.Response>();
     final request = ModDownload(
       jp,
-      open: () => MockClient((r) {
-        calls.add(r.url);
-        return ready.future;
-      }),
+      request: (url, stop) async {
+        calls.add(url);
+        await stop;
+        throw http.RequestAbortedException(url);
+      },
     );
     final task = repo.download(request, (_) {});
     await Future<void>.delayed(Duration.zero);
     request.cancel();
-    ready.complete(http.Response('cancelled', 503));
     await expectLater(task, throwsA(isA<http.ClientException>()));
     expect(calls, [jp.site]);
     expect(repo.mods, isEmpty);
@@ -133,12 +129,10 @@ void main() {
       final workshop = ModWorkshop(
         startDownload: (mod) => ModDownload(
           mod,
-          open: () => MockClient((r) async {
-            calls.add(r.url);
-            return online
-                ? http.Response.bytes(bytes, 200)
-                : http.Response('', 503);
-          }),
+          request: (url, _) async {
+            calls.add(url);
+            return response(online ? bytes : null);
+          },
         ),
       );
       await mount(t, workshop, data: data, viewport: size);

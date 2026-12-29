@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../core/engine/codec.dart';
+import 'platform/mod_request.dart'
+    if (dart.library.js_interop) 'platform/mod_request_web.dart';
 
 /// Both endpoints serve the same files from /mods. Only change the backup
 /// revision when publishing different archives. Old clients can still fetch
@@ -44,9 +46,9 @@ enum FactionMod {
 
 /// One cancellable request per user action. No connections on app startup.
 final class ModDownload {
-  ModDownload(this.mod, {this.open = http.Client.new});
+  ModDownload(this.mod, {this.request = requestMod});
   final FactionMod mod;
-  final http.Client Function() open;
+  final Future<http.StreamedResponse> Function(Uri, Future<void>) request;
   Completer<void>? _abort;
   bool _cancelled = false;
   bool get cancelled => _cancelled;
@@ -69,12 +71,12 @@ final class ModDownload {
 
   Future<Uint8List> _read(Uri url, void Function(int) progress) async {
     if (_cancelled) throw http.RequestAbortedException(url);
-    final client = open();
     final abort = _abort = Completer<void>();
     try {
-      final response = await client
-          .send(http.AbortableRequest('GET', url, abortTrigger: abort.future))
-          .timeout(const Duration(seconds: 12));
+      final response = await request(
+        url,
+        abort.future,
+      ).timeout(const Duration(seconds: 12));
       if (response.statusCode != 200) {
         throw http.ClientException('HTTP ${response.statusCode}', url);
       }
@@ -103,7 +105,6 @@ final class ModDownload {
     } finally {
       if (!abort.isCompleted) abort.complete();
       _abort = null;
-      client.close();
     }
   }
 }
