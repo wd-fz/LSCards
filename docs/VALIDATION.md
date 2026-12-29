@@ -164,7 +164,7 @@ flutter test --no-pub test/widgets/workshop_test.dart test/widgets/official_shop
 
 ## 1.15.0 自定义规则与逐步试算
 
-[正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.15.0)对应[构建 26](https://github.com/wd-fz/LSCards/commit/60679aecade43386e5c476ef343473e6fdee1daa9965fff130b93617d942cc0f)。[工坊教程](ADVANCED_EDITOR.md)可直接配合[独立示例](examples/buoy.kpack)操作。内置包仍是 10 个阵营、407 张牌，规则哈希与 1.14.0 一致。
+[正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.15.0)对应[构建 26](https://github.com/wd-fz/LSCards/commit/60679aecade43386e5c476ef343473e6fdee1daa9965fff130b93617d942cc0f)。[工坊教程](ADVANCED_EDITOR.md)可直接配合独立示例操作。内置包仍是 10 个阵营、407 张牌，规则哈希与 1.14.0 一致。
 
 - [核心、界面与离线联机](https://github.com/wd-fz/LSCards/actions/runs/52327551834/job/161837870175)通过 360 项 Dart 测试、220 项 Flutter 界面测试、6 项 Worker 测试以及 9 份历史回放的 861 步复核。隔离公网路由的两台原生客户端分别通过广播发现和手填地址入房。两种方式均完成 6 步操作、重连与认输，两端最终状态哈希相同。
 - [中日模组](../test/core/workshop_expansion_test.dart)的 121 种专属规则均可拆解、校验、转为文本并读回。在 120 张可主动打出的牌上，另用不同场面比对了 9,766 次行动，未发现拆解前后的结算差异。这个抽样不覆盖所有连锁组合。未主动拆解的原版卡牌仍沿用原规则。
@@ -184,9 +184,9 @@ flutter test --no-pub test/widgets/workshop_test.dart test/widgets/official_shop
 | 导入并启用的原版模组 | 卡牌总数 | 可组牌 | 训练关卡 |
 | --- | ---: | ---: | ---: |
 | 无 | 407 | 390 | 28 |
-| [中国](../mods/china.kpack) | 556 | 520 | 29 |
-| [日本](../mods/japan.kpack) | 455 | 437 | 28 |
-| [中国与日本](../mods/deepshawn.kpack) | 604 | 567 | 31 |
+| 中国 | 556 | 520 | 29 |
+| 日本 | 455 | 437 | 28 |
+| 中国与日本 | 604 | 567 | 31 |
 
 - [核心与界面](https://github.com/wd-fz/LSCards/actions/runs/52286400893/job/161698856332)通过 332 项 Dart 测试、205 项 Flutter 界面测试和 9 份历史回放的 861 步复核。两台原生客户端在无公网路由的环境中分别通过广播发现和手填地址完成 6 步操作、重连与认输。两端的最终哈希一致。
 - [网页构建](https://github.com/wd-fz/LSCards/actions/runs/52286400893/job/161698855875)通过 14 项 Chrome 测试。两个渲染器都与独立原生客户端完成重连、换卡组与再战。[导入与恢复测试](../test/browser/external_mod.py)验证了合包只从用户选择的文件导入，启用、刷新页面、恢复内置后牌数及训练数正确。
@@ -437,7 +437,7 @@ flutter test --no-pub test/widgets/workshop_test.dart test/widgets/official_shop
 ### 网页升级与模组联机
 
 - [同站点升级](../test/browser/upgrade.py)在 1.4.1 的网页中打开人机演习，换牌后保存并离开。在相同站点切换到 1.5.0 构建，重新请求缓存的资源，保留站点数据。完成一场好友对局并打开联机战绩后，原单机存档与升级前逐字节一致。再次加载首页，点击「继续对战」可回到原牌桌。
-- [模组对战](../test/browser/custom_room.py)用 Wasm 作为房主，在模组工坊导入[海角防线](examples/cape-defense.kpack)和[海崖驰援](examples/cape-defense.txt)。先让仍用内置卡包的 JavaScript 客户端尝试加入，收到 `pack` 拒绝。再导入相同模组和带 12 张盟国牌的卡组，使用原邀请码入座。双方准备、换牌并结束回合，房主刷新后恢复到第 3 步，随后认输。两端第 4 步终局哈希一致，访客记录 1 胜 0 负。整段流程已通过正式站点和公网 WSS 实测。
+- [模组对战](../test/browser/custom_room.py)用 Wasm 作为房主，在模组工坊导入海角防线和[海崖驰援](examples/cape-defense.txt)。先让仍用内置卡包的 JavaScript 客户端尝试加入，收到 `pack` 拒绝。再导入相同模组和带 12 张盟国牌的卡组，使用原邀请码入座。双方准备、换牌并结束回合，房主刷新后恢复到第 3 步，随后认输。两端第 4 步终局哈希一致，访客记录 1 胜 0 负。整段流程已通过正式站点和公网 WSS 实测。
 - 使用 `flutter build web --release --no-web-resources-cdn` 单独构建 JavaScript 版，完成与原生客户端的 WSS 联机、重连与再战。另用 `dart run tool/verify.dart assets/harbor.kpack docs/replays/*.txt` 复验 4 份历史回放的 360 次操作。
 
 ### 公网发布核验
@@ -500,7 +500,7 @@ flutter test --no-pub test/widgets/workshop_test.dart test/widgets/official_shop
 - [结算测试](../test/core/field_effects_test.dart)遍历包含衍生单位在内的 200 种单位。每种先增加 3 防，再从增益后的防御逐点降至 1，得到 1,276 种状态。低于基础防御的 476 种状态全部保留当前防御，超出基础值的部分被清除。每种状态重复抑制一次，前后结果一致。单位之后仍可行动、再次增加防御。
 - [交互与动画测试](../test/widgets/signals_test.dart)使用实际出牌、攻击和详情控件。在 320 × 568、390 × 844、844 × 390 和 1280 × 800 上核对情报记录和隐蔽单位翻面。
 - [工坊测试](../test/widgets/workshop_test.dart)新建带有隐蔽、协力的单位，设置两个部署能力。第一段侦察 2 张手牌，第二段在有 2 张明牌时接管前线。用沙盒实测后保存，重载模组再检查条件和效果。
-- [单卡示例测试](../test/core/example_mod_test.dart)将[侦听中队](examples/signal-team.lscard)导入[海角防线](examples/cape-defense.kpack)。测试检查原有的海崖救援队保留同一编号，新牌补入插画后在试牌桌完成侦察和接管。
+- [单卡示例测试](../test/core/example_mod_test.dart)将[侦听中队](examples/signal-team.lscard)导入海角防线。测试检查原有的海崖救援队保留同一编号，新牌补入插画后在试牌桌完成侦察和接管。
 
 ## 对战与可见信息
 
@@ -601,7 +601,7 @@ GitHub 已为域名签发证书。当前集成无权切换 Pages 的强制 HTTPS
 ### 模组与存档
 
 - 在正式站点的[卡框与插画模板](CONTENT.md#导出卡框和插画)中，分别导出单位和指令的 1100 × 1540 空白卡框。两张 PNG 的中间画幅宽 1000、高 1400，从上边缘向下 65% 和 55% 为插画区。检查了绿幕上下边缘、角落灰底和单位行动费标记。独立插画为 1200 × 900。修改卡框提示词，切换到插画再切回，复制结果仍与修改后相同。模组原有的 22 张牌不变。
-- 在正式站点导入[海角防线](examples/cape-defense.kpack)和配套的[海崖驰援](examples/cape-defense.txt)。确认盟国有 12 张牌，海崖救援队有 2 张。点开详情核对「山地」和总部增防，保存后刷新页面，使用该卡组开局并完成换牌。
+- 在正式站点导入海角防线和配套的[海崖驰援](examples/cape-defense.txt)。确认盟国有 12 张牌，海崖救援队有 2 张。点开详情核对「山地」和总部增防，保存后刷新页面，使用该卡组开局并完成换牌。
 - 在正式站点新建模组，添加专属盟国「岛屿巡逻队」和特殊牌「雾海突击队」。稀有度菜单仅有普通、限定、特殊。核对导出的 22 张牌及阵营定义，专属盟国没有总部或精英牌。导入同一文件成为副本后，两份模组可分别开局存档。删除副本，启用原模组后仍能继续原来的对局。
 - 在正式站点，将[侦听中队](examples/signal-team.lscard)导入海角防线。检查编号冲突不会覆盖原牌，点按只看详情。拖入沙盒选定目标后，指挥点从 99 降至 97，显示 2 张对方手牌，接管目标。保存并导出共 23 张牌的模组。
 

@@ -11,6 +11,7 @@ import time
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
+ARCHIVES = ROOT / '.dart_tool/test-archives'
 sys.path.insert(0, str(ROOT / 'tool'))
 from test_web_pair import API, HOST, local_servers
 

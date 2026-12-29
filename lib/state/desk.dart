@@ -10,7 +10,6 @@ import '../pack/official_catalog.dart';
 import 'friend_vault.dart';
 import 'official_store.dart';
 import 'match_controller.dart';
-import 'mod_download.dart';
 import 'pack_shelf.dart';
 import 'session.dart';
 import 'store.dart';
@@ -289,14 +288,6 @@ final class DeskController extends Notifier<Desk> {
     final entry = await _repo.add(pack);
     if (ref.mounted) await refresh();
     return entry;
-  }
-
-  Future<void> downloadMod(
-    ModDownload request,
-    void Function(int) progress,
-  ) async {
-    final entry = await _repo.download(request, progress);
-    if (ref.mounted && entry != null) await refresh();
   }
 
   /// Inactive mods can still have their own live games. Check the original

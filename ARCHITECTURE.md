@@ -31,8 +31,8 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - [本地模组库](lib/state/pack_shelf.dart)用随机槽位标记一份本地副本，同一份文件导入两次也有各自的卡组、对局和战报。原生端先写入新的独立文件，再以临时文件改名更新目录。Web 端用 IndexedDB 的单个读写事务比较原目录并同时提交文件和索引，避免两个标签页互相覆盖。
 - [官方仓库](lib/pack/official_catalog.dart)验证 Ed25519 签名、修订号、最低客户端及下载地址。[下载器](lib/state/official_store.dart)限制流量与超时，核对长度和 SHA-256，交给同一个 `KPack.decode` 和 `withMod`。Web 使用无请求体的 Fetch，原生使用 HTTP 客户端。两者共用数据模型和校验代码，打开商店前不会请求目录。
 - [安装索引](lib/state/pack_shelf.dart)在 `mods-v1` 中独立记录只读版本和当前启用版本。原生端在文件锁内比较索引、刷新并改名，Web 复用单次 IndexedDB 事务。每版本有独立文件，按短名、包 ID 和独立牌库规则哈希定位存档。安装、更新和创建副本均不切换正在使用的牌库。卸载不清除存档。
-- [旧网页合包](pubspec.yaml)只在 Web 资源中保留冻结的兼容文件。旧索引启用时验证这份文件并在 `web-deepshawn` 原位登记为官方 1.0.0。相同包 ID 的个人副本没有该资格。历史训练与牌序仍只允许通过固定清单摘要的发行包恢复。参见[离线与回退](docs/OFFICIAL_MODS.md)。
-- [单国模组下载](lib/state/mod_download.dart)为 1.17.3 兼容入口，提供固定的可编辑个人副本。发布时将仓库的中国和日本两个包放到站点的 `/mods/`，仅在玩家点下载后请求，失败时尝试仓库固定版本。按字节上限接收，校验 SHA-256、文件格式与阵营后写入本地模组库。下载原件用 `downloadSha` 去重，编辑后移除此标记，手动导入保持独立。
+- [应用资源](pubspec.yaml)只声明基础包 `assets/harbor.kpack`。Android 和 Web 的产物检查拒绝额外的卡包。工坊按需从独立签名目录下载，单国旧副本仍在原来的本地槽位。官方目录移除的条目只在「已安装」中管理，旧目录缓存不会重新列出已下架的下载。
+- [网页旧存档](lib/state/pack_shelf.dart)沿用 `web-deepshawn`。旧索引只有开关时启动基础牌库，保留恢复提示。已安装且规则兼容时可离线打开。只有官方包 ID、目录标识和规则摘要都匹配才复用旧槽位，个人副本仍独立保存。
 - [存档](lib/state/desk.dart)以本地槽位隔离。卡组按模组 ID 归档，对局按规则哈希归档。首次读取旧的 `active.kpack` 或 IndexedDB 的 `active` 记录时复制旧卡组、存档和战报到 `legacy` 槽位。内置内容保留原存储键。设置和内置训练成绩跨模组共用。详见[模组指南](docs/CONTENT.md)。
 - 游戏状态保存 XorShift32 的完整进度。规范化 JSON 对对象键递归排序并保留数组顺序，UTF-8 编码后计算 SHA-256。系统时间只用于局外选种，动画和音效不会推进随机数。
 
@@ -44,7 +44,7 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - [解释器](lib/core/script/machine.dart)只有局部变量与受限的 `ScriptHost`。整数中间结果裁剪至 ±999999，乘积小于 JavaScript 的精确整数上限。没有反射、导入、宿主回调注册、系统时钟或 I/O。随机操作复用当前对局的随机序列。手选过滤、费用、入场预览与受伤前修正使用[只读视图](lib/core/script/board.dart)，不会提供隐藏单位、秘密反制和手牌内容。对局结束后只读计算仍可运行，支持战绩和回放读取最后一手牌。
 - [行动接口](lib/core/script/actions.dart)在现有 `_Resolution` 事务中调用相同的伤害、召唤、抽牌、撤退、钳击、转换和胜负逻辑。按标识重新查找单位，避免写入已经离场的对象。脚本和普通效果共享深度与步数预算。除零、超限等失败使整个行动回滚。真实出牌时严格计算费用，预览不能因异常脚本中断。仅本地试算记录源文件位置与局部值。
 - `rules/cards.json` 中的 `script` 和 `keywords` 都是可选字段。`rules/keywords.json` 存储共享定义，按编号调度后执行单卡脚本。原始 `resistance` 层数在读取时映射到统一定义，旧包不写入新字段。显式定义或脚本使用模组引擎格式 2 和单卡分享格式 LSC2。规则哈希覆盖代码、绑定和定义，读入时重新解析，文件不能提供字节码。`mod:` 计数和 `kw:` 在场层数通过原状态序列化路径保存。
-- [信号群岛](tool/example_script.dart)是独立的可运行样例。用 `dart tool/script_reference.dart --check` 检查接口表和教程语法。[教程回归](test/core/script_guide_test.dart)直接从 Markdown 提取代码并在引擎里验证。跨端验收见[部署说明](docs/DEPLOYMENT.md)。
+- [信号群岛](tool/example_script.dart)是可在 `build/examples/` 生成的教学样例。用 `dart tool/script_reference.dart --check` 检查接口表和教程语法。[教程回归](test/core/script_guide_test.dart)直接从 Markdown 提取代码并在引擎里验证。跨端验收见[部署说明](docs/DEPLOYMENT.md)。
 
 ### 可视化编程
 

@@ -264,7 +264,8 @@ on turnStart when allies.length >= 3 {
   deck.validate(base.withMod(pack).rules);
   const path = 'docs/examples/relay';
   File('$path.txt').writeAsStringSync('${deck.code}\n');
-  File('$path.kpack').writeAsBytesSync(pack.encode());
+  Directory('build/examples').createSync(recursive: true);
+  File('build/examples/relay.kpack').writeAsBytesSync(pack.encode());
   final one = CardDraft.load(pack, cards[0].id);
   File('$path.lscard').writeAsStringSync('${one.share(pack, base)}\n');
   File('$path.ls').writeAsStringSync('$command\n');

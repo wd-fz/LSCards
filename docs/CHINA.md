@@ -1,6 +1,6 @@
 # 中国卡牌手稿与补充规则
 
-打开「模组工坊 → 官方仓库」，选择本国或「中国与日本」合包，安装后启用。也可[手动导入](CONTENT.md#独立阵营模组)。 原「下载模组」入口仍提供「中国 CN」的可编辑副本。
+打开「模组工坊 → 官方仓库」，安装并启用「中国与日本」。要修改卡牌，请点「创建副本」。也可[手动导入](CONTENT.md#独立阵营模组)。
 
 图 1、3、4 归同一个中国阵营。南京初始防御 20，图 2 说明抵抗。部署时没有其他存活的友方抵抗单位，每层对自身造成 1 点固定伤害，重甲不减免。有其他抵抗友军时，每层改为自身增加 1 点防御。多名援军按入场顺序逐一结算。
 
@@ -10,7 +10,7 @@
 
 **特殊限制**　目前的指挥点上限为 24，通常对局无法支付共荣圈计划的 60 费。[日本](JAPAN.md)可作为主国或盟国。伟大的抗日战争检查敌方主国，长核落日圆检查目标总部。碧蓝航线额外弃掉双方手里的山本五十六。
 
-原文见[逐条抄录](../mods/deepshawn/manuscript-review.json)，编号见[卡位映射](../mods/deepshawn/manuscript.json)，实际数据见[卡牌定义](../mods/deepshawn/cards.json)和[中文说明](../mods/deepshawn/zh_CN.json)。图 1 和图 4 逆时针转 90°，图 3 按原方向读。编号依次为图号、行号和行内位置。
+原文见[逐条抄录](https://github.com/wd-fz/LSCards-Mods/blob/main/sources/deepshawn/manuscript-review.json)，编号见[卡位映射](https://github.com/wd-fz/LSCards-Mods/blob/main/sources/deepshawn/manuscript.json)，实际数据见[卡牌定义](https://github.com/wd-fz/LSCards-Mods/blob/main/sources/deepshawn/cards.json)和[中文说明](https://github.com/wd-fz/LSCards-Mods/blob/main/sources/deepshawn/zh_CN.json)。图 1 和图 4 逆时针转 90°，图 3 按原方向读。编号依次为图号、行号和行内位置。
 
 ## 22 项结算与关联约定
 

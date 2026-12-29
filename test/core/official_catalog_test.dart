@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lscards/core/core.dart';
+import 'package:lscards/deck/deck.dart';
 import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/pack/official_catalog.dart';
 import 'package:lscards/state/official_store.dart';
@@ -19,6 +20,24 @@ void main() {
   setUpAll(() async {
     catalog = await OfficialCatalog.verify(catalogBytes());
     base = KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
+  });
+
+  test('current directory replaces the cached five mods and refuses a signed rollback', () async {
+    final store = MemoryStore();
+    await store.put(OfficialStore.cacheKey, utf8.decode(catalogBytes()));
+    final live = fakeShop(store, combined: true);
+    expect((await live.cached())!.mods, hasLength(5));
+    final current = await live.refresh();
+    expect(current.mods.single.info.slug, 'deepshawn');
+    expect(
+      (await fakeShop(store, offline: true).cached())!.digest,
+      current.digest,
+    );
+    await expectLater(
+      fakeShop(store).refresh(),
+      throwsA(OfficialIssue.rollback),
+    );
+    expect((await fakeShop(store).cached())!.digest, current.digest);
   });
 
   test('trusted directory, pinned hosts and numeric versions', () {
@@ -244,7 +263,7 @@ void main() {
     }
   });
 
-  test('historic assets exactly match signed archive, including the frozen web copy', () {
+  test('historic assets exactly match signed archive, including the frozen web copy', () async {
     for (final slug in ['china', 'japan', 'deepshawn']) {
       final old = release(catalog, slug, '1.0.0');
       final bytes = releaseBytes(slug, '1.0.0');
@@ -261,8 +280,26 @@ void main() {
       expect(other.saveSlot, isNot(old.saveSlot));
       if (slug == 'deepshawn') {
         expect(old.saveSlot, 'web-deepshawn');
-        OfficialVersion.legacyWeb.file.verify(bytes);
-        OfficialVersion.legacyWeb.validate(pack);
+        expect(
+          old.file.sha256,
+          'ebaf3006c0f2fb7407c9cde4955412a56307d814c0aff78c86dbfbb0583767ce',
+        );
+        final current = await OfficialCatalog.verify(combinedCatalogBytes());
+        expect(current.revision, 4);
+        expect(current.mods.single.info.slug, slug);
+        expect(current.mods.single.versions, hasLength(2));
+        final retained = release(current, slug, '1.0.0');
+        retained.file.verify(bytes);
+        retained.validate(pack);
+        final crossplay = Deck.fromCode(
+          File('test/fixtures/official/deepshawn.txt').readAsStringSync(),
+          base.withMod(pack).rules,
+        );
+        expect(crossplay.name, '东京巡防');
+        expect(crossplay.cards, hasLength(39));
+        expect(retained.saveSlot, old.saveSlot);
+        expect(release(current, slug).saveSlot, old.saveSlot);
+        expect(release(current, slug).file.sha256, next.file.sha256);
       }
     }
   });

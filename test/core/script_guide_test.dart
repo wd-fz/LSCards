@@ -7,6 +7,7 @@ import 'package:lscards/pack/script_help.dart';
 import 'package:test/test.dart';
 
 import 'fixture.dart';
+import '../../tool/test_archives.dart' show testArchive;
 
 void main() {
   const a = Side.a, b = Side.b;
@@ -23,7 +24,7 @@ void main() {
   test('教程和附件中的抵抗、信号群岛与玩家实际使用的源码一致', () {
     expect(sample('return -level'), ScriptKeyword.resistance.source.trim());
     final relay = KPack.decode(
-      File('docs/examples/relay.kpack').readAsBytesSync(),
+      testArchive('docs/examples/relay.kpack').readAsBytesSync(),
     );
     expect(relay.rules['relay.hq'].script, sample('fn 点亮'));
     expect(

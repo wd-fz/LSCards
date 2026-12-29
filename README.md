@@ -14,6 +14,12 @@
 
 ![枫林哨兵、震地榴弹炮、冰锤突击坦克和燃云飞行队的完整卡面](docs/images/rank-lineup.webp)
 
+## 1.18.2 · 模组按需安装
+
+网页、Android 和桌面版都只带基础牌库。要使用中日两国，请打开 **模组工坊 → 官方仓库 → 中国与日本 → 下载安装 → 启用此版本**。官方目录目前只提供 DeepShawn 的中日合包。
+
+已经安装的模组和个人副本保留在本机。旧网页如果只记住了合包开关，工坊会显示「恢复旧网页合包」。安装并启用任一同规则的官方版本即可继续原来的卡组、训练和对局。请保留原浏览器的站点数据。
+
 ## 1.18.1 · 伤害预览与历史轨迹
 
 拖动单位瞄准时，目标上的负数是预计损失的防御。对方能反击时，你的单位也会显示预计损失。骷髅表示预计被摧毁，盾牌表示抵挡，问号表示结果有变数。拖出范围指令可以同时查看多个目标的预计损失。
@@ -22,9 +28,9 @@
 
 ## 1.18.0 · 官方模组仓库
 
-打开 **模组工坊 → 官方仓库**，按名称或作者搜索，查看截图和版本说明。点 **下载安装**，再点 **启用此版本**。首批提供 **中国、日本、中国与日本、信号群岛、夜航信标**。Android、网页和桌面共用这套操作。
+官方仓库支持按名称、作者或关键词搜索，也可以查看截图、版本、文件大小和许可证。
 
-[五款模组与全部历史版本](https://cards-mods.wd-fz.org/) · [安装、离线和存档说明](docs/OFFICIAL_MODS.md) · [投稿与审核](https://github.com/wd-fz/LSCards-Mods)
+[合包与历史版本](https://cards-mods.wd-fz.org/) · [安装、离线和存档说明](docs/OFFICIAL_MODS.md) · [投稿与审核](https://github.com/wd-fz/LSCards-Mods)
 
 - **更新与回退**　官方包独立发布，新增或更新普通模组无需重新下载 APK。安装新版会保留旧版。要切回旧版，点「选择版本」再启用。想改牌时，点「创建副本」。
 - **断网使用**　已安装的版本可以离线启用。首次在网页安装后，请等详情页显示「网页版已缓存」再断网重开。清除浏览器站点数据会同时移除本地模组和存档。
@@ -33,21 +39,13 @@
 
 ![在模组工坊浏览官方模组](docs/images/official-shop.webp)
 
-## 1.17.3 · 阵营模组下载与受伤显示
-
-打开 **模组工坊 → 下载模组**，选择 **中国 CN** 或 **日本 JP**。1.18.0 仍保留这两个可编辑副本的快捷下载入口，官方更新与个人副本分别管理。下载完成后点「启用」，也可以稍后在「我的模组」里离线启用。下载不会切换正在使用的牌库。查看[模组文件](mods/)。
+## 1.17.3 · 受伤显示
 
 总部没有攻击力，盾牌只显示当前防御。战场和放大卡面上的攻防数字低于基础值时为红色，高于基础值时为绿色。防御徽章上的划痕表示仍有伤势。[查看受伤和修复示例](docs/RULES.md#牌面与结算)。
 
 ## 1.17.2 · PK36 CN 修复
 
-中国模组中的 PK36 CN 亡计在减去 2 点防御后，仅当剩余防御大于 0 时复制回手。旧对局按原规则核验已记录动作，续局的新操作采用修复后的规则。含该效果的牌库联机需要双方升级；其他牌库的联机规则摘要不变。已导入的官方模组无需重新导入，网页版内置中日合包继续可用。
-
-## 1.17.1 · 网页版内置「中国与日本」
-
-打开 **模组工坊 → 中国与日本** 即可启用 DeepShawn 的中日合包。开关默认关闭，首次启用时才下载。刷新网页会保留选择。关闭开关或点「恢复内置」可回到基础牌库。
-
-Android 等客户端可从[官方仓库](https://cards-mods.wd-fz.org/)下载安装或手动导入。跨端联机时，网页内置合包与同版本的 `deepshawn.kpack` 可以一起玩。
+中国模组中的 PK36 CN 亡计在减去 2 点防御后，仅当剩余防御大于 0 时复制回手。旧对局按原规则核验已记录动作，续局的新操作采用修复后的规则。含该效果的牌库联机需要双方升级；其他牌库的联机规则摘要不变。已导入的副本无需重新导入。
 
 ## 1.17.0 · 积木编程与网页战斗
 
@@ -75,7 +73,7 @@ on enterFront {
 
 从 **模组总览 → 词条库** 定义「抵抗」等机制的行为、层数和说明，再按阵营或名称批量分配。改一次定义，所有绑定的牌一起更新。卡牌点击打开详情，拖动出牌。击毁总部时，先播完[最后一击](docs/images/final-impact.png)再显示结果，联机双方随后回到房间。普通操作仍然可以打断动画。
 
-[直接开始编程](docs/SCRIPTING.md) · [事件、函数与变量](docs/SCRIPT_API.md) · [下载信号群岛](https://github.com/wd-fz/LSCards/releases/download/v1.16.0/relay.kpack) · [潮线报务员单卡](docs/examples/relay.lscard) · [主灯塔源码](docs/examples/relay.ls) · [灯塔接力卡组码](docs/examples/relay.txt) · [1.16.0 验收记录](docs/VALIDATION.md#1160-卡牌编程词条库与最后一击)
+[直接开始编程](docs/SCRIPTING.md) · [事件、函数与变量](docs/SCRIPT_API.md) · [示例生成脚本](tool/example_script.dart) · [潮线报务员单卡](docs/examples/relay.lscard) · [主灯塔源码](docs/examples/relay.ls) · [灯塔接力卡组码](docs/examples/relay.txt) · [1.16.0 验收记录](docs/VALIDATION.md#1160-卡牌编程词条库与最后一击)
 
 ![高级编辑器中的自定义函数、事件、条件和循环](docs/images/script-studio-wide.png)
 
@@ -85,29 +83,27 @@ on enterFront {
 
 **规则试算** 可以在保存前摆好双方的场面，换边操作，逐步查看条件、目标和数值。试试把「领航炮手」的航标改为 0、2、7，观察它何时积累、何时开火、伤害怎样封顶。也可以打开 **规则文本**，直接粘贴示例 JSON 并检查卡面说明。
 
-[图文教程与示例](docs/ADVANCED_EDITOR.md) · [下载「夜航信标」模组](https://github.com/wd-fz/LSCards/releases/download/v1.15.0/buoy.kpack) · [「领航炮手」单卡](https://github.com/wd-fz/LSCards/releases/download/v1.15.0/buoy.lscard) · [复制规则文本](docs/examples/buoy.json) · [预组卡组码](docs/examples/buoy.txt) · [1.15.0 验证记录](docs/VALIDATION.md#1150-自定义规则与逐步试算)
+[图文教程与示例](docs/ADVANCED_EDITOR.md) · [示例生成脚本](tool/example_rules.dart) · [「领航炮手」单卡](https://github.com/wd-fz/LSCards/releases/download/v1.15.0/buoy.lscard) · [复制规则文本](docs/examples/buoy.json) · [预组卡组码](docs/examples/buoy.txt) · [1.15.0 验证记录](docs/VALIDATION.md#1150-自定义规则与逐步试算)
 
 ## 1.14.0 · 独立阵营模组
 
-基础牌库包含 10 个阵营、390 张可组牌和 28 关训练。网页版内置中日合包，各平台都可在工坊下载单国包。也可点击下表中的名称，在模组网站选择版本并下载文件后手动导入。
+基础牌库包含 10 个阵营、390 张可组牌和 28 关训练。启用合包后共 12 个阵营、567 张可组牌和 31 关训练。
 
 | 模组 | 可组牌 | 预组 | 启用后的训练 |
 | --- | ---: | ---: | --- |
 | [中国与日本](https://cards-mods.wd-fz.org/#deepshawn) | 177 | 5 | 31 关，含两场中日对战 |
-| [中国](https://cards-mods.wd-fz.org/#china) | 130 | 3 | 29 关 |
-| [日本](https://cards-mods.wd-fz.org/#japan) | 47 | 2 | 28 关 |
 
 普通模组与内置内容独立保存。新建空模组不会替换内置牌，空阵营也不会成为组牌默认选项。需要改内置牌时，请使用「扩展内置」编辑副本。
 
 下载一份 `.kpack`，打开 **模组工坊 → 导入模组 → 导入副本 → 启用**。一次可启用一个模组，想同时使用两国请选合包。联机双方使用同一份模组。停用或选择「恢复内置」即可回到基础牌库。
 
-[旧卡组与回放说明](docs/CONTENT.md#独立阵营模组) · [模组源文件](mods/deepshawn)
+[旧卡组与回放说明](docs/CONTENT.md#独立阵营模组) · [合包源文件](https://github.com/wd-fz/LSCards-Mods/tree/main/sources/deepshawn)
 
 ### 工坊效果模板
 
 在 **卡牌编辑 → 效果 → 效果模板** 自定义特性、计数、条件分支和部署选项。试试把「机动中队」的第三项改成自己的效果，或让多张牌共用一个「补给」计数器。中日模组的「大刀连」和「前线通信兵」可以直接转成可编辑分支。
 
-[图文教程](docs/CONTENT.md#高级编辑器) · [下载示例模组「雾港来信」](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/watch.kpack) · [「机动中队」单卡](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/watch.lscard)
+[图文教程](docs/CONTENT.md#高级编辑器) · [示例生成脚本](tool/example_advanced.dart) · [「机动中队」单卡](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/watch.lscard)
 
 ## 1.12.0 · 海空协同与部署选择
 
@@ -121,7 +117,7 @@ on enterFront {
 
 ## 1.11.0 · 中国与抵抗
 
-选择主国「中国」，以南京为总部，初始防御 20。卡组构筑新增 130 种可组牌。想直接开局，可以用「星火相传」练习抵抗，用「烽火山河」体验补给与研发，或用「鹰击长空」搭配飞虎队与陈纳德。
+启用「中国与日本」后选择主国「中国」，以南京为总部，初始防御 20。卡组构筑新增 130 种可组牌。想直接开局，可以用「星火相传」练习抵抗，用「烽火山河」体验补给与研发，或用「鹰击长空」搭配飞虎队与陈纳德。
 
 ![南京、东北抗联、民兵、飞虎队、周恩来等十二张牌](docs/images/china-lineup.png)
 
@@ -193,7 +189,6 @@ on enterFront {
 - **操作优先**。轮到你后，直接拖牌、攻击、查看详情或结束回合。输入会打断剩下的特效，同一次操作立即生效。正常速度下，指令展示 1.75 秒，反制翻开后展示 1.90 秒。漏看的牌可以在战报中点开。
 - **留在房间**。对局结束自动回到原房间。点自己的座位或「更换卡组」重新选牌，也可以沿用原卡组。双方确认再战后自动开局。
 - **新版图标**。卡牌和战机组成新的 [LSCards 应用图标](web/icons/LSCards.svg)。Android 使用矢量图标，支持自适应外形和系统主题配色。
-
 
 <img src="docs/images/launcher.png" width="400" alt="新版图标在 Android 圆形遮罩、单色主题和网页中的效果">
 
@@ -287,7 +282,7 @@ on enterFront {
 
 ## 创建模组
 
-[下载示例模组「海角防线」](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/cape-defense.kpack) · [配套卡组码「海崖驰援」](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/cape-defense.txt) · [导入步骤](docs/CONTENT.md#先试玩一副联合卡组)
+[制作模组与导入示例](docs/CONTENT.md) · [配套卡组码「海崖驰援」](docs/examples/cape-defense.txt)
 
 在 **模组工坊** 点「自建阵营」可从空白主国与总部开始。点「自建卡牌」直接进入编辑器，首次保存时自动创建模组。已有模组时可在「编辑模组」切换保存位置。
 
@@ -335,8 +330,7 @@ flutter build linux --release
 ./build/linux/x64/release/bundle/lscards
 
 flutter build web --wasm --release --no-web-resources-cdn
-mkdir -p build/web/mods
-cp mods/china.kpack mods/japan.kpack build/web/mods/
+sed -i 's|<base href="/">|<base href="./">|' build/web/index.html
 python3 tool/offline_web.py
 python3 -m http.server 8080 --bind 127.0.0.1 --directory build/web
 ```
@@ -359,13 +353,16 @@ Linux 分发时请保留整个 `bundle` 目录及可执行权限。Web 分发时
 
 [联机验证与部署](docs/DEPLOYMENT.md#本地复现) · [分阶段提交和测试记录](docs/VALIDATION.md#最初七个里程碑) · [网页版与 Android 验证](docs/VALIDATION.md#150-好友联机)
 
+克隆完整的 Git 历史后，在项目根目录运行下列命令。历史兼容性样本由测试工具按固定提交和 SHA-256 提取到忽略目录 `.dart_tool/test-archives/`，不会进入游戏资源。教程生成的示例包写到 `build/examples/`。
+
 ```sh
+dart tool/test_archives.dart
 dart test
 flutter test
 flutter analyze
 dart tool/rule_reference.dart --check
 dart tool/example_rules.dart
-dart tool/verify.dart docs/examples/buoy.kpack
+dart tool/verify.dart build/examples/buoy.kpack
 # 构建发布版网页后，在两个渲染器中验证规则编辑、试算和存档
 python3 -B test/browser/rules.py
 python3 -B test/browser/blocks.py

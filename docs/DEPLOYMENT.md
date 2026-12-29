@@ -49,7 +49,7 @@
 
 签名配置只放在 **LSCards-Mods** 的 `production` 环境。它仅允许 `main` 分支使用，环境 Secrets 为 `MOD_SIGNING_KEY_PEM`（已加密的 PKCS#8 PEM 全文）和 `MOD_SIGNING_KEY_PASSWORD`。维护者分开保管离线备份与密码。请勿将这两个值添加到游戏仓库。模组的部署任务使用模组仓库的 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`，令牌只需对应账户的 Pages 编辑权限。
 
-在 Pages 项目 `lscards-mods` 的自定义域名中关联 `cards-mods.wd-fz.org`。使用 Cloudflare DNS 时，核对 `cards-mods` 的代理 CNAME 指向 `lscards-mods.pages.dev`，等域名和 TLS 验证生效。此域名无需 Worker 路由。GitHub Pages 的 `/mods/china.kpack`、`/mods/japan.kpack` 是为 1.17.3 保留的原始个人副本。CI 仍会逐字节比对这两个文件。`lscards-api.wd-fz.org` 仍由 Wrangler 的 Worker Custom Domain 管理。发布流程和诊断方法见[官方模组文档](OFFICIAL_MODS.md)。
+在 Pages 项目 `lscards-mods` 的自定义域名中关联 `cards-mods.wd-fz.org`。使用 Cloudflare DNS 时，核对 `cards-mods` 的代理 CNAME 指向 `lscards-mods.pages.dev`，等域名和 TLS 验证生效。此域名无需 Worker 路由。GitHub Pages 仅发布基础牌库。CI 会核对 Web、APK 的包清单及旧模组下载路径的下架状态。`lscards-api.wd-fz.org` 仍由 Wrangler 的 Worker Custom Domain 管理。发布流程和诊断方法见[官方模组文档](OFFICIAL_MODS.md)。
 
 可在独立模组仓库运行 `python3 tools/check_site.py dist`，将本机已验签的发布产物与两个域名逐个对照。首次上传时如果有边缘节点暂时找不到新文件，检查会有限重试。若字节数、摘要、缓存或跨域头不一致，应排查发布文件与响应头，禁止跳过检查。
 
@@ -65,7 +65,7 @@
 gh workflow run android-crossplay.yml --ref main -f release="$TAG"
 ```
 
-[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对正式发布状态、SHA-256、APK 签名、arm64-v8a 原生库、包名和 Pages 的版本号、构建号。随后在全新的 Android 模拟器上检查 ARM64 支持，通过原生桥运行正式包，并核对安装后选用的 ABI。默认用 Android 15，也可指定 `-f android_api=34` 使用 Android 14。测试会从无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。构建号 26 验证计数模板和规则文本。从构建号 27 起，在同一台模拟器打开高级编辑器，向空白脚本输入 `on deploy {trace(4);}`，确认编译通过后，依次试算出牌和结束回合。从构建号 28 起还会在积木画布打开整数插槽、确认数值、往返切换代码和积木。从构建号 32 起，另从官方仓库安装信号群岛，在模拟器中断网冷启动，再恢复网络与下载相同版本的网页对战，检查重连和结局。邀请码只在测试进程内传递。使用 Android 15 还会选择历史版、更新、回退、再次切换。测试不会上传界面转储或用户存档。
+[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对正式发布状态、SHA-256、APK 签名、arm64-v8a 原生库、包名和 Pages 的版本号、构建号。随后在全新的 Android 模拟器上检查 ARM64 支持，通过原生桥运行正式包，并核对安装后选用的 ABI。默认用 Android 15，也可指定 `-f android_api=34` 使用 Android 14。测试会从无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。构建号 26 验证计数模板和规则文本。从构建号 27 起，在同一台模拟器打开高级编辑器，向空白脚本输入 `on deploy {trace(4);}`，确认编译通过后，依次试算出牌和结束回合。从构建号 28 起还会在积木画布打开整数插槽、确认数值、往返切换代码和积木。从构建号 32 起，另从官方仓库安装「中国与日本」，在模拟器中断网冷启动，再恢复网络与下载相同版本的网页对战，检查重连和结局。邀请码只在测试进程内传递。使用 Android 15 还会选择历史版、更新、回退、再次切换。测试不会上传界面转储或用户存档。
 
 查看 [1.18.0 版本更新和跨端联机记录](VALIDATION.md#正式-apk-与网页)。早期回归见[1.16.0 验证记录](VALIDATION.md#1160-卡牌编程词条库与最后一击)，其中包括 [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52356254664/job/161936389746) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52356247179/job/161936359416) 的完整联机与编辑器验收步骤。
 
@@ -105,8 +105,8 @@ flutter test --no-pub -d linux integration_test/friends_test.dart
 ```sh
 flutter build web --no-pub --wasm --release --no-web-resources-cdn
 sed -i 's|<base href="/">|<base href="./">|' build/web/index.html
-mkdir -p build/web/mods
-cp mods/china.kpack mods/japan.kpack build/web/mods/
+test "$(git ls-files -- '*.kpack')" = assets/harbor.kpack
+dart tool/test_archives.dart
 python3 tool/offline_web.py
 node --check build/web/lscards-offline.js
 python3 -m venv /tmp/lscards-qa
@@ -116,7 +116,7 @@ tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/custom_room.py
 tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/custom_room.py --buoy
 dart tool/script_reference.dart --check
 dart tool/example_script.dart
-dart tool/verify.dart docs/examples/relay.kpack
+dart tool/verify.dart build/examples/relay.kpack
 /tmp/lscards-qa/bin/python test/browser/scripts.py
 /tmp/lscards-qa/bin/python test/browser/blocks.py
 /tmp/lscards-qa/bin/python test/browser/initiative.py
@@ -132,9 +132,9 @@ tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/opening_resume.py
 /tmp/lscards-qa/bin/python test/browser/faction_icon.py
 ```
 
-`official_versions.py` 先让两位玩家安装同一份「夜航信标」并导入卡组，再让 JavaScript 玩家回退到旧版。测试要求两个文件的 SHA-256 不同、规则一致，回退前的卡组仍在。双方都要打出模组卡，并在重连前后对照操作序号与状态摘要。本地运行使用仓库中的签名样本和本地房间服务。设置 `LSCARDS_PUBLISHED=1` 时会创建短期公网房间，使用正式网站和发布目录。
+`official_versions.py` 先让两位玩家安装同一份「夜航信标」并导入卡组，再让 JavaScript 玩家回退到旧版。测试要求两个文件的 SHA-256 不同、规则一致，回退前的卡组仍在。双方都要打出模组卡，并在重连前后对照操作序号与状态摘要。本地运行使用仓库中的历史签名目录、固定提交中的测试包和本地房间服务。设置 `LSCARDS_PUBLISHED=1` 时会创建短期公网房间，使用正式网站和发布目录中的「中国与日本」。
 
-若有 1.17.2 或 1.17.3 的完整 Web 构建，可执行 `/tmp/lscards-qa/bin/python test/browser/official_upgrade.py /path/to/1.17.2/build/web`。脚本分别在两种渲染器创建临时配置，录入真实卡组、训练成绩、战绩和续局，替换同源网页文件，断网打开新版并继续原对局。在 1.17.3 上也会下载单国副本并比对它的安装记录。原构建和玩家数据保持原样。
+若有 1.17.2 或 1.17.3 的完整 Web 构建，可执行 `/tmp/lscards-qa/bin/python test/browser/official_upgrade.py /path/to/1.17.2/build/web`。脚本分别在两种渲染器创建临时配置，录入真实卡组、训练成绩、战绩和续局，替换同源网页文件，验证无预装包的启动和工坊恢复提示，从签名目录安装合包后断网继续原对局。在 1.17.3 上也会下载单国副本并比对它的安装记录。原构建和玩家数据保持原样。
 
 `custom_room.py` 让两个独立浏览器会话从模组工坊导入示例包和联合卡组，检查规则不一致时的拒绝、恢复房间和独立战绩。加上 `--buoy` 后双方改用「夜航信标」并分别出牌。`--relay` 运行信号群岛，检查跨端出牌、重连、双方状态哈希和总部被击毁到回房间的显示顺序。`--relay --official` 改用签名目录下载安装，再按同样的流程验收。`scripts.py` 在两种网页构建中编写、试算、导出再导入脚本，创建共享词条，重载后检查卡包内容。`rules.py` 检查模板、无效参数、规则文本、撤回、重做、试算和导出。`faction_icon.py` 在两个渲染器中上传阵营图标、检查导出的 PNG、重载后直接保存新卡，也可追加 `--published` 对正式站执行。需要验证同站点升级时，传入已构建的 1.4.1 网页目录。脚本在临时目录中切换静态资源，旧构建和开发者个人浏览器数据均保持原样。
 

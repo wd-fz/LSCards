@@ -10,7 +10,7 @@ import json
 import os
 import re
 
-from support import ROOT, Tab, start_browser
+from support import ARCHIVES, ROOT, Tab, start_browser
 from official_store import Fixture, install_latest
 from supply import drag
 
@@ -45,8 +45,9 @@ class Player(Tab):
                 self.winner = msg['after'].get('winner')
 
     def install(self, sample, name, hq, custom, *, official=False):
-        sample = ROOT / 'docs/examples' / (sample + '.kpack')
-        deck = sample.with_suffix('.txt').read_text().strip()
+        folder = 'test/fixtures/official' if sample == 'deepshawn' else 'docs/examples'
+        deck = (ROOT / folder / (sample + '.txt')).read_text().strip()
+        sample = ARCHIVES / 'docs/examples' / (sample + '.kpack')
         if official:
             install_latest(self, name)
         else:
@@ -70,7 +71,7 @@ class Player(Tab):
         self.home()
         print(self.renderer, name, 'sample mod and deck loaded', flush=True)
 
-    def play_custom(self, relay=False):
+    def play_custom(self, relay=False, *, combined=False):
         # The opening deck is shuffled by the actual room. Prefer a triggered
         # order or a card with counters. Each entry is a real accessible hand
         # control. Always land a unit on the host/guest's own support line.
@@ -79,13 +80,18 @@ class Player(Tab):
                     '潮线报务员', '引水小队', '雾笛哨兵', '联络灯火') if relay else
                    ('领航炮手', '夜间接应', '潮汐观测站', '破浪巡兵', '近岸观察员',
                     '岸线巡逻车', '校射炮组', '交接航图', '布标员'))
+        hq_label = '主灯塔' if relay else '灯船站'
+        if combined:
+            choices = ('竹林斥候', '铁路工兵', '山岳支队', '海岸步兵', '九四式轻装甲车',
+                       '九五式轻战车', '九二式步兵炮', '九七式战斗机', '一式隼', '九九式舰爆')
+            hq_label = '东京'
         for name in choices:
             label = name + '.*费.*可打出'
             if not page.get_by_role('button', name=re.compile('^' + label)).count():
                 continue
             target = None
             if name not in ('夜间接应', '交接航图', '联络灯火'):
-                hqs = page.get_by_role('button', name=re.compile('^主灯塔' if relay else '^灯船站')).all()
+                hqs = page.get_by_role('button', name=re.compile('^' + hq_label)).all()
                 boxes = [button.bounding_box() for button in hqs]
                 hq = max((b for b in boxes if b), key=lambda b: b['y'])
                 target = (hq['x'] - 55, hq['y'] + hq['height'] / 2)

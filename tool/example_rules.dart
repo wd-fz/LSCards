@@ -244,7 +244,8 @@ void main() {
   deck.validate(base.withMod(pack).rules);
   final sample = CardDraft.load(pack, cards[2].id);
   File('docs/examples/buoy.txt').writeAsStringSync('${deck.code}\n');
-  File('docs/examples/buoy.kpack').writeAsBytesSync(pack.encode());
+  Directory('build/examples').createSync(recursive: true);
+  File('build/examples/buoy.kpack').writeAsBytesSync(pack.encode());
   File('docs/examples/buoy.lscard')
       .writeAsStringSync('${sample.share(pack, base)}\n');
   File('docs/examples/buoy.json')

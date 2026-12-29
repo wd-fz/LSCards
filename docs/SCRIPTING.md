@@ -1,6 +1,6 @@
 # 编写卡牌脚本和共享词条
 
-[用积木编程](BLOCKS.md) · [接口速查](SCRIPT_API.md) · [下载信号群岛](https://github.com/wd-fz/LSCards/releases/download/v1.16.0/relay.kpack) · [潮线报务员单卡](examples/relay.lscard) · [灯塔接力卡组码](examples/relay.txt) · [主灯塔源文件](examples/relay.ls)
+[用积木编程](BLOCKS.md) · [接口速查](SCRIPT_API.md) · [示例生成脚本](../tool/example_script.dart) · [潮线报务员单卡](examples/relay.lscard) · [灯塔接力卡组码](examples/relay.txt) · [主灯塔源文件](examples/relay.ls)
 
 从 **模组工坊 → 自建卡牌 → 效果 → 高级编辑器** 进入空白代码页。已有的牌也可以从本模组的卡表打开。一个模组有一个**词条库**，可从模组总览直接管理，也可在写牌时打开。下面按从单张牌到整套玩法的顺序试一遍。
 
@@ -90,7 +90,7 @@ on deploy {
 
 ### 统一调整抵抗
 
-导入[中国独立模组](../mods/china.kpack)，打开模组总览的词条库，编辑「抵抗」。原有牌自动识别为同一编号 `resistance` 的使用者。其他模组可点 **添加可编辑的「抵抗」**。下面是兼容定义的入场逻辑。`others` 不含刚入场的自己。
+在官方仓库为「中国与日本」创建可编辑副本，打开模组总览的词条库，编辑「抵抗」。原有牌自动识别为同一编号 `resistance` 的使用者。其他模组可点 **添加可编辑的「抵抗」**。下面是兼容定义的入场逻辑。`others` 不含刚入场的自己。
 
 ```lscards
 on entry {
@@ -107,7 +107,7 @@ on entry {
 
 ## 让不同的牌共同决定胜负
 
-下载「信号群岛」，在工坊导入副本后启用。使用预组「灯塔接力」，也可以[复制卡组码](examples/relay.txt)导入。模组自带一个总部和十种可收集卡，预组有 39 张牌。
+运行 `dart tool/example_script.dart` 生成教学样例 `build/examples/relay.kpack`，在工坊导入副本后启用。使用预组「灯塔接力」，也可以[复制卡组码](examples/relay.txt)导入。模组自带一个总部和十种可收集卡，预组有 39 张牌。
 
 「发报」让单位在入场时按层数发送信号，进入前线再发一次。「回声」监听友军发报并在自身累积次数。「隔舱」减免未受伤单位的来袭伤害。「联络灯火」指令也能发报。「静默海峡」在敌方发报单位进入前线时扣掉对方信号。打开「主灯塔」就能看到完整的胜负机制，也可以单独导入 [relay.ls](examples/relay.ls)。
 

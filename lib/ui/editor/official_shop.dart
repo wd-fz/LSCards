@@ -95,7 +95,11 @@ class _OfficialShopState extends ConsumerState<OfficialShop> {
     try {
       final cached = await source.cached();
       if (!mounted) return;
-      if (cached != null) setState(() => _catalog = cached);
+      // Catalogs before revision 4 advertise packages that have been
+      // withdrawn. Installed copies remain available without a network.
+      if (cached != null && cached.revision >= 4) {
+        setState(() => _catalog = cached);
+      }
       final data = await source.refresh();
       if (mounted) setState(() => _catalog = data);
     } catch (e) {
@@ -110,21 +114,32 @@ class _OfficialShopState extends ConsumerState<OfficialShop> {
     ref.watch(deskProvider);
     final repo = ref.read(resourcesProvider).repository;
     final installed = repo.installed;
-    final mods = OfficialMod.library(_catalog, installed.map((v) => v.release));
+    // A withdrawn listing remains accessible from the local library. It
+    // must not be advertised to players browsing the current catalog.
+    final catalog = _catalog;
+    final mods = OfficialMod.library(catalog, installed.map((v) => v.release));
+    final listed = catalog?.mods.map((m) => m.info.slug).toSet();
     final filters = <String>{
       '全部',
       '已安装',
       '可更新',
-      ...mods.map((m) => m.info.category),
+      ...(catalog?.mods ?? mods).map((m) => m.info.category),
     };
+    final selectedFilter = filters.contains(_filter) ? _filter : '全部';
     final query = _search.text.trim().toLowerCase();
     final shown = mods.where((m) {
+      if (_loading && catalog == null && selectedFilter != '已安装') return false;
       final i = m.info;
-      final matches = switch (_filter) {
+      if (selectedFilter != '已安装' &&
+          listed != null &&
+          !listed.contains(i.slug)) {
+        return false;
+      }
+      final matches = switch (selectedFilter) {
         '全部' => true,
         '已安装' => installed.any((v) => v.release.info.slug == i.slug),
         '可更新' => _hasUpdate(m, installed),
-        _ => i.category == _filter,
+        _ => i.category == selectedFilter,
       };
       return matches &&
           [
@@ -204,7 +219,13 @@ class _OfficialShopState extends ConsumerState<OfficialShop> {
                                 _Callout(warning, warn: true),
                                 SizedBox(height: gap),
                               ],
-                              _tools(context, filters, shown.length, wide),
+                              _tools(
+                                context,
+                                filters,
+                                selectedFilter,
+                                shown.length,
+                                wide,
+                              ),
                               SizedBox(height: gap),
                             ],
                           );
@@ -229,7 +250,7 @@ class _OfficialShopState extends ConsumerState<OfficialShop> {
                                       ? '正在读取目录…'
                                       : mods.isEmpty
                                       ? '本机尚未安装官方模组'
-                                      : _filter == '可更新' && query.isEmpty
+                                      : selectedFilter == '可更新' && query.isEmpty
                                       ? '暂无可用更新'
                                       : '没有符合条件的模组',
                                   style: heading(16, color: Tone.secondary),
@@ -257,13 +278,19 @@ class _OfficialShopState extends ConsumerState<OfficialShop> {
                           image: _image,
                           open: () => push<void>(
                             context,
-                            _OfficialDetails(mod: m, image: _image),
+                            _OfficialDetails(
+                              mod: m,
+                              image: _image,
+                              withdrawn:
+                                  listed != null &&
+                                  !listed.contains(m.info.slug),
+                            ),
                           ),
                         );
                         final start = (i - 1) * (wide ? 2 : 1);
                         return Padding(
                           padding: EdgeInsets.only(bottom: gap),
-                          child: wide
+                          child: wide && shown.length > 1
                               ? Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -293,6 +320,7 @@ class _OfficialShopState extends ConsumerState<OfficialShop> {
   Widget _tools(
     BuildContext context,
     Set<String> filters,
+    String selectedFilter,
     int count,
     bool wide,
   ) {
@@ -326,12 +354,12 @@ class _OfficialShopState extends ConsumerState<OfficialShop> {
               child: ChoiceChip(
                 key: ValueKey('official-filter-$label'),
                 label: Text(label),
-                selected: _filter == label,
+                selected: selectedFilter == label,
                 showCheckmark: false,
                 selectedColor: Tone.gold,
                 labelStyle: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: _filter == label ? Tone.deep : Tone.secondary,
+                  color: selectedFilter == label ? Tone.deep : Tone.secondary,
                 ),
                 onSelected: (_) => setState(() => _filter = label),
               ),

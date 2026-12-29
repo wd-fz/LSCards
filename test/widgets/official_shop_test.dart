@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/core/core.dart' show asJson, hashBytes;
@@ -5,6 +7,7 @@ import 'package:lscards/main.dart';
 import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/pack/official_catalog.dart';
 import 'package:lscards/state/desk.dart';
+import 'package:lscards/state/official_store.dart';
 import 'package:lscards/state/pack_shelf.dart';
 import 'package:lscards/state/store.dart';
 import 'package:lscards/ui/editor/official_shop.dart';
@@ -32,13 +35,19 @@ void main() {
     WidgetTester t,
     Size viewport, {
     bool offline = false,
+    bool combined = false,
+    bool oldCache = false,
+    bool retired = false,
     bool corrupt = false,
   }) async {
     size(t, viewport);
     final store = MemoryStore();
+    if (oldCache) {
+      await store.put(OfficialStore.cacheKey, utf8.decode(catalogBytes()));
+    }
     final data = await GameResources.load(base, store);
     final repo = data.repository;
-    if (offline) {
+    if (offline || retired) {
       final trusted = await OfficialCatalog.verify(catalogBytes());
       await repo.install(download(trusted, 'buoy'), base);
     }
@@ -47,7 +56,12 @@ void main() {
         overrides: [
           resourcesProvider.overrideWithValue(data),
           officialStoreProvider.overrideWithValue(
-            fakeShop(store, offline: offline, corrupt: corrupt),
+            fakeShop(
+              store,
+              offline: offline,
+              corrupt: corrupt,
+              combined: combined,
+            ),
           ),
         ],
         child: const RepaintBoundary(key: frameKey, child: LSCards()),
@@ -57,6 +71,82 @@ void main() {
     await press(t, 'home-editor');
     await pressNetwork(t, 'official-shop');
     return repo;
+  }
+
+  testWidgets(
+    'old signed cache does not re-list withdrawn downloads when offline',
+    (t) async {
+      final repo = await open(
+        t,
+        const Size(1280, 800),
+        offline: true,
+        oldCache: true,
+      );
+      expect(find.textContaining('暂时无法连接'), findsOneWidget);
+      for (final slug in ['china', 'japan', 'relay', 'deepshawn']) {
+        expect(control('official-$slug'), findsNothing);
+      }
+      await press(t, 'official-filter-已安装');
+      await press(t, 'official-buoy');
+      await press(t, 'official-activate');
+      expect(repo.activeInstall?.key, 'buoy@1.0.1');
+      expect(control('official-install'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'withdrawn release warns before uninstall, supports local copies and never offers a redownload',
+    (t) async {
+      final repo = await open(
+        t,
+        const Size(1280, 800),
+        combined: true,
+        retired: true,
+      );
+      await press(t, 'official-filter-已安装');
+      await press(t, 'official-buoy');
+      expect(find.textContaining('此模组已下架'), findsOneWidget);
+      await press(t, 'official-copy');
+      expect(repo.mods.single.profile.title, '夜航信标');
+      await press(t, 'official-uninstall');
+      expect(find.textContaining('卸载后无法从官方仓库重新下载'), findsOneWidget);
+      await t.tap(find.text('确认卸载'));
+      await t.pumpAndSettle();
+      expect(repo.installed, isEmpty);
+      expect(repo.mods, hasLength(1));
+      expect(control('official-install'), findsNothing);
+      expect(find.text('此版本已下架'), findsOneWidget);
+    },
+  );
+
+  for (final viewport in [const Size(320, 568), const Size(1280, 800)]) {
+    testWidgets(
+      'combined-only directory keeps withdrawn installs in the local filter $viewport',
+      (t) async {
+        final repo = await open(t, viewport, combined: true, retired: true);
+        expect(find.text('已验签'), findsOneWidget);
+        expect(control('official-deepshawn'), findsOneWidget);
+        for (final slug in ['china', 'japan', 'relay', 'buoy']) {
+          expect(control('official-$slug'), findsNothing);
+        }
+        expect(control('official-filter-玩法'), findsNothing);
+        await press(t, 'official-filter-已安装');
+        expect(control('official-deepshawn'), findsNothing);
+        expect(control('official-buoy'), findsOneWidget);
+        await press(t, 'official-filter-合集');
+        await enter(t, 'official-search', '中日合包');
+        await press(t, 'official-deepshawn');
+        await press(t, 'official-version');
+        await press(t, 'official-version-1');
+        await pressNetwork(t, 'official-install');
+        expect(repo.activeSlot, isNull);
+        expect(repo.installed, hasLength(2));
+        await press(t, 'official-activate');
+        expect(repo.activeInstall?.key, 'deepshawn@1.0.0');
+        expect(repo.activeSlot, PackRepository.webSlot);
+        expect(t.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets(

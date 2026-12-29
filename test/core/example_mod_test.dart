@@ -8,12 +8,13 @@ import 'package:lscards/state/sandbox.dart';
 import 'package:test/test.dart';
 
 import 'fixture.dart';
+import '../../tool/test_archives.dart' show testArchive;
 
 void main() {
   test('侦听中队单卡导入海角防线，保留原牌并依序侦察和接管前线', () async {
     final base = KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
     final mod = KPack.decode(
-      File('docs/examples/cape-defense.kpack').readAsBytesSync(),
+      testArchive('docs/examples/cape-defense.kpack').readAsBytesSync(),
     );
     final code = File('docs/examples/signal-team.lscard').readAsStringSync();
     final incoming = CardDraft.fromCode(code, pack: mod, base: base);
@@ -47,7 +48,7 @@ void main() {
 
   test('示例模组的联合卡组可开局，海崖救援队获得山地加成并让总部突破初始防御', () {
     const path = 'docs/examples/cape-defense';
-    final pack = KPack.decode(File('$path.kpack').readAsBytesSync());
+    final pack = KPack.decode(testArchive('$path.kpack').readAsBytesSync());
     final rules = pack.rules;
     final deck = Deck.fromCode(
       File('$path.txt').readAsStringSync().trim(),

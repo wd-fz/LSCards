@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/services.dart' show CachingAssetBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/core/core.dart';
@@ -17,18 +16,6 @@ import 'package:lscards/state/store.dart';
 
 import '../support/official_fixtures.dart';
 import '../training_solutions.dart';
-
-class _LegacyBundle extends CachingAssetBundle {
-  int reads = 0;
-  bool offline = false;
-  @override
-  Future<ByteData> load(String key) async {
-    expect(key, 'mods/deepshawn.kpack');
-    if (offline) throw StateError('unexpected request after migration');
-    reads++;
-    return ByteData.sublistView(releaseBytes('deepshawn', '1.0.0'));
-  }
-}
 
 class _FullShelf implements PackShelf {
   final data = <String, Uint8List>{};
@@ -225,23 +212,17 @@ void main() {
     expect(restarted.repository.installed.single.key, cn.release.key);
   });
 
-  test('web-deepshawn adopts in place with decks, solved lesson, actual replay, checkpoint and personal imports', () async {
-    final assets = _LegacyBundle();
+  test('restoring web-deepshawn retains deck, lesson, replay, checkpoint and personal imports', () async {
     final shelf = MemoryShelf();
     final store = MemoryStore();
-    Future<GameResources> boot({bool persist = true}) => GameResources.load(
-      base,
-      store,
-      repository: PackRepository(
-        shelf,
-        webAssets: assets,
-        persistWebBundle: persist,
-      ),
-    );
-    final old = await boot(persist: false);
+    Future<GameResources> boot() =>
+        GameResources.load(base, store, repository: PackRepository(shelf));
+    final old = await boot();
     final c = _container(old);
     final desk = c.read(deskProvider.notifier);
-    await desk.selectMod(PackRepository.webSlot);
+    final combined = download(catalog, 'deepshawn', '1.0.0');
+    final signed = await desk.installOfficial(combined);
+    await desk.selectOfficial(signed);
     final selected = c.read(deskProvider);
     final deck = presets(selected.pack)
         .firstWhere((d) => d.faction == 'china')
@@ -266,12 +247,27 @@ void main() {
     expect(training.solved, isTrue);
     await training.close();
     final legacy = asJson(readJson((await shelf.read(catalogKey))!));
+    // Simulate a 1.17 browser. Only the switch and the original slot exist.
+    legacy.remove('official');
+    legacy.remove('activeOfficial');
+    legacy['webMod'] = 'web-deepshawn';
+    await shelf.write(null, signed.blob);
+    await shelf.write(jsonBytes(legacy), catalogKey);
     expect(legacy['webMod'], 'web-deepshawn');
     expect(legacy['official'], isNull);
     final vault = ModStore(store, PackRepository.webSlot);
     final prefix = 'friends.v1.${selected.pack.rulesHash}';
     await vault.put('$prefix.results', '{"wins":2,"losses":1,"recent":[]}');
+    final pending = await boot();
+    expect(pending.initial.pack, same(base));
+    expect(pending.restoreFailed, isFalse);
+    expect(pending.repository.needsWebRestore, isTrue);
+    expect(pending.repository.installed, isEmpty);
+    final recovered = await pending.repository.install(combined, base);
+    expect((await boot()).repository.needsWebRestore, isTrue);
+    await pending.repository.selectOfficial(recovered, base);
     final game = await boot();
+    expect(game.repository.needsWebRestore, isFalse);
     expect(game.initial.slot, 'web-deepshawn');
     expect(game.repository.activeInstall?.key, 'deepshawn@1.0.0');
     expect(game.initial.saved.single.name, deck.name);
@@ -291,7 +287,6 @@ void main() {
     expect(after, hasLength(31));
     expect(after.last.best, lesson.best);
     expect(after.last.best, isPositive);
-    assets.offline = true;
     final offline = await boot();
     expect(offline.restoreFailed, isFalse);
     expect(offline.initial.saved.single.name, deck.name);
@@ -301,50 +296,58 @@ void main() {
     );
     final d = _container(offline).read(deskProvider.notifier);
     await d.selectMod(null);
-    await d.selectMod(PackRepository.webSlot);
+    await d.selectOfficial(offline.repository.installed.single);
     final resumed = await d.resume();
     await resumed.close();
-    expect(assets.reads, 2);
   });
 
-  test('index failure leaves previous files untouched and retries old browser migration', () async {
+  test('full storage keeps the old browser switch and retries without silently enabling', () async {
     final shelf = _FullShelf();
-    final assets = _LegacyBundle();
-    final repo = PackRepository(shelf, webAssets: assets);
-    await repo.read();
-    await repo.select(PackRepository.webSlot, builtIn: base);
+    await shelf.write(
+      jsonBytes({
+        'version': 1,
+        'mods': [],
+        'active': null,
+        'webMod': PackRepository.webSlot,
+      }),
+      catalogKey,
+    );
     final previous = await shelf.read(catalogKey);
-    shelf.full = true;
-    final game = await GameResources.load(
+    Future<GameResources> boot() => GameResources.load(
       base,
       MemoryStore(),
-      repository: PackRepository(
-        shelf,
-        webAssets: assets,
-        persistWebBundle: true,
-      ),
+      repository: PackRepository(shelf),
     );
+    shelf.full = true;
+    final game = await boot();
     expect(game.restoreFailed, isFalse);
-    expect(game.initial.pack.rules.cards, hasLength(604));
+    expect(game.initial.pack, same(base));
+    expect(game.repository.needsWebRestore, isTrue);
     expect(game.repository.installed, isEmpty);
-    expect(shelf.data.keys, [catalogKey]);
-    expect(await shelf.read(catalogKey), same(previous));
+    final combined = download(catalog, 'deepshawn', '1.0.0');
     await expectLater(
-      game.repository.install(download(catalog, 'relay'), base),
+      game.repository.install(combined, base),
       throwsA(isA<FileSystemException>()),
     );
     expect(shelf.data.keys, [catalogKey]);
+    expect(await shelf.read(catalogKey), same(previous));
     shelf.full = false;
-    final recovered = await GameResources.load(
-      base,
-      MemoryStore(),
-      repository: PackRepository(
-        shelf,
-        webAssets: assets,
-        persistWebBundle: true,
-      ),
-    );
-    expect(recovered.repository.activeInstall?.key, 'deepshawn@1.0.0');
+    final recovered = await boot();
+    final item = await recovered.repository.install(combined, base);
+    expect(recovered.repository.activeSlot, isNull);
+    expect((await boot()).repository.needsWebRestore, isTrue);
+    await recovered.repository.selectOfficial(item, base);
+    expect((await boot()).repository.activeInstall?.key, 'deepshawn@1.0.0');
+    // A legacy switch plus an existing compatible install works offline.
+    final existing = asJson(readJson((await shelf.read(catalogKey))!));
+    existing.remove('activeOfficial');
+    existing['webMod'] = PackRepository.webSlot;
+    existing['webChoice'] = item.key;
+    await shelf.write(jsonBytes(existing), catalogKey);
+    final migrated = await boot();
+    expect(migrated.repository.needsWebRestore, isFalse);
+    expect(migrated.repository.activeInstall?.key, item.key);
+    expect(migrated.initial.pack.rules.cards, hasLength(604));
   });
 
   test('parallel native writers cannot displace one another', () async {

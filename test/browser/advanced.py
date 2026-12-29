@@ -4,7 +4,7 @@ import json
 from zipfile import ZipFile
 
 from conversion import find
-from support import ROOT, Tab, start_browser
+from support import ARCHIVES, Tab, start_browser
 
 
 def check(tab):
@@ -43,7 +43,7 @@ def check(tab):
         assert rules[4]['condition']['value'] == 3
     tab.home()
     tab.button('模组工坊')
-    page.once('filechooser', lambda d: d.set_files(ROOT / 'docs/examples/watch.kpack'))
+    page.once('filechooser', lambda d: d.set_files(ARCHIVES / 'docs/examples/watch.kpack'))
     tab.button('导入模组')
     tab.expect('雾港来信')
     tab.button('导入副本')

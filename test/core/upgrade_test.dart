@@ -11,6 +11,7 @@ import 'package:lscards/state/vault.dart';
 import 'package:test/test.dart';
 
 import '../../tool/bundled_pack.dart';
+import '../../tool/test_archives.dart' show testArchive;
 
 void main() {
   final pack = expandedCatalog();
@@ -65,7 +66,10 @@ void main() {
   });
 
   test('1.16.0 独立中国模组旧局：无限复制历史可核验，续局停止', () async {
-    KPack read(String path) => KPack.decode(File(path).readAsBytesSync());
+    KPack read(String path) => KPack.decode(
+      (path.startsWith('assets/') ? File(path) : testArchive(path))
+          .readAsBytesSync(),
+    );
     final china = read('assets/harbor.kpack').withMod(read('mods/china.kpack'));
     final raw = File('test/support/pk36_v1_16.txt').readAsStringSync();
     final old = MatchLog.decode(raw);

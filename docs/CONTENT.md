@@ -22,13 +22,13 @@
 
 ### 使用已有的规则步骤
 
-**1.15.0** 新增[逐步试算、动态数值、限次、延迟触发与规则文本](ADVANCED_EDITOR.md)。可以先导入[夜航信标](examples/buoy.kpack)，或将[领航炮手的规则](examples/buoy.json)粘贴到「规则文本」。下面的「雾港来信」仍可用于学习选择分支与基础计数。
+**1.15.0** 新增[逐步试算、动态数值、限次、延迟触发与规则文本](ADVANCED_EDITOR.md)。可以将[领航炮手的规则](examples/buoy.json)粘贴到「规则文本」。下面的「雾港来信」仍可用于学习选择分支与基础计数。
 
 进入 **模组工坊 → 选中模组 → 卡牌编辑 → 效果 → 效果模板**。也可以从「自建卡牌」开始。工坊把模板拆成可以逐项修改的能力。点特性名称或「自定义特性与分支」改名和结算方式，点下方的条件与效果改具体规则。用「沙盒试牌」确认结果，再保存。
 
-[下载示例模组「雾港来信」](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/watch.kpack) · [只下载「机动中队」单卡](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/watch.lscard) · [示例生成脚本](../tool/example_advanced.dart)
+[示例生成脚本](../tool/example_advanced.dart) · [只下载「机动中队」单卡](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/watch.lscard)
 
-下载模组后，选「导入模组」→「导入副本」→「启用」。在对战中选「雾港轮值」即可试玩。示例包含 10 种可组牌、1 个总部和 1 副预组。单卡文件也能导入其他阵营。两种文件都可离线使用。
+开发者可运行 `dart tool/example_advanced.dart`，在 `build/examples/` 生成 `watch.kpack`。选「导入模组 → 导入副本 → 启用」即可用预组「雾港轮值」试玩。示例包含 10 种可组牌、1 个总部和 1 副预组。单卡文件也能导入其他阵营。
 
 <p>
   <img src="images/advanced-menu.png" width="250" alt="在效果模板中选一种组合">
@@ -53,7 +53,7 @@
 
 ## 先试玩一副联合卡组
 
-[下载示例模组「海角防线」](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/cape-defense.kpack) · [配套卡组码「海崖驰援」](https://raw.githubusercontent.com/wd-fz/LSCards/main/docs/examples/cape-defense.txt)
+这是旧版教学样例。已有文件的玩家可以继续导入。开发者可在完整克隆中运行 `dart tool/test_archives.dart`，在 `.dart_tool/test-archives/docs/examples/` 取得兼容性测试用的原文件。
 
 1. 保存 `cape-defense.kpack`，无需解压。进入 **模组工坊 → 导入模组**，选择文件，点「导入副本」再点「启用」。这份模组有主国灯塔卫队、总部晨光港和专属盟国岛屿巡逻队。
 2. 复制[卡组码](examples/cape-defense.txt)里的整行文字。返回主界面，进入 **卡组构筑 → 导入卡组 → 粘贴 → 确认**。窄屏请先点右上角的「•••」，再选「导入卡组」。核对 39 张可抽牌中有 12 张盟国牌，点「保存」。从「开始对战」选用「海崖驰援」。
@@ -170,29 +170,25 @@
 
 ## 独立阵营模组
 
-在 **模组工坊 → 官方仓库** 可以选择只读的单国包或合包，按版本下载、更新和回退。要取得 1.17.3 的可编辑单国副本，可在 **模组工坊 → 下载模组** 里点「中国 CN」或「日本 JP」旁的「下载」。进度条显示接收进度，下载期间可取消，失败后可重试。文件校验成功后会加入「我的模组」。点「启用」才会切换牌库，下次可离线使用。两个包可同时保存在设备上，一次启用一个。
+打开 **模组工坊 → 官方仓库 → 中国与日本**，选择版本并下载安装。点「启用此版本」才切换牌库。三端都只附带基础包。已安装的版本可以离线启用，更新和回退见[官方模组说明](OFFICIAL_MODS.md)。
 
-下载过的原件会显示「已下载」。编辑后，修改版仍留在原来的位置，可以重新下载未修改的版本。手动导入的同名副本也不会被覆盖。
+官方版只读，想编辑可点「创建副本」。从[合包网站](https://cards-mods.wd-fz.org/#deepshawn)手动下载后也可在「导入模组」创建个人副本。启用普通模组保留内置阵营和预组。编号冲突会停止启用并保留原配置。使用「扩展内置」时，修改只在副本启用期间生效。
 
-网页版可在「模组工坊」直接打开「中国与日本」。这个开关默认关闭，启用后加载 DeepShawn 的中日合包，刷新后仍然启用。关闭开关或点「恢复内置」即可停用。网页内置合包为只读，卡组与进度独立保存。需要编辑时，可导出当前模组再导入副本。以前手动导入的同名副本仍在「我的模组」中，原有存档保留在对应副本下。
+旧网页保留了开关但没有存储安装文件时，在官方仓库安装并启用原规则合包即可使用旧进度。已安装的单国包和个人副本保持原样。
 
-Android 和桌面客户端只随应用提供基础牌库。要和使用网页合包的好友对战，可在官方仓库启用「中国与日本」或导入同版本的 `deepshawn.kpack`。
-
-从[下载表](../README.md#1140--独立阵营模组)选择合包或单国包。在「模组工坊」导入副本，再按「启用」。只有启用后才改变牌库。启用一个模组时仍会保留内置阵营和预组，普通模组遇到重复的阵营或卡牌编号会停止启用并保留原配置。使用「扩展内置」编辑副本时，同编号的牌只在该副本启用期间采用编辑版。导出只包含模组原件。已有的「扩展内置」项目如含旧卡牌副本，仍按文件内容加载。
-
-- 1.13 的旧阵营开关不会触发下载。原来使用 1.11、1.12 或 1.13 两国牌库的对局请用原版合包。原来只启用一国时，请用对应单国包。
+- 1.13 的旧阵营开关不会触发下载。原来同时使用两国的对局请启用合包。单国旧存档请用本机保留的对应单国版本。
 - 原版模组首次启用时会在独立存储位置复制本机旧卡组、草稿和对应牌库的存档与战绩。删除模组不影响原记录。房间凭证不会复制。
 - 原版合包还原历史牌序、训练和回放。改过的副本按普通模组加载，不会替换内置训练。想编辑前可先复制一份，以便切回原版查看历史记录。
 
 ## 从源码构建卡包
 
-[独立模组脚本](../tool/build_deepshawn.dart)只读取 [mods/deepshawn](../mods/deepshawn) 下的规则和文案，复用现有模组图集。它会将三份模组写到 `mods/`。修改内容后，旧版训练和回放兼容性需要重新核验，已发布版本的清单摘要见 [composition.dart](../lib/pack/composition.dart)。
+合包的[源文件](https://github.com/wd-fz/LSCards-Mods/tree/main/sources/deepshawn)和[重建验证工具](https://github.com/wd-fz/LSCards-Mods/blob/main/tools/check_deepshawn.dart)由独立模组仓库管理。主仓库只构建基础牌库。以下最后两条命令从固定 Git 历史提取测试样本并核对旧回放，不影响游戏构建或玩家数据。
 
 ```sh
 flutter pub get
 dart run tool/build_pack.dart
 dart run tool/verify.dart assets/harbor.kpack
-dart run tool/build_deepshawn.dart
+dart tool/test_archives.dart
 dart run tool/verify.dart --mod assets/harbor.kpack docs/replays/*.txt
 ```
 

@@ -20,6 +20,7 @@ import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../tool/bundled_pack.dart';
+import '../../tool/test_archives.dart' show testArchive;
 
 part 'friends_recovery.dart';
 
@@ -322,7 +323,7 @@ void main() {
     await exercise(mod, host.ticket, guest, null);
   });
   late final china = pack.withMod(
-    KPack.decode(File('mods/china.kpack').readAsBytesSync()),
+    KPack.decode(testArchive('mods/china.kpack').readAsBytesSync()),
   );
 
   Future<void> checkPk36Room(Uri? worker) async {
