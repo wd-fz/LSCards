@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/core/core.dart';
@@ -14,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/workshop_flow.dart';
 import 'harness.dart';
+import '../../tool/test_archives.dart' show testArchive;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -307,7 +307,9 @@ on turnStart when get(me, "信道") >= 4 {
   });
 
   testWidgets('旧扩展包的抵抗也从相同入口管理，禁止删除仍在使用的定义', (t) async {
-    final pack = KPack.decode(File('mods/china.kpack').readAsBytesSync());
+    final pack = KPack.decode(
+      testArchive('mods/china.kpack').readAsBytesSync(),
+    );
     blank = pack;
     draft = CardDraft.load(pack, 'china.cadre');
     await studio(t, const Size(844, 390), basic: true);

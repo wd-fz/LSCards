@@ -224,7 +224,7 @@ def check_official(browser):
     def active():
         deadline = time.monotonic() + 90
         while time.monotonic() < deadline:
-            if any('信号群岛' in row[0] for row in screen()):
+            if any('中国与日本' in row[0] for row in screen()):
                 return
         raise AssertionError('Installed official mod was not active after restart')
 
@@ -232,7 +232,7 @@ def check_official(browser):
     tap('模组工坊')
     tap('官方仓库')
     find('已验签')
-    tap('玩法')
+    tap('合集')
     # Flutter's Android bridge joins Semantics.label and Semantics.hint
     # in content-desc. Match the whole label, including the pack name, on
     # its own or as a separate field. Never report a raw accessibility dump.
@@ -240,13 +240,13 @@ def check_official(browser):
     while time.monotonic() < deadline:
         rows = screen()
         entry = next(((x, y) for text, enabled, x, y in rows if enabled and
-                      '查看信号群岛详情' in re.split(r'\s*[,，\n]\s*', text)), None)
+                      '查看中国与日本详情' in re.split(r'\s*[,，\n]\s*', text)), None)
         if entry is not None:
             adb('shell', 'input', 'tap', *entry)
-            print('Android 查看信号群岛详情', flush=True)
+            print('Android 查看中国与日本详情', flush=True)
             break
     else:
-        raise AssertionError('No accessible 信号群岛 detail control after filtering')
+        raise AssertionError('No accessible 中国与日本 detail control after filtering')
     find('官方只读')
 
     def choose(status, number=None):
@@ -264,7 +264,7 @@ def check_official(browser):
     def activate(number):
         tap('启用此版本')
         find('停用')
-        find(f'已启用 信号群岛 v{number}。')
+        find(f'已启用 中国与日本 v{number}。')
 
     find('下载安装')
     if os.environ.get('ANDROID_API') == '35':
@@ -310,9 +310,9 @@ def check_official(browser):
     try:
         web.home()
         install_latest(web)
-        assert local_index(web)['activeOfficial'].startswith('relay@')
+        assert local_index(web)['activeOfficial'].startswith('deepshawn@')
         web.home()
-        web.expect('信号群岛')
+        web.expect('中国与日本')
         tap('好友联机')
         tap('创建房间')
         _, _, room = find('将邀请码发给好友')
@@ -346,7 +346,7 @@ def check_official(browser):
         web.expect('战败')
         find('胜利')
         assert not web.errors
-        print('PASS • Android and Pages JS installed 信号群岛, played and reconnected over public WSS', flush=True)
+        print('PASS • Android and Pages JS installed 中国与日本, played and reconnected over public WSS', flush=True)
     finally:
         web.context.close()
 

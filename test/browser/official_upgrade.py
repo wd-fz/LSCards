@@ -12,8 +12,8 @@ import re
 from tempfile import TemporaryDirectory
 
 from conversion import center, find
-from official_store import local_index
-from support import ROOT, Tab, start_browser
+from official_store import Fixture, choose, detail, local_index
+from support import ARCHIVES, ROOT, Tab, start_browser
 from supply import drag
 
 
@@ -35,7 +35,7 @@ def play_legacy(tab, version):
         tab.button('下载')
         tab.expect('已下载')
         assert local_index(tab)['mods'][0]['downloadSha'] == sha256(
-            (ROOT / 'mods/china.kpack').read_bytes()).hexdigest()
+            (ARCHIVES / 'mods/china.kpack').read_bytes()).hexdigest()
     tab.home()
     tab.button('卡组构筑')
     tab.button('复制预组')
@@ -138,8 +138,23 @@ def exercise(previous, renderer):
             serve(latest)
             # Revalidate the deployment without clearing either browser store.
             p.route('**/*', lambda route: route.continue_())
+            fixture = Fixture(tab, combined=True)
             tab.home()
             tab.expect('V.' + expected)
+            assert not fixture.calls and records(tab) == before
+            tab.button('模组工坊')
+            tab.expect('恢复旧网页合包')
+            assert '网页内置模组' not in p.locator('body').aria_snapshot()
+            tab.button('官方仓库')
+            tab.expect('已验签')
+            detail(tab, '中国与日本')
+            choose(tab, '1.0.0')
+            tab.button('下载安装')
+            tab.expect('启用此版本')
+            tab.button('启用此版本')
+            tab.expect('已启用')
+            tab.expect('网页版已缓存，可在此浏览器离线重开')
+            tab.home()
             tab.expect('继续对战')
             tab.expect('中国与日本')
             index = local_index(tab)

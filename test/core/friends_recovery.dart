@@ -333,7 +333,7 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
 
     test('$transport 词条脚本发报、重复帧、重连、总部被击毁和逐步回放', () async {
       final mod = KPack.decode(
-        File('docs/examples/relay.kpack').readAsBytesSync(),
+        testArchive('docs/examples/relay.kpack').readAsBytesSync(),
       );
       final deck = presets(mod, strict: true).single;
       final pack = load().withMod(mod);

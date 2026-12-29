@@ -2,11 +2,12 @@ import 'dart:io';
 
 import 'package:lscards/pack/kpack.dart';
 
-/// Tooling and tests use the very same file a player imports in the workshop.
-KPack expandedCatalog({
-  String directory = 'assets',
-  String mod = 'mods/deepshawn.kpack',
-}) {
-  KPack read(String path) => KPack.decode(File(path).readAsBytesSync());
-  return read('$directory/harbor.kpack').withMod(read(mod)).restoredCatalog!;
+import 'test_archives.dart' show testArchive;
+
+/// Tests and authoring tools can still reproduce the historic combined catalog.
+KPack expandedCatalog({String directory = 'assets', String? mod}) {
+  final file = mod == null ? testArchive('mods/deepshawn.kpack') : File(mod);
+  return KPack.decode(File('$directory/harbor.kpack').readAsBytesSync())
+      .withMod(KPack.decode(file.readAsBytesSync()))
+      .restoredCatalog!;
 }

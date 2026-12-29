@@ -1,7 +1,7 @@
-import 'dart:io';
-import 'dart:typed_data';
+import 'package:lscards/pack/official_catalog.dart';
 
-import 'package:flutter/services.dart' show CachingAssetBundle;
+import '../support/official_fixtures.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/deck/library.dart';
@@ -14,38 +14,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/workshop_flow.dart';
 import 'harness.dart';
-
-class _WebAssets extends CachingAssetBundle {
-  _WebAssets(this.bytes);
-  final Uint8List bytes;
-  int reads = 0;
-  bool offline = false;
-
-  @override
-  Future<ByteData> load(String key) async {
-    expect(key, 'mods/deepshawn.kpack');
-    reads++;
-    if (offline) throw FlutterError('Unavailable asset');
-    return ByteData.sublistView(bytes);
-  }
-}
+import '../../tool/test_archives.dart' show testArchive;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(prepareUi);
 
-  final bytes = File('mods/deepshawn.kpack').readAsBytesSync();
+  final bytes = testArchive('mods/deepshawn.kpack').readAsBytesSync();
   final raw = KPack.decode(bytes);
 
-  test('网页内置合包按需加载，重启保留选择，与同名导入副本隔离', () async {
-    final assets = _WebAssets(bytes);
+  test('仅从官方目录安装合包，离线重启保留选择，与同名导入副本隔离', () async {
     final shelf = MemoryShelf();
     final store = MemoryStore();
-    Future<GameResources> boot({bool web = true}) => GameResources.load(
-      base,
-      store,
-      repository: PackRepository(shelf, webAssets: web ? assets : null),
-    );
+    Future<GameResources> boot() =>
+        GameResources.load(base, store, repository: PackRepository(shelf));
     final game = await boot();
     final provider = ProviderContainer(
       overrides: [resourcesProvider.overrideWithValue(game)],
@@ -53,10 +35,18 @@ void main() {
     addTearDown(provider.dispose);
     final ctl = provider.read(deskProvider.notifier);
     Desk desk() => provider.read(deskProvider);
-    expect(assets.reads, 0);
     expect(desk().pack, same(base));
-    await ctl.selectMod(PackRepository.webSlot);
-    expect(assets.reads, 1);
+    expect(game.repository.installed, isEmpty);
+    await expectLater(
+      game.repository.open(PackRepository.webSlot),
+      throwsA(ModIssue.missing),
+    );
+    final catalog = await OfficialCatalog.verify(combinedCatalogBytes());
+    final combined = await ctl.installOfficial(
+      download(catalog, 'deepshawn', '1.0.0'),
+    );
+    expect(desk().pack, same(base));
+    await ctl.selectOfficial(combined);
     expect(desk().mods, isEmpty);
     expect(desk().pack.rulesHash, base.withMod(raw).rulesHash);
     expect(
@@ -72,83 +62,61 @@ void main() {
     expect(reloaded.slot, PackRepository.webSlot);
     expect(reloaded.saved.single.name, deck.name);
     expect(reloaded.mods.single.slot, imported.slot);
-    final native = await boot(web: false);
-    expect(native.restoreFailed, isFalse);
-    expect(native.initial.pack, same(base));
-    expect(native.initial.mods.single.slot, imported.slot);
-    await expectLater(
-      native.repository.open(PackRepository.webSlot),
-      throwsA(ModIssue.missing),
-    );
+    expect(reloaded.pack.rules.cards, hasLength(604));
+    expect(reloaded.pack.restoredCatalog, isNotNull);
     await ctl.selectMod(imported.slot);
     expect(desk().saved, isEmpty);
-    assets.offline = true;
-    await expectLater(
-      ctl.selectMod(PackRepository.webSlot),
-      throwsFormatException,
-    );
     expect((await boot()).initial.slot, imported.slot);
-    assets.offline = false;
-    await ctl.selectMod(PackRepository.webSlot);
+    await ctl.selectOfficial(combined);
     await ctl.deleteMod(imported.slot);
     expect(desk().saved.single.name, deck.name);
     expect(desk().mods, isEmpty);
     await ctl.selectMod(null);
-    final reads = assets.reads;
     expect((await boot()).initial.pack, same(base));
-    expect(assets.reads, reads);
+    expect((await boot()).repository.installed.single.key, combined.key);
   });
 
-  testWidgets('旧中日卡组按平台提示网页开关或应用内下载', (t) async {
+  testWidgets('旧中日卡组统一提示从官方仓库安装合包', (t) async {
     final full = base.withMod(raw).restoredCatalog!;
     final deck = presets(full).firstWhere((d) => d.faction == 'china');
-    for (final web in [true, false]) {
-      final store = MemoryStore();
-      await DeckLibrary(store, full.id, full.rules).save(deck);
-      final assets = _WebAssets(bytes);
-      final repo = PackRepository(
-        MemoryShelf(),
-        webAssets: web ? assets : null,
-      );
-      final data = await GameResources.load(base, store, repository: repo);
-      await mount(t, null, data: data);
-      await press(t, 'home-decks');
-      expect(
-        find.textContaining(web ? '开启「中国与日本」' : '下载并启用「中国」'),
-        findsOneWidget,
-      );
-      expect(assets.reads, 0);
-      await t.pumpWidget(const SizedBox.shrink());
-    }
+    final store = MemoryStore();
+    await DeckLibrary(store, full.id, full.rules).save(deck);
+    final repo = PackRepository(MemoryShelf());
+    final data = await GameResources.load(base, store, repository: repo);
+    await mount(t, null, data: data);
+    await press(t, 'home-decks');
+    expect(find.textContaining('安装并启用「中国与日本」'), findsOneWidget);
+    expect(repo.installed, isEmpty);
   });
 
   for (final viewport in [const Size(320, 568), const Size(1280, 800)]) {
-    testWidgets('网页工坊直接开关中国与日本，不占用本地模组位置 $viewport', (t) async {
-      final files = Exchange();
-      final assets = _WebAssets(bytes);
-      final repo = PackRepository(MemoryShelf(), webAssets: assets);
+    testWidgets('新工坊只有官方仓库、导入和新建入口，无内置合包开关和单国下载 $viewport', (t) async {
+      final repo = PackRepository(MemoryShelf());
       final data = await GameResources.load(
         base,
         MemoryStore(),
         repository: repo,
       );
-      await mount(t, null, data: data, viewport: viewport, files: files);
+      await mount(t, null, data: data, viewport: viewport);
       await press(t, 'home-editor');
-      const key = 'web-deepshawn';
-      expect(t.widget<SwitchListTile>(by(key)).value, isFalse);
-      expect(assets.reads, 0);
-      await capture(t, 'web-mod-off-${viewport.width.toInt()}');
-      await press(t, key);
-      expect(t.widget<SwitchListTile>(by(key)).value, isTrue);
-      expect(currentPack(t).rules.cards, hasLength(604));
-      expect(currentPack(t).restoredCatalog, isNotNull);
-      expect(repo.mods, isEmpty);
-      await capture(t, 'web-mod-on-${viewport.width.toInt()}');
-      await press(t, 'export-active');
-      expect(KPack.decode(files.files.values.single).rulesHash, raw.rulesHash);
-      await press(t, key);
+      for (final id in [
+        'web-deepshawn',
+        'mod-downloads',
+        'download-CN',
+        'download-JP',
+        'restore-official-mod',
+      ]) {
+        expect(by(id), findsNothing);
+      }
+      for (final id in ['official-shop', 'import-mod', 'new-mod']) {
+        expect(by(id), findsOneWidget);
+      }
       expect(currentPack(t), same(base));
+      expect(currentPack(t).rules.cards, hasLength(407));
+      expect(repo.installed, isEmpty);
+      expect(repo.mods, isEmpty);
       expect(repo.activeSlot, isNull);
+      await capture(t, 'no-bundle-${viewport.width.toInt()}');
       expect(t.takeException(), isNull);
     });
   }

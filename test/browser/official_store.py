@@ -8,17 +8,18 @@ from hashlib import sha256
 import re
 from urllib.parse import urlparse
 
-from support import ROOT, Tab, start_browser
+from support import ARCHIVES, ROOT, Tab, start_browser
 
 
 class Fixture:
-    def __init__(self, tab):
+    def __init__(self, tab, *, combined=False):
+        self.combined = combined
         self.page = tab.page
         self.corrupt = False
         self.invalid_catalog = False
         self.offline = False
         self.calls = []
-        self.root = ROOT / 'test/fixtures/official'
+        self.root = ARCHIVES / 'test/fixtures/official'
         self.image = (self.root / 'relay.webp').read_bytes()
         self.img_url = f'/images/{sha256(self.image).hexdigest()}.webp'
         self.page.route('https://cards-mods.wd-fz.org/**', self.route)
@@ -31,14 +32,19 @@ class Fixture:
             route.abort('internetdisconnected')
             return
         if path == '/catalog.json':
-            data = (self.root / 'catalog.json').read_bytes()
+            catalog = (ROOT / 'test/fixtures/official/combined.json' if self.combined
+                       else self.root / 'catalog.json')
+            data = catalog.read_bytes()
             if self.invalid_catalog:
                 data = data.replace(b'"revision":1', b'"revision":2')
             mime = 'application/json'
+        elif self.combined and path == '/packs/deepshawn/1.0.0/deepshawn.kpack':
+            data = (ARCHIVES / 'mods/deepshawn.kpack').read_bytes()
+            mime = 'application/octet-stream'
         elif path == self.img_url:
             data, mime = self.image, 'image/webp'
         elif re.fullmatch(r'/packs/(relay|buoy)/1\.0\.[01]/\1\.kpack', path):
-            folder = self.root if '/1.0.1/' in path else ROOT / 'docs/examples'
+            folder = ARCHIVES / ('test/fixtures/official' if '/1.0.1/' in path else 'docs/examples')
             data = (folder / path.rsplit('/', 1)[1]).read_bytes()
             if self.corrupt:
                 data = data[:-1] + bytes([data[-1] ^ 1])
@@ -88,7 +94,7 @@ def detail(tab, title):
     tab.expect('官方只读')
 
 
-def install_latest(tab, name='信号群岛'):
+def install_latest(tab, name='中国与日本'):
     """Use the real controls, including in the Android/public WSS tests."""
     open_shop(tab)
     tab.expect('已验签')
@@ -109,18 +115,15 @@ def check(tab, live=False):
     if live:
         install_latest(tab)
         entry = local_index(tab)
-        assert entry['activeOfficial'].startswith('relay@')
+        assert entry['activeOfficial'].startswith('deepshawn@')
         assert entry['mods'] == [] and len(entry['official']) == 1
     else:
         assert not fixture.calls, 'No network contact before opening the catalog'
         fixture.invalid_catalog = True
-        if tab.renderer == 'js':
-            tab.button('模组工坊')
-            tab.button('下载模组')
-            assert not fixture.calls
-            tab.button('浏览官方仓库')
-        else:
-            open_shop(tab)
+        tab.button('模组工坊')
+        assert '下载模组' not in p.locator('body').aria_snapshot()
+        assert not fixture.calls
+        tab.button('官方仓库')
         tab.expect('签名无效')
         assert not local_index(tab).get('official')
         assert fixture.calls == ['/catalog.json']
@@ -169,11 +172,19 @@ def check(tab, live=False):
     assert any(n.startswith('lscards-offline:') for n in p.evaluate('caches.keys()'))
     tab.context.set_offline(True)
     tab.open(reload=True)
-    tab.expect('信号群岛')
+    title = '中国与日本' if live else '信号群岛'
+    tab.expect(title)
     tab.capture('official-offline')
     open_shop(tab)
-    tab.expect('已验签缓存')
-    detail(tab, '信号群岛')
+    if live:
+        tab.expect('已验签缓存')
+    else:
+        # A verified but withdrawn revision cannot re-advertise uninstalled
+        # packs. Its installed versions remain switchable without the CDN.
+        tab.expect('暂时无法连接')
+        assert '查看夜航信标详情' not in p.locator('body').aria_snapshot()
+        p.get_by_role('checkbox', name='已安装', exact=True).first.click(force=True)
+    detail(tab, title)
     tab.expect('使用中')
     tab.expect('网页版已缓存，可在此浏览器离线重开')
     if not live:

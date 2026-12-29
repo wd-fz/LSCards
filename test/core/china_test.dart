@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:lscards/core/core.dart';
 import 'package:lscards/deck/presets.dart';
 import 'package:lscards/pack/kpack.dart';
@@ -7,6 +5,7 @@ import 'package:test/test.dart';
 import 'package:lscards/state/sandbox.dart';
 
 import '../../tool/bundled_pack.dart';
+import '../../tool/test_archives.dart' show testArchive;
 
 void main() {
   final pack = expandedCatalog();
@@ -87,7 +86,9 @@ void main() {
 
   test('143 个位置逐项核对原稿，只有卡秋莎补了攻击力', () {
     final source = asJson(
-      readJson(File('mods/deepshawn/manuscript-review.json').readAsBytesSync()),
+      readJson(
+        testArchive('mods/deepshawn/manuscript-review.json').readAsBytesSync(),
+      ),
     );
     final mapping = asJson(
       asJson(readJson(pack.files['assets/manuscript.json']!))['positions'],

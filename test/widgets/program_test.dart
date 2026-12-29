@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/pack/advanced.dart';
@@ -12,11 +10,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/workshop_flow.dart';
 import 'harness.dart';
+import '../../tool/test_archives.dart' show testArchive;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(prepareUi);
-  final pack = KPack.decode(File('mods/deepshawn.kpack').readAsBytesSync());
+  final pack = KPack.decode(
+    testArchive('mods/deepshawn.kpack').readAsBytesSync(),
+  );
   late CardDraft draft;
 
   Future<void> studio(

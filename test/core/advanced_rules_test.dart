@@ -9,9 +9,13 @@ import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/state/sandbox.dart';
 import 'package:test/test.dart';
 
+import '../../tool/test_archives.dart' show testArchive;
+
 void main() {
   final base = KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
-  final original = KPack.decode(File('mods/deepshawn.kpack').readAsBytesSync());
+  final original = KPack.decode(
+    testArchive('mods/deepshawn.kpack').readAsBytesSync(),
+  );
   final mod = base.newMod(
     const ModProfile(id: 'squadron', title: '预备队'),
     const FactionProfile(
@@ -68,7 +72,7 @@ void main() {
 
   test('雾港来信可独立组牌，单卡可以转入其他阵营并在沙盒选择突进', () async {
     final demo = KPack.decode(
-      File('docs/examples/watch.kpack').readAsBytesSync(),
+      testArchive('docs/examples/watch.kpack').readAsBytesSync(),
     );
     final deck = presets(demo, strict: true).single;
     expect(deck.cards, hasLength(39));

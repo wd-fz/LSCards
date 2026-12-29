@@ -170,33 +170,6 @@ final class OfficialVersion {
       ? 'web-deepshawn'
       : 'official-${hashJson([info.slug, info.id, rulesHash])}';
 
-  static const legacyWeb = OfficialVersion._(
-    OfficialInfo._(
-      'deepshawn',
-      'deepshawn',
-      '中国与日本',
-      'DeepShawn',
-      '177 张可组牌 · 5 套预组 · 含中日对战训练',
-      '合集',
-      'AGPL-3.0-only',
-      [],
-    ),
-    '1.0.0',
-    '1.17.2',
-    1,
-    197,
-    177,
-    2,
-    _legacyRules,
-    '首发原包，保留完整素材。',
-    OfficialFile._(
-      '$officialOrigin/packs/deepshawn/1.0.0/deepshawn.kpack',
-      5967857,
-      'ebaf3006c0f2fb7407c9cde4955412a56307d814c0aff78c86dbfbb0583767ce',
-    ),
-    true,
-  );
-
   factory OfficialVersion._parse(
     OfficialInfo info,
     Json j, {

@@ -10,8 +10,12 @@ import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/pack/rule_source.dart';
 import 'package:test/test.dart';
 
+import '../../tool/test_archives.dart' show testArchive;
+
 void main() {
-  final pack = KPack.decode(File('mods/deepshawn.kpack').readAsBytesSync());
+  final pack = KPack.decode(
+    testArchive('mods/deepshawn.kpack').readAsBytesSync(),
+  );
   final original = pack.rules;
   final book = jsonDecode(File('content/zh_CN.json').readAsStringSync()) as Map;
   final ink = RuleText((key, [a, b, c]) {
@@ -64,7 +68,7 @@ void main() {
       expect(const CardLinter().check(edited).where((d) => d.isError), isEmpty);
       for (final variant in ['china', 'japan']) {
         final standalone = KPack.decode(
-          File('mods/$variant.kpack').readAsBytesSync(),
+          testArchive('mods/$variant.kpack').readAsBytesSync(),
         ).rules;
         final isolated = RuleBook(
           factions: standalone.factions.values,

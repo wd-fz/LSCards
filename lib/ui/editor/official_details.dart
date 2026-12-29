@@ -13,6 +13,7 @@ class _OfficialDetailsState extends ConsumerState<_OfficialDetails> {
   late OfficialVersion _version;
   bool _busy = false, _failed = false;
   double? _progress;
+  DownloadCancellation? _transfer;
   String? _message, _stage;
   int _shot = 0;
 
@@ -23,6 +24,12 @@ class _OfficialDetailsState extends ConsumerState<_OfficialDetails> {
   void initState() {
     super.initState();
     _version = widget.mod.recommended ?? widget.mod.versions.first;
+  }
+
+  @override
+  void dispose() {
+    _transfer?.cancel();
+    super.dispose();
   }
 
   Future<void> _run(String stage, Future<String> Function() task) async {
@@ -36,12 +43,13 @@ class _OfficialDetailsState extends ConsumerState<_OfficialDetails> {
     try {
       _message = await task();
     } catch (e) {
-      _failed = true;
-      _message = _problem(e);
+      _failed = _transfer?.cancelled != true;
+      _message = _failed ? _problem(e) : '已取消下载';
     } finally {
       if (mounted) {
         setState(() {
           _busy = false;
+          _transfer = null;
           _progress = null;
           _stage = null;
         });
@@ -50,16 +58,19 @@ class _OfficialDetailsState extends ConsumerState<_OfficialDetails> {
   }
 
   Future<void> _install() => _run('正在下载', () async {
+    final transfer = _transfer = DownloadCancellation();
     final download = await ref
         .read(officialStoreProvider)
         .download(
           _version,
+          cancellation: transfer,
           progress: (value) {
             if (mounted) setState(() => _progress = value);
           },
         );
-    if (!mounted) return '';
+    if (!mounted || transfer.cancelled) return '已取消下载';
     setState(() {
+      _transfer = null;
       _stage = '正在校验规则与安装';
       _progress = null;
     });
@@ -368,9 +379,21 @@ class _OfficialDetailsState extends ConsumerState<_OfficialDetails> {
             const SizedBox(height: 5),
           ],
           if (_busy) ...[
-            Text(
-              '$_stage${_progress == null ? '…' : '   ${(_progress! * 100).round()}%'}',
-              style: const TextStyle(color: Tone.secondary),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '$_stage${_progress == null ? '…' : '   ${(_progress! * 100).round()}%'}',
+                    style: const TextStyle(color: Tone.secondary),
+                  ),
+                ),
+                if (_transfer case final transfer?)
+                  TextButton(
+                    key: const ValueKey('official-cancel'),
+                    onPressed: transfer.cancel,
+                    child: const Text('取消下载'),
+                  ),
+              ],
             ),
             const SizedBox(height: 8),
             LinearProgressIndicator(value: _progress),

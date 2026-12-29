@@ -5,7 +5,6 @@ import '../../deck/deck.dart';
 import '../../deck/drafts.dart';
 import '../../deck/edit.dart';
 import '../../state/desk.dart';
-import '../../state/mod_download.dart';
 import '../../state/store.dart';
 import '../cards/faction_mark.dart';
 import '../setup.dart';
@@ -150,18 +149,11 @@ class _DeckShelfState extends ConsumerState<DeckShelf> {
     );
   }
 
-  String _missingMod(Deck deck, List<String> missing) {
-    final countries = FactionMod.values.where(
-      (m) => m.name == deck.faction || m.name == deck.ally,
-    );
-    if (missing.any((id) => !countries.any((m) => m.name == id))) {
-      return context.tr('mod.needsFaction', missing.join('、'));
+  String _missingMod(List<String> missing) {
+    if (missing.every((id) => id == 'china' || id == 'japan')) {
+      return '请在模组工坊的官方仓库安装并启用「中国与日本」';
     }
-    if (ref.read(resourcesProvider).repository.hasWebMod) {
-      return '请在模组工坊开启「中国与日本」';
-    }
-    if (countries.length > 1) return '请导入并启用「中国与日本」合包';
-    return '请在模组工坊下载并启用「${countries.single.title}」';
+    return context.tr('mod.needsFaction', missing.join('、'));
   }
 
   Widget entry(Desk desk, Deck d, DeckDraft? draft) {
@@ -175,7 +167,7 @@ class _DeckShelfState extends ConsumerState<DeckShelf> {
         if (id != null && !pack.rules.factions.containsKey(id)) id,
     ];
     final status = missing.isNotEmpty
-        ? _missingMod(d, missing)
+        ? _missingMod(missing)
         : draft != null
         ? context.tr('ui.draft', d.cards.length)
         : issues.isEmpty

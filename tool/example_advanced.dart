@@ -123,7 +123,8 @@ void main() {
   final deck = presets(pack, strict: true).single;
   deck.validate(base.withMod(pack).rules);
   final single = CardDraft.load(pack, cards[2].id).share(pack, base);
-  File('docs/examples/watch.kpack').writeAsBytesSync(pack.encode());
+  Directory('build/examples').createSync(recursive: true);
+  File('build/examples/watch.kpack').writeAsBytesSync(pack.encode());
   File('docs/examples/watch.lscard').writeAsStringSync('$single\n');
   stdout.writeln(
     '${pack.name(pack.id)} · ${deck.name} · ${deck.cards.length} · ${pack.rulesHash}',

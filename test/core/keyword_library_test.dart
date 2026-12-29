@@ -8,6 +8,8 @@ import 'package:lscards/state/rule_lab.dart';
 import 'package:lscards/state/workbench.dart';
 import 'package:test/test.dart';
 
+import '../../tool/test_archives.dart' show testArchive;
+
 void main() {
   final stock = KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
   final blank = stock.newMod(
@@ -253,7 +255,7 @@ on deploy {
   });
 
   test('独立旧扩展包隐式抵抗可直接编辑，升级后不再依赖硬编码卡牌文字', () {
-    final old = KPack.decode(File('mods/china.kpack').readAsBytesSync());
+    final old = KPack.decode(testArchive('mods/china.kpack').readAsBytesSync());
     expect(old.manifest['engine'], 1);
     expect(old.rules.keywords['resistance']!.name, '抵抗');
     final k = old.rules.keywords['resistance']!.copyWith(

@@ -70,13 +70,15 @@ void main() {
     expect(find.text('已验签'), findsOneWidget);
     final catalog = (await source.cached())!;
     final versions = catalog.mods
-        .singleWhere((m) => m.info.slug == 'relay')
+        .singleWhere((m) => m.info.slug == 'deepshawn')
         .versions;
-    await press(t, 'official-filter-玩法');
-    await enter(t, 'official-search', '信号群岛');
-    expect(control('official-relay'), findsOneWidget);
-    expect(control('official-buoy'), findsNothing);
-    await press(t, 'official-relay');
+    await press(t, 'official-filter-合集');
+    await enter(t, 'official-search', '中国与日本');
+    expect(control('official-deepshawn'), findsOneWidget);
+    for (final retired in ['buoy', 'relay', 'china', 'japan']) {
+      expect(control('official-$retired'), findsNothing);
+    }
+    await press(t, 'official-deepshawn');
     expect(find.text('官方只读'), findsOneWidget);
     Future<void> choose(String version) async {
       final i = versions.indexWhere((v) => v.version == version);
@@ -89,7 +91,7 @@ void main() {
       await choose(version);
       await press(t, 'official-install');
       await awaitResult(
-        () => repo.installedVersion('relay@$version') != null,
+        () => repo.installedVersion('deepshawn@$version') != null,
         'install $version',
       );
     }
@@ -97,24 +99,24 @@ void main() {
     Future<void> activate(String version) async {
       await press(t, 'official-activate');
       await awaitResult(
-        () => repo.activeInstall?.key == 'relay@$version',
+        () => repo.activeInstall?.key == 'deepshawn@$version',
         'activate $version',
       );
     }
 
-    await install('1.0.1');
+    await install('1.0.0');
     expect(repo.activeInstall, isNull);
-    await activate('1.0.1');
+    await activate('1.0.0');
     final hash = currentPack(t).networkRulesHash;
-    await install('1.0.2');
-    expect(repo.activeInstall?.key, 'relay@1.0.1');
-    await activate('1.0.2');
+    await install('1.0.1');
+    expect(repo.activeInstall?.key, 'deepshawn@1.0.0');
+    await activate('1.0.1');
     expect(currentPack(t).networkRulesHash, hash);
     await press(t, 'official-copy');
     await awaitResult(() => repo.mods.length == 1, 'copy');
-    expect(repo.mods.single.profile.title, '信号群岛');
-    await choose('1.0.1');
-    await activate('1.0.1');
+    expect(repo.mods.single.profile.title, '中国与日本');
+    await choose('1.0.0');
+    await activate('1.0.0');
     // Reconstruct the library from disk, without a store client or a
     // catalog cache. Both versions and the personal copy must still work.
     final fresh = disk();
@@ -125,8 +127,8 @@ void main() {
     );
     expect(loaded.restoreFailed, isFalse);
     expect(loaded.initial.pack.networkRulesHash, hash);
-    expect(fresh.activeInstall?.key, 'relay@1.0.1');
-    expect(fresh.mods.single.profile.title, '信号群岛');
+    expect(fresh.activeInstall?.key, 'deepshawn@1.0.0');
+    expect(fresh.mods.single.profile.title, '中国与日本');
     expect(fresh.installed, hasLength(2));
     for (final entry in fresh.installed) {
       final mod = await fresh.openOfficial(entry, builtIn: base);

@@ -11,9 +11,13 @@ import 'package:lscards/pack/recipes.dart';
 import 'package:lscards/pack/rule_source.dart';
 import 'package:test/test.dart';
 
+import '../../tool/test_archives.dart' show testArchive;
+
 void main() {
   final stock = KPack.decode(File('assets/harbor.kpack').readAsBytesSync());
-  final mod = KPack.decode(File('docs/examples/buoy.kpack').readAsBytesSync());
+  final mod = KPack.decode(
+    testArchive('docs/examples/buoy.kpack').readAsBytesSync(),
+  );
   final book = mod.rules;
   final game = GameEngine(book);
   const a = Side.a, b = Side.b;
@@ -87,7 +91,7 @@ void main() {
         'docs/examples/watch.kpack',
         'docs/examples/cape-defense.kpack',
       ])
-        KPack.decode(File(path).readAsBytesSync()),
+        KPack.decode(testArchive(path).readAsBytesSync()),
     ]) {
       for (final card in pack.rules.cards.values) {
         final text = RuleSource.encode(card.abilities);

@@ -25,6 +25,15 @@ final class OfficialDownload {
   }
 }
 
+/// A single user-initiated download, including a possible Pages fallback.
+final class DownloadCancellation {
+  final _stop = Completer<void>();
+  bool get cancelled => _stop.isCompleted;
+  void cancel() {
+    if (!cancelled) _stop.complete();
+  }
+}
+
 /// No connection is opened at startup. Only the workshop asks for a catalog.
 /// A fresh client per request allows a timeout to cancel an isolated transfer.
 final class OfficialStore {
@@ -83,10 +92,17 @@ final class OfficialStore {
   Future<OfficialDownload> download(
     OfficialVersion version, {
     void Function(double fraction)? progress,
+    DownloadCancellation? cancellation,
   }) async {
     version.requireCompatible(download: true);
     final file = version.file;
-    final bytes = await _get(file.url, file.size, progress: progress);
+    final bytes = await _get(
+      file.url,
+      file.size,
+      progress: progress,
+      cancellation: cancellation,
+    );
+    if (cancellation?.cancelled == true) throw OfficialIssue.network;
     return OfficialDownload.checked(version, bytes);
   }
 
@@ -94,6 +110,7 @@ final class OfficialStore {
     String url,
     int limit, {
     void Function(double)? progress,
+    DownloadCancellation? cancellation,
   }) async {
     final target = Uri.parse(url);
     if (target.origin != officialOrigin ||
@@ -106,14 +123,18 @@ final class OfficialStore {
     // follow redirects or retry a signature, integrity or compatibility error.
     final alias = target.replace(host: 'lscards-mods.pages.dev');
     final catalog = target.path == '/catalog.json';
-    if (_pagesAlias && !catalog) return _transfer(alias, limit, progress);
+    if (_pagesAlias && !catalog) {
+      return _transfer(alias, limit, progress, cancellation);
+    }
     try {
-      final data = await _transfer(target, limit, progress);
+      final data = await _transfer(target, limit, progress, cancellation);
       if (catalog) _pagesAlias = false;
       return data;
     } on OfficialIssue catch (error) {
-      if (error != OfficialIssue.network) rethrow;
-      final data = await _transfer(alias, limit, progress);
+      if (error != OfficialIssue.network || cancellation?.cancelled == true) {
+        rethrow;
+      }
+      final data = await _transfer(alias, limit, progress, cancellation);
       if (catalog) _pagesAlias = true;
       return data;
     }
@@ -123,14 +144,22 @@ final class OfficialStore {
     Uri target,
     int limit,
     void Function(double)? progress,
+    DownloadCancellation? cancellation,
   ) async {
+    if (cancellation?.cancelled == true) throw OfficialIssue.network;
     final client = _client?.call();
     const timeout = Duration(seconds: 18);
     final abort = Completer<void>();
-    final total = Timer(const Duration(minutes: 3), abort.complete);
+    void stop() {
+      if (!abort.isCompleted) abort.complete();
+    }
+
+    if (cancellation != null) {
+      unawaited(cancellation._stop.future.then((_) => stop()));
+    }
+    final total = Timer(const Duration(minutes: 3), stop);
     try {
-      // The standard and legacy workflows share the same native HTTP /
-      // browser Fetch implementation, including cancellation and redirects.
+      // Use native HTTP or browser Fetch without following redirects.
       final pending = client == null
           ? requestMod(target, abort.future)
           : client.send(
@@ -151,12 +180,13 @@ final class OfficialStore {
       final stream = response.stream.timeout(
         timeout,
         onTimeout: (sink) {
-          if (!abort.isCompleted) abort.complete();
+          stop();
           sink.addError(OfficialIssue.network);
           sink.close();
         },
       );
       await for (final chunk in stream) {
+        if (cancellation?.cancelled == true) throw OfficialIssue.network;
         if (data.length + chunk.length > limit) throw OfficialIssue.length;
         data.add(chunk);
         final percent = data.length * 100 ~/ limit;
@@ -172,7 +202,7 @@ final class OfficialStore {
       throw OfficialIssue.network;
     } finally {
       total.cancel();
-      if (!abort.isCompleted) abort.complete();
+      stop();
       client?.close();
     }
   }

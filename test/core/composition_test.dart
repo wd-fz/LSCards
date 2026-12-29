@@ -8,8 +8,13 @@ import 'package:lscards/state/session.dart';
 import 'package:lscards/state/store.dart';
 import 'package:test/test.dart';
 
+import '../../tool/test_archives.dart' show testArchive;
+
 void main() {
-  KPack read(String path) => KPack.decode(File(path).readAsBytesSync());
+  KPack read(String path) => KPack.decode(
+    (path.startsWith('assets/') ? File(path) : testArchive(path))
+        .readAsBytesSync(),
+  );
   final base = read('assets/harbor.kpack');
   final china = read('mods/china.kpack');
   final japan = read('mods/japan.kpack');

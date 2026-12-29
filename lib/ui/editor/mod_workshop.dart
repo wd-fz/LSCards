@@ -6,7 +6,6 @@ import '../../deck/deck.dart';
 import '../../pack/kpack.dart';
 import '../../pack/official_catalog.dart';
 import '../../state/desk.dart';
-import '../../state/mod_download.dart';
 import '../../state/pack_shelf.dart';
 import '../../state/workshop_files.dart';
 import '../cards/art.dart';
@@ -21,13 +20,11 @@ import 'official_shop.dart';
 import 'workshop.dart';
 
 part 'mod_overview.dart';
-part 'mod_downloads.dart';
 
 /// The original pack is read-only. Only selecting a mod updates the current
 /// game. Opening, importing or editing an inactive copy never switches it.
 class ModWorkshop extends ConsumerStatefulWidget {
-  const ModWorkshop({super.key, this.startDownload = ModDownload.new});
-  final ModDownload Function(FactionMod) startDownload;
+  const ModWorkshop({super.key});
   @override
   ConsumerState<ModWorkshop> createState() => _LibraryState();
 }
@@ -122,19 +119,6 @@ abstract class _Page<T extends ConsumerStatefulWidget>
 class _LibraryState extends _Page<ModWorkshop> {
   // The editing destination is independent of the currently enabled pack.
   String? _target;
-
-  Future<void> _downloads() async {
-    final slot = await showDialog<String>(
-      context: context,
-      builder: (_) => _Downloads(widget.startDownload),
-    );
-    if (!mounted || slot == null) return;
-    if (slot == _Downloads.official) {
-      await push<void>(context, const OfficialShop());
-    } else {
-      await use(slot);
-    }
-  }
 
   Future<void> _quickFaction(ModEntry? entry) => run(() async {
     final original = entry == null
@@ -443,9 +427,20 @@ class _LibraryState extends _Page<ModWorkshop> {
                 ),
               ),
               const SizedBox(height: 20),
-              if (data.repository.hasWebMod) ...[
-                _webMod(state.slot == PackRepository.webSlot),
-                const SizedBox(height: 20),
+              if (data.repository.needsWebRestore) ...[
+                Card(
+                  child: ListTile(
+                    key: const ValueKey('restore-official-mod'),
+                    leading: const Icon(Icons.history, color: Tone.gold),
+                    title: const Text('恢复旧网页合包'),
+                    subtitle: const Text(
+                      '在官方仓库安装并启用「中国与日本」，即可继续使用原卡组、训练和对局记录。',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => push<void>(context, const OfficialShop()),
+                  ),
+                ),
+                const SizedBox(height: 16),
               ],
               Row(
                 children: [
@@ -457,13 +452,6 @@ class _LibraryState extends _Page<ModWorkshop> {
                   ),
                   const SizedBox(width: 14),
                   const Expanded(child: Divider()),
-                  const SizedBox(width: 8),
-                  TextButton.icon(
-                    key: const ValueKey('mod-downloads'),
-                    onPressed: _downloads,
-                    icon: const Icon(Icons.cloud_download_outlined, size: 20),
-                    label: const Text('下载模组'),
-                  ),
                 ],
               ),
               const SizedBox(height: 6),
@@ -508,24 +496,6 @@ class _LibraryState extends _Page<ModWorkshop> {
       ),
     );
   }
-
-  Widget _webMod(bool active) => Material(
-    color: Tone.panel,
-    shape: RoundedRectangleBorder(
-      borderRadius: corners,
-      side: BorderSide(color: active ? Tone.mint : Tone.stroke),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: SwitchListTile(
-      key: const ValueKey('web-deepshawn'),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-      secondary: Icon(Icons.public, color: active ? Tone.mint : Tone.gold),
-      title: Text('中国与日本', style: heading(17)),
-      subtitle: const Text('网页内置模组 · DeepShawn'),
-      value: active,
-      onChanged: (enabled) => use(enabled ? PackRepository.webSlot : null),
-    ),
-  );
 
   Widget _item(ModEntry m, int i, bool active, bool small, String displayName) {
     final info = m.profile;

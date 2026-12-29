@@ -15,26 +15,29 @@ def receipt(player):
     index = local_index(player)
     assert index['mods'] == []
     return next(r for r in index['official']
-                if index['activeOfficial'] == 'buoy@' + r['version'])
+                if index['activeOfficial'] == player.slug + '@' + r['version'])
 
 
 def install(player, published):
-    if not published:
+    if published:
+        player.slug, player.mod_title, player.deck_title = 'deepshawn', '中国与日本', '东京巡防'
+    else:
         Fixture(player)
+        player.slug, player.mod_title, player.deck_title = 'buoy', '夜航信标', '夜航编队'
     player.home()
-    player.install('buoy', '夜航信标', '灯船站', True, official=True)
+    player.install(player.slug, player.mod_title, None, True, official=True)
     return receipt(player)
 
 
 def rollback(guest, previous):
     open_shop(guest)
     guest.expect('已验签')
-    search(guest, '夜航信标')
-    detail(guest, '夜航信标')
+    search(guest, guest.mod_title)
+    detail(guest, guest.mod_title)
     choose(guest, previous)
     guest.button('下载安装')
     guest.button('启用此版本')
-    guest.expect('已启用 夜航信标 v' + previous)
+    guest.expect(f'已启用 {guest.mod_title} v{previous}')
     guest.home()
     assert len(local_index(guest)['official']) == 2
     result = receipt(guest)
@@ -48,11 +51,11 @@ def play(host, guest):
     host.expect('将邀请码发给好友')
     code = re.search(r'[2-9A-HJ-NP-Z]{5}-[2-9A-HJ-NP-Z]{5}',
                      host.page.locator('body').aria_snapshot()).group()
-    host.expect('夜航编队')
+    host.expect(host.deck_title)
     host.button('准备')
     guest.join(code)
     # The deck imported before rollback must be available without reimport.
-    guest.expect('夜航编队')
+    guest.expect(guest.deck_title)
     guest.button('准备')
     guest.expect('等待房主开始对战')
     host.button('进入战场')
@@ -72,7 +75,7 @@ def play(host, guest):
         active.page.bring_to_front()
         active.expect('结束回合')
         active.page.wait_for_timeout(1500)
-        if active.renderer not in played and active.play_custom():
+        if active.renderer not in played and active.play_custom(combined=active.slug == 'deepshawn'):
             played.add(active.renderer)
         else:
             active.button('结束回合')
@@ -103,7 +106,7 @@ if __name__ == '__main__':
         try:
             current = install(a, live)
             assert install(b, live)['sha256'] == current['sha256']
-            older = rollback(b, '1.0.1' if live else '1.0.0')
+            older = rollback(b, '1.0.0')
             assert older['sha256'] != current['sha256']
             assert older['rulesHash'] == current['rulesHash']
             print('Wasm', current['version'], 'JS', older['version'], flush=True)

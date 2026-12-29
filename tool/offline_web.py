@@ -10,11 +10,13 @@ for path in sorted(web.rglob("*")):
     if not path.is_file():
         continue
     name = path.relative_to(web).as_posix()
+    if name.startswith(("mods/", "assets/mods/")) or (
+            name.lower().endswith(".kpack") and name != "assets/assets/harbor.kpack"):
+        raise SystemExit("Unexpected optional package in Web output: " + name)
     if name in {"index.html", "version.json", "flutter_bootstrap.js", "pack_storage.js",
                 "aim.js", "main.dart.js", "main.dart.mjs", "main.dart.wasm",
                 "manifest.json", "favicon.png"} or (
             name.startswith(("assets/", "canvaskit/", "icons/"))
-            and not name.startswith("assets/mods/")
             and not name.endswith((".map", ".symbols"))):
         entries[name] = sha256(path.read_bytes()).hexdigest()
 for required in ("assets/assets/harbor.kpack", "main.dart.mjs", "main.dart.wasm",

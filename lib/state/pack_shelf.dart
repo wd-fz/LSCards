@@ -1,12 +1,10 @@
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show AssetBundle;
 
 import '../core/core.dart';
 import '../pack/kpack.dart';
 import '../pack/official_catalog.dart';
-import 'mod_download.dart';
 import 'official_store.dart';
 
 /// Keys are generated locally. Neither a file name nor a mod ID from an
@@ -152,23 +150,17 @@ final class OfficialInstall {
 /// The small index is written last. Until that succeeds, all old files and
 /// the selected mod remain usable, even if disk space or quota runs out.
 final class PackRepository {
-  PackRepository(
-    this.shelf, {
-    this.worker = false,
-    this.webAssets,
-    this.persistWebBundle = false,
-  });
-  // The production Web client persists the old lazy asset on first use.
-  // Embedders that only provide a read-only asset bundle need no storage.
-  final bool persistWebBundle;
+  PackRepository(this.shelf, {this.worker = false});
+
   final PackShelf shelf;
   final bool worker;
 
-  // A read-only slot outside the random local IDs. Its decks and checkpoints
-  // survive switching mods, even if an identical imported copy is deleted.
+  // Keep the historical save namespace without bundling a mod. A pre-store
+  // browser may have only a switch, with no archive in IndexedDB.
   static const webSlot = 'web-deepshawn';
-  final AssetBundle? webAssets;
-  bool get hasWebMod => webAssets != null;
+  bool _needsWebRestore = false;
+  bool get needsWebRestore => _needsWebRestore;
+
   bool get activeLegacy => _active == _legacy;
   bool _loaded = false, _writing = false;
   Uint8List? _index;
@@ -181,14 +173,6 @@ final class PackRepository {
   OfficialInstall? get activeInstall => _activeInstall;
   OfficialInstall? installedVersion(String key) =>
       _installed.where((v) => v.key == key).firstOrNull;
-  String? _webChoice;
-  OfficialInstall? get webChoice =>
-      _installed
-          .where((v) => v.key == _webChoice && v.slot == webSlot)
-          .firstOrNull ??
-      _installed
-          .where((v) => v.slot == webSlot && v.release.compatible)
-          .firstOrNull;
   String? get activeSlot => _active;
   ModEntry entry(String slot) =>
       _mods.where((m) => m.slot == slot).firstOrNull ??
@@ -219,7 +203,7 @@ final class PackRepository {
         OfficialInstall._read,
       ).toList();
       final chosen = json['activeOfficial'] as String?;
-      final selected = releases.where((v) => v.key == chosen).firstOrNull;
+      var selected = releases.where((v) => v.key == chosen).firstOrNull;
       if (json['version'] != 1 ||
           items.map((e) => e.slot).toSet().length != items.length ||
           releases.map((e) => e.key).toSet().length != releases.length ||
@@ -236,22 +220,25 @@ final class PackRepository {
       _index = index;
       _mods = List.unmodifiable(items);
       _installed = List.unmodifiable(releases);
+      if (selected == null && active == null && json['webMod'] == webSlot) {
+        // Only an existing compatible install can be restored automatically.
+        // A new download always requires a visit to the official store.
+        final matches = releases.where(
+          (v) => v.slot == webSlot && v.release.compatible,
+        );
+        selected =
+            matches.where((v) => v.key == json['webChoice']).firstOrNull ??
+            matches.firstOrNull;
+        _needsWebRestore = selected == null;
+      }
+      _needsWebRestore =
+          _needsWebRestore ||
+          (json['restoreWeb'] == true && selected?.slot != webSlot);
       _activeInstall = selected;
-      _webChoice = json['webChoice'] as String?;
-      _active =
-          selected?.slot ??
-          (active == null && hasWebMod && json['webMod'] == webSlot
-              ? webSlot
-              : active);
+      _active = selected?.slot ?? active;
       _loaded = true;
     }
     if (_active == null) return null;
-    if (_active == webSlot &&
-        _activeInstall == null &&
-        persistWebBundle &&
-        builtIn != null) {
-      return _adoptWeb(builtIn, restoring: true);
-    }
     return open(_active!, builtIn: builtIn);
   }
 
@@ -267,15 +254,7 @@ final class PackRepository {
   Future<Uint8List> archive(String slot) async {
     final current = _activeInstall;
     if (current != null && current.slot == slot) return _stored(current);
-    if (slot == webSlot) {
-      final bundle = webAssets;
-      if (bundle == null) throw ModIssue.missing;
-      try {
-        return Uint8List.sublistView(await bundle.load('mods/deepshawn.kpack'));
-      } on FlutterError {
-        throw const FormatException('Unavailable web mod');
-      }
-    }
+    if (slot == webSlot) throw ModIssue.missing;
     return await shelf.read(entry(slot).blob) ??
         (throw const FormatException('Missing mod file'));
   }
@@ -307,23 +286,6 @@ final class PackRepository {
   Future<KPack> openOfficial(OfficialInstall item, {KPack? builtIn}) async =>
       _validated(item.release, await _stored(item), builtIn);
 
-  Future<OfficialInstall> _record(
-    OfficialDownload download, {
-    bool activate = false,
-  }) async {
-    final item = OfficialInstall._(download.release, _key());
-    if (installedVersion(item.key) != null) throw ModIssue.stale;
-    await _commit(
-      _mods,
-      activate ? item.slot : _active,
-      file: item.blob,
-      bytes: download.bytes,
-      installs: [item, ..._installed],
-      activation: activate ? item : null,
-    );
-    return item;
-  }
-
   Future<OfficialInstall> install(OfficialDownload download, KPack base) async {
     final release = download.release;
     release.requireCompatible(download: true);
@@ -337,7 +299,16 @@ final class PackRepository {
     }
     // Validation can take a while. Append to the *current* library, never
     // replay a stale selection captured at the beginning of a download.
-    return _record(download);
+    if (installedVersion(release.key) != null) throw ModIssue.stale;
+    final item = OfficialInstall._(release, _key());
+    await _commit(
+      _mods,
+      _active,
+      file: item.blob,
+      bytes: download.bytes,
+      installs: [item, ..._installed],
+    );
+    return item;
   }
 
   Future<KPack> selectOfficial(OfficialInstall item, KPack base) async {
@@ -362,33 +333,6 @@ final class PackRepository {
     );
   }
 
-  /// Only the exact 1.17.2/1.17.3 bundled bytes can inherit the web-deepshawn
-  /// identity. Nothing is copied or purged in ModStore or the training store.
-  Future<KPack> _adoptWeb(KPack base, {required bool restoring}) async {
-    final expected = _index;
-    const release = OfficialVersion.legacyWeb;
-    final existing = installedVersion(release.key);
-    if (existing != null) {
-      final pack = await openOfficial(existing, builtIn: base);
-      base.withMod(pack);
-      if (!identical(expected, _index)) throw ModIssue.stale;
-      await _commit(_mods, webSlot, activation: existing);
-      return pack;
-    }
-    final file = OfficialDownload.checked(release, await archive(webSlot));
-    final mod = await _validated(release, file.bytes, base);
-    base.withMod(mod);
-    if (!identical(expected, _index)) throw ModIssue.stale;
-    try {
-      await _record(file, activate: true);
-    } catch (_) {
-      // A full browser quota must not prevent a legacy player from opening
-      // the previously active game. Its original switch will retry next boot.
-      if (!restoring || !identical(expected, _index)) rethrow;
-    }
-    return mod;
-  }
-
   Future<void> _commit(
     List<ModEntry> mods,
     String? active, {
@@ -404,19 +348,15 @@ final class PackRepository {
       final releases = installs ?? _installed;
       final selected =
           activation ?? (active == _active ? _activeInstall : null);
-      final choice = selected?.slot == webSlot ? selected?.key : _webChoice;
-      final keepChoice = releases.any(
-        (r) => r.key == choice && r.slot == webSlot,
-      );
+      final restore = _needsWebRestore && selected?.slot != webSlot;
       final next = jsonBytes({
         'version': 1,
         // Older clients only accept local IDs in the active field.
         'active': active == webSlot || selected != null ? null : active,
-        if (active == webSlot && hasWebMod) 'webMod': webSlot,
+        if (restore) 'restoreWeb': true,
         if (releases.isNotEmpty)
           'official': releases.map((i) => i.toJson()).toList(),
         if (selected != null) 'activeOfficial': selected.key,
-        if (keepChoice) 'webChoice': choice,
         'mods': mods.map((m) => m.toJson()).toList(),
       });
       if (next.length > 2 * 1024 * 1024) {
@@ -447,7 +387,7 @@ final class PackRepository {
       _mods = List.unmodifiable(mods);
       _installed = List.unmodifiable(releases);
       _activeInstall = selected;
-      _webChoice = keepChoice ? choice : null;
+      _needsWebRestore = restore;
       _active = active;
       if (shelf is! AtomicPackShelf && obsolete != null) {
         await _cleanup(obsolete);
@@ -465,35 +405,9 @@ final class PackRepository {
     }
   }
 
-  Future<ModEntry> add(KPack pack) async => _add(pack, await encode(pack));
-
-  Future<ModEntry?> download(
-    ModDownload request,
-    void Function(int) progress,
-  ) async {
-    final mod = request.mod;
-    ModEntry? installed() =>
-        _mods.where((e) => e.downloadSha == mod.sha).firstOrNull;
-    final existing = installed();
-    if (existing != null) return existing;
-    final bytes = await request.fetch(progress);
-    if (request.cancelled) return null;
-    final pack = await decode(bytes);
-    if (request.cancelled) return null;
-    if (pack.id != 'deepshawn.${mod.name}' ||
-        pack.rules.factions.keys.singleOrNull != mod.name) {
-      throw const FormatException('Unexpected faction mod');
-    }
-    // Preserve the verified archive verbatim. Do not select it automatically.
-    return installed() ?? await _add(pack, bytes, downloadSha: mod.sha);
-  }
-
-  Future<ModEntry> _add(
-    KPack pack,
-    Uint8List bytes, {
-    String? downloadSha,
-  }) async {
-    final entry = ModEntry.of(_key(), _key(), pack, downloadSha: downloadSha);
+  Future<ModEntry> add(KPack pack) async {
+    final bytes = await encode(pack);
+    final entry = ModEntry.of(_key(), _key(), pack);
     await _commit([entry, ..._mods], _active, file: entry.blob, bytes: bytes);
     return entry;
   }
@@ -515,14 +429,6 @@ final class PackRepository {
   }
 
   Future<KPack?> select(String? slot, {KPack? builtIn}) async {
-    if (slot == webSlot && builtIn != null && hasWebMod) {
-      final choice = webChoice;
-      if (choice != null) return selectOfficial(choice, builtIn);
-      if (persistWebBundle) {
-        final raw = await _adoptWeb(builtIn, restoring: false);
-        return builtIn.withMod(raw);
-      }
-    }
     final expected = _index;
     final raw = slot == null ? null : await open(slot, builtIn: builtIn);
     if (!identical(expected, _index)) throw ModIssue.stale;
