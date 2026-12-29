@@ -14,7 +14,7 @@ final class CardDef {
     this.rarity = Rarity.standard,
     this.cost = 0,
     this.operation = 0,
-    this.attack = 0,
+    int attack = 0,
     this.health = 0,
     this.armor = 0,
     this.resistance = 0,
@@ -24,7 +24,8 @@ final class CardDef {
     this.maneuver,
     Iterable<Trait> traits = const [],
     Iterable<Ability> abilities = const [],
-  }) : keywords = keywords.isEmpty ? const {} : Map.unmodifiable(keywords),
+  }) : attack = kind == CardKind.headquarters ? 0 : attack,
+       keywords = keywords.isEmpty ? const {} : Map.unmodifiable(keywords),
        traits = Set.unmodifiable(traits),
        abilities = List.unmodifiable(abilities);
 

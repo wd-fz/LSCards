@@ -202,6 +202,11 @@ final class RuleText {
       EffectType.damage ||
       EffectType.heal => tr(key, target, amount),
       EffectType.buff
+          when e.selector.target == Target.ownHq ||
+              e.selector.target == Target.enemyHq ||
+              e.selector.kind == CardKind.headquarters =>
+        tr('desc.dynamicHealth', target, defense),
+      EffectType.buff
           when e.amountFrom == null && e.amount == 0 && e.defenseFrom != null =>
         tr('desc.dynamicHealth', target, defense),
       EffectType.buff

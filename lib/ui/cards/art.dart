@@ -166,6 +166,9 @@ class _CardArtState extends State<CardArt> {
 
   void _resolve() {
     _stream?.removeListener(_listener);
+    // A mod banner may switch from an illustration to the placeholder.
+    // In that case there is no replacement stream to detach on disposal.
+    _stream = null;
     _clear();
     final bytes = widget.bytes;
     if (bytes == null || !allowsArtwork(bytes)) return;

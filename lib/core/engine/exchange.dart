@@ -43,6 +43,7 @@ int combatPower(
   int bonus = 1,
   int Function(int)? roll,
 }) {
+  if (rules[attacker.cardId].kind == CardKind.headquarters) return 0;
   final kind = rules[target.cardId].kind;
   var power = attacker.attack;
   if (activeRule(rules, attacker, Maneuver.partisan) &&

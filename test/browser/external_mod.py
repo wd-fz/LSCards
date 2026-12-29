@@ -1,8 +1,51 @@
 """Check lazy web mod loading, switching and independent file imports."""
 import argparse
 import re
+from urllib.parse import urlsplit
 from conversion import find
 from support import ROOT, Tab, start_browser
+
+
+def downloads(tab):
+    page = tab.page
+    requests = []
+
+    def observe(request):
+        url = urlsplit(request.url)
+        if url.path.startswith('/mods/') and url.path.endswith('.kpack'):
+            requests.append(url.path)
+
+    page.on('request', observe)
+    tab.home()
+    tab.button('模组工坊')
+    tab.expect('407 张牌')
+    tab.button('下载模组')
+    tab.expect('130 张可组牌')
+    tab.expect('47 张可组牌')
+    assert not requests, requests
+    tab.capture('downloads')
+    tab.button('下载')
+    tab.expect('已下载')
+    assert requests == ['/mods/china.kpack'], requests
+    tab.button('启用')
+    tab.expect('556 张牌')
+    tab.home()
+    tab.button('模组工坊')
+    tab.expect('556 张牌')
+    tab.button('下载模组')
+    tab.expect('已启用')
+    tab.button('下载')
+    tab.expect('47 张可组牌 · 已下载')
+    tab.button('启用')
+    tab.expect('455 张牌')
+    tab.home()
+    tab.button('模组工坊')
+    tab.expect('455 张牌')
+    tab.button('恢复内置')
+    tab.expect('407 张牌')
+    assert requests == ['/mods/china.kpack', '/mods/japan.kpack'], requests
+    assert not tab.errors, tab.errors
+    print(tab.renderer, 'PASS: on-demand CN and JP downloads, reload and restore', flush=True)
 
 
 def check(tab):
@@ -73,12 +116,13 @@ if __name__ == '__main__':
     parser.add_argument('--published', action='store_true')
     with start_browser(live=parser.parse_args().published) as (browser, _):
         for renderer in ('wasm', 'js'):
-            tab = Tab(browser, renderer)
-            try:
-                check(tab)
-            except Exception:
-                print(tab.page.locator('body').aria_snapshot()[:1200], flush=True)
-                tab.capture('error')
-                raise
-            finally:
-                tab.context.close()
+            for test in (downloads, check):
+                tab = Tab(browser, renderer)
+                try:
+                    test(tab)
+                except Exception:
+                    print(tab.page.locator('body').aria_snapshot()[:1200], flush=True)
+                    tab.capture('error')
+                    raise
+                finally:
+                    tab.context.close()

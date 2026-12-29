@@ -491,7 +491,8 @@ final class _Resolution {
 
   Piece boost(Piece unit, int power, int defense, {String? code}) {
     final changed = unit.boost(
-      (activeRule(rules, unit, Maneuver.puppet) ||
+      (rules[unit.cardId].kind == CardKind.headquarters ||
+              activeRule(rules, unit, Maneuver.puppet) ||
               passiveOn(rules, unit, Passive.fixedAttack))
           ? 0
           : power,

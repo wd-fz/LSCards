@@ -24,9 +24,13 @@ String describeAction(
   String gap(int i) => c.tr('ui.targetIndex', i + 1);
   if (action is Attack) {
     final label = '${c.tr('ui.attack')} ${name(action.target)}';
-    if (v.piece(action.target)?.masked != false) return label;
+    final target = v.piece(action.target);
+    if (target == null || target.masked) return label;
     final e = estimateFire(pack.rules, v, action);
-    return '$label · ${c.tr('ui.preview', e.dealt, e.taken)}${e.conditional ? " ?" : ""}';
+    final preview = pack.rules[target.cardId].kind == CardKind.headquarters
+        ? hqLoss(c, e.dealt)
+        : c.tr('ui.preview', e.dealt, e.taken);
+    return '$label · $preview${e.conditional ? " ?" : ""}';
   }
   if (action is Advance) return '${c.tr('ui.advance')} · ${gap(action.slot)}';
   if (action is Play) {
@@ -135,7 +139,8 @@ class FocusDock extends StatelessWidget {
               [
                 c.tr('kind.${card.kind.name}'),
                 if (card.collectible) c.tr('rarity.${card.rarity.name}'),
-                if (p == null) c.tr('ui.costLine', card.cost),
+                if (p == null && card.kind != CardKind.headquarters)
+                  c.tr('ui.costLine', card.cost),
               ].join(' · '),
               style: const TextStyle(color: Tone.secondary, fontSize: 13),
             ),
@@ -152,17 +157,12 @@ class FocusDock extends StatelessWidget {
           if (card != null) ...[
             if (p != null) ...[
               Text(
-                pinned
-                    ? '${c.tr('battle.strength')} ${p.attack}   /   ${c.tr('battle.defense')} ${p.health}'
-                    : c.tr('battle.liveStats', p.attack, p.health),
+                currentStats(c, card, p, compact: !pinned),
                 key: const ValueKey('live-stats'),
                 style: heading(15, spacing: 0),
               ),
-              if (p.attack != card.attack || p.health != card.health)
-                Text(
-                  c.tr('battle.baseStats', card.attack, card.health),
-                  style: const TextStyle(color: Tone.secondary),
-                ),
+              if (baseStats(c, card, p) case final text?)
+                Text(text, style: const TextStyle(color: Tone.secondary)),
               if (p.owner != p.origin)
                 Text(
                   c.tr('battle.controlled', c.tr('player.${p.origin.name}')),

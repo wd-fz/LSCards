@@ -315,8 +315,8 @@ class _TableFace extends StatelessWidget {
       final defense = FieldStat.defense(
         p.health,
         headquarters: hq,
-        raised: p.health > card.health,
-        wounded: p.health < p.maxHealth,
+        base: card.health,
+        maximum: p.maxHealth,
       );
       final shield = math.min(w * .55, h * .4);
       final attributes = <Widget>[
@@ -409,10 +409,7 @@ class _TableFace extends StatelessWidget {
                       bottom: base,
                       width: stat,
                       height: stat,
-                      child: FieldStat.attack(
-                        p.attack,
-                        raised: p.attack > card.attack,
-                      ),
+                      child: FieldStat.attack(p.attack, base: card.attack),
                     ),
                     Positioned(
                       right: base,
