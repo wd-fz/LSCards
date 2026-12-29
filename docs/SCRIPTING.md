@@ -1,8 +1,10 @@
 # 编写卡牌脚本和共享词条
 
-[接口速查](SCRIPT_API.md) · [下载信号群岛](https://github.com/wd-fz/LSCards/releases/download/v1.16.0/relay.kpack) · [潮线报务员单卡](examples/relay.lscard) · [灯塔接力卡组码](examples/relay.txt) · [主灯塔源文件](examples/relay.ls)
+[用积木编程](BLOCKS.md) · [接口速查](SCRIPT_API.md) · [下载信号群岛](https://github.com/wd-fz/LSCards/releases/download/v1.16.0/relay.kpack) · [潮线报务员单卡](examples/relay.lscard) · [灯塔接力卡组码](examples/relay.txt) · [主灯塔源文件](examples/relay.ls)
 
 从 **模组工坊 → 自建卡牌 → 效果 → 高级编辑器** 进入空白代码页。已有的牌也可以从本模组的卡表打开。一个模组有一个**词条库**，可从模组总览直接管理，也可在写牌时打开。下面按从单张牌到整套玩法的顺序试一遍。
+
+高级编辑器顶部可以切到**积木**。下面的完整程序都可以在画布上编辑，试算和保存方式相同。第一次编程可以先用[手选目标与分支示例](BLOCKS.md#让玩家选择目标)练习。
 
 ## 先写一张能运行的牌
 

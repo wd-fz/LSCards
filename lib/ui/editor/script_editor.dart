@@ -14,6 +14,7 @@ import '../../state/sandbox.dart';
 import '../../state/workshop_files.dart';
 import '../style.dart';
 import '../words.dart';
+import 'block_studio.dart';
 import 'rule_lab.dart';
 
 part 'script_field.dart';
@@ -111,7 +112,12 @@ class ScriptEditor extends StatefulWidget {
 class _ScriptEditorState extends State<ScriptEditor> {
   late final _code = _ProgramText(text: widget.initial)
     ..selection = const TextSelection.collapsed(offset: 0);
-  final _history = UndoHistoryController();
+  final _studio = GlobalKey<BlockStudioState>();
+  ScriptBlocks? _blocks;
+  final _past = <TextEditingValue>[], _future = <TextEditingValue>[];
+  late TextEditingValue _previous;
+  bool _restoring = false;
+  bool get _visual => _blocks != null;
   final _focus = FocusNode(debugLabel: 'script');
   final _scroll = ScrollController();
   final _horizontal = ScrollController();
@@ -137,6 +143,7 @@ class _ScriptEditorState extends State<ScriptEditor> {
   @override
   void initState() {
     super.initState();
+    _previous = _code.value;
     _read();
     _code.addListener(_changed);
   }
@@ -158,7 +165,71 @@ class _ScriptEditorState extends State<ScriptEditor> {
 
   void _changed() {
     if (!mounted) return;
-    if (_lastText != _code.text) _read();
+    final value = _code.value;
+    if (_lastText != value.text) {
+      if (!_restoring &&
+          value.composing.isCollapsed &&
+          _previous.text != value.text) {
+        _past.add(_previous);
+        if (_past.length > 120) _past.removeAt(0);
+        _future.clear();
+      }
+      if (_blocks != null && _blocks!.source != value.text) {
+        try {
+          _blocks = ScriptBlocks.parse(value.text);
+        } on ScriptProblem {
+          // Imports and undo can restore unfinished text. Keep it editable.
+          _blocks = null;
+          _showHelp = false;
+        }
+      }
+      _read();
+    }
+    if (value.composing.isCollapsed) _previous = value;
+    setState(() {});
+  }
+
+  void _historyStep(bool undo) {
+    final stack = undo ? _past : _future;
+    if (stack.isEmpty || _running) return;
+    _restoring = true;
+    try {
+      (undo ? _future : _past).add(_code.value);
+      _code.value = stack.removeLast();
+      _select(_caret);
+    } finally {
+      _restoring = false;
+    }
+  }
+
+  void _toggleMode() {
+    if (_visual) {
+      final selected = _studio.currentState?.selectedOffset ?? _caret;
+      setState(() => _blocks = null);
+      _select(selected);
+      return;
+    }
+    try {
+      final next = ScriptBlocks.parse(_code.text);
+      _focus.unfocus();
+      setState(() {
+        _blocks = next;
+        _completing = _finding = false;
+      });
+    } on ScriptProblem catch (problem) {
+      setState(() => _showHelp = false);
+      _select(problem.offset.clamp(0, _code.text.length));
+      notice(context, '请先修复这处语法，再切换到积木。${problem.message}');
+    }
+  }
+
+  void _writeBlocks(ScriptBlocks next, int caret) {
+    if (_running) return;
+    _blocks = next;
+    _code.value = TextEditingValue(
+      text: next.source,
+      selection: TextSelection.collapsed(offset: caret),
+    );
     setState(() {});
   }
 
@@ -187,6 +258,13 @@ class _ScriptEditorState extends State<ScriptEditor> {
   }
 
   void _select(int start, [int? end]) {
+    if (_visual) {
+      _code.selection = TextSelection.collapsed(offset: start);
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _studio.currentState?.locate(start),
+      );
+      return;
+    }
     _focus.requestFocus();
     _code.selection = TextSelection(
       baseOffset: start,
@@ -386,11 +464,31 @@ class _ScriptEditorState extends State<ScriptEditor> {
     }
   }
 
+  Widget _switchButton(bool blocks) {
+    final current = _visual == blocks;
+    return Semantics(
+      selected: current,
+      child: TextButton.icon(
+        key: ValueKey(blocks ? 'script-blocks' : 'script-source'),
+        onPressed: _running || current ? null : _toggleMode,
+        icon: Icon(blocks ? Icons.extension_outlined : Icons.code, size: 18),
+        label: Text(blocks ? '积木' : '代码'),
+        style: TextButton.styleFrom(
+          backgroundColor: current ? Tone.high : Colors.transparent,
+          foregroundColor: Tone.paper,
+          disabledForegroundColor: current ? Tone.mint : Tone.dim,
+          disabledBackgroundColor: current ? Tone.high : null,
+          minimumSize: const Size(66, 38),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _code.removeListener(_changed);
     _code.dispose();
-    _history.dispose();
     _focus.dispose();
     _scroll.dispose();
     _horizontal.dispose();
@@ -405,6 +503,7 @@ class _ScriptEditorState extends State<ScriptEditor> {
     final media = MediaQuery.of(context);
     final narrow = media.size.width < 760;
     final compact = media.size.width < 520;
+    final visual = _visual;
     // The IME may consume almost all vertical space on landscape phones.
     final tiny =
         media.size.height - media.viewInsets.bottom - media.padding.vertical <
@@ -418,12 +517,34 @@ class _ScriptEditorState extends State<ScriptEditor> {
         SingleActivator(LogicalKeyboardKey.keyS, control: !meta, meta: meta):
             _apply,
         SingleActivator(LogicalKeyboardKey.keyF, control: !meta, meta: meta):
-            _showFind,
+            visual ? () => _studio.currentState?.findBlock() : _showFind,
+        SingleActivator(
+          LogicalKeyboardKey.keyZ,
+          control: !meta,
+          meta: meta,
+        ): () =>
+            _historyStep(true),
+        SingleActivator(
+          LogicalKeyboardKey.keyZ,
+          control: !meta,
+          meta: meta,
+          shift: true,
+        ): () =>
+            _historyStep(false),
+        SingleActivator(
+          LogicalKeyboardKey.keyY,
+          control: !meta,
+          meta: meta,
+        ): () =>
+            _historyStep(false),
         SingleActivator(LogicalKeyboardKey.enter, control: !meta, meta: meta):
             _test,
       },
-      const SingleActivator(LogicalKeyboardKey.space, control: true): _complete,
-      const SingleActivator(LogicalKeyboardKey.tab): () => _insert('  '),
+      if (!visual)
+        const SingleActivator(LogicalKeyboardKey.space, control: true):
+            _complete,
+      if (!visual)
+        const SingleActivator(LogicalKeyboardKey.tab): () => _insert('  '),
       if (_completing || _finding)
         const SingleActivator(LogicalKeyboardKey.escape): () {
           setState(() {
@@ -441,37 +562,66 @@ class _ScriptEditorState extends State<ScriptEditor> {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: _close,
         ),
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                widget.kind == null ? '词条脚本' : '高级编辑器',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: heading(compact ? 15 : 18),
-              ),
-              if (!tiny && !compact)
+        if (!compact)
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  '${widget.name}${_dirty ? ' · 尚未应用' : ''}',
+                  widget.kind == null ? '词条脚本' : '高级编辑器',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Tone.secondary, fontSize: 12),
+                  style: heading(compact ? 15 : 18),
                 ),
-            ],
+                if (!tiny && !compact)
+                  Text(
+                    '${widget.name}${_dirty ? ' · 尚未应用' : ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Tone.secondary, fontSize: 12),
+                  ),
+              ],
+            ),
           ),
-        ),
-        IconButton(
-          key: const ValueKey('script-help'),
-          tooltip: '编程参考',
-          color: _showHelp ? Tone.mint : Tone.paper,
-          icon: const Icon(Icons.menu_book_outlined, size: 21),
-          onPressed: () {
-            _focus.unfocus();
-            setState(() => _showHelp = !_showHelp);
-          },
-        ),
+        if (compact)
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: media.size.width < 360 && !visual
+                    ? _switchButton(true)
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [_switchButton(false), _switchButton(true)],
+                      ),
+              ),
+            ),
+          )
+        else
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: Tone.deep,
+              border: Border.all(color: Tone.stroke),
+              borderRadius: corners,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [_switchButton(false), _switchButton(true)],
+            ),
+          ),
+        if (!visual)
+          IconButton(
+            key: const ValueKey('script-help'),
+            tooltip: '编程参考',
+            color: _showHelp ? Tone.mint : Tone.paper,
+            icon: const Icon(Icons.menu_book_outlined, size: 21),
+            onPressed: () {
+              _focus.unfocus();
+              setState(() => _showHelp = !_showHelp);
+            },
+          ),
         if (widget.trial != null)
           TextButton(
             key: const ValueKey('script-trial'),
@@ -526,23 +676,48 @@ class _ScriptEditorState extends State<ScriptEditor> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (!_showHelp || !narrow)
+                        if (visual || !_showHelp || !narrow)
                           Expanded(
                             child: CallbackShortcuts(
                               bindings: shortcuts,
                               child: Column(
                                 children: [
-                                  if (tools) _toolbar(compact),
-                                  if ((_finding || _completing) &&
-                                      tools &&
-                                      (!tiny || !head))
-                                    SizedBox(
-                                      height: 42,
-                                      child: _finding
-                                          ? _findBar()
-                                          : _completion(),
-                                    ),
-                                  Expanded(child: _field(context, loc.line)),
+                                  if (visual)
+                                    Expanded(
+                                      child: AbsorbPointer(
+                                        absorbing: _running,
+                                        child: BlockStudio(
+                                          key: _studio,
+                                          doc: _blocks!,
+                                          book: widget.book,
+                                          pack: widget.pack,
+                                          kind: widget.kind,
+                                          issue: issue,
+                                          initialOffset: _caret,
+                                          change: _writeBlocks,
+                                          undo: _past.isEmpty
+                                              ? null
+                                              : () => _historyStep(true),
+                                          redo: _future.isEmpty
+                                              ? null
+                                              : () => _historyStep(false),
+                                          files: _fileMenu(),
+                                        ),
+                                      ),
+                                    )
+                                  else ...[
+                                    if (tools) _toolbar(compact),
+                                    if ((_finding || _completing) &&
+                                        tools &&
+                                        (!tiny || !head))
+                                      SizedBox(
+                                        height: 42,
+                                        child: _finding
+                                            ? _findBar()
+                                            : _completion(),
+                                      ),
+                                    Expanded(child: _field(context, loc.line)),
+                                  ],
                                   if (box.maxHeight > 89)
                                     Material(
                                       color: ok
@@ -616,7 +791,7 @@ class _ScriptEditorState extends State<ScriptEditor> {
                               ),
                             ),
                           ),
-                        if (_showHelp) ...[
+                        if (_showHelp && !visual) ...[
                           if (!narrow) const VerticalDivider(width: 1),
                           SizedBox(
                             width: narrow ? box.maxWidth : 318,

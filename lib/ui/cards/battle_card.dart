@@ -79,6 +79,7 @@ class BattleCardWidget extends StatefulWidget {
     this.known = false,
     this.reserved = false,
     this.morale = 0,
+    this.capture,
     this.burn = 0,
     this.flash = 0,
   });
@@ -93,6 +94,7 @@ class BattleCardWidget extends StatefulWidget {
   final bool known, reserved;
   final bool selected, available, tilt, hoverTilt;
   final double burn, flash;
+  final Widget Function(bool art, Widget child)? capture;
   final String? title, text;
   final Map<String, ScriptKeyword>? library;
   final Appearance? look;
@@ -182,6 +184,7 @@ class _BattleCardWidgetState extends State<BattleCardWidget> {
             art: image,
             available: widget.available,
             burn: widget.burn,
+            capture: widget.capture,
           );
     final body = Semantics(
       label: title,
@@ -285,7 +288,9 @@ class _TableFace extends StatelessWidget {
     required this.art,
     required this.available,
     required this.burn,
+    this.capture,
   });
+  final Widget Function(bool art, Widget child)? capture;
   final KPack pack;
   final Piece p;
   final CardDef card;
@@ -296,6 +301,8 @@ class _TableFace extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
+      Widget layer(bool art, Widget child) =>
+          capture?.call(art, child) ?? child;
       final w = c.maxWidth, h = c.maxHeight;
       final hq = card.kind == CardKind.headquarters;
       final inset = math.min(4.0, math.min(w, h) * .035);
@@ -351,98 +358,107 @@ class _TableFace extends StatelessWidget {
             right: inset,
             top: inset,
             bottom: hq ? inset : h * .105,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(inset * .65),
-              child: art,
+            child: layer(
+              true,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(inset * .65),
+                child: art,
+              ),
             ),
           ),
-          Opacity(
-            opacity: 1 - burn,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (hq) ...[
-                  Positioned(
-                    top: inset + 1,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: FactionMark(
-                        pack: pack,
-                        faction: card.faction,
-                        size: math.min(stat * 1.08, 38),
+          layer(
+            false,
+            Opacity(
+              opacity: 1 - burn,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (hq) ...[
+                    Positioned(
+                      top: inset + 1,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: FactionMark(
+                          pack: pack,
+                          faction: card.faction,
+                          size: math.min(stat * 1.08, 38),
+                        ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    bottom: 1,
-                    left: (w - shield) / 2,
-                    width: shield,
-                    height: shield * .84,
-                    child: defense,
-                  ),
-                ] else ...[
-                  Positioned(
-                    top: inset * .5,
-                    left: inset * .5,
-                    width: cost,
-                    height: cost,
-                    child: OperationBadge(card.operation, available: available),
-                  ),
-                  Positioned(
-                    left: base,
-                    bottom: base,
-                    width: stat,
-                    height: stat,
-                    child: FieldStat.attack(
-                      p.attack,
-                      raised: p.attack > card.attack,
+                    Positioned(
+                      bottom: 1,
+                      left: (w - shield) / 2,
+                      width: shield,
+                      height: shield * .84,
+                      child: defense,
                     ),
-                  ),
-                  Positioned(
-                    right: base,
-                    bottom: base,
-                    width: stat,
-                    height: stat,
-                    child: defense,
-                  ),
-                  Positioned(
-                    left: (w - branch) / 2,
-                    bottom: base,
-                    width: branch,
-                    height: stat * (stat < 24 ? .94 : .84),
-                    child: BranchBadge(card.kind, compact: stat < 24),
-                  ),
+                  ] else ...[
+                    Positioned(
+                      top: inset * .5,
+                      left: inset * .5,
+                      width: cost,
+                      height: cost,
+                      child: OperationBadge(
+                        card.operation,
+                        available: available,
+                      ),
+                    ),
+                    Positioned(
+                      left: base,
+                      bottom: base,
+                      width: stat,
+                      height: stat,
+                      child: FieldStat.attack(
+                        p.attack,
+                        raised: p.attack > card.attack,
+                      ),
+                    ),
+                    Positioned(
+                      right: base,
+                      bottom: base,
+                      width: stat,
+                      height: stat,
+                      child: defense,
+                    ),
+                    Positioned(
+                      left: (w - branch) / 2,
+                      bottom: base,
+                      width: branch,
+                      height: stat * (stat < 24 ? .94 : .84),
+                      child: BranchBadge(card.kind, compact: stat < 24),
+                    ),
+                  ],
+                  if (attributes.isNotEmpty)
+                    Positioned(
+                      top: inset + 1,
+                      right: inset + 1,
+                      width: w * (hq ? .3 : .58),
+                      height: cost * .82,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.topRight,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 3,
+                            vertical: 2,
+                          ),
+                          decoration: Stock.plaque(),
+                          child: IconTheme(
+                            data: const IconThemeData(
+                              size: 20,
+                              color: Stock.ivory,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: attributes,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
-                if (attributes.isNotEmpty)
-                  Positioned(
-                    top: inset + 1,
-                    right: inset + 1,
-                    width: w * (hq ? .3 : .58),
-                    height: cost * .82,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.topRight,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 3,
-                          vertical: 2,
-                        ),
-                        decoration: Stock.plaque(),
-                        child: IconTheme(
-                          data: const IconThemeData(
-                            size: 20,
-                            color: Stock.ivory,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: attributes,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+              ),
             ),
           ),
         ],

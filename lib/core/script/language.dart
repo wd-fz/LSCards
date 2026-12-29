@@ -7,6 +7,9 @@ import '../tcte/budget.dart';
 import '../tcte/nodes.dart';
 
 part 'api.dart';
+part 'blocks.dart';
+part 'block_edit.dart';
+part 'block_scope.dart';
 part 'parser.dart';
 part 'check.dart';
 part 'machine.dart';
@@ -99,12 +102,16 @@ final class CardScript {
     const {},
   );
 
+  static void _checkSize(String source) {
+    if (source.length > maxBytes || utf8.encode(source).length > maxBytes) {
+      throw const ScriptProblem(0, '单份脚本最多 32 KiB。');
+    }
+  }
+
   static CardScript compile(String source) {
     if (source.isEmpty) return empty;
     try {
-      if (source.length > maxBytes || utf8.encode(source).length > maxBytes) {
-        throw const ScriptProblem(0, '单份脚本最多 32 KiB。');
-      }
+      _checkSize(source);
       final parser = _Parser(source)..parse();
       final checker = _Check(parser)..check();
       return CardScript._(

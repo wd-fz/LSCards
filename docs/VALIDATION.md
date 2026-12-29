@@ -2,6 +2,48 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.17.0 积木编程与网页战斗
+
+[正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.17.0)对应[构建 28](https://github.com/wd-fz/LSCards/commit/5ac1ccccca11b5a968c7fb651522517a534afd3d1f8caa7e3995a49569bb26e8)。[发布工作流](https://github.com/wd-fz/LSCards/actions/runs/52437040704)使用 Flutter 3.50.4。可从[积木教程](BLOCKS.md)和[验证命令](DEPLOYMENT.md#发布后验收)开始复测。
+
+### 搭建、保存与兼容
+
+- [核心与界面](https://github.com/wd-fz/LSCards/actions/runs/52437040704/job/162210589057)通过静态分析、403 项 Dart 测试、254 项 Flutter 界面测试和 6 项 Worker 测试。9 份历史回放的 861 步均可复现。两台无公网路由的客户端通过自动发现或手动地址连入局域网对局，完成断线重连与认输，结束哈希一致。
+- [语法往返](../test/core/blocks_test.dart)和[积木库](../test/core/block_catalog_test.dart)覆盖 32 种事件、49 个内建函数、可选参数、手选目标、作用域、信号、共享词条和查询限制。13 种二元运算的 169 种组合都检查了左右嵌套。另用固定种子生成 750 个程序，共 43,093 个节点，程序转成积木再生成源码后，表达式结构保持不变，全部通过编译，重复生成的文本与第一次一致。
+- [积木操作](../test/widgets/blocks_test.dart)覆盖触屏、鼠标和键盘，包括移动分支、交换参数、函数改名和参数重排、错误与轨迹定位、撤销重做、长程序和小屏键盘。语法未完成时切换不会覆盖已有代码。
+- [浏览器构建](https://github.com/wd-fz/LSCards/actions/runs/52437040704/job/162210588976)通过 14 项 Chrome 测试。[桌面和手机宽度](../test/browser/blocks.py)均操作了真实界面。先将加法拖到伤害 4 上，撤销至 4 后试算，再切到 390 像素宽度添加抽牌。保存、重开和导出后，模组中的部署脚本依次包含 `damage(enemyHQ, 4)` 和 `draw(me, 1)`。原有[代码编辑](../test/browser/scripts.py)和[分步规则](../test/browser/rules.py)也能试算和导出。
+
+### 操作与特效
+
+[连续出牌测试](../test/browser/initiative.py)在两种网页客户端上记录指针按下时亮牌是否仍可见。「港口扩建」指令展示时直接打出下一张，指挥点从 3/3 到 5/3 再到 3/4。「铁壁缺口」确认反制激活期间没有公开提示，触发亮牌时直接拖出下一张指令。另测了[手牌与战场转换、进入前线后立即攻击](../test/browser/conversion.py)、[补给和反制到期](../test/browser/supply.py)、[指挥点槽损毁](../test/browser/interdiction.py)与[群体效果](../test/browser/rally.py)。补测时发现旧脚本按原手牌编号点选转换目标，现按界面列出的可选项核对两张牌，再取消、重选并继续打完训练。
+
+[战斗测试](../test/widgets/combat_fx_test.dart)让绘制准备一直处于未完成状态，验证下一次拖动和人机交还操作权不受阻塞。连续攻击击毁总部时，最后一击替换旧的演出，完成后才显示结果或回房。手动跳过、快速、即时与减少动态设置均保留。[烧毁像素测试](../test/core/dissolve_pixels_test.dart)核对原着色器公式、半透明插画、跳帧和倒放。禁用独立画布时，两种网页客户端仍会播放原有 Flutter 动画和音效。在首次烧毁过程中注入绘制错误后，两端都能继续到结算。第二局独立画布分别绘制 69、64 次，未遗留遮罩。
+
+### 正式站末击实测
+
+同一台云端主机，Chromium 156 无头模式、SwiftShader 软件渲染、1280 × 800、像素比 1。发布前后分别在[正式站](https://cards.wd-fz.org/)为每种客户端创建新会话。每个会话进入「越过哨线」，用岬角岸炮击毁赤石要塞，返回列表后重打两次。各列的三个数均按实测顺序排列。[测量脚本](../test/browser/battle_audio.py)从无障碍标签「最后一击」计到「训练完成」，逐帧统计浏览器回调，另记录独立战场画布提交和真实松手时间。所有对局都由 Web Audio 工作线程测到非零声音输出。
+
+| 版本 | 客户端 | 到结算（毫秒） | 帧回调数 | 最长回调间隔（毫秒） | 战场绘制次数 | 松手到首次绘制（毫秒） |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1.16.0 | Wasm | 2354、1969、1690 | 4、5、5 | 1027、649、415 | 无独立画布 | 无独立画布 |
+| 1.16.0 | JavaScript | 2597、2437、1936 | 4、6、6 | 1482、612、424 | 无独立画布 | 无独立画布 |
+| 1.17.0 | Wasm | 1808、1461、1356 | 71、72、62 | 533、167、112 | 71、72、62 | 151、127、57 |
+| 1.17.0 | JavaScript | 1660、1533、1640 | 71、63、71 | 190、149、176 | 71、63、71 | 191、197、154 |
+
+三局最长回调间隔的中位数，Wasm 从 649 毫秒降至 167 毫秒，JavaScript 从 612 毫秒降至 176 毫秒。回调数与画布提交数都按整段统计，不能直接当作屏幕 FPS。首次加载仍可能卡顿。新版两端第一局画布提交间隔最长分别为 562 和 699 毫秒，包含「最后一击」标签出现前的时间。
+
+同机以像素比 2 运行本地发布构建，Wasm 两局绘制 37、45 次，JavaScript 两局绘制 43、30 次，最长一次提交间隔为 1184 毫秒。GitHub 构建机上像素比 1 的一次独立测试分别绘制 75、74 次，松手到首帧为 56、82 毫秒。不同负载和像素密度下结果差异明显。
+
+### 公网与 Android
+
+[公网 Worker](https://github.com/wd-fz/LSCards/actions/runs/52437040704/job/162216635763)通过 7 项测试。[上线检查](https://github.com/wd-fz/LSCards/actions/runs/52437040704/job/162218131057)中，Wasm 和 JavaScript 客户端各自与独立的原生客户端完成 WSS 对战、断线恢复、换卡组、再战与战绩隔离。正式站从 HTTP 重定向到 HTTPS，卡包、编辑器字体和瞄准线脚本与仓库一致。两种渲染器从 407 张内置牌导入扩展到 604 张，再切回内置的 407 张，训练关数也从 31 恢复到 28。
+
+[脚本对战](../test/browser/custom_room.py)中，Wasm 创建房间，JavaScript 加入。不同模组无法入座。两端使用「信号群岛」后完成起手换牌、刷新重连和脚本击毁总部，状态哈希一致，回房后检查独立战绩。正式站从「最后一击」到胜负提示分别用时 3099 和 3755 毫秒。GitHub 构建机的同项结果为 1668 和 1509 毫秒。
+
+[正式签名包](https://github.com/wd-fz/LSCards/releases/download/v1.17.0/LSCards-arm64-v8a.apk)为 `org.wd_fz.lscards`，仅含 `arm64-v8a`，大小 40,789,957 字节。[Android 构建](https://github.com/wd-fz/LSCards/actions/runs/52437040704/job/162210589155)通过 23 项测试。另下载正式附件核实 v2 和 v3 签名，证书与 1.16.0 一致。游戏分类、矢量图标、内置卡包、字体和独立示例附件均已核对。APK 的 [SHA-256](https://github.com/wd-fz/LSCards/releases/download/v1.17.0/SHA256SUMS.txt) 为 `037dd3b7f4dc8980ddc22da8d2a16556185e0322b64d9bf519fb4ef6e1ecf4ff`。
+
+[Android 14](https://github.com/wd-fz/LSCards/actions/runs/52439707493/job/162219450053) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52439703689/job/162219435663) 模拟器安装了同一份公开 APK，分别与正式站完成公网对战、重连、再来一局和战绩核对。两个系统均在工坊打开数值积木，切换代码与积木并跨回合试算。未在实体安卓设备上测量帧率。
+
 ## 1.16.0 卡牌编程、词条库与最后一击
 
 [正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.16.0)对应[构建 27](https://github.com/wd-fz/LSCards/commit/788ce5ca5a784c0c6e63e9dbb864813f7d6d9f5ee493ae9d0d8b1468656c22e5)。[发布工作流](https://github.com/wd-fz/LSCards/actions/runs/52353467525)覆盖核心、网页、Worker、正式签名、部署与线上联机。

@@ -58,6 +58,10 @@ AudioNode.prototype.connect = function(sink, ...args) {
 WATCH_SHOT = """
 () => {
   const shot = window.shot = {frames: 0, maxGap: 0};
+  // Time the real browser input, excluding the round trip to the test driver.
+  window.addEventListener('pointerup', () => {
+    shot.release = performance.now();
+  }, {once: true, capture: true});
   const tick = () => {
     if (shot.end !== undefined) return;
     const now = performance.now();
@@ -86,10 +90,72 @@ WATCH_SHOT = """
 """
 
 
-def run(tab, rounds=1):
+# Count actual board paints separately from browser callbacks. No pixel read
+# or video capture is needed. The dissolving illustration is the only sprite
+# whose pixels change on each frame. Reused immutable tiles are excluded.
+PAINTS = """
+(() => {
+  const proto = CanvasRenderingContext2D.prototype;
+  const original = proto.drawImage;
+  const upload = proto.putImageData;
+  const updates = new WeakMap();
+  proto.putImageData = function(...a) {
+    updates.set(this.canvas, (updates.get(this.canvas) || 0) + 1);
+    return upload.apply(this, a);
+  };
+  proto.drawImage = function(bitmap, ...a) {
+    const shot = window.shot;
+    if (window.failBoardDraw && shot?.burning >= 2 &&
+        this.canvas.classList.contains('lscards-battle') &&
+        bitmap.width === this.canvas.width && bitmap.height === this.canvas.height) {
+      // Lose the next board paint after the dissolve is actually visible.
+      window.failBoardDraw = false;
+      shot.failedPaint = performance.now();
+      throw new DOMException('Simulated board draw failure', 'InvalidStateError');
+    }
+    const result = original.call(this, bitmap, ...a);
+    if (!shot || shot.end !== undefined || !this.canvas.classList.contains('lscards-battle')) return result;
+    if (this.canvas.style.pointerEvents !== 'none') throw Error('board blocks input');
+    const now = performance.now();
+    if (bitmap.width === this.canvas.width && bitmap.height === this.canvas.height) {
+      shot.first ??= now;
+      shot.worst = Math.max(shot.worst || 0, now - (shot.paint || now));
+      shot.paint = now;
+      shot.paints = (shot.paints || 0) + 1;
+    }
+    if (updates.get(bitmap) > 1) {
+      shot.hit ??= now;
+      shot.burning = (shot.burning || 0) + 1;
+    }
+    return result;
+  };
+})();
+"""
+
+NO_STAGE = """
+(() => {
+  const get = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function(kind, ...a) {
+    if (kind === '2d' && this.classList.contains('lscards-battle')) {
+      window.attemptedStage = true;
+      return null;
+    }
+    return get.call(this, kind, ...a);
+  };
+})();
+"""
+
+
+def run(tab, rounds=1, fallback=False, draw_failure=False):
     page = tab.page
     page.add_init_script(PROBE)
+    page.add_init_script(PAINTS)
+    if fallback:
+        page.add_init_script(NO_STAGE)
     tab.home()
+    if draw_failure:
+        page.evaluate('window.failBoardDraw = true')
+        rounds = max(rounds, 2)  # Require clean playback in the following round.
 
     def center(label):
         box = page.get_by_role('button', name=label).first.bounding_box()
@@ -111,14 +177,36 @@ def run(tab, rounds=1):
         page.evaluate(WATCH_SHOT)
         page.mouse.move(*center('岬角岸炮'))
         page.mouse.down()
-        page.mouse.move(*center('赤石要塞'), steps=12)
+        target = center('赤石要塞')
+        page.mouse.move(*target, steps=12)
         page.wait_for_timeout(180)
+        page.wait_for_function("""([x,y]) => {
+            const aim = document.getElementById('lscards-aim');
+            const tip = aim?.children[1]?.transform.baseVal[0]?.matrix;
+            return tip && aim.style.pointerEvents === 'none' &&
+                   Math.hypot(tip.e - x, tip.f - y) < 2;
+        }""", arg=target, timeout=10000)
         page.mouse.up()
         tab.expect('训练完成')
         tab.wait(lambda: page.evaluate('battleMix.peak > .001'), 'Web Audio output')
         shot = page.evaluate('window.shot')
         assert 'start' in shot and 'end' in shot, shot
         assert shot['frames'] > 0 and shot['start'] < shot['end'], shot
+        if fallback:
+            assert not shot.get('paints') and page.evaluate('window.attemptedStage'), shot
+        else:
+            assert shot.get('paints', 0) > 2 and shot.get('burning', 0) > 1, shot
+            assert shot['release'] <= shot['first'] < shot['hit'] <= shot['paint'] <= shot['end'], shot
+            print(tab.renderer, 'drawn frames', shot['paints'], 'burn', shot['burning'],
+                  'release to first', round(shot['first']-shot['release']), 'ms, max paint gap',
+                  round(shot['worst']), 'ms', flush=True)
+        if draw_failure:
+            if index == 0:
+                assert shot['hit'] < shot['failedPaint'] <= shot['end'], shot
+            else:
+                assert 'failedPaint' not in shot and shot['burning'] > 2, shot
+        assert not page.locator('canvas.lscards-battle:visible, .lscards-showcase:visible').count(), shot
+        assert not page.locator('#lscards-aim').count(), shot
         longest = max(shot['maxGap'], round(shot['end'] - shot['last']))
         if index == 0:
             tab.capture('after-artillery')
@@ -133,11 +221,15 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--published', action='store_true')
     parser.add_argument('--rounds', type=int, choices=range(1, 11), default=1)
+    failures = parser.add_mutually_exclusive_group()
+    failures.add_argument('--fallback', action='store_true', help='disable the optional 2D surface')
+    failures.add_argument('--draw-failure', action='store_true',
+                          help='throw during the first HQ dissolve, then verify another round')
     args = parser.parse_args()
     with start_browser(live=args.published) as (browser, _):
         for renderer in ('wasm', 'js'):
             tab = Tab(browser, renderer)
             try:
-                run(tab, args.rounds)
+                run(tab, args.rounds, args.fallback, args.draw_failure)
             finally:
                 tab.context.close()

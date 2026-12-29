@@ -76,14 +76,20 @@ def lessons(tab):
     tab.button('下一关')
     tab.expect('以物易物')
     drag('以物易物')
-    tab.expect('2 · 船闸机枪队')
+    # The chooser numbers remaining targets, excluding the played order.
+    # Keep checking both positions so the other fighter stays in the hand.
+    machine_gun = '1 · 船闸机枪队'
+    fighter = '2 · 银鸥战斗机'
+    tab.expect(machine_gun)
+    tab.expect(fighter)
     tab.capture('hand-choice')
     tab.button('取消')
     tab.expect('以物易物')
     drag('以物易物')
-    tab.expect('2 · 船闸机枪队')
+    tab.expect(machine_gun)
+    tab.expect(fighter)
     reset_audio()
-    find(page, '2 · 船闸机枪队').click(force=True, timeout=6000)
+    find(page, machine_gun).click(force=True, timeout=6000)
     page.wait_for_timeout(1200)
     tab.expect('应急物资')
     check_audio('hand')

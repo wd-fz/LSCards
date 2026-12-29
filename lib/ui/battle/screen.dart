@@ -303,7 +303,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   }
 
   void _command(GameAction action, {bool confirmed = false}) {
-    if (_choosingHand) return;
+    if (_choosingHand || _finalAnimation) return;
     final surrender = game.online && action is Resign && !game.finished;
     if (_sending ||
         _paused ||
@@ -386,7 +386,9 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     try {
       while (mounted && _frames.isNotEmpty) {
         final (from, to, effects) = _frames.removeFirst();
-        final silent = _skip || _paused || _frames.length > 2;
+        // Never discard a cue just because frames arrived close together.
+        // A new local gesture can take over the board at any point.
+        final silent = _skip || (_paused && !_finalAnimation);
         final desk = ref.read(deskProvider);
         await _director.play(
           effects,
@@ -414,7 +416,9 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
 
   // A pointer down still reaches the original target. No second tap is needed.
   void _interrupt() {
-    if ((_playing || _director.conversions != null) && game.canInput) {
+    if (!_finalAnimation &&
+        (_playing || _director.conversions != null) &&
+        game.canInput) {
       _frames.clear();
       _director.skip();
       _sound.hush();
@@ -474,6 +478,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         }
         if (after == null) {
           record();
+          _skipQueue();
           // 热座直接替换整棵牌桌，交接确认前不绘制任何一方手牌。
           setState(() => _shown = null);
           break;
@@ -484,8 +489,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         }
         record();
         _present(before, after);
-        final playback = _play(before, after, result.events);
-        if (game.botTurn) await playback;
+        // The bot keeps its normal decision cadence. Never serialize game
+        // updates behind an order, a counter or a chain of impacts. When
+        // control returns, the first gesture already uses the latest view.
+        unawaited(_play(before, after, result.events));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -506,7 +513,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   }
 
   Future<void> _pause() async {
-    if (_paused) return;
+    if (_paused || _finalAnimation) return;
     _paused = true;
     _skipQueue();
     _input.clear();
@@ -762,7 +769,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     return ListenableBuilder(
       listenable: _input,
       builder: (_, child) => PopScope<bool>(
-        canPop: !_input.hasFocus && (game.finished || _sandbox || v == null),
+        canPop:
+            !_finalAnimation &&
+            !_input.hasFocus &&
+            (game.finished || _sandbox || v == null),
         onPopInvokedWithResult: (popped, _) {
           if (!popped) {
             if (_input.hasFocus) {
@@ -786,15 +796,15 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                 confirm: context.tr('handoff.ready'),
                 onReady: _takeSeat,
               )
-            : MapSurface(
-                child: SafeArea(
-                  child:
-                      !_finalAnimation &&
-                          (v.phase == Phase.finished ||
-                              (_training && v.active != v.side))
-                      ? _result(v)
-                      : _table(v),
-                ),
+            : !_finalAnimation &&
+                  (v.phase == Phase.finished ||
+                      (_training && v.active != v.side))
+            ? MapSurface(child: SafeArea(child: _result(v)))
+            // The table is opaque. Avoid compositing a second full-size
+            // map behind it on every animation frame.
+            : ColoredBox(
+                color: Stock.leather,
+                child: SafeArea(child: _table(v)),
               ),
       ),
     );
@@ -828,6 +838,9 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     }
     final v = _shown!;
     final k = event.logicalKey;
+    if (_finalAnimation && k != LogicalKeyboardKey.space) {
+      return KeyEventResult.handled;
+    }
     if (k != LogicalKeyboardKey.space) _interrupt();
     final n = k.keyId - LogicalKeyboardKey.digit1.keyId;
     final enter =
@@ -993,7 +1006,6 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
             key: _input.overlay,
             fit: StackFit.expand,
             children: [
-              const ColoredBox(color: Stock.leather),
               Column(
                 children: [
                   Container(
@@ -1062,7 +1074,9 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                                 ? Icons.arrow_back_rounded
                                 : Icons.menu_rounded,
                           ),
-                          onPressed: _sandbox
+                          onPressed: _finalAnimation
+                              ? null
+                              : _sandbox
                               ? () => Navigator.pop(context)
                               : _pause,
                         ),
@@ -1192,7 +1206,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
               ),
               Positioned.fill(
                 child: IgnorePointer(
-                  ignoring: !locked,
+                  ignoring: !locked || _finalAnimation,
                   child: CardShowcase(
                     director: _director,
                     pack: widget.pack,

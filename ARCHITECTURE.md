@@ -29,6 +29,7 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - [战场输入](lib/ui/battle/selection.dart)将点击交给详情页。拖动的来源和当前合法动作必须同时匹配才会提交。需要部署目标的卡先暂存插入序号，选定目标或确认单独部署后再发送唯一的 `Play`。取消、错误落点、查看详情均不发信封。
 - [模组编辑](lib/pack/mod.dart)在不可变的 [KPack](lib/pack/kpack.dart) 上生成下一份内容。阵营 ID 与总部 ID 在外观编辑时保持不变。新增主国自动生成总部。删除阵营前检查剩余主国和跨阵营的衍生物引用。单卡编辑使用独立草稿，试牌时只生成临时规则。
 - [本地模组库](lib/state/pack_shelf.dart)用随机槽位标记一份本地副本，同一份文件导入两次也有各自的卡组、对局和战报。原生端先写入新的独立文件，再以临时文件改名更新目录。Web 端用 IndexedDB 的单个读写事务比较原目录并同时提交文件和索引，避免两个标签页互相覆盖。
+- [网页内置模组](pubspec.yaml)仅将 `mods/deepshawn.kpack` 打入 Web 资源。启用或恢复启用状态时才读取文件，复用手动导入的合并和校验逻辑。只读槽位 `web-deepshawn` 独立保存进度。索引用 `webMod` 记录选择，保留 `active` 给本地副本，旧版仍可读取本地模组列表。
 - [存档](lib/state/desk.dart)以本地槽位隔离。卡组按模组 ID 归档，对局按规则哈希归档。首次读取旧的 `active.kpack` 或 IndexedDB 的 `active` 记录时复制旧卡组、存档和战报到 `legacy` 槽位。内置内容保留原存储键。设置和内置训练成绩跨模组共用。详见[模组指南](docs/CONTENT.md)。
 - 游戏状态保存 XorShift32 的完整进度。规范化 JSON 对对象键递归排序并保留数组顺序，UTF-8 编码后计算 SHA-256。系统时间只用于局外选种，动画和音效不会推进随机数。
 
@@ -41,6 +42,12 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - [行动接口](lib/core/script/actions.dart)在现有 `_Resolution` 事务中调用相同的伤害、召唤、抽牌、撤退、钳击、转换和胜负逻辑。按标识重新查找单位，避免写入已经离场的对象。脚本和普通效果共享深度与步数预算。除零、超限等失败使整个行动回滚。真实出牌时严格计算费用，预览不能因异常脚本中断。仅本地试算记录源文件位置与局部值。
 - `rules/cards.json` 中的 `script` 和 `keywords` 都是可选字段。`rules/keywords.json` 存储共享定义，按编号调度后执行单卡脚本。原始 `resistance` 层数在读取时映射到统一定义，旧包不写入新字段。显式定义或脚本使用模组引擎格式 2 和单卡分享格式 LSC2。规则哈希覆盖代码、绑定和定义，读入时重新解析，文件不能提供字节码。`mod:` 计数和 `kw:` 在场层数通过原状态序列化路径保存。
 - [信号群岛](tool/example_script.dart)是独立的可运行样例。用 `dart tool/script_reference.dart --check` 检查接口表和教程语法。[教程回归](test/core/script_guide_test.dart)直接从 Markdown 提取代码并在引擎里验证。跨端验收见[部署说明](docs/DEPLOYMENT.md)。
+
+### 可视化编程
+
+[积木树](lib/core/script/blocks.dart)是源代码的可编辑视图。打开画布时，原有扫描器和解析器记录注释和每个语法节点的源码范围。没有结构修改时保留原始字节。修改后由[写入器](lib/core/script/block_edit.dart)按运算优先级发射源码，重新检查解析预算。每次编辑保留未改动子树的身份，插入副本则创建新的节点。尚未写完事件的函数或手选目标可暂存于编辑会话内，进入对局仍须通过正常的编译和卡包校验。
+
+[作用域分析](lib/core/script/block_scope.dart)根据插入位置计算可见的绑定、循环上下文和插槽类型。重命名沿实际声明更新引用，函数参数按原索引迁移实参。[积木库](lib/pack/block_catalog.dart)从 ScriptApi、当前模组和局部定义生成候选项。界面、查找、诊断和试算共用源码偏移。[画布](lib/ui/editor/block_studio.dart)对长动作列表分段显示，源码预览仅构建视窗内的行。视图状态、剪贴板和历史记录均留在编辑会话中，模组、回放和联机协议没有新增字段。
 
 ## 工坊高级规则
 
@@ -57,6 +64,12 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 [工坊教程](docs/ADVANCED_EDITOR.md) · [卡包结构](docs/CONTENT.md#高级规则与专属规则的文件格式) · [联机协议](docs/MULTIPLAYER.md#自定义部署选择)
 
 ## 战斗表现
+
+游戏控制器先提交动作。界面不等待整段演出再交给下一名操作者。玩家接手会中止旧的表现队列，当前手势继续交给牌桌。只有击毁总部的那批事件占用结算入口。播放进度不写入对局、存档或传输消息。
+
+[战场绘图层](lib/ui/battle/stage.dart)通过条件导入只在浏览器中启用。[网页实现](lib/ui/battle/stage_web.dart)用独立的、穿透指针输入的 Canvas 2D 绘制战场，Flutter 控件继续负责布局、交互和无障碍。两条路径共用 BattleEffects、卡牌特效、位移曲线和震动。浏览器根据可见牌面及插画的变化更新贴图，不读取窗口、私有牌区或 Flutter 引擎内部节点。空闲时预备可操作单位的普通牌面和已公开攻击力对应的数字。复用前检查牌面、字号、方向、尺寸和插画变化。战场被完全覆盖时，Flutter 保留命中检测和无障碍，暂停合成被遮挡的阵型。闪卡着色器仍在变化时交回 Flutter。连续的射击和同目标伤害可以在同一次布局中准备，仍然分别完成和播放声音。亮牌只接收已公开的事件。牌桌切换、取消、读回失败和尺寸变化会释放或放弃当前绘制，过期异步结果不能替换后续动作。
+
+原生客户端以及浏览器绘图层不可用时用 Flutter 时钟。两种路径都向同一个 AnimationDirector 报告完成。网页最后一帧提交后再交回控制器。减少动态、即时模式和手动跳过继续生效。
 
 总部防御从正数变为零或更低时，[BattleScreen](lib/ui/battle/screen.dart)优先播放终局这一批事件。旧队列可以跳过，最后一击由 [AnimationDirector](lib/state/animation_director.dart) 按实战事件推进。[房间](lib/ui/friends/lobby.dart)只对当前这局保留战场，直到动画完成或玩家跳过，再显示已提交的结果。投降和加载已结束的牌局没有额外等待。所有等待都限定在表现层，普通对局输入、状态提交、存档、联机确认和对端动画各自独立。
 

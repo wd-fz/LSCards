@@ -134,18 +134,17 @@ class _HandFanState extends State<HandFan> {
           clipBehavior: Clip.none,
           children: [
             for (final i in order)
-              AnimatedPositioned(
-                key: ValueKey('hand-$i'),
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 135),
-                curve: Curves.easeOut,
-                width: w,
-                height: w / BattleCardWidget.ratio,
-                top: i == focus
-                    ? -height * .09
-                    : height * (.012 + .002 * math.pow(i - center, 2)),
-                left: c.maxWidth / 2 - w / 2 + step * (i - center),
+              _FanPosition(
+                key: ValueKey(i),
+                cardKey: ValueKey('hand-$i'),
+                rect: Rect.fromLTWH(
+                  c.maxWidth / 2 - w / 2 + step * (i - center),
+                  i == focus
+                      ? -height * .09
+                      : height * (.012 + .002 * math.pow(i - center, 2)),
+                  w,
+                  w / BattleCardWidget.ratio,
+                ),
                 child: MouseRegion(
                   onEnter: (e) => _track(i, e),
                   onHover: kIsWeb ? (e) => _track(i, e) : null,
@@ -422,6 +421,63 @@ class OpeningHandState extends State<OpeningHand> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Interpolate the same fan rectangles using the paint transform on web.
+/// A moving hand no longer forces a new Stack layout for every animation
+/// tick. The child receives the transformed hit tests and semantics.
+class _FanPosition extends StatelessWidget {
+  const _FanPosition({
+    required super.key,
+    required this.rect,
+    required this.cardKey,
+    required this.child,
+  });
+  final Rect rect;
+  final Key cardKey;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 135);
+    final body = KeyedSubtree(key: cardKey, child: child);
+    if (!kIsWeb || rect.isEmpty) {
+      return AnimatedPositioned.fromRect(
+        rect: rect,
+        duration: duration,
+        curve: Curves.easeOut,
+        child: body,
+      );
+    }
+    return Positioned(
+      left: 0,
+      top: 0,
+      width: rect.width,
+      height: rect.height,
+      child: TweenAnimationBuilder<Rect?>(
+        duration: duration,
+        curve: Curves.easeOut,
+        tween: RectTween(begin: rect, end: rect),
+        child: body,
+        builder: (_, value, child) {
+          final at = value!;
+          return Transform(
+            transform: Matrix4.identity()
+              ..translateByDouble(at.left, at.top, 0, 1)
+              ..scaleByDouble(
+                at.width / rect.width,
+                at.height / rect.height,
+                1,
+                1,
+              ),
+            child: child,
+          );
+        },
+      ),
     );
   }
 }

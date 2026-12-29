@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'words.dart';
 
-const appVersion = '1.16.1';
+const appVersion = '1.17.2';
 
 enum ScreenSize {
   short,
@@ -293,6 +293,40 @@ class _TerrainBitmap extends StatefulWidget {
 }
 
 class _TerrainBitmapState extends State<_TerrainBitmap> {
+  // A pushed screen and the page underneath usually have the same size.
+  // Share just the backing pixels while at least one page still uses them.
+  static final _active = <Size, ({ui.Image image, int users})>{};
+
+  void _release() {
+    final size = _size;
+    if (size == null) return;
+    final tile = _active[size]!;
+    if (tile.users == 1) {
+      _active.remove(size);
+      tile.image.dispose();
+    } else {
+      _active[size] = (image: tile.image, users: tile.users - 1);
+    }
+    _size = null;
+    _bitmap = null;
+  }
+
+  ui.Image _rasterize(Size size) {
+    final scale = math.min(1.0, 1920 / size.longestSide);
+    final rec = ui.PictureRecorder();
+    final canvas = Canvas(rec)..scale(scale);
+    const _Topography().paint(canvas, size);
+    final picture = rec.endRecording();
+    try {
+      return picture.toImageSync(
+        (size.width * scale).ceil(),
+        (size.height * scale).ceil(),
+      );
+    } finally {
+      picture.dispose();
+    }
+  }
+
   Size? _size;
   ui.Image? _bitmap;
 
@@ -302,18 +336,12 @@ class _TerrainBitmapState extends State<_TerrainBitmap> {
       final size = bounds.biggest;
       if (!size.isFinite || size.isEmpty) return const SizedBox.shrink();
       if (size != _size) {
+        _release();
+        final cached = _active[size];
+        final image = cached?.image ?? _rasterize(size);
+        _active[size] = (image: image, users: (cached?.users ?? 0) + 1);
+        _bitmap = image;
         _size = size;
-        final scale = math.min(1.0, 1920 / size.longestSide);
-        final rec = ui.PictureRecorder();
-        final canvas = Canvas(rec)..scale(scale);
-        const _Topography().paint(canvas, size);
-        final picture = rec.endRecording();
-        _bitmap?.dispose();
-        _bitmap = picture.toImageSync(
-          (size.width * scale).ceil(),
-          (size.height * scale).ceil(),
-        );
-        picture.dispose();
       }
       return RawImage(
         image: _bitmap,
@@ -325,13 +353,39 @@ class _TerrainBitmapState extends State<_TerrainBitmap> {
 
   @override
   void dispose() {
-    _bitmap?.dispose();
+    _release();
     super.dispose();
   }
 }
 
 class _Topography extends CustomPainter {
   const _Topography();
+
+  // The three sets of contours differ only by a translation. Reuse their
+  // geometry when resizing a window or opening the on-screen keyboard.
+  static final _contours = List.generate(35, (index) {
+    final n = index + 1;
+    final path = Path();
+    for (var i = 0; i <= 168; i++) {
+      final angle = i * 2 * math.pi / 168;
+      final r =
+          n *
+          14 *
+          (1 +
+              .18 * math.cos(3 * angle) +
+              .05 * math.sin(7 * angle + n * .09) +
+              .029 * math.sin(13 * angle + n * .12));
+      final x = math.cos(angle) * r * 1.16;
+      final y = math.sin(angle) * r * .8;
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    return path..close();
+  }, growable: false);
+
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
@@ -362,27 +416,12 @@ class _Topography extends CustomPainter {
       Offset(size.width * .94, size.height * .04),
       Offset(size.width * .57, size.height * 1.28),
     ]) {
-      for (var n = 1; n < 36; n++) {
-        final path = Path();
-        for (var i = 0; i <= 168; i++) {
-          final angle = i * 2 * math.pi / 168;
-          final r =
-              n *
-              14 *
-              (1 +
-                  .18 * math.cos(3 * angle) +
-                  .05 * math.sin(7 * angle + n * .09) +
-                  .029 * math.sin(13 * angle + n * .12));
-          final x = center.dx + math.cos(angle) * r * 1.16;
-          final y = center.dy + math.sin(angle) * r * .8;
-          if (i == 0) {
-            path.moveTo(x, y);
-          } else {
-            path.lineTo(x, y);
-          }
-        }
-        canvas.drawPath(path..close(), ink);
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      for (final path in _contours) {
+        canvas.drawPath(path, ink);
       }
+      canvas.restore();
     }
     canvas.restore();
   }

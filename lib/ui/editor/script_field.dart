@@ -247,7 +247,6 @@ extension _ScriptField on _ScriptEditorState {
                               key: const ValueKey('script-code'),
                               controller: _code,
                               focusNode: _focus,
-                              undoController: _history,
                               scrollController: _scroll,
                               maxLines: null,
                               minLines: null,
@@ -304,6 +303,28 @@ extension _ScriptField on _ScriptEditorState {
     );
   }
 
+  Widget _fileMenu() => PopupMenuButton<String>(
+    key: const ValueKey('script-files'),
+    tooltip: '脚本文件',
+    onSelected: _file,
+    enabled: !_running,
+    padding: EdgeInsets.zero,
+    icon: const Icon(Icons.folder_open_outlined, size: 18),
+    itemBuilder: (_) => [
+      const PopupMenuItem(
+        value: 'open',
+        key: ValueKey('script-import'),
+        child: Text('导入脚本'),
+      ),
+      PopupMenuItem(
+        value: 'save',
+        key: const ValueKey('script-export'),
+        enabled: _code.text.isNotEmpty,
+        child: const Text('导出脚本 · .ls'),
+      ),
+    ],
+  );
+
   Widget _toolbar(bool compact) {
     Widget key(String id, String tip, IconData icon, VoidCallback? action) =>
         IconButton(
@@ -322,24 +343,17 @@ extension _ScriptField on _ScriptEditorState {
       ),
       child: Row(
         children: [
-          ValueListenableBuilder<UndoHistoryValue>(
-            valueListenable: _history,
-            builder: (_, state, child) => Row(
-              children: [
-                key(
-                  'undo',
-                  '撤销',
-                  Icons.undo,
-                  state.canUndo ? _history.undo : null,
-                ),
-                key(
-                  'redo',
-                  '重做',
-                  Icons.redo,
-                  state.canRedo ? _history.redo : null,
-                ),
-              ],
-            ),
+          key(
+            'undo',
+            '撤销',
+            Icons.undo,
+            _past.isEmpty ? null : () => _historyStep(true),
+          ),
+          key(
+            'redo',
+            '重做',
+            Icons.redo,
+            _future.isEmpty ? null : () => _historyStep(false),
           ),
           key('find', '查找', Icons.search, _showFind),
           key('copy', '复制代码', Icons.copy_outlined, () async {
@@ -347,27 +361,7 @@ extension _ScriptField on _ScriptEditorState {
             if (mounted) notice(context, '已复制脚本');
           }),
           key('complete', '补全 · Ctrl + 空格', Icons.auto_fix_high, _complete),
-          PopupMenuButton<String>(
-            key: const ValueKey('script-files'),
-            tooltip: '脚本文件',
-            onSelected: _file,
-            enabled: !_running,
-            padding: EdgeInsets.zero,
-            icon: const Icon(Icons.folder_open_outlined, size: 18),
-            itemBuilder: (_) => [
-              const PopupMenuItem(
-                value: 'open',
-                key: ValueKey('script-import'),
-                child: Text('导入脚本'),
-              ),
-              PopupMenuItem(
-                value: 'save',
-                key: const ValueKey('script-export'),
-                enabled: _code.text.isNotEmpty,
-                child: const Text('导出脚本 · .ls'),
-              ),
-            ],
-          ),
+          _fileMenu(),
           const VerticalDivider(width: 8, indent: 10, endIndent: 10),
           Expanded(
             child: SingleChildScrollView(

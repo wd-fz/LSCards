@@ -28,7 +28,7 @@ const _operators = {
   '->',
 };
 
-List<_Token> _scan(String code, {List<_Token>? partial}) {
+List<_Token> _scan(String code, {List<_Token>? partial, _BlockIndex? index}) {
   final tokens = partial ?? <_Token>[];
   var pos = 0;
   while (pos < code.length) {
@@ -41,6 +41,7 @@ List<_Token> _scan(String code, {List<_Token>? partial}) {
     }
     if (c == '#' || code.startsWith('//', pos)) {
       final end = code.indexOf('\n', pos);
+      index?.comment(code, pos, end < 0 ? code.length : end);
       pos = end < 0 ? code.length : end + 1;
       continue;
     }
@@ -136,7 +137,8 @@ final class _Function {
 }
 
 final class _Parser {
-  _Parser(this.source) : tokens = _scan(source);
+  _Parser(this.source, {this.index}) : tokens = _scan(source, index: index);
+  final _BlockIndex? index;
   final String source;
   final List<_Token> tokens;
   int pos = 0;
@@ -182,6 +184,7 @@ final class _Parser {
 
   void parse() {
     while (current.kind != _TokenKind.end) {
+      final start = current.offset;
       if (_accept('target')) {
         if (target != null) current.fail('只能声明一个手选目标。');
         final mode = _name();
@@ -191,12 +194,14 @@ final class _Parser {
         }
         if (_accept('where')) filter = _expr(0);
         _end();
+        index?.mark(target!, start, pos, tokens);
       } else if (_accept('fn')) {
         final function = _function();
         final id = function.name;
         if (functions.containsKey(id.word)) id.fail('函数「${id.word}」已定义。');
         if (functions.length >= 32) id.fail('最多定义 32 个函数。');
         functions[id.word] = function;
+        index?.mark(function, start, pos, tokens);
       } else if (_accept('on')) {
         final tag = _name();
         if (!ScriptApi.names.contains(tag.word)) {
@@ -221,11 +226,16 @@ final class _Parser {
         handlers.add(
           ScriptHandler._(tag.word, signal, tag.offset, condition, _block(0)),
         );
+        index?.mark(handlers.last, start, pos, tokens);
       } else {
         current.fail('请用 on 声明事件、fn 定义函数或 target 声明目标。');
       }
     }
-    if (handlers.isEmpty && (target != null || functions.isNotEmpty)) {
+    // The workshop can assemble declarations before adding their first event.
+    // Compilation, validation and play still require a complete program.
+    if (index == null &&
+        handlers.isEmpty &&
+        (target != null || functions.isNotEmpty)) {
       current.fail('需要至少一个 on 事件来执行代码。');
     }
   }
@@ -258,16 +268,25 @@ final class _Parser {
 
   List<_Stmt> _block(int depth) {
     _depth(depth);
+    final start = current.offset;
     _expect('{');
     final statements = <_Stmt>[];
     while (!_accept('}')) {
       if (current.kind == _TokenKind.end) current.fail('代码块缺少右大括号。');
       statements.add(_statement(depth + 1));
     }
+    index?.mark(statements, start, pos, tokens);
     return statements;
   }
 
   _Stmt _statement(int depth) {
+    final start = current.offset;
+    final stmt = _parseStatement(depth);
+    index?.mark(stmt, start, pos, tokens);
+    return stmt;
+  }
+
+  _Stmt _parseStatement(int depth) {
     _depth(depth);
     final start = current;
     if (_accept('if')) {
@@ -385,6 +404,7 @@ final class _Parser {
       first.fail('这里需要变量、数字或函数调用。');
     }
     while (true) {
+      index?.mark(left, first.offset, pos, tokens);
       if (_accept('.')) {
         left = _Expr(_Form.member, _name(), [left]);
         continue;

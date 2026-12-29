@@ -159,7 +159,13 @@ class _DeckShelfState extends ConsumerState<DeckShelf> {
       for (final id in [d.faction, d.ally])
         if (id != null && !pack.rules.factions.containsKey(id)) id,
     ];
-    final status = missing.isNotEmpty
+    final useWebMod =
+        missing.isNotEmpty &&
+        missing.every((id) => id == 'china' || id == 'japan') &&
+        ref.read(resourcesProvider).repository.hasWebMod;
+    final status = useWebMod
+        ? '请在模组工坊开启「中国与日本」'
+        : missing.isNotEmpty
         ? context.tr('mod.needsFaction', missing.join('、'))
         : draft != null
         ? context.tr('ui.draft', d.cards.length)
