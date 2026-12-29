@@ -1,0 +1,130 @@
+// Explicit production check for a native desktop build. All app storage
+// lives in a new temporary directory. No real player data is accessed.
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:lscards/main.dart';
+import 'package:lscards/pack/kpack.dart';
+import 'package:lscards/state/desk.dart';
+import 'package:lscards/state/official_store.dart';
+import 'package:lscards/state/pack_shelf.dart';
+import 'package:lscards/state/platform/shelf_io.dart';
+import 'package:lscards/state/store.dart';
+import 'package:lscards/ui/cards/art.dart';
+import 'package:lscards/ui/editor/official_shop.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../test/support/workshop_flow.dart';
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('live native workshop, update, copy, rollback and reopen', (
+    t,
+  ) async {
+    final base = KPack.decode(
+      Uint8List.sublistView(await rootBundle.load('assets/harbor.kpack')),
+    );
+    await Shaders.load();
+    final temp = await (await getTemporaryDirectory()).createTemp(
+      'lscards-official-',
+    );
+    addTearDown(() => temp.delete(recursive: true));
+    final store = MemoryStore();
+    await store.put('sound', 'off');
+    await store.put('fast', 'on');
+    PackRepository disk() =>
+        PackRepository(NativeShelf(() async => temp), worker: true);
+    final repo = disk();
+    final data = await GameResources.load(base, store, repository: repo);
+    final source = OfficialStore(store);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          resourcesProvider.overrideWithValue(data),
+          officialStoreProvider.overrideWithValue(source),
+        ],
+        child: const LSCards(),
+      ),
+    );
+    await t.pumpAndSettle();
+    Future<void> awaitResult(bool Function() done, String label) async {
+      final clock = Stopwatch()..start();
+      while (!done()) {
+        if (clock.elapsed > const Duration(minutes: 2)) fail(label);
+        await t.pump(const Duration(milliseconds: 200));
+      }
+      await t.pumpAndSettle();
+    }
+
+    await press(t, 'home-editor');
+    await press(t, 'official-shop');
+    await awaitResult(
+      () => control('official-relay').evaluate().isNotEmpty,
+      'catalog',
+    );
+    expect(find.text('已验签'), findsOneWidget);
+    final catalog = (await source.cached())!;
+    final versions = catalog.mods
+        .singleWhere((m) => m.info.slug == 'relay')
+        .versions;
+    await press(t, 'official-filter-玩法');
+    await press(t, 'official-relay');
+    expect(find.text('官方只读'), findsOneWidget);
+    Future<void> choose(String version) async {
+      final i = versions.indexWhere((v) => v.version == version);
+      expect(i, greaterThanOrEqualTo(0));
+      await press(t, 'official-version');
+      await press(t, 'official-version-$i');
+    }
+
+    Future<void> install(String version) async {
+      await choose(version);
+      await press(t, 'official-install');
+      await awaitResult(
+        () => repo.installedVersion('relay@$version') != null,
+        'install $version',
+      );
+    }
+
+    Future<void> activate(String version) async {
+      await press(t, 'official-activate');
+      await awaitResult(
+        () => repo.activeInstall?.key == 'relay@$version',
+        'activate $version',
+      );
+    }
+
+    await install('1.0.1');
+    expect(repo.activeInstall, isNull);
+    await activate('1.0.1');
+    final hash = currentPack(t).networkRulesHash;
+    await install('1.0.2');
+    expect(repo.activeInstall?.key, 'relay@1.0.1');
+    await activate('1.0.2');
+    expect(currentPack(t).networkRulesHash, hash);
+    await press(t, 'official-copy');
+    await awaitResult(() => repo.mods.length == 1, 'copy');
+    expect(repo.mods.single.profile.title, '信号群岛');
+    await choose('1.0.1');
+    await activate('1.0.1');
+    // Reconstruct the library from disk, without a store client or a
+    // catalog cache. Both versions and the personal copy must still work.
+    final fresh = disk();
+    final loaded = await GameResources.load(
+      base,
+      MemoryStore(),
+      repository: fresh,
+    );
+    expect(loaded.restoreFailed, isFalse);
+    expect(loaded.initial.pack.networkRulesHash, hash);
+    expect(fresh.activeInstall?.key, 'relay@1.0.1');
+    expect(fresh.mods.single.profile.title, '信号群岛');
+    expect(fresh.installed, hasLength(2));
+    for (final entry in fresh.installed) {
+      final mod = await fresh.openOfficial(entry, builtIn: base);
+      expect(base.withMod(mod).networkRulesHash, hash);
+    }
+  });
+}

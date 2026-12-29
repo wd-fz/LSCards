@@ -1,0 +1,48 @@
+name: Desktop official mod store
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Native workshop on ${{ matrix.device }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: linux
+            runner: ubuntu-latest
+          - device: windows
+            runner: windows-latest
+          - device: macos
+            runner: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Prepare GTK and a virtual display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libgl1-mesa-dri xvfb xauth
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Verify signed downloads, updates, rollback, copies and local recovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(test --no-pub -d ${{ matrix.device }} -r expanded integration_test/official_live_test.dart)
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1366x920x24" flutter "${args[@]}"
+          else
+            flutter "${args[@]}"
+          fi
