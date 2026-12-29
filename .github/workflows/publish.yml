@@ -31,6 +31,10 @@ on:
       - 'shaders/**'
       - 'tool/test_*'
       - 'tool/verify_android.py'
+      - 'test/browser/official_store.py'
+      - 'test/fixtures/official/**'
+      - 'tool/offline_web.py'
+      - 'tool/installed_mod_sw.js'
       - 'tool/with_worker.sh'
       - 'tool/friend_peer.dart'
       - 'tool/lan_probe.dart'
@@ -132,8 +136,10 @@ jobs:
           cmp web/aim.js build/web/aim.js
           version="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
           grep -Fq "V.${version%+*}" build/web/main.dart.js
-          grep -Fq 'pack_storage.js?v=3' build/web/index.html
+          grep -Fq 'pack_storage.js?v=4' build/web/index.html
           grep -Fq 'aim.js?v=4' build/web/index.html
+          python3 tool/offline_web.py
+          node --check build/web/lscards-offline.js
       - name: Pair both release renderers with an independent native client
         run: |
           npm ci --prefix worker --ignore-scripts --no-audit --no-fund
@@ -142,6 +148,8 @@ jobs:
           tool/with_worker.sh "$RUNNER_TEMP/qa/bin/python" tool/test_web_pair.py
       - name: Download the CN and JP mods, switch the web bundle and restore stock in both renderers
         run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/external_mod.py'
+      - name: Verify signed installs, tamper rejection, rollback and offline Web starts
+        run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/official_store.py'
       - name: Author, diagnose and export a custom rule in both web renderers
         run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/rules.py'
       - name: Code a card, debug and share a keyword in both renderers
@@ -156,13 +164,15 @@ jobs:
           "$RUNNER_TEMP/qa/bin/python" -B test/browser/battle_audio.py --fallback
       - name: Verify a scripted HQ kill, final animations and results using WebSockets
         run: 'tool/with_worker.sh "$RUNNER_TEMP/qa/bin/python" -B test/browser/custom_room.py --relay'
+      - name: Play a real WebSocket match with the same signed store download
+        run: 'tool/with_worker.sh "$RUNNER_TEMP/qa/bin/python" -B test/browser/custom_room.py --relay --official'
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: build/web
 
   cloudflare:
-    name: Deploy Worker, migrate SQLite rooms and verify public WSS
+    name: Deploy changed Worker code and verify public WSS
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [configuration, compatibility, web]
     runs-on: ubuntu-latest
@@ -170,6 +180,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # Compare trees across multi-commit pushes without retaining a token.
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -179,7 +192,21 @@ jobs:
           flutter-version: '3.50.4'
       - run: flutter pub get --enforce-lockfile
       - run: npm ci --prefix worker --ignore-scripts --no-fund --no-audit
+      - name: Identify changes to the existing room service
+        id: rooms
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          changed=true
+          if [[ "$GITHUB_EVENT_NAME" == push && "$BEFORE" =~ ^[a-f0-9]{40,64}$ && -n "${BEFORE//0/}" ]]; then
+            git cat-file -e "$BEFORE^{commit}"
+            if [[ "$(git rev-parse "$BEFORE:worker")" == "$(git rev-parse HEAD:worker)" ]]; then
+              changed=false
+            fi
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
       - name: Bind lscards-api.wd-fz.org through Wrangler Custom Domain
+        if: steps.rooms.outputs.changed == 'true'
         working-directory: worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -369,7 +396,4 @@ jobs:
           fi
           gh release create "$tag" --target "$GITHUB_SHA" --latest \
             --title "LSCards ${version%+*}" "${notes[@]}" \
-            LSCards-arm64-v8a.apk SHA256SUMS.txt \
-            mods/deepshawn.kpack mods/china.kpack mods/japan.kpack \
-            docs/examples/relay.kpack docs/examples/relay.lscard docs/examples/relay.ls docs/examples/relay.txt \
-            docs/examples/buoy.kpack docs/examples/buoy.lscard docs/examples/buoy.json docs/examples/buoy.txt
+            LSCards-arm64-v8a.apk SHA256SUMS.txt

@@ -2,6 +2,7 @@ part of 'mod_workshop.dart';
 
 class _Downloads extends ConsumerStatefulWidget {
   const _Downloads(this.start);
+  static const official = 'official-shop';
   final ModDownload Function(FactionMod) start;
 
   @override
@@ -74,13 +75,27 @@ class _DownloadsState extends ConsumerState<_Downloads> {
                 ],
               ),
               const Text(
-                '下载后保存在「我的模组」，可离线启用。',
+                '以下是可编辑的单国副本，下载后保存在「我的模组」。',
                 style: TextStyle(color: Tone.secondary, fontSize: 13),
               ),
               for (final mod in FactionMod.values) ...[
                 const SizedBox(height: 12),
                 _row(mod, desk),
               ],
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                key: const ValueKey('download-official-shop'),
+                onPressed: _request == null
+                    ? () => Navigator.pop(context, _Downloads.official)
+                    : null,
+                icon: const Icon(Icons.storefront_outlined),
+                label: const Text('浏览官方仓库'),
+              ),
+              const Text(
+                '精简包、中日合包、玩法模组和历史版本',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: Tone.dim),
+              ),
             ],
           ),
         ),

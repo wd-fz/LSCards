@@ -13,12 +13,19 @@ Future<http.StreamedResponse> requestMod(Uri url, Future<void> stop) async {
     final response = await web.window
         .fetch(
           url.toString().toJS,
-          web.RequestInit(signal: controller.signal, credentials: 'omit'),
+          web.RequestInit(
+            method: 'GET',
+            signal: controller.signal,
+            credentials: 'omit',
+            redirect: 'error',
+          ),
         )
         .toDart;
     return http.StreamedResponse(
       _chunks(response, url),
       response.status,
+      isRedirect: response.redirected,
+      headers: {'content-type': ?response.headers.get('content-type')},
       contentLength: int.tryParse(response.headers.get('content-length') ?? ''),
     );
   } catch (_) {

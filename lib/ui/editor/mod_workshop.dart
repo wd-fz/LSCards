@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../deck/deck.dart';
 import '../../pack/kpack.dart';
+import '../../pack/official_catalog.dart';
 import '../../state/desk.dart';
 import '../../state/mod_download.dart';
 import '../../state/pack_shelf.dart';
@@ -16,6 +17,7 @@ import '../words.dart';
 import 'controls.dart';
 import 'keyword_manager.dart';
 import 'mod_forms.dart';
+import 'official_shop.dart';
 import 'workshop.dart';
 
 part 'mod_overview.dart';
@@ -126,7 +128,12 @@ class _LibraryState extends _Page<ModWorkshop> {
       context: context,
       builder: (_) => _Downloads(widget.startDownload),
     );
-    if (mounted && slot != null) await use(slot);
+    if (!mounted || slot == null) return;
+    if (slot == _Downloads.official) {
+      await push<void>(context, const OfficialShop());
+    } else {
+      await use(slot);
+    }
   }
 
   Future<void> _quickFaction(ModEntry? entry) => run(() async {
@@ -183,7 +190,10 @@ class _LibraryState extends _Page<ModWorkshop> {
 
   Widget _shortcuts(Desk state, Map<String, String> titles, bool compact) {
     final selected =
-        _target ?? (state.slot == PackRepository.webSlot ? '' : state.slot);
+        _target ??
+        (state.slot != null && !titles.containsKey(state.slot)
+            ? ''
+            : state.slot);
     final entry = selected == ''
         ? null
         : state.mods.where((e) => e.slot == selected).firstOrNull ??
@@ -283,7 +293,10 @@ class _LibraryState extends _Page<ModWorkshop> {
   Future<void> _import() => run(() async {
     final raw = await files.pick(WorkshopFile.pack);
     if (raw == null || !mounted) return;
-    final pack = await data.repository.decode(raw);
+    // A .kpack downloaded from the static site can use the same verified
+    // stock assets as the store. A manual import is always a personal copy.
+    final base = builtInPack;
+    final pack = (await data.repository.decode(raw)).restoreStockAssets(base);
     if (!mounted) return;
     final name = pack.name(pack.id);
     final message = context.tr(
@@ -335,6 +348,21 @@ class _LibraryState extends _Page<ModWorkshop> {
         title: context.tr('editor'),
         subtitle: 'MODS',
         actions: [
+          if (MediaQuery.sizeOf(context).width < 460)
+            IconButton(
+              key: const ValueKey('official-shop'),
+              tooltip: '官方仓库',
+              icon: const Icon(Icons.storefront_outlined, color: Tone.gold),
+              onPressed: () => push<void>(context, const OfficialShop()),
+            )
+          else
+            TextButton.icon(
+              key: const ValueKey('official-shop'),
+              onPressed: () => push<void>(context, const OfficialShop()),
+              icon: const Icon(Icons.storefront_outlined, size: 20),
+              label: const Text('官方仓库'),
+            ),
+          SizedBox(width: small ? 0 : 10),
           if (small)
             IconButton(
               key: const ValueKey('import-mod'),
@@ -400,7 +428,10 @@ class _LibraryState extends _Page<ModWorkshop> {
                         await exportMod(
                           slot == null
                               ? state.builtIn
-                              : await data.repository.open(slot),
+                              : await data.repository.open(
+                                  slot,
+                                  builtIn: state.builtIn,
+                                ),
                         );
                       }, error: 'editor.fileFail'),
                       icon: const Icon(

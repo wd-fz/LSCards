@@ -2,9 +2,9 @@
 
 一款本地可玩的原创战术卡牌游戏。选择主国和盟国，编组部队争夺前线。可以与电脑交手、双人热座或邀请好友联机，也可以自建阵营、设计卡牌，把整个模组分享给朋友。
 
-[在浏览器中开局](https://cards.wd-fz.org/) · [下载 Android 正式版（仅 arm64-v8a）](https://github.com/wd-fz/LSCards/releases/latest/download/LSCards-arm64-v8a.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/latest) · [校验文件](https://github.com/wd-fz/LSCards/releases/latest/download/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
+[在浏览器中开局](https://cards.wd-fz.org/) · [官方模组仓库](https://cards-mods.wd-fz.org/) · [下载 Android 正式版（仅 arm64-v8a）](https://github.com/wd-fz/LSCards/releases/latest/download/LSCards-arm64-v8a.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/latest) · [校验文件](https://github.com/wd-fz/LSCards/releases/latest/download/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
 
-**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。从 1.10.0 构建 21 起，正式版只支持 arm64-v8a。在支持该架构的设备上可以覆盖安装同证书的 1.6.x 至 1.15.x。1.5.1 及更早的旧包可单独保留，两边的存档各自独立，不迁移数据。
+**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。从 1.10.0 构建 21 起，正式版只支持 arm64-v8a。在支持该架构的设备上可以覆盖安装同证书的 1.6.x 至 1.17.x。1.5.1 及更早的旧包可单独保留，两边的存档各自独立，不迁移数据。
 
 ![LSCards 的指挥部与黄昏海岸](docs/images/home.png)
 
@@ -14,15 +14,25 @@
 
 ![枫林哨兵、震地榴弹炮、冰锤突击坦克和燃云飞行队的完整卡面](docs/images/rank-lineup.webp)
 
-## 1.17.4 · 伤害预览与历史轨迹
+## 1.18.1 · 伤害预览与历史轨迹
 
 拖动单位瞄准时，目标上的负数是预计损失的防御。对方能反击时，你的单位也会显示预计损失。骷髅表示预计被摧毁，盾牌表示抵挡，问号表示结果有变数。拖出范围指令可以同时查看多个目标的预计损失。
 
 点战场左上角的 **历史轨迹** 或按 **H**，沿左侧按回合查找行动。悬停或点选缩略图，查看来源、目标、实际伤害和结算顺序。再点详情中的卡图可查看完整卡面。
 
+## 1.18.0 · 官方模组仓库
+
+在 **模组工坊 → 官方仓库** 搜索名称或作者，查看作者、截图和版本说明，点 **下载安装**，再点 **启用此版本**。首批提供 **中国、日本、中国与日本、信号群岛、夜航信标**。Android、网页和桌面共用这套操作。下载后的模组可离线使用，更新只添加新版本。可以随时选回旧版，也可以创建个人副本再改牌。
+
+[五款模组与全部历史版本](https://cards-mods.wd-fz.org/) · [安装、离线和存档说明](docs/OFFICIAL_MODS.md) · [投稿与审核](https://github.com/wd-fz/LSCards-Mods)
+
+官方包由独立仓库签发和部署，新增或更新普通模组无需重新下载 APK。旧网页的「中国与日本」开关和对应存档仍可用。旧卡组、对局记录和训练成绩继续留在 `web-deepshawn` 槽位。用同版本模组联机前，双方都要启用对应牌库。
+
+![在模组工坊浏览官方模组](docs/images/official-shop.webp)
+
 ## 1.17.3 · 阵营模组下载与受伤显示
 
-打开 **模组工坊 → 下载模组**，选择 **中国 CN** 或 **日本 JP**。下载完成后点「启用」，也可以稍后在「我的模组」里离线启用。下载不会切换正在使用的牌库。查看[模组文件](mods/)。
+打开 **模组工坊 → 下载模组**，选择 **中国 CN** 或 **日本 JP**。1.18.0 仍保留这两个可编辑副本的快捷下载入口，官方更新与个人副本分别管理。下载完成后点「启用」，也可以稍后在「我的模组」里离线启用。下载不会切换正在使用的牌库。查看[模组文件](mods/)。
 
 总部没有攻击力，盾牌只显示当前防御。战场和放大卡面上的攻防数字低于基础值时为红色，高于基础值时为绿色。防御徽章上的划痕表示仍有伤势。[查看受伤和修复示例](docs/RULES.md#牌面与结算)。
 
@@ -34,7 +44,7 @@
 
 打开 **模组工坊 → 中国与日本** 即可启用 DeepShawn 的中日合包。开关默认关闭，首次启用时才下载。刷新网页会保留选择。关闭开关或点「恢复内置」可回到基础牌库。
 
-Android 等客户端仍可[下载合包](#1140--独立阵营模组)后手动导入。跨端联机时，网页内置合包与同版本的 `deepshawn.kpack` 可以一起玩。
+Android 等客户端可从[官方仓库](https://cards-mods.wd-fz.org/)下载安装或手动导入。跨端联机时，网页内置合包与同版本的 `deepshawn.kpack` 可以一起玩。
 
 ## 1.17.0 · 积木编程与网页战斗
 
@@ -76,13 +86,13 @@ on enterFront {
 
 ## 1.14.0 · 独立阵营模组
 
-基础牌库包含 10 个阵营、390 张可组牌和 28 关训练。网页版内置中日合包，各平台都可在工坊下载单国包。也可使用下表中的文件手动导入。
+基础牌库包含 10 个阵营、390 张可组牌和 28 关训练。网页版内置中日合包，各平台都可在工坊下载单国包。也可点击下表中的名称，在模组网站选择版本并下载文件后手动导入。
 
 | 模组 | 可组牌 | 预组 | 启用后的训练 |
 | --- | ---: | ---: | --- |
-| [中国与日本](https://github.com/wd-fz/LSCards/releases/latest/download/deepshawn.kpack) | 177 | 5 | 31 关，含两场中日对战 |
-| [中国](https://github.com/wd-fz/LSCards/releases/latest/download/china.kpack) | 130 | 3 | 29 关 |
-| [日本](https://github.com/wd-fz/LSCards/releases/latest/download/japan.kpack) | 47 | 2 | 28 关 |
+| [中国与日本](https://cards-mods.wd-fz.org/#deepshawn) | 177 | 5 | 31 关，含两场中日对战 |
+| [中国](https://cards-mods.wd-fz.org/#china) | 130 | 3 | 29 关 |
+| [日本](https://cards-mods.wd-fz.org/#japan) | 47 | 2 | 28 关 |
 
 普通模组与内置内容独立保存。新建空模组不会替换内置牌，空阵营也不会成为组牌默认选项。需要改内置牌时，请使用「扩展内置」编辑副本。
 
@@ -322,10 +332,13 @@ flutter build linux --release
 ./build/linux/x64/release/bundle/lscards
 
 flutter build web --wasm --release --no-web-resources-cdn
+mkdir -p build/web/mods
+cp mods/china.kpack mods/japan.kpack build/web/mods/
+python3 tool/offline_web.py
 python3 -m http.server 8080 --bind 127.0.0.1 --directory build/web
 ```
 
-Linux 分发时请保留整个 `bundle` 目录及可执行权限。Web 分发时将 `build/web` 作为站点根目录，在浏览器访问 [本地站点](http://127.0.0.1:8080/)。支持 WasmGC 的浏览器优先使用 WebAssembly，旧浏览器可回退至 JavaScript。两种渲染器随站点一同分发。手动部署到子目录时，请使用相应的 `--base-href`。本仓库的 Pages 工作流在构建后改用相对路径，同一份文件能从项目目录和自定义域名根目录加载。
+Linux 分发时请保留整个 `bundle` 目录及可执行权限。Web 分发时将 `build/web` 作为站点根目录，在浏览器访问 [本地站点](http://127.0.0.1:8080/)。支持 WasmGC 的浏览器优先使用 WebAssembly，旧浏览器可回退至 JavaScript。两种渲染器随站点一同分发。手动部署到子目录时，请使用相应的 `--base-href`。本仓库的 Pages 工作流在构建后改用相对路径，同一份文件能从项目目录和自定义域名根目录加载。修改入口或资源后请重新运行 `python3 tool/offline_web.py`，保持网页离线缓存清单与实际文件一致。
 
 主分支的应用、Worker 或工作流变更会触发 [Publish LSCards](https://github.com/wd-fz/LSCards/actions/workflows/publish.yml)，也可以手动运行。兼容性验证和公网实测通过后，在 GitHub Releases 发布正式版。Android 仅发布签名的 `arm64-v8a` 安装包。最后一条提交信息中包含 `[skip apk]` 时保留原 Android 包。公网部署使用两项 Cloudflare 密钥，Android 发布另外使用四项[签名配置](docs/DEPLOYMENT.md#首次配置)。
 

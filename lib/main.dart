@@ -34,6 +34,7 @@ Future<GameResources> loadGame() async {
       deviceShelf(),
       worker: true,
       webAssets: kIsWeb ? rootBundle : null,
+      persistWebBundle: kIsWeb,
     ),
   );
 }

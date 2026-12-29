@@ -7,9 +7,9 @@ import '../core/engine/codec.dart';
 import 'platform/mod_request.dart'
     if (dart.library.js_interop) 'platform/mod_request_web.dart';
 
-/// Both endpoints serve the same files from /mods. Only change the backup
-/// revision when publishing different archives. Old clients can still fetch
-/// the exact bytes they know if Pages has moved on to a newer catalog.
+/// Frozen personal-copy shortcuts for pre-store clients. New releases belong
+/// in LSCards-Mods and are discovered through the signed official catalog.
+/// The original URLs remain available for 1.17.3 installs and their saves.
 enum FactionMod {
   china(
     'CN',

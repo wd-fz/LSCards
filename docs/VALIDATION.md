@@ -2,6 +2,27 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.18.0 官方模组仓库
+
+[游戏内使用说明](OFFICIAL_MODS.md) · [独立仓库](https://github.com/wd-fz/LSCards-Mods) · [生产目录](https://cards-mods.wd-fz.org/catalog.json) · [复测命令](DEPLOYMENT.md#本地复现)
+
+### 安装与离线
+
+- [目录与包校验](../test/core/official_catalog_test.dart)以已签发的目录修订 1 为样本，验证签名、来源、版本、体积、SHA-256、本体素材引用及组合规则。修改签名或内容、替换地址、截断包、引入不兼容引擎都应被拒绝。缓存目录也需重新验签。
+- [本机存储](../test/widgets/official_storage_test.dart)使用临时应用目录模拟关闭重开，验证两个写入者对同一索引的竞争、写满后恢复、损坏文件、独立编辑副本和进行中对局。切换版本前后检查原卡组码、当前回合与联机规则哈希。卸载不删除存档。
+- [商店界面](../test/widgets/official_shop_test.dart)覆盖 1280×800、390×844、320×568 和 844×390，验证搜索、分类、详情、下载、更新、启用、切换、复制与卸载。另检查无目录缓存时的已安装列表和校验出错提示。
+- [真实浏览器](../test/browser/official_store.py)在 Wasm 和 JavaScript 中使用独立 Chromium 会话。分别篡改目录和更新包，检查当前版本、文件和索引均保持原样。随后安装有效更新，切断网络，重新加载页面，回退到 1.0.0，复制并卸载 1.0.1。加 `--published` 时连接正式域名获取最新可用版本。
+
+### 从 1.17.2 原位升级
+
+[同源迁移测试](../test/browser/official_upgrade.py)在 1.17.2 开启「中国与日本」，复制中国预组，完成一局人机对战，再留下一局续局，并用 4 步通过「港口扩建」。只替换该 HTTPS 站点的文件，保留同一浏览器的 IndexedDB 和 localStorage。
+
+在 1.18.0 确认旧开关登记为 `deepshawn@1.0.0`。逐项核对原有 8 条存储值，断网重开后检查 31 关中已有 1 关完成、战斗记录仍有中国对海岬卫队的一局，并实际回到比赛。另在独立的浏览器会话中下载安装压缩后的中日合包，检查 604 张牌、31 个训练场景，并进入「刀锋开路」。
+
+### 体积与跨端联机
+
+首批五份 1.0.0 的总大小为 15,038,355 字节，1.0.1 共 7,890,464 字节，减小 47.53%。分别组合十份包，每个模组的两个版本具有相同的 `networkRulesHash`。10 份历史回放共 874 步操作均能复现。验证时从各自的实际组合牌库取得摘要。联机回归见[双网页端](../test/browser/custom_room.py)和[正式 Android 包](../test/browser/android_release.py)。
+
 ## 1.17.0 积木编程与网页战斗
 
 [正式版](https://github.com/wd-fz/LSCards/releases/tag/v1.17.0)对应[构建 28](https://github.com/wd-fz/LSCards/commit/5ac1ccccca11b5a968c7fb651522517a534afd3d1f8caa7e3995a49569bb26e8)。[发布工作流](https://github.com/wd-fz/LSCards/actions/runs/52437040704)使用 Flutter 3.50.4。可从[积木教程](BLOCKS.md)和[验证命令](DEPLOYMENT.md#发布后验收)开始复测。
