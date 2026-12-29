@@ -1,7 +1,7 @@
 name: lscards
 description: LSCards · 战术卡牌、好友联机与模组工坊
 publish_to: none
-version: 1.17.0+28
+version: 1.17.1+29
 
 environment:
   sdk: ^3.14.0
@@ -34,6 +34,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/harbor.kpack
+    - path: mods/deepshawn.kpack
+      platforms: [web]
     - assets/field-map.webp
     - assets/fonts/OFL-Noto.txt
     - assets/fonts/OFL-Barlow.txt

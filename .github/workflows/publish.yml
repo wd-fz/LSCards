@@ -23,6 +23,7 @@ on:
       - 'test/browser/initiative.py'
       - 'test/browser/battle_audio.py'
       - 'test/browser/custom_room.py'
+      - 'test/browser/external_mod.py'
       - 'tool/rule_reference.dart'
       - 'docs/examples/buoy.*'
       - 'test/browser/rules.py'
@@ -122,7 +123,8 @@ jobs:
           test -s build/web/main.dart.wasm
           test -s build/web/main.dart.js
           cmp assets/harbor.kpack build/web/assets/assets/harbor.kpack
-          test "$(find build/web -name '*.kpack' -type f)" = build/web/assets/assets/harbor.kpack
+          cmp mods/deepshawn.kpack build/web/assets/mods/deepshawn.kpack
+          test "$(find build/web -name '*.kpack' -type f | wc -l)" -eq 2
           cmp web/pack_storage.js build/web/pack_storage.js
           cmp web/aim.js build/web/aim.js
           version="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
@@ -135,7 +137,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/qa"
           "$RUNNER_TEMP/qa/bin/pip" install -q playwright==1.62.0
           tool/with_worker.sh "$RUNNER_TEMP/qa/bin/python" tool/test_web_pair.py
-      - name: Import external mods and restore stock in both renderers
+      - name: Switch the bundled web mod, import a copy and restore stock in both renderers
         run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/external_mod.py'
       - name: Author, diagnose and export a custom rule in both web renderers
         run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/rules.py'

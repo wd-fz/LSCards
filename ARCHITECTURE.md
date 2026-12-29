@@ -29,6 +29,7 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - [战场输入](lib/ui/battle/selection.dart)将点击交给详情页。拖动的来源和当前合法动作必须同时匹配才会提交。需要部署目标的卡先暂存插入序号，选定目标或确认单独部署后再发送唯一的 `Play`。取消、错误落点、查看详情均不发信封。
 - [模组编辑](lib/pack/mod.dart)在不可变的 [KPack](lib/pack/kpack.dart) 上生成下一份内容。阵营 ID 与总部 ID 在外观编辑时保持不变。新增主国自动生成总部。删除阵营前检查剩余主国和跨阵营的衍生物引用。单卡编辑使用独立草稿，试牌时只生成临时规则。
 - [本地模组库](lib/state/pack_shelf.dart)用随机槽位标记一份本地副本，同一份文件导入两次也有各自的卡组、对局和战报。原生端先写入新的独立文件，再以临时文件改名更新目录。Web 端用 IndexedDB 的单个读写事务比较原目录并同时提交文件和索引，避免两个标签页互相覆盖。
+- [网页内置模组](pubspec.yaml)仅将 `mods/deepshawn.kpack` 打入 Web 资源。启用或恢复启用状态时才读取文件，复用手动导入的合并和校验逻辑。只读槽位 `web-deepshawn` 独立保存进度。索引用 `webMod` 记录选择，保留 `active` 给本地副本，旧版仍可读取本地模组列表。
 - [存档](lib/state/desk.dart)以本地槽位隔离。卡组按模组 ID 归档，对局按规则哈希归档。首次读取旧的 `active.kpack` 或 IndexedDB 的 `active` 记录时复制旧卡组、存档和战报到 `legacy` 槽位。内置内容保留原存储键。设置和内置训练成绩跨模组共用。详见[模组指南](docs/CONTENT.md)。
 - 游戏状态保存 XorShift32 的完整进度。规范化 JSON 对对象键递归排序并保留数组顺序，UTF-8 编码后计算 SHA-256。系统时间只用于局外选种，动画和音效不会推进随机数。
 

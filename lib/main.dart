@@ -30,7 +30,11 @@ Future<GameResources> loadGame() async {
   return GameResources.load(
     base,
     store,
-    repository: PackRepository(deviceShelf(), worker: true),
+    repository: PackRepository(
+      deviceShelf(),
+      worker: true,
+      webAssets: kIsWeb ? rootBundle : null,
+    ),
   );
 }
 

@@ -1,5 +1,7 @@
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show CachingAssetBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/deck/library.dart';
@@ -13,12 +15,143 @@ import 'package:material_ui/material_ui.dart';
 import '../support/workshop_flow.dart';
 import 'harness.dart';
 
+class _WebAssets extends CachingAssetBundle {
+  _WebAssets(this.bytes);
+  final Uint8List bytes;
+  int reads = 0;
+  bool offline = false;
+
+  @override
+  Future<ByteData> load(String key) async {
+    expect(key, 'mods/deepshawn.kpack');
+    reads++;
+    if (offline) throw FlutterError('Unavailable asset');
+    return ByteData.sublistView(bytes);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(prepareUi);
 
   final bytes = File('mods/deepshawn.kpack').readAsBytesSync();
   final raw = KPack.decode(bytes);
+
+  test('网页内置合包按需加载，重启保留选择，与同名导入副本隔离', () async {
+    final assets = _WebAssets(bytes);
+    final shelf = MemoryShelf();
+    final store = MemoryStore();
+    Future<GameResources> boot({bool web = true}) => GameResources.load(
+      base,
+      store,
+      repository: PackRepository(shelf, webAssets: web ? assets : null),
+    );
+    final game = await boot();
+    final provider = ProviderContainer(
+      overrides: [resourcesProvider.overrideWithValue(game)],
+    );
+    addTearDown(provider.dispose);
+    final ctl = provider.read(deskProvider.notifier);
+    Desk desk() => provider.read(deskProvider);
+    expect(assets.reads, 0);
+    expect(desk().pack, same(base));
+    await ctl.selectMod(PackRepository.webSlot);
+    expect(assets.reads, 1);
+    expect(desk().mods, isEmpty);
+    expect(desk().pack.rulesHash, base.withMod(raw).rulesHash);
+    expect(
+      desk().pack.rules.mainFactions.map((f) => f.id),
+      containsAll(['china', 'japan', 'tide']),
+    );
+    final deck = presets(desk().pack)
+        .firstWhere((d) => d.faction == 'china')
+        .copyWith(name: '网页南京守军');
+    await ctl.saveDeck(deck);
+    final imported = await ctl.addMod(raw);
+    final reloaded = (await boot()).initial;
+    expect(reloaded.slot, PackRepository.webSlot);
+    expect(reloaded.saved.single.name, deck.name);
+    expect(reloaded.mods.single.slot, imported.slot);
+    final native = await boot(web: false);
+    expect(native.restoreFailed, isFalse);
+    expect(native.initial.pack, same(base));
+    expect(native.initial.mods.single.slot, imported.slot);
+    await expectLater(
+      native.repository.open(PackRepository.webSlot),
+      throwsA(ModIssue.missing),
+    );
+    await ctl.selectMod(imported.slot);
+    expect(desk().saved, isEmpty);
+    assets.offline = true;
+    await expectLater(
+      ctl.selectMod(PackRepository.webSlot),
+      throwsFormatException,
+    );
+    expect((await boot()).initial.slot, imported.slot);
+    assets.offline = false;
+    await ctl.selectMod(PackRepository.webSlot);
+    await ctl.deleteMod(imported.slot);
+    expect(desk().saved.single.name, deck.name);
+    expect(desk().mods, isEmpty);
+    await ctl.selectMod(null);
+    final reads = assets.reads;
+    expect((await boot()).initial.pack, same(base));
+    expect(assets.reads, reads);
+  });
+
+  testWidgets('旧中日卡组按平台提示网页开关或文件导入', (t) async {
+    final full = base.withMod(raw).restoredCatalog!;
+    final deck = presets(full).firstWhere((d) => d.faction == 'china');
+    for (final web in [true, false]) {
+      final store = MemoryStore();
+      await DeckLibrary(store, full.id, full.rules).save(deck);
+      final assets = _WebAssets(bytes);
+      final repo = PackRepository(
+        MemoryShelf(),
+        webAssets: web ? assets : null,
+      );
+      final data = await GameResources.load(base, store, repository: repo);
+      await mount(t, null, data: data);
+      await press(t, 'home-decks');
+      expect(
+        find.textContaining(web ? '开启「中国与日本」' : '导入并启用对应模组'),
+        findsOneWidget,
+      );
+      expect(assets.reads, 0);
+      await t.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  for (final viewport in [const Size(320, 568), const Size(1280, 800)]) {
+    testWidgets('网页工坊直接开关中国与日本，不占用本地模组位置 $viewport', (t) async {
+      final files = Exchange();
+      final assets = _WebAssets(bytes);
+      final repo = PackRepository(MemoryShelf(), webAssets: assets);
+      final data = await GameResources.load(
+        base,
+        MemoryStore(),
+        repository: repo,
+      );
+      await mount(t, null, data: data, viewport: viewport, files: files);
+      await press(t, 'home-editor');
+      const key = 'web-deepshawn';
+      expect(t.widget<SwitchListTile>(by(key)).value, isFalse);
+      expect(assets.reads, 0);
+      await capture(t, 'web-mod-off-${viewport.width.toInt()}');
+      await press(t, key);
+      expect(t.widget<SwitchListTile>(by(key)).value, isTrue);
+      expect(currentPack(t).rules.cards, hasLength(604));
+      expect(currentPack(t).restoredCatalog, isNotNull);
+      expect(repo.mods, isEmpty);
+      await capture(t, 'web-mod-on-${viewport.width.toInt()}');
+      await press(t, 'export-active');
+      expect(KPack.decode(files.files.values.single).rulesHash, raw.rulesHash);
+      await press(t, key);
+      expect(currentPack(t), same(base));
+      expect(repo.activeSlot, isNull);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   test('1.13 的旧开关不会触发资源读取，独立启用、重启与删除后旧数据仍可用', () async {
     final shelf = MemoryShelf();
@@ -130,6 +263,7 @@ void main() {
       await mount(t, null, data: data, viewport: viewport, files: files);
       await press(t, 'home-editor');
       expect(find.text('阵营附加包'), findsNothing);
+      expect(by('web-deepshawn'), findsNothing);
       expect(find.textContaining('中国'), findsNothing);
       await press(t, 'import-mod');
       await t.tap(find.text('导入副本').last);
