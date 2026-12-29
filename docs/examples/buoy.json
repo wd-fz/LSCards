@@ -1,0 +1,43 @@
+[
+  {
+    "trigger": "deploy",
+    "skill": "定向射击",
+    "condition": {
+      "test": "marks",
+      "side": "ally",
+      "compare": "atLeast",
+      "value": 2,
+      "key": "航标"
+    },
+    "effects": [
+      {
+        "type": "damage",
+        "selector": {
+          "target": "enemyHq"
+        },
+        "amount": 1,
+        "amountFrom": {
+          "metric": "marks",
+          "key": "航标",
+          "cap": 4
+        }
+      },
+      {
+        "type": "mark",
+        "amount": -2,
+        "key": "航标"
+      }
+    ]
+  },
+  {
+    "trigger": "deploy",
+    "branch": "fallback",
+    "effects": [
+      {
+        "type": "mark",
+        "amount": 1,
+        "key": "航标"
+      }
+    ]
+  }
+]

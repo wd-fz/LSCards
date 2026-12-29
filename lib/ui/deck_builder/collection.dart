@@ -101,6 +101,10 @@ class _CollectionState extends State<Collection> {
       card.id,
       widget.pack.name(card.id),
       widget.pack.description(card.id),
+      for (final id in card.keywordLevels.keys) ...[
+        id,
+        widget.pack.rules.keywords[id]?.description ?? '',
+      ],
       widget.pack.name(card.faction),
       if (card.exile.isNotEmpty) widget.pack.name(card.exile),
       if (card.clearsBoard) context.tr('filter.sweep'),

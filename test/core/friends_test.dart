@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:lscards/ai/opponent.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/deck/deck.dart';
+import 'package:lscards/deck/presets.dart';
 import 'package:lscards/network/envelope.dart';
 import 'package:lscards/network/lan.dart';
 import 'package:lscards/network/room_client.dart';
@@ -320,6 +321,63 @@ void main() {
     expect(wrong.problem, 'pack');
     await exercise(mod, host.ticket, guest, null);
   });
+  late final china = pack.withMod(
+    KPack.decode(File('mods/china.kpack').readAsBytesSync()),
+  );
+
+  Future<void> checkPk36Room(Uri? worker) async {
+    final host = worker == null ? await LanHost.start(china) : null;
+    if (host != null) addTearDown(host.close);
+    final owner = host?.ticket ?? RoomTicket.fresh(newInvitation());
+    final guest = RoomTicket.fresh(owner.code, address: owner.address);
+    Uri endpoint(Uri uri) => worker?.replace(path: uri.path) ?? uri;
+    final first = RoomClient(
+      china,
+      FriendVault(MemoryStore(), china),
+      owner,
+      Admission.create,
+      dial: (uri) => IOWebSocketChannel.connect(endpoint(uri)),
+      autoRetry: false,
+    );
+    addTearDown(first.close);
+    await first.connect();
+    await waitFor(first, () => first.status == RoomStatus.lobby);
+
+    // Exact same China archive, differing only by the legacy engine digest.
+    final old = await WebSocket.connect(endpoint(guest.uri).toString());
+    addTearDown(old.close);
+    old.add(
+      jsonEncode({
+        ...guest.authenticate(Admission.join, china),
+        'rulesHash': china.rulesHash,
+      }),
+    );
+    final rejection = asJson(
+      jsonDecode(await old.first.timeout(const Duration(seconds: 8)) as String),
+    );
+    expect(rejection['t'], 'error');
+    expect(rejection['code'], 'pack');
+    await old.close();
+    await first.close(leave: true);
+
+    // Matched clients still reconnect, rematch and verify each other's log.
+    final matchedHost = worker == null ? await LanHost.start(china) : null;
+    if (matchedHost != null) addTearDown(matchedHost.close);
+    final matched = matchedHost?.ticket ?? RoomTicket.fresh(newInvitation());
+    await exercise(
+      china,
+      matched,
+      RoomTicket.fresh(matched.code, address: matched.address),
+      worker == null
+          ? null
+          : (uri) => IOWebSocketChannel.connect(endpoint(uri)),
+    );
+  }
+
+  test('PK36 rules digest rejects pre-fix China peers over LAN', () async {
+    await checkPk36Room(null);
+  }, timeout: const Timeout(Duration(seconds: 90)));
+
   test(
     'failed public upgrade leaves offline modes usable and saves untouched',
     () async {
@@ -420,6 +478,9 @@ void main() {
   final url = Platform.environment['LSCARDS_WORKER'];
   _recoveryTests(() => pack, url);
   if (url != null) {
+    test('PK36 rules digest rejects pre-fix China peers over Worker', () async {
+      await checkPk36Room(Uri.parse(url));
+    }, timeout: const Timeout(Duration(seconds: 90)));
     for (final custom in [false, true]) {
       test(
         'real Worker • ${custom ? 'custom faction' : 'base pack'} with two independent engines',

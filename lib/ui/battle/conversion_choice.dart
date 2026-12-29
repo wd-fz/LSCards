@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../pack/kpack.dart';
+import '../../pack/description.dart';
 import '../cards/battle_card.dart';
 import '../style.dart';
 import '../words.dart';
@@ -32,6 +33,42 @@ Future<Play?> chooseConversionCard(
           .toList()
         ..sort((a, b) => position(a).compareTo(position(b)));
   final card = pack.rules[view.hand[route.index]];
+  if (card.options.isNotEmpty) {
+    final words = RuleText(context.tr, pack.name);
+    return showDialog<Play>(
+      context: context,
+      animationStyle: AnimationStyle.noAnimation,
+      builder: (c) => SimpleDialog(
+        key: const ValueKey('advanced-choice'),
+        title: Text(
+          c.tr('advanced.pick', pack.name(card.id)),
+          style: heading(18),
+        ),
+        insetPadding: const EdgeInsets.all(12),
+        children: [
+          for (final play in options)
+            if (card.options[play.option] case final a?)
+              ListTile(
+                key: ValueKey('advanced-${play.option}'),
+                title: Text(
+                  a.skill.isEmpty
+                      ? c.tr('advanced.option', options.indexOf(play) + 1)
+                      : a.skill,
+                  style: heading(16, color: Tone.gold),
+                ),
+                subtitle: Text(
+                  a.effects.map(words.effect).join(c.tr('sep.then')),
+                ),
+                onTap: () => Navigator.pop(c, play),
+              ),
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: Text(c.tr('cancel')),
+          ),
+        ],
+      ),
+    );
+  }
   if (card.maneuver == Maneuver.sabreChoice) {
     return _chooseSabre(context, pack, card, options);
   }

@@ -6,6 +6,9 @@ from zipfile import ZipFile
 
 def verify(path: Path) -> None:
     with ZipFile(path) as apk:
+        packages = [path for path in apk.namelist() if path.endswith('.kpack')]
+        if packages != ['assets/flutter_assets/assets/harbor.kpack']:
+            raise ValueError(f'Unexpected packaged catalogs: {packages}')
         libs = [f for f in apk.infolist() if f.filename.startswith('lib/')
                 and f.filename.endswith('.so')]
         prefix = 'lib/arm64-v8a/'

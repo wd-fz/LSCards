@@ -5,75 +5,158 @@ import '../../pack/description.dart';
 import '../style.dart';
 import '../words.dart';
 import 'controls.dart';
-import 'effect_dialog.dart';
+import 'rule_names.dart';
+import 'program_fields.dart';
+import '../../pack/kpack.dart';
 
-Future<Check?> _check(BuildContext context, [Check? check]) =>
-    showDialog<Check>(
-      context: context,
-      builder: (_) => _CheckDialog(
-        check:
-            check ?? const Check(Predicate.frontline, side: Allegiance.enemy),
-      ),
-    );
+Future<Check?> _check(
+  BuildContext context,
+  KPack pack,
+  bool self, [
+  Check? check,
+]) => showDialog<Check>(
+  context: context,
+  builder: (_) => _CheckDialog(
+    pack: pack,
+    self: self,
+    check: check ?? const Check(Predicate.frontline, side: Allegiance.enemy),
+  ),
+);
 
 class _CheckDialog extends StatefulWidget {
-  const _CheckDialog({required this.check});
+  const _CheckDialog({
+    required this.check,
+    required this.pack,
+    required this.self,
+  });
+  final KPack pack;
+  final bool self;
   final Check check;
   @override
   State<_CheckDialog> createState() => _CheckDialogState();
 }
 
 class _CheckDialogState extends State<_CheckDialog> {
+  late Formula _measure = widget.check.measure ?? const Formula(Metric.units);
+  late String _nation = widget.check.key.isEmpty
+      ? widget.pack.rules.mainFactions.first.id
+      : widget.check.key;
+  bool get _main =>
+      _test == Predicate.nation || _test == Predicate.targetNation;
+  bool get _traitTest =>
+      _test == Predicate.trait ||
+      _test == Predicate.selfTrait ||
+      _test == Predicate.cardTrait;
   late Predicate _test = widget.check.test;
   late Compare _compare = widget.check.compare;
   late Allegiance _side = widget.check.side;
   late CardKind _kind = widget.check.kind ?? CardKind.infantry;
   late Trait _trait = widget.check.trait ?? Trait.guard;
   late int _value = widget.check.value;
+  late String _key = widget.check.key;
+  bool get _named => _test == Predicate.marks || _test == Predicate.namedUnits;
+  bool get _oneSide =>
+      _named ||
+      _test == Predicate.capacity ||
+      _test == Predicate.handSize ||
+      _test == Predicate.hqHealth;
   bool get _number =>
       _test == Predicate.unitCount ||
-      _test == Predicate.hqHealth ||
+      _test == Predicate.measure ||
+      _oneSide ||
       _test == Predicate.knownCards ||
       _test == Predicate.health;
   bool get _team =>
       _test == Predicate.unitCount ||
-      _test == Predicate.hqHealth ||
+      _test == Predicate.nation ||
+      _oneSide ||
       _test == Predicate.frontline;
   @override
   Widget build(BuildContext context) => BlockDialog(
     title: context.tr('editor.check'),
-    onApply: () => Navigator.pop(
-      context,
-      Check(
-        _test,
-        side: _team ? _side : Allegiance.ally,
-        compare: _number ? _compare : Compare.atLeast,
-        value: _number ? _value : 1,
-        kind: _test == Predicate.kind ? _kind : null,
-        trait: _test == Predicate.trait ? _trait : null,
-      ),
-    ),
+    onApply:
+        _named && !CardLinter.validLabel(_key.trim()) ||
+            _main && !CardLinter.identifier.hasMatch(_nation.trim())
+        ? null
+        : () => Navigator.pop(
+            context,
+            Check(
+              _test,
+              key: _main
+                  ? _nation.trim()
+                  : _named
+                  ? _key.trim()
+                  : '',
+              measure: _test == Predicate.measure ? _measure : null,
+              side: _team ? _side : Allegiance.ally,
+              compare: _number ? _compare : Compare.atLeast,
+              value: _number ? _value : 1,
+              kind: _test == Predicate.kind ? _kind : null,
+              trait: _traitTest ? _trait : null,
+            ),
+          ),
     fields: [
       PickField<Predicate>(
         id: 'predicate',
         label: context.tr('editor.condition'),
         value: _test,
         options: Predicate.values,
+        enabled: (t) => t != Predicate.selfTrait || widget.self,
         name: (t) => context.tr('predicate.${t.name}'),
         onChanged: (t) => setState(() {
           _test = t;
           if (t == Predicate.knownCards) _value = _value.clamp(0, handLimit);
-          if (t == Predicate.hqHealth && _side == Allegiance.any) {
+          if ((_oneSide || _main) && _side == Allegiance.any) {
             _side = Allegiance.ally;
           }
         }),
       ),
+      if (_test == Predicate.measure)
+        FormulaField(
+          id: 'check-measure',
+          pack: widget.pack,
+          label: context.tr('program.formula'),
+          value: _measure,
+          required: true,
+          previous: false,
+          self: widget.self,
+          changed: (f) => setState(() => _measure = f!),
+        ),
+      if (_main) ...[
+        PickField<String>(
+          id: 'check-nation',
+          label: context.tr('program.main'),
+          value: _nation,
+          options: widget.pack.rules.mainFactions.map((f) => f.id).toList(),
+          name: widget.pack.name,
+          onChanged: (v) => setState(() => _nation = v),
+        ),
+        BoundText(
+          id: 'check-nation-id',
+          value: _nation,
+          label: context.tr('program.mainId'),
+          maxLength: 64,
+          onChanged: (v) => setState(() => _nation = v),
+        ),
+      ],
+      if (_named)
+        RuleNameField(
+          pack: widget.pack,
+          kind: _test == Predicate.marks ? RuleName.counter : RuleName.skill,
+          id: 'check-key',
+          label: context.tr(
+            _test == Predicate.marks ? 'advanced.mark' : 'advanced.skill',
+          ),
+          value: _key,
+
+          onChanged: (v) => setState(() => _key = v),
+        ),
       if (_team)
         PickField<Allegiance>(
           id: 'check-side',
           label: context.tr('editor.side'),
           value: _side,
-          options: _test == Predicate.hqHealth
+          options: _oneSide || _main
               ? [Allegiance.ally, Allegiance.enemy]
               : Allegiance.values,
           name: (s) => context.tr(
@@ -103,6 +186,7 @@ class _CheckDialogState extends State<_CheckDialog> {
                   onChanged: (v) => setState(() => _value = v),
                 )
               : StatField(
+                  signed: _test == Predicate.measure,
                   id: 'check-value',
                   label: context.tr('editor.value'),
                   value: _value,
@@ -118,7 +202,7 @@ class _CheckDialogState extends State<_CheckDialog> {
           name: (k) => context.tr('kind.${k.name}'),
           onChanged: (k) => setState(() => _kind = k),
         ),
-      if (_test == Predicate.trait)
+      if (_traitTest)
         PickField<Trait>(
           id: 'check-trait',
           label: context.tr('editor.trait'),
@@ -135,12 +219,16 @@ class ConditionTree extends StatelessWidget {
   const ConditionTree({
     super.key,
     required this.path,
+    required this.pack,
+    required this.self,
     required this.condition,
     required this.words,
     required this.onChanged,
     this.depth = 0,
   });
   final String path;
+  final KPack pack;
+  final bool self;
   final Condition? condition;
   final RuleText words;
   final ValueChanged<Condition?> onChanged;
@@ -157,7 +245,7 @@ class ConditionTree extends StatelessWidget {
           TextButton.icon(
             key: ValueKey('add-check-$path'),
             onPressed: () async {
-              final value = await _check(context);
+              final value = await _check(context, pack, self);
               if (value != null && context.mounted) {
                 onChanged(Group(Junction.all, [value]));
               }
@@ -188,7 +276,7 @@ class ConditionTree extends StatelessWidget {
               child: InkWell(
                 key: ValueKey('check-$path'),
                 onTap: () async {
-                  final value = await _check(context, node);
+                  final value = await _check(context, pack, self, node);
                   if (value != null && context.mounted) onChanged(value);
                 },
                 child: Padding(
@@ -300,6 +388,8 @@ class ConditionTree extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 7),
               child: ConditionTree(
+                pack: pack,
+                self: self,
                 path: '$path-$i',
                 condition: child,
                 words: words,
@@ -322,7 +412,7 @@ class ConditionTree extends StatelessWidget {
                 TextButton.icon(
                   key: ValueKey('add-check-$path'),
                   onPressed: () async {
-                    final value = await _check(context);
+                    final value = await _check(context, pack, self);
                     if (value != null && context.mounted) append(value);
                   },
                   icon: const Icon(Icons.add, size: 16),

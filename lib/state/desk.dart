@@ -40,7 +40,6 @@ final class GameResources {
   }) async {
     final repo = repository ?? PackRepository(MemoryShelf());
     var failed = false;
-    var builtIn = base;
     KPack? selected;
     try {
       selected = await repo.read();
@@ -52,12 +51,7 @@ final class GameResources {
       failed = true;
     }
     try {
-      builtIn = await repo.loadBuiltIn(base, repo.addons);
-    } catch (_) {
-      failed = true;
-    }
-    try {
-      if (active != null) active = builtIn.withMod(active);
+      if (active != null) active = base.withMod(active);
     } catch (_) {
       active = null;
       failed = true;
@@ -66,9 +60,9 @@ final class GameResources {
       base,
       store,
       await Desk.read(
-        active ?? builtIn,
+        active ?? base,
         store,
-        builtIn: builtIn,
+        builtIn: base,
         mods: repo.mods,
         slot: active == null ? null : repo.activeSlot,
       ),
@@ -96,6 +90,37 @@ Future<void> _migrateLegacy(LocalStore store, String slot, KPack pack) async {
     }
   }
   await destination.put('migrated', '1');
+}
+
+/// A player may re-enable an exact pre-1.14 catalog in an isolated slot.
+/// Only copy old local decks/drafts and matching results, never room tickets.
+/// Leave the originals intact. Removing or editing a mod cannot change them.
+Future<void> _restoreLibrary(
+  LocalStore source,
+  ModStore local,
+  KPack pack,
+  KPack catalog,
+) async {
+  const marker = 'catalog.v1';
+  if (await local.get(marker) != null) return;
+  Future<void> copy(String key, [String? destination]) async {
+    final value = await source.get(key);
+    if (value != null && await local.get(destination ?? key) == null) {
+      await local.put(destination ?? key, value);
+    }
+  }
+
+  for (final prefix in ['decks.v1', 'deckDrafts.v1']) {
+    await copy('$prefix.harbor', '$prefix.${pack.id}');
+  }
+  for (final old in [catalog, ?catalog.beforeJapan]) {
+    final hash = old.rulesHash;
+    for (final suffix in ['', '.active', '.summary']) {
+      await copy('matches.v2.$hash$suffix');
+    }
+    await copy('friends.v1.$hash.results');
+  }
+  await local.put(marker, '1');
 }
 
 enum Motion { standard, quick, instant }
@@ -148,6 +173,7 @@ final class Desk {
   final String? slot;
 
   final KPack pack, builtIn;
+  KPack get trainingPack => pack.restoredCatalog ?? builtIn;
   final List<Deck> saved;
   final Statistics stats;
   final bool pending, sound;
@@ -185,6 +211,12 @@ final class Desk {
       }
     }
 
+    if (local is ModStore && pack.restoredCatalog != null) {
+      await or<void>(
+        () => _restoreLibrary(store, local, pack, pack.restoredCatalog!),
+        null,
+      );
+    }
     final decks = await or<List<Deck>>(
       DeckLibrary(local, pack.id, pack.rules).load,
       [],
@@ -238,11 +270,11 @@ final class DeskController extends Notifier<Desk> {
       DeckLibrary(_local, state.pack.id, state.pack.rules);
   BattleVault get _vault => BattleVault(_local, state.pack);
 
-  Future<void> refresh({KPack? pack, KPack? builtIn}) async {
+  Future<void> refresh({KPack? pack}) async {
     final next = await Desk.read(
       pack ?? state.pack,
       _store,
-      builtIn: builtIn ?? state.builtIn,
+      builtIn: state.builtIn,
       mods: _repo.mods,
       slot: pack == null ? state.slot : _repo.activeSlot,
     );
@@ -270,25 +302,6 @@ final class DeskController extends Notifier<Desk> {
     await repo.update(old, pack);
     if (ref.mounted) await refresh(pack: combined);
     return repo.entry(old.slot);
-  }
-
-  Future<void> setAddon(FactionAddon addon, bool enabled) async {
-    final repo = _repo;
-    final choices = {...repo.addons};
-    if (enabled) {
-      choices.add(addon);
-    } else {
-      choices.remove(addon);
-    }
-    final slot = state.slot;
-    final base = await repo.loadBuiltIn(
-      ref.read(resourcesProvider).base,
-      choices,
-    );
-    final next = slot == null ? base : base.withMod(await repo.open(slot));
-    // Validate the entire combination before switching the durable catalog.
-    await repo.setAddons(choices);
-    if (ref.mounted) await refresh(pack: next, builtIn: base);
   }
 
   Future<void> selectMod(String? slot) async {

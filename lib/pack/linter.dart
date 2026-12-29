@@ -1,4 +1,7 @@
 import '../core/core.dart';
+import 'keyword_library.dart';
+
+part 'program_lint.dart';
 
 enum Severity { warning, error }
 
@@ -13,10 +16,36 @@ final class Diagnostic {
 
 final class CardLinter {
   const CardLinter();
+  static bool validLabel(String value) =>
+      value.isNotEmpty &&
+      value.length <= 20 &&
+      value.trim() == value &&
+      !RegExp(r'[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]').hasMatch(value);
   static const cardLimit = 768;
-  static bool allowsTrigger(CardKind kind, Trigger trigger) =>
-      (kind == CardKind.counter) == trigger.isReaction &&
-      (kind != CardKind.order || trigger == Trigger.deploy);
+  static bool allowsTrigger(
+    CardKind kind,
+    Trigger trigger, {
+    Lifetime lifetime = Lifetime.instant,
+  }) {
+    if (lifetime != Lifetime.instant) {
+      if (kind != CardKind.order) return false;
+      if (lifetime == Lifetime.granted) return trigger == Trigger.death;
+      // Orders are played after the opening phase. Turn-bound effects expire
+      // before the next refill and turn-start events can be delivered.
+      return trigger.schedulable &&
+          !(lifetime == Lifetime.turn &&
+              (trigger == Trigger.refill || trigger == Trigger.turnStart));
+    }
+    return switch (kind) {
+      CardKind.counter => trigger.counterEvent,
+      CardKind.order => trigger == Trigger.deploy || trigger == Trigger.passive,
+      _ =>
+        !trigger.isReaction &&
+            trigger != Trigger.beforeHqHurt &&
+            trigger != Trigger.refill,
+    };
+  }
+
   static final identifier = RegExp(r'^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$');
 
   List<Diagnostic> check(RuleBook rules, {bool composed = false}) {
@@ -26,6 +55,21 @@ final class CardLinter {
         rules.factions.length > 32 * parts ||
         rules.cards.length > cardLimit * parts) {
       issues.add(const Diagnostic('pack', 'pack.size', Severity.error));
+    }
+    if (rules.definitions.length > KeywordLibrary.maxDefinitions * parts) {
+      issues.add(const Diagnostic('pack', 'keyword.limit', Severity.error));
+    } else {
+      for (final k in rules.definitions.values) {
+        final problem = rules.checkDefinition(k);
+        if (problem != null) {
+          issues.add(
+            Diagnostic(k.id, 'keyword.invalid', Severity.error, problem),
+          );
+        }
+        if (rules.checkScript(k.program) case final error?) {
+          issues.add(_scriptError(k.id, k.source, error));
+        }
+      }
     }
     for (final faction in rules.factions.values) {
       final hq = rules.cards[faction.hq];
@@ -43,6 +87,20 @@ final class CardLinter {
       issues.addAll(inspect(card, rules));
     }
     return issues;
+  }
+
+  static Diagnostic _scriptError(
+    String id,
+    String source,
+    ScriptProblem error,
+  ) {
+    final p = error.position(source);
+    return Diagnostic(
+      id,
+      'script.invalid',
+      Severity.error,
+      '${p.line}:${p.column}  ${error.message}',
+    );
   }
 
   List<Diagnostic> inspect(CardDef card, RuleBook rules) {
@@ -64,6 +122,30 @@ final class CardLinter {
       error('exile.invalid');
     }
     if (card.traits.any((t) => t.runtimeOnly)) error('trait.runtime');
+    if (card.script.isNotEmpty) {
+      if (rules.checkScript(card.program, kind: card.kind) case final issue?) {
+        issues.add(_scriptError(card.id, card.script, issue));
+      }
+      if (card.program.target != null && card.choosesHand) {
+        error('target.conflict');
+      }
+    }
+    if (card.keywordLevels.length > KeywordLibrary.maxBindings ||
+        card.keywords.containsKey(ScriptKeyword.resistanceId)) {
+      error('keyword.binding');
+    }
+    for (final e in card.keywordLevels.entries) {
+      final def = rules.keywords[e.key];
+      path = def?.name ?? e.key;
+      if (def == null) {
+        error('keyword.missing');
+      } else if (e.value < 1 ||
+          e.value > def.maxStacks ||
+          !allowsKeyword(card.kind, def)) {
+        error('keyword.binding');
+      }
+    }
+    path = '';
     if (card.maneuver case final m?) {
       if (!m.supportedBy(rules.cards.containsKey)) {
         error('token.missing');
@@ -73,7 +155,8 @@ final class CardLinter {
     final unusable =
         card.token &&
         card.kind == CardKind.order &&
-        card.maneuver == Maneuver.sphere &&
+        (card.maneuver == Maneuver.sphere ||
+            card.hasPassive(Passive.holdUntil)) &&
         card.cost == 60;
     if (card.cost < 0 || card.cost > creditLimit && !unusable) {
       error('cost.range');
@@ -140,7 +223,17 @@ final class CardLinter {
             ))) {
       error('spell.stats');
     }
-    if (!unit && !isHq && card.abilities.isEmpty && card.maneuver == null) {
+    if (!unit &&
+        !isHq &&
+        card.abilities.isEmpty &&
+        card.maneuver == null &&
+        !rules
+            .programs(card)
+            .any(
+              (b) => b.code.handlers.any(
+                (h) => !ScriptApi.queries.contains(h.event),
+              ),
+            )) {
       error('spell.empty');
     }
     if (card.cost == 0 && !card.token && !isHq) warn('cost.free');
@@ -170,6 +263,17 @@ final class CardLinter {
             condition(child, depth + 1);
           }
         case Check():
+          if ((c.test == Predicate.marks || c.test == Predicate.namedUnits) &&
+              !validLabel(c.key)) {
+            error('advanced.name');
+          }
+          if ((c.test == Predicate.marks ||
+                  c.test == Predicate.namedUnits ||
+                  c.test == Predicate.handSize ||
+                  c.test == Predicate.capacity) &&
+              (c.side == Allegiance.any || c.value < 0)) {
+            error('value.range');
+          }
           if (c.test == Predicate.kind && c.kind == null) {
             error('condition.kind');
           }
@@ -184,20 +288,54 @@ final class CardLinter {
       }
     }
 
+    for (final mode in [Branch.choice, Branch.random]) {
+      final n = card.abilities.where((a) => a.branch == mode).length;
+      if (n == 0) continue;
+      if (n < 2 ||
+          n > 6 ||
+          isHq ||
+          card.kind == CardKind.counter ||
+          card.maneuver != null ||
+          card.choosesHand ||
+          mode == Branch.choice &&
+              card.abilities.any((a) => a.branch == Branch.random)) {
+        error('advanced.options');
+      }
+    }
+    final program = _ProgramLint(card, rules, error, warn);
     var intelTotal = 0;
     for (final (index, a) in card.abilities.indexed) {
       path = '${index + 1}';
-      if (!allowsTrigger(card.kind, a.trigger)) {
+      if (!allowsTrigger(card.kind, a.trigger, lifetime: a.lifetime)) {
         error('trigger.invalid');
       }
+      if (a.skill.isNotEmpty && !validLabel(a.skill)) error('advanced.name');
+      if (a.branch == Branch.fallback &&
+          (index == 0 ||
+              card.abilities[index - 1].trigger != a.trigger ||
+              card.abilities[index - 1].branch != Branch.sequence ||
+              card.abilities[index - 1].condition == null ||
+              a.condition != null)) {
+        error('advanced.fallback');
+      }
+      if ((a.branch == Branch.choice || a.branch == Branch.random) &&
+          (a.trigger != Trigger.deploy ||
+              a.condition != null ||
+              a.effects.any(
+                (e) => e.selector.target == Target.manual || e.choosesHand,
+              ))) {
+        error('advanced.branch');
+      }
       condition(a.condition, 1);
+      if (a.extended) program.ability(a);
       if (a.effects.isEmpty) error('effects.empty');
       if (a.effects.length > 32) error('tree.large');
       for (final (i, e) in a.effects.indexed) {
         path = '${index + 1}.${i + 1}';
+        if (a.extended) program.effect(a, e, i);
         final target = e.selector.target;
         if (target == Target.manual &&
-            (a.trigger != Trigger.deploy || isHq || card.token)) {
+            (a.trigger != Trigger.deploy || isHq || card.token && unit)) {
           error('manual.timing');
         }
         if (e.selector.maxAttack case final cap?) {
@@ -213,7 +351,9 @@ final class CardLinter {
                 e.defense > 30)) {
           error('promote.invalid');
         }
-        if (e.type == EffectType.destroy || e.type == EffectType.barrage) {
+        if (e.type == EffectType.destroy ||
+            e.type == EffectType.barrage ||
+            e.type == EffectType.erase) {
           if (e.selector.includeHq ||
               target == Target.ownHq ||
               target == Target.enemyHq ||
@@ -287,6 +427,19 @@ final class CardLinter {
                 e.selector.kind == CardKind.headquarters)) {
           error('link.target');
         }
+        if (e.type == EffectType.mark &&
+            (!validLabel(e.key) || e.amount == 0)) {
+          error('advanced.mark');
+        }
+        if (e.type == EffectType.create) {
+          if (!a.extended) {
+            final target = rules.cards[e.token];
+            if (target == null || target.kind == CardKind.headquarters) {
+              error('token.missing');
+            }
+          }
+          if (e.amount < 1 || e.amount > handLimit) error('value.range');
+        }
         if (e.type == EffectType.summon) {
           final token = rules.cards[e.token];
           if (token == null || !token.token || !token.kind.isUnit) {
@@ -319,12 +472,11 @@ final class CardLinter {
         }
         final needsPiece =
             !(e.type == EffectType.convert && !e.scope.board) &&
-            !e.type.playerEffect &&
-            e.type != EffectType.cancel &&
-            e.type != EffectType.intel;
+            e.type.boardEffect;
         if (needsPiece &&
             (target == Target.self || target == Target.adjacent) &&
             !unit &&
+            !a.granted &&
             !isHq) {
           warn('target.absent');
         }

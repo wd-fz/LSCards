@@ -13,7 +13,6 @@ import '../../state/desk.dart';
 import '../../state/match_controller.dart';
 import '../../state/session.dart';
 import 'card_zoom.dart';
-import '../cards/battle_card.dart';
 import '../cards/stock.dart';
 import 'conversion_choice.dart';
 import '../manual.dart';
@@ -42,15 +41,16 @@ class BattleScreen extends ConsumerStatefulWidget {
     this.onNewDeck,
     this.tutorial = false,
     this.rematch,
-    this.roomResult,
     this.connected = true,
     this.connectionBanner,
     this.localHost = false,
     this.friendLan = false,
+    this.onFinalAnimation,
   });
   final Widget? rematch, connectionBanner;
-  final Widget Function()? roomResult;
   final bool tutorial;
+  // The room must keep the board mounted until the last frame drains.
+  final ValueChanged<bool>? onFinalAnimation;
   final VoidCallback? onNewDeck;
   final bool connected, localHost, friendLan;
   final void Function(ReplayTimeline, int)? openReplay;
@@ -94,9 +94,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   );
   final _opening = GlobalKey<OpeningHandState>();
   void _present(PlayerView before, PlayerView after) {
-    if (after.phase == Phase.finished) {
-      _input.clear();
-    } else if (_input.hasFocus &&
+    if (_input.hasFocus &&
         !(before.phase == Phase.mulligan &&
             after.phase == Phase.mulligan &&
             before.side == after.side &&
@@ -108,12 +106,12 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
 
   final _focus = ValueNotifier<Selection?>(null);
   PlayerView? _shown;
-  PlayerView? _outro;
   bool _busy = false, _paused = false, _skip = false;
   bool _sending = false;
   StreamSubscription<MatchUpdate>? _updates;
   final _frames = Queue<(PlayerView, PlayerView, List<GameEvent>)>();
   bool _playing = false;
+  bool _finalAnimation = false;
   Timer? _thinking;
   Completer<void>? _thought;
 
@@ -363,13 +361,24 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     List<GameEvent> events,
   ) async {
     if (events.isEmpty) return;
-    final reduce = MediaQuery.disableAnimationsOf(context);
+    // Victory is already committed, including saves and network acknowledgements.
+    // Hold only the presentation of an actual HQ kill, never a resignation.
     if (after.phase == Phase.finished &&
-        events.any((e) => e.type == EventType.victory && e.target != null) &&
-        !reduce &&
-        !ref.read(deskProvider).fast) {
-      // Never flip to the next hand on a lethal hotseat turn change.
-      _outro = before.side == after.side ? after : before;
+        after.pieces.any(
+          (p) =>
+              p.health <= 0 &&
+              !p.masked &&
+              widget.pack.rules[p.cardId].kind == CardKind.headquarters &&
+              before.pieces.any((old) => old.uid == p.uid && old.health > 0),
+        )) {
+      // Don't let an interrupted or backlogged animation swallow the final hit.
+      if (_playing) {
+        _frames.clear();
+        _director.skip();
+      }
+      _skip = false;
+      _finalAnimation = true;
+      widget.onFinalAnimation?.call(true);
     }
     _frames.add((before, after, events));
     if (_playing) return;
@@ -381,24 +390,24 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
         final desk = ref.read(deskProvider);
         await _director.play(
           effects,
-          from.side == to.side ? to : from,
+          to,
           from: from,
           rules: widget.pack.rules,
-          instant:
-              silent || desk.fast || (reduce && to.phase == Phase.finished),
+          instant: silent || desk.fast,
           live: game.canInput,
           quick: desk.display.speed == Motion.quick,
-          reduce: reduce,
+          reduce: MediaQuery.disableAnimationsOf(context),
           onEffect: silent ? null : _sound.play,
-          onCollapse: silent ? null : _sound.collapse,
         );
       }
     } finally {
       if (mounted) {
+        final held = _finalAnimation;
         setState(() {
           _playing = false;
-          _outro = null;
+          _finalAnimation = false;
         });
+        if (held) widget.onFinalAnimation?.call(false);
       }
     }
   }
@@ -741,31 +750,22 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   );
 
   Future<void> _showLog() {
-    return showJournal(context, _journal);
+    return showJournal(context, _journal, hideVictory: _finalAnimation);
   }
 
   @override
   Widget build(BuildContext context) {
-    final v = _outro ?? _shown;
-    final ending = _outro != null;
+    final v = _shown;
     final desk = ref.watch(deskProvider);
     _sound.volume = desk.volume;
     _sound.enable(desk.sound);
-    if (!ending && v?.phase == Phase.finished && widget.roomResult != null) {
-      return widget.roomResult!();
-    }
     return ListenableBuilder(
       listenable: _input,
       builder: (_, child) => PopScope<bool>(
-        canPop:
-            !ending &&
-            !_input.hasFocus &&
-            (game.finished || _sandbox || v == null),
+        canPop: !_input.hasFocus && (game.finished || _sandbox || v == null),
         onPopInvokedWithResult: (popped, _) {
           if (!popped) {
-            if (ending) {
-              _skipQueue();
-            } else if (_input.hasFocus) {
+            if (_input.hasFocus) {
               _input.back();
             } else {
               _pause();
@@ -789,7 +789,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
             : MapSurface(
                 child: SafeArea(
                   child:
-                      !ending &&
+                      !_finalAnimation &&
                           (v.phase == Phase.finished ||
                               (_training && v.active != v.side))
                       ? _result(v)
@@ -828,12 +828,6 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     }
     final v = _shown!;
     final k = event.logicalKey;
-    if (_outro != null) {
-      if (k == LogicalKeyboardKey.space || k == LogicalKeyboardKey.escape) {
-        _skipQueue();
-      }
-      return KeyEventResult.handled;
-    }
     if (k != LogicalKeyboardKey.space) _interrupt();
     final n = k.keyId - LogicalKeyboardKey.digit1.keyId;
     final enter =
@@ -915,9 +909,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       final short = size == ScreenSize.short && c.maxWidth >= 560;
       final narrow = size == ScreenSize.narrow;
       final rail = size == ScreenSize.wide || short;
-      final ending = _outro != null;
       final locked =
-          ending ||
+          _finalAnimation ||
           _busy ||
           _sending ||
           game.botTurn ||
@@ -931,8 +924,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
           : math.min(200.0, c.maxHeight * .23);
       final opening = v.phase == Phase.mulligan;
       final first = v.revision == 0 ? v.active : v.active.other;
-      final label = ending
-          ? context.tr('turn', v.turn)
+      final label = _finalAnimation
+          ? context.tr('battle.finalBlow')
           : opening
           ? context.tr(
               game.mode == MatchMode.hotseat
@@ -951,12 +944,11 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                 context.tr('acting', _who(v, v.active)),
               context.tr('turn', v.turn),
             ].join(' · ');
-      final inlineTurn = narrow && !_training && !opening && !ending;
-      Widget peripheral(Widget child) => ending
-          ? ExcludeSemantics(child: Opacity(opacity: .22, child: child))
-          : child;
+      final inlineTurn = narrow && !_training && !opening;
       final prev = _journal.summary(v.turn);
-      final summary = prev.isEmpty ? '' : '${context.tr('ui.last')} · $prev';
+      final summary = _finalAnimation || prev.isEmpty
+          ? ''
+          : '${context.tr('ui.last')} · $prev';
       final board = BattleBoard(
         pack: widget.pack,
         view: v,
@@ -1022,7 +1014,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                         if (!inlineTurn)
                           Expanded(
                             flex: 5,
-                            child: _training && !ending
+                            child: _training && !_finalAnimation
                                 ? _lessonTitle(narrow, locked)
                                 : Semantics(
                                     liveRegion: true,
@@ -1054,28 +1046,26 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                             ),
                             child: FittedBox(child: Text(context.tr('skip'))),
                           ),
-                        if (!ending) ...[
-                          IconButton(
-                            key: const ValueKey('battle-log'),
-                            tooltip: context.tr('battle.log'),
-                            icon: const Icon(Icons.receipt_long_outlined),
-                            onPressed: _showLog,
+                        IconButton(
+                          key: const ValueKey('battle-log'),
+                          tooltip: context.tr('battle.log'),
+                          icon: const Icon(Icons.receipt_long_outlined),
+                          onPressed: _showLog,
+                        ),
+                        IconButton(
+                          key: const ValueKey('battle-menu'),
+                          tooltip: context.tr(
+                            _sandbox ? 'battle.restore' : 'battle.menu',
                           ),
-                          IconButton(
-                            key: const ValueKey('battle-menu'),
-                            tooltip: context.tr(
-                              _sandbox ? 'battle.restore' : 'battle.menu',
-                            ),
-                            icon: Icon(
-                              _sandbox
-                                  ? Icons.arrow_back_rounded
-                                  : Icons.menu_rounded,
-                            ),
-                            onPressed: _sandbox
-                                ? () => Navigator.pop(context)
-                                : _pause,
+                          icon: Icon(
+                            _sandbox
+                                ? Icons.arrow_back_rounded
+                                : Icons.menu_rounded,
                           ),
-                        ],
+                          onPressed: _sandbox
+                              ? () => Navigator.pop(context)
+                              : _pause,
+                        ),
                       ],
                     ),
                   ),
@@ -1085,20 +1075,31 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                           color: Tone.high,
                           child: Text(context.tr('ui.disconnected')),
                         ),
-                  if (!rail && !opening && widget.connected && ending)
-                    const SizedBox(height: 31)
-                  else if (!rail && !opening && widget.connected)
-                    ActionGuide(
-                      key: const ValueKey('action-guide'),
-                      prompt: actionPrompt(
-                        v,
-                        widget.pack.rules,
-                        training: _training,
+                  if (!rail && !opening && widget.connected)
+                    if (_finalAnimation)
+                      SizedBox(
+                        height: 31,
+                        child: inlineTurn
+                            ? Center(
+                                child: Text(
+                                  label,
+                                  style: heading(14, color: Tone.gold),
+                                ),
+                              )
+                            : null,
+                      )
+                    else
+                      ActionGuide(
+                        key: const ValueKey('action-guide'),
+                        prompt: actionPrompt(
+                          v,
+                          widget.pack.rules,
+                          training: _training,
+                        ),
+                        active: v.canAct,
+                        inline: true,
+                        turn: inlineTurn ? label : null,
                       ),
-                      active: v.canAct,
-                      inline: true,
-                      turn: inlineTurn ? label : null,
-                    ),
                   if (opening)
                     Expanded(
                       child: OpeningHand(
@@ -1121,7 +1122,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                                 ? Column(
                                     children: [
                                       Expanded(child: board),
-                                      peripheral(hand),
+                                      hand,
                                     ],
                                   )
                                 : board,
@@ -1131,33 +1132,29 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                               width: short ? 208 : 280,
                               child: ColoredBox(
                                 color: Stock.ink,
-                                child: ending
-                                    ? _finisher()
-                                    : Column(
-                                        children: [
-                                          Expanded(
-                                            child: _rail(v, short, summary),
-                                          ),
-                                          if (short)
-                                            _toolbar(v, locked, narrow, short),
-                                        ],
-                                      ),
+                                child: Column(
+                                  children: [
+                                    Expanded(child: _rail(v, short, summary)),
+                                    if (short)
+                                      _toolbar(v, locked, narrow, short),
+                                  ],
+                                ),
                               ),
                             ),
                         ],
                       ),
                     ),
                     if (size == ScreenSize.wide)
-                      peripheral(_toolbar(v, locked, narrow, short, hand: hand))
+                      _toolbar(v, locked, narrow, short, hand: hand)
                     else if (!short) ...[
-                      peripheral(_toolbar(v, locked, narrow, short)),
+                      _toolbar(v, locked, narrow, short),
                       const SizedBox(height: 12),
-                      peripheral(hand),
+                      hand,
                     ],
                   ],
                 ],
               ),
-              if (!ending && _coach < 3) _guide(short, height),
+              if (_coach < 3) _guide(short, height),
               Positioned(
                 bottom: short ? 100 : height + 66,
                 right: 8,
@@ -1193,15 +1190,6 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                   child: CustomPaint(painter: AimPainter(_input.sight)),
                 ),
               ),
-              if (ending)
-                Positioned.fill(
-                  top: 48,
-                  child: GestureDetector(
-                    key: const ValueKey('skip-finale'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _skipQueue,
-                  ),
-                ),
               Positioned.fill(
                 child: IgnorePointer(
                   ignoring: !locked,
@@ -1214,25 +1202,6 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
               ),
               CardZoom(input: _input, pack: widget.pack, view: v),
             ],
-          ),
-        ),
-      );
-    },
-  );
-
-  // Only the director knows which card has been publicly revealed so far.
-  Widget _finisher() => ListenableBuilder(
-    listenable: _director,
-    builder: (context, _) {
-      final cue = _director.cue;
-      final card = cue?.card;
-      if (card == null || !cue!.finale) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.all(12),
-        child: Center(
-          child: AspectRatio(
-            aspectRatio: BattleCardWidget.ratio,
-            child: BattleCardWidget(pack: widget.pack, card: card, tilt: false),
           ),
         ),
       );
@@ -1254,7 +1223,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (widget.connected)
+                  if (widget.connected && !_finalAnimation)
                     ConstrainedBox(
                       constraints: BoxConstraints(maxHeight: short ? 86 : 156),
                       child: FittedBox(
@@ -1299,7 +1268,15 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                       ),
                   ],
                   const Divider(),
-                  Expanded(child: LogList(logs: _journal.records)),
+                  Expanded(
+                    child: LogList(
+                      logs: _finalAnimation
+                          ? _journal.records
+                                .where((r) => r.type != EventType.victory)
+                                .toList()
+                          : _journal.records,
+                    ),
+                  ),
                 ],
               ),
             );
@@ -1460,6 +1437,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
   );
 
   Widget _endButton(PlayerView v, bool locked, int count) {
+    if (_finalAnimation) return const SizedBox.shrink();
     if (locked) {
       return Center(
         key: ValueKey(game.online ? 'friend-wait' : 'waiting'),

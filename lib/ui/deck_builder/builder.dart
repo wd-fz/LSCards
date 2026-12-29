@@ -100,8 +100,24 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
     }
   }
 
+  String _defaultFaction() {
+    final nations = pack.rules.mainFactions;
+    final available = {
+      for (final card in pack.rules.cards.values)
+        if (card.collectible) card.faction,
+    };
+    return nations
+        .firstWhere(
+          (f) => available.contains(f.id),
+          orElse: () => nations.first,
+        )
+        .id;
+  }
+
   void _open(Deck? deck, {bool saved = false, bool dirty = false}) {
-    _deck = deck ?? Deck(_freeName(), pack.rules.mainFactions.first.id, []);
+    // The first workshop nation may only have its headquarters. Keep it
+    // selectable, but start a new deck with cards the player can use.
+    _deck = deck ?? Deck(_freeName(), _defaultFaction(), []);
     _saved = saved ? _deck.name : null;
     _name.text = _deck.name;
     _id = DateTime.now().microsecondsSinceEpoch.toString();

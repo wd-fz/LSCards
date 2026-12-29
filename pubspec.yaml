@@ -1,7 +1,7 @@
 name: lscards
 description: LSCards · 战术卡牌、好友联机与模组工坊
 publish_to: none
-version: 1.13.1+25
+version: 1.16.1+28
 
 environment:
   sdk: ^3.14.0
@@ -34,12 +34,13 @@ flutter:
   uses-material-design: true
   assets:
     - assets/harbor.kpack
-    - assets/addons/china.kpack
-    - assets/addons/japan.kpack
     - assets/field-map.webp
     - assets/fonts/OFL-Noto.txt
     - assets/fonts/OFL-Barlow.txt
   fonts:
+    - family: NotoMono
+      fonts:
+        - asset: assets/fonts/NotoMono-Regular.ttf
     - family: HarborSans
       fonts:
         - asset: assets/fonts/HarborSans.otf

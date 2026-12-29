@@ -11,12 +11,10 @@ import 'package:test/test.dart';
 void main() {
   KPack read(String path) => KPack.decode(File(path).readAsBytesSync());
   final base = read('assets/harbor.kpack');
-  final china = read(FactionAddon.china.path);
-  final japan = read(FactionAddon.japan.path);
-  final both = base.withAddons({
-    FactionAddon.japan: japan,
-    FactionAddon.china: china,
-  });
+  final china = read('mods/china.kpack');
+  final japan = read('mods/japan.kpack');
+  final combinedMod = read('mods/deepshawn.kpack');
+  final both = base.withMod(combinedMod).restoredCatalog!;
   final cape = read('docs/examples/cape-defense.kpack');
 
   test('只载入基础包时不包含附加阵营、图集、预组和训练', () async {
@@ -39,12 +37,29 @@ void main() {
   });
 
   test('两国可分别启用，按所属国编入山本五十六，合用时还原 1.12 排序和回放', () async {
-    final cn = base.withAddons({FactionAddon.china: china});
-    final jp = base.withAddons({FactionAddon.japan: japan});
+    final cn = base.withMod(china);
+    final jp = base.withMod(japan);
     expect(base.networkRulesHash, base.rulesHash);
     expect(jp.networkRulesHash, jp.rulesHash);
     expect(cn.networkRulesHash, isNot(cn.rulesHash));
     expect(both.networkRulesHash, isNot(both.rulesHash));
+    expect(china.networkRulesHash, isNot(china.rulesHash));
+    expect(combinedMod.networkRulesHash, isNot(combinedMod.rulesHash));
+    expect(japan.networkRulesHash, japan.rulesHash);
+    for (final p in [china, cn, combinedMod, both]) {
+      expect(p.description('china.pk36'), contains('-2/-2 后防御大于 0'));
+    }
+    final originalLocale = cn.locales['zh_CN']!['text.china.pk36'];
+    expect(originalLocale, contains('将−2−2的复制加入手牌'));
+    final custom = cn.change({
+      'locale/zh_CN.json': jsonBytes({
+        ...cn.locales['zh_CN']!,
+        'text.china.pk36': '自定义说明',
+      }),
+    });
+    expect(custom.description('china.pk36'), '自定义说明');
+    expect(custom.rulesHash, cn.rulesHash);
+    expect(custom.networkRulesHash, cn.networkRulesHash);
     expect(cn.rules.cards, hasLength(556));
     expect(cn.rules.cards.containsKey('china.yamamoto'), isFalse);
     expect(cn.rules.factions.containsKey('japan'), isFalse);
@@ -113,17 +128,66 @@ void main() {
     expect(base.rules['tide.scout'].attack, isNot(6));
   });
 
-  test('包含旧内置快照的扩展模组服从附加包开关', () {
-    final profile = const ModProfile(id: 'custom', title: '扩展副本');
-    for (final copy in [
-      both,
-      base.withAddons({FactionAddon.japan: japan}),
-    ]) {
-      final mod = copy.withProfile(profile);
-      final result = base.withMod(mod);
-      expect(result.rulesHash, base.rulesHash);
-      expect(presets(result, strict: true), hasLength(5));
-      expect(both.withMod(mod).rulesHash, both.rulesHash);
-    }
+  test('独立模组不能借用内置卡号、译文、音效和预组名覆盖原件', () {
+    final id = base.rules['tide.scout'].id;
+    final overwrite = cape.withCard(
+      cape.rules.cards.values.firstWhere((c) => c.collectible).copyWith(id: id),
+      title: '同编号',
+      text: '',
+      appearance: base.style(id),
+    );
+    expect(() => base.withMod(overwrite), throwsA(ModIssue.stockConflict));
+    final sfx = base.files.keys.firstWhere((k) => k.startsWith('assets/sfx/'));
+    final injected = cape.change({
+      'locale/zh_CN.json': jsonBytes({
+        ...cape.locales['zh_CN']!,
+        'name.tide.scout': '错误名称',
+      }),
+      'assets/presets.json': jsonBytes([
+        {'name': 'starter.tide', 'faction': 'faction'},
+      ]),
+      sfx: Uint8List(2),
+    });
+    final combined = base.withMod(injected);
+    expect(combined.name(id), base.name(id));
+    expect(combined.files[sfx], same(base.files[sfx]));
+    expect(presets(combined, strict: true), hasLength(5));
+  });
+
+  test('合包只含中日两国，内置物料与训练互相隔离', () async {
+    expect(
+      combinedMod.rules.cards.keys,
+      unorderedEquals([...china.rules.cards.keys, ...japan.rules.cards.keys]),
+    );
+    expect(combinedMod.rules.factions.keys, ['china', 'japan']);
+    expect(
+      combinedMod.rules.cards.values.where((c) => c.collectible),
+      hasLength(177),
+    );
+    expect(ModProfile.read(combinedMod).author, 'DeepShawn');
+    expect(base.files.containsKey('assets/japan.json'), isFalse);
+    expect(base.files.containsKey('assets/manuscript.json'), isFalse);
+    expect(base.lookup('mod.addons'), isNull);
+    expect(base.lookup('training.liaison.title'), isNull);
+    expect(
+      base
+          .withMod(combinedMod)
+          .rulesForLog(both.beforeJapan!.rulesHash)
+          .rulesHash,
+      both.beforeJapan!.rulesHash,
+    );
+    final edited = combinedMod.change({'assets/training.json': Uint8List(1)});
+    final active = base.withMod(edited);
+    expect(active.restoredCatalog, isNull);
+    expect(await TrainingLesson.load(active, MemoryStore()), hasLength(28));
+    expect(
+      base
+          .withMod(
+            both.withProfile(const ModProfile(id: 'copy', title: '旧版扩展副本')),
+          )
+          .rules
+          .cards,
+      hasLength(604),
+    );
   });
 }

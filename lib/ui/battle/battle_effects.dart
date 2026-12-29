@@ -9,7 +9,6 @@ import '../../state/card_effect.dart';
 import '../style.dart';
 
 part 'card_motifs.dart';
-part 'headquarters_fall.dart';
 
 const _ivory = Color(0xfffff5c4);
 const _ember = Color(0xffff8029);
@@ -56,26 +55,7 @@ class BattleEffects extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final t = clock.value;
-    if (size.isEmpty) return;
-    if (cue.finale && target != null) {
-      final camera = _camera(size, target!.center, t);
-      Offset project(Offset p) => p * camera.scale + camera.offset;
-      final hq = Rect.fromCenter(
-        center: project(target!.center),
-        width: target!.width * camera.scale,
-        height: target!.height * camera.scale,
-      );
-      final unit = height.clamp(32, 152) * camera.scale / 100;
-      _Frame(canvas, unit, t).fall(
-        size,
-        hq,
-        origin == null ? null : project(origin!.center),
-        cue,
-        style,
-      );
-      return;
-    }
-    if (t <= 0 || t >= 1) return;
+    if (t <= 0 || t >= 1 || size.isEmpty) return;
     final frame = _Frame(canvas, height.clamp(46, 152) / 100, t);
     final e = cue.event;
     final start = origin?.center, end = target?.center;
@@ -96,6 +76,7 @@ class BattleEffects extends CustomPainter {
           }
         }
       case EventType.damage:
+      case EventType.buff when cue.lethal:
         if (end != null) {
           if (cue.blocked) {
             frame.shield(end, hit: true);
@@ -103,7 +84,12 @@ class BattleEffects extends CustomPainter {
             frame.burst(
               end,
               t,
-              cue.headquarters ? 1.34 : .85 + .06 * (e.value ?? 1).clamp(0, 5),
+              cue.lethal
+                  ? 1.65
+                  : cue.headquarters
+                  ? 1.34
+                  : .85 + .06 * (e.value ?? 1).clamp(0, 5),
+              debris: cue.lethal,
             );
           }
         }
@@ -262,18 +248,12 @@ class _Frame {
     ring(p, radius * .19, Colors.white, 0, power);
   }
 
-  void burst(
-    Offset p,
-    double age,
-    double strength, {
-    bool debris = false,
-    double? orientation,
-  }) {
+  void burst(Offset p, double age, double strength, {bool debris = false}) {
     if (age <= 0 || age >= 1) return;
     final k = 1 - age;
     final spread = 1 - k * k;
     final radius = strength * spread;
-    final seed = orientation ?? (p.dx * 3 + p.dy).remainder(13);
+    final seed = (p.dx * 3 + p.dy).remainder(13);
     ring(p, 65 * radius, Tone.gold, 2.6, k * k);
     ring(p, 52 * radius, _ivory, 1, k);
     for (var i = 0; i < 8; i++) {

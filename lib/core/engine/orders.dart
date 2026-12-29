@@ -14,18 +14,7 @@ extension _Orders on _Resolution {
     final option = ctx.option;
     CardDef china(String name) => rules['china.$name'];
     CardKind kind(Piece p) => rules[p.cardId].kind;
-    bool tank(Piece p) =>
-        kind(p) == CardKind.tank || activeRule(rules, p, Maneuver.division511);
-    void hit(Iterable<Piece> targets, int amount, {bool divide = false}) =>
-        strike(
-          targets,
-          amount,
-          depth,
-          cause: ctx.orderCard?.id,
-          divide: divide,
-        );
-    void hitEnemy(int amount, {bool divide = false}) =>
-        hit(targetsOf(enemy, orders: true), amount, divide: divide);
+    bool tank(Piece p) => countsAsTank(rules, p);
     void armyBuff(int a, int d) {
       for (final p in own) {
         boost(p, a, d);
@@ -85,9 +74,10 @@ extension _Orders on _Resolution {
         if (target == null) return;
         final amount = (target.attack + target.health) ~/ 2;
         destroy([target], depth);
-        hit(
+        strike(
           shuffled(troops(enemy).where((p) => !p.has(Trait.covert))).take(2),
           amount,
+          depth,
         );
       case Maneuver.spark:
         if (target == null) return;
@@ -113,7 +103,7 @@ extension _Orders on _Resolution {
       case Maneuver.subvert:
         spies(3);
       case Maneuver.siege:
-        if (target != null) hit([target], foes.length);
+        if (target != null) strike([target], foes.length, depth);
       case Maneuver.incident:
         for (final u in own) {
           replace(u.marked('steadfast', 1));
@@ -123,14 +113,14 @@ extension _Orders on _Resolution {
         slots(side, 2, depth);
       case Maneuver.feint:
         slots(side, -1, depth);
-        hitEnemy(s.player(side).count('lost') * 2, divide: true);
+        strikeAll(enemy, s.player(side).count('lost') * 2, depth, divide: true);
       case Maneuver.wave:
         militiaLine();
       case Maneuver.wuhan || Maneuver.purge:
         final limit = rule == Maneuver.wuhan ? 2 : 1;
         destroy(field.where((u) => u.traits.length <= limit), depth);
         if (rule == Maneuver.wuhan) {
-          hit([hq(enemy)], troops(side).length);
+          strike([hq(enemy)], troops(side).length, depth);
         }
       case Maneuver.martyr:
         destroy(field, depth);
@@ -186,7 +176,7 @@ extension _Orders on _Resolution {
           track(enemy, 'noDraw', -1);
         }
       case Maneuver.august:
-        hit([away], home.health);
+        strike([away], home.health, depth);
       case Maneuver.unite:
         setDefense(home, 2 * home.health);
       case Maneuver.wall:
@@ -194,7 +184,7 @@ extension _Orders on _Resolution {
         draw(side, 1, depth);
       case Maneuver.loyalty:
         if (target != null) {
-          hit([target], s.player(side).count('casualties') + 3);
+          strike([target], s.player(side).count('casualties') + 3, depth);
         }
       case Maneuver.mao:
         const gifts = [
@@ -274,7 +264,7 @@ extension _Orders on _Resolution {
         for (final _ in own.where((p) => p.attack >= 4)) {
           final p = s.piece(target.uid);
           if (p == null || finished) break;
-          hit([p], 4);
+          strike([p], 4, depth);
         }
       case Maneuver.hurrah:
         search(side, (c) => c.resistance > 0, depth);
@@ -315,7 +305,7 @@ extension _Orders on _Resolution {
         for (final u in field) {
           applyTo(u, EffectType.suppress, depth);
         }
-        hit(s.pieces.where((p) => !p.has(Trait.covert)), 6);
+        strike(s.pieces.where((p) => !p.has(Trait.covert)), 6, depth);
         if (!finished) {
           changeCards(
             enemy,
@@ -360,9 +350,13 @@ extension _Orders on _Resolution {
         final n = s
             .player(enemy)
             .deck
-            .where((id) => rules[id].maneuver == Maneuver.puppet)
+            .where(
+              (id) =>
+                  rules[id].maneuver == Maneuver.puppet ||
+                  RuleBook.printId(id) == 'china.puppet',
+            )
             .length;
-        hitEnemy(n, divide: true);
+        strikeAll(enemy, n, depth, divide: true);
       case Maneuver.hundred:
         for (final u in own) {
           var p = boost(u, 1, 1);
@@ -412,7 +406,7 @@ extension _Orders on _Resolution {
           );
         }
       case Maneuver.yangtze:
-        hit([home], 5);
+        strike([home], 5, depth);
         muster(
           side,
           rules.variant(china('militia'), attack: 2),
@@ -433,7 +427,11 @@ extension _Orders on _Resolution {
         );
       case Maneuver.rise:
         draw(side, 1, depth);
-        hitEnemy(s.a.count('casualties') + s.b.count('casualties'));
+        strikeAll(
+          enemy,
+          s.a.count('casualties') + s.b.count('casualties'),
+          depth,
+        );
       case Maneuver.sphere:
         win(side);
       case Maneuver.joint:
@@ -449,16 +447,16 @@ extension _Orders on _Resolution {
       case Maneuver.sunset:
         if (target == null) return;
         final japan = s.player(target.owner).faction == 'japan';
-        hit([target], 12);
+        strike([target], 12, depth);
         if (finished) return;
         drop(enemy);
         if (japan) {
-          hit([hq(target.owner)], 5);
+          strike([hq(target.owner)], 5, depth);
           if (!finished) drop(enemy);
         }
       case Maneuver.untilEnd:
         destroy(field, depth);
-        hit([hq(side), hq(enemy)], 4);
+        strike([hq(side), hq(enemy)], 4, depth);
         if (!finished) increment(enemy, 'skip', 2);
       case Maneuver.longWar:
         increment(side, 'income', 1);

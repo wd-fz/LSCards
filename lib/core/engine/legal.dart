@@ -4,7 +4,9 @@ import '../models/match.dart';
 import '../models/types.dart';
 import '../tcte/nodes.dart';
 import 'credits.dart';
+import '../script/board.dart';
 import 'development.dart';
+import 'filters.dart';
 import '../models/maneuver.dart';
 
 /// A lone front unit stays put. With comrades beside it, changing sides
@@ -34,11 +36,21 @@ final class Legality {
   final CreditRules creditRules;
   final RuleBook rules;
 
-  bool matches(Selector filter, Side side, Piece piece) {
+  bool matches(Selector filter, Side side, Piece piece, {Piece? self}) {
     if (piece.masked &&
         (filter.kind != null ||
             filter.trait != null ||
             filter.maxAttack != null)) {
+      return false;
+    }
+    if (filter.where != null &&
+        (piece.masked ||
+            !fits(
+              filter.where,
+              rules[piece.cardId],
+              piece: piece,
+              self: self,
+            ))) {
       return false;
     }
     return (filter.side == Allegiance.any ||
@@ -47,8 +59,7 @@ final class Legality {
         (filter.maxAttack == null || piece.attack <= filter.maxAttack!) &&
         (filter.kind == null ||
             filter.kind == rules[piece.cardId].kind ||
-            filter.kind == CardKind.tank &&
-                activeRule(rules, piece, Maneuver.division511)) &&
+            filter.kind == CardKind.tank && countsAsTank(rules, piece)) &&
         (filter.trait == null || piece.has(filter.trait!));
   }
 
@@ -70,7 +81,8 @@ final class Legality {
     var matched = false;
     for (final p in s.pieces) {
       if (card.kind == CardKind.order &&
-          activeRule(rules, p, Maneuver.german)) {
+          (activeRule(rules, p, Maneuver.german) ||
+              passiveOn(rules, p, Passive.untargetable))) {
         continue;
       }
       if (card.maneuver == Maneuver.wan && p.has(Trait.resistance)) continue;
@@ -91,7 +103,8 @@ final class Legality {
                     (c) =>
                         c.kind != null ||
                         c.trait != null ||
-                        c.maxAttack != null,
+                        c.maxAttack != null ||
+                        c.where != null,
                   ))) {
         continue;
       }
@@ -105,6 +118,7 @@ final class Legality {
               ))) {
         continue;
       }
+      if (!acceptsScriptTarget(rules, s, card, p)) continue;
       if (choices.every(
         (c) =>
             matches(c, s.active, p) &&
@@ -114,7 +128,8 @@ final class Legality {
         yield p.uid;
       }
     }
-    if (card.maneuver?.selector != null) {
+    if (card.program.target != null) return;
+    if (card.maneuver?.selector != null || choices.every((c) => c.allowEmpty)) {
       if (!matched && card.kind.isUnit) yield null;
       return;
     }
@@ -159,12 +174,14 @@ final class Legality {
       return false;
     }
     if (attacker.has(Trait.blitz) &&
-        !activeRule(rules, defender, Maneuver.liu) &&
+        !(activeRule(rules, defender, Maneuver.liu) ||
+            passiveOn(rules, defender, Passive.priorityTarget)) &&
         s.pieces.any(
           (u) =>
               u.owner != attacker.owner &&
               !u.has(Trait.covert) &&
-              activeRule(rules, u, Maneuver.liu) &&
+              (activeRule(rules, u, Maneuver.liu) ||
+                  passiveOn(rules, u, Passive.priorityTarget)) &&
               inRange(s, attacker, u),
         )) {
       return false;
@@ -273,9 +290,7 @@ final class Legality {
           (u.fresh && !u.has(Trait.blitz))) {
         continue;
       }
-      final tank =
-          card.kind == CardKind.tank ||
-          activeRule(rules, u, Maneuver.division511);
+      final tank = countsAsTank(rules, u);
       // 坦克可以先射击清空前线，再付费推进。移动不会重置攻击次数。
       if (u.lane == Lane.support &&
           !u.moved &&
@@ -288,10 +303,12 @@ final class Legality {
       // 坦克推进后仍可攻击，但每个动作分别付费。
       if (u.attack <= 0 ||
           activeRule(rules, u, Maneuver.puppet) ||
+          passiveOn(rules, u, Passive.cannotAttack) ||
           (u.moved && !tank) ||
           u.attacks >=
               (u.has(Trait.doubleStrike) ||
-                      activeRule(rules, u, Maneuver.sichuan)
+                      activeRule(rules, u, Maneuver.sichuan) ||
+                      passiveOn(rules, u, Passive.extraAttack)
                   ? 2
                   : 1)) {
         continue;

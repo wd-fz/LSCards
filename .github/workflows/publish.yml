@@ -12,6 +12,17 @@ on:
       - 'pubspec.*'
       - 'web/**'
       - 'assets/**'
+      - 'mods/**'
+      - 'tool/build_deepshawn.dart'
+      - 'tool/example_rules.dart'
+      - 'tool/example_script.dart'
+      - 'tool/script_reference.dart'
+      - 'docs/examples/relay.*'
+      - 'test/browser/scripts.py'
+      - 'test/browser/custom_room.py'
+      - 'tool/rule_reference.dart'
+      - 'docs/examples/buoy.*'
+      - 'test/browser/rules.py'
       - 'android/**'
       - 'shaders/**'
       - 'tool/test_*'
@@ -65,7 +76,19 @@ jobs:
       - name: Test protocol, saved games, custom packs and the complete rule suite
         run: tool/with_worker.sh dart test -r expanded -j 2
       - name: Validate the built-in pack and replay every recorded rules revision
-        run: dart tool/verify.dart --addons assets/harbor.kpack docs/replays/*.txt
+        run: |
+          dart tool/verify.dart assets/harbor.kpack
+          dart tool/rule_reference.dart --check
+          dart tool/script_reference.dart --check
+          dart tool/example_script.dart
+          dart tool/verify.dart docs/examples/relay.kpack
+          git diff --exit-code -- docs/examples/relay.*
+          dart tool/example_rules.dart
+          dart tool/verify.dart docs/examples/buoy.kpack
+          git diff --exit-code -- docs/examples/buoy.*
+          dart tool/build_deepshawn.dart
+          git diff --exit-code -- mods
+          dart tool/verify.dart --mod assets/harbor.kpack docs/replays/*.txt
       - name: Verify broadcasts and manual joins between two native clients with no Internet route
         run: tool/test_lan_offline.sh
       - name: Check combat effects, input, editor, deck builder, rooms, history and training
@@ -95,9 +118,8 @@ jobs:
           grep -Fq '<base href="./">' build/web/index.html
           test -s build/web/main.dart.wasm
           test -s build/web/main.dart.js
-          for pack in assets/harbor.kpack assets/addons/{china,japan}.kpack; do
-            cmp "$pack" "build/web/assets/$pack"
-          done
+          cmp assets/harbor.kpack build/web/assets/assets/harbor.kpack
+          test "$(find build/web -name '*.kpack' -type f)" = build/web/assets/assets/harbor.kpack
           cmp web/pack_storage.js build/web/pack_storage.js
           cmp web/aim.js build/web/aim.js
           version="$(awk '/^version:/ { print $2; exit }' pubspec.yaml)"
@@ -110,8 +132,14 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/qa"
           "$RUNNER_TEMP/qa/bin/pip" install -q playwright==1.62.0
           tool/with_worker.sh "$RUNNER_TEMP/qa/bin/python" tool/test_web_pair.py
-      - name: Verify optional faction downloads and mod overlays in both renderers
-        run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/addons.py'
+      - name: Import external mods and restore stock in both renderers
+        run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/external_mod.py'
+      - name: Author, diagnose and export a custom rule in both web renderers
+        run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/rules.py'
+      - name: Code a card, debug and share a keyword in both renderers
+        run: '"$RUNNER_TEMP/qa/bin/python" -B test/browser/scripts.py'
+      - name: Verify a scripted HQ kill, final animations and results using WebSockets
+        run: 'tool/with_worker.sh "$RUNNER_TEMP/qa/bin/python" -B test/browser/custom_room.py --relay'
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
@@ -320,4 +348,7 @@ jobs:
           fi
           gh release create "$tag" --target "$GITHUB_SHA" --latest \
             --title "LSCards ${version%+*}" "${notes[@]}" \
-            LSCards-arm64-v8a.apk SHA256SUMS.txt
+            LSCards-arm64-v8a.apk SHA256SUMS.txt \
+            mods/deepshawn.kpack mods/china.kpack mods/japan.kpack \
+            docs/examples/relay.kpack docs/examples/relay.lscard docs/examples/relay.ls docs/examples/relay.txt \
+            docs/examples/buoy.kpack docs/examples/buoy.lscard docs/examples/buoy.json docs/examples/buoy.txt

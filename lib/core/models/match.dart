@@ -2,6 +2,7 @@ import 'dart:math' show max, min;
 
 import '../engine/codec.dart';
 import 'cards.dart';
+import '../script/board.dart' show entryDefense;
 import 'types.dart';
 
 const laneSize = 5;
@@ -68,6 +69,7 @@ final class Piece {
     maxHealth: card.health,
     armor: card.armor,
     resistance: card.resistance,
+    marks: {for (final e in card.keywords.entries) 'kw:${e.key}': e.value},
     traits: card.traits.where(
       (t) =>
           t != Trait.cooperation &&
@@ -84,6 +86,20 @@ final class Piece {
   final int uid;
   final Map<String, int> marks;
   int mark(String key) => marks[key] ?? 0;
+  late final Map<String, int> keywordLevels = (marks.isEmpty && resistance == 0)
+      ? const {}
+      : Map.unmodifiable({
+          if (resistance > 0) 'resistance': resistance,
+          for (final e in marks.entries)
+            if (e.key.startsWith('kw:') && e.value > 0)
+              e.key.substring(3): e.value,
+        });
+  int stacks(String id) {
+    if (id == 'armor') return armor;
+    if (keywordLevels.containsKey(id)) return keywordLevels[id]!;
+    return traits.any((t) => t.name == id) ? 1 : 0;
+  }
+
   Piece marked(String key, int value) =>
       copyWith(marks: {...marks, key: value}..removeWhere((k, v) => v == 0));
   // owner 是目前能指挥这支部队的一方，origin 决定离场时回到谁的牌区。
@@ -166,6 +182,7 @@ final class Piece {
     armor: 0,
     resistance: 0,
     suppressed: true,
+    marks: const {},
     attack: base.attack,
     maxHealth: base.health,
     health: min(base.health, health),
@@ -304,13 +321,11 @@ extension ResistancePreview on ResistanceEntry {
 ResistanceEntry resistanceEntry(
   Iterable<Piece> field,
   Side side,
-  CardDef card,
-) {
-  if (card.resistance == 0 || !card.kind.isUnit) return (damage: 0, defense: 0);
-  final joined = field.any((p) => p.owner == side && p.has(Trait.resistance));
-  return joined
-      ? (damage: 0, defense: card.resistance)
-      : (damage: card.resistance, defense: 0);
+  CardDef card, {
+  RuleBook? rules,
+}) {
+  final amount = entryDefense(field, side, card, rules: rules);
+  return (damage: max(0, -amount), defense: max(0, amount));
 }
 
 /// Compact gaps without reordering the underlying list. Trigger resolution
@@ -396,6 +411,11 @@ final class Commander {
   final String? lastLoss;
   final Map<String, int> campaign;
   int count(String key) => campaign[key] ?? 0;
+  int marks(String key) => count('mod:$key');
+  Map<String, int> get customMarks => {
+    for (final entry in campaign.entries)
+      if (entry.key.startsWith('mod:')) entry.key.substring(4): entry.value,
+  };
   final int credits, capacity, fatigue, morale;
   // Part of the concealed payment already absorbed by a balance hitting 0 or 24.
   final int coveredCost;

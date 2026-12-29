@@ -12,6 +12,7 @@ import '../../network/room_protocol.dart';
 import '../../state/desk.dart';
 import '../../state/friend_vault.dart';
 import '../../state/match_controller.dart';
+import '../../state/session.dart';
 import '../../state/store.dart';
 import '../battle/replay.dart';
 import '../battle/report.dart';

@@ -10,7 +10,7 @@ extension _Operations on _Resolution {
     bool relevant(String id) => rules.resolve(id)?.faction == 'china';
     for (final p in [s.a, s.b]) {
       if (p.faction == 'china' ||
-          p.campaign.isNotEmpty ||
+          p.campaign.keys.any((key) => !key.startsWith('mod:')) ||
           p.lastLoss != null ||
           p.hand.any(relevant) ||
           p.deck.any(relevant) ||
@@ -59,7 +59,7 @@ extension _Operations on _Resolution {
     int depth, {
     Piece? source,
     bool divide = false,
-    String? cause,
+    CardDef? order,
   }) {
     final targets = group.toList();
     if (targets.isEmpty || amount <= 0 || finished) return;
@@ -73,12 +73,12 @@ extension _Operations on _Resolution {
       ],
       depth,
       ignoreArmor: true,
-      cause: cause,
+      order: order,
     );
   }
 
-  void strikeAll(Side side, int amount, int depth, {required String? cause}) =>
-      strike(targetsOf(side, orders: true), amount, depth, cause: cause);
+  void strikeAll(Side side, int amount, int depth, {bool divide = false}) =>
+      strike(targetsOf(side, orders: true), amount, depth, divide: divide);
 
   void destroy(Iterable<Piece> group, int depth, {Piece? source}) {
     if (finished) return;
@@ -228,11 +228,13 @@ extension _Operations on _Resolution {
     );
   }
 
-  void drop(Side side, {bool all = false, String? only}) {
+  void drop(Side side, {bool all = false, String? only, CardFilter? match}) {
     final p = s.player(side);
     final options = [
       for (final (i, id) in p.hand.indexed)
         if (rules[id].maneuver != Maneuver.puppet &&
+            !rules[id].hasPassive(Passive.cannotDiscard) &&
+            fits(match, rules[id]) &&
             (only == null || RuleBook.printId(id) == only))
           i,
     ];

@@ -91,6 +91,9 @@ class _CardPreviewState extends State<CardPreview> {
   @override
   Widget build(BuildContext context) {
     final d = widget.draft;
+    final book = d.definitions == null
+        ? widget.pack.rules
+        : d.book(widget.pack);
     final hasArt =
         d.image != null ||
         widget.pack.files.containsKey('assets/art/${d.look.art}');
@@ -100,7 +103,8 @@ class _CardPreviewState extends State<CardPreview> {
         pack: widget.pack,
         card: d.card,
         title: d.title,
-        text: widget.description,
+        text: book.printed(d.card, widget.description),
+        library: book.keywords,
         look: d.look,
         image: d.image,
         tilt: !_panning,

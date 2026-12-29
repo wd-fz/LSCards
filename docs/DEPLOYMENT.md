@@ -1,4 +1,4 @@
-# LSCards 部署与验证 · 1.6.0
+# LSCards 部署与验证 · 1.16.0
 
 生产入口为 [GitHub Pages](https://cards.wd-fz.org/) 和 [房间服务探活](https://lscards-api.wd-fz.org/health)。原生客户端内置局域网服务器，不需要部署本地服务。只在玩家选择公网房间时连接 Cloudflare。
 
@@ -35,25 +35,25 @@
 
 [工作流定义](../.github/workflows/publish.yml) 仅在主分支发布。来自 PR 的验证作业没有 Cloudflare 凭据。次序如下。
 
-1. 安装锁定的 Flutter 和 Node 依赖，执行 Flutter 静态分析、TypeScript 类型检查、Wrangler 本地打包、Miniflare 真实 WebSocket 测试、Dart 核心测试及界面回归。离线验收会添加两个临时网络命名空间和一对虚拟网卡，两个命名空间只有直连路由。
-2. 构建 Flutter Web Wasm 和 JavaScript 回退包，检查本地渲染器、卡包和相对路径。用临时证书在回环接口启动测试环境，Chromium 加载发布包并与原生 Dart 进程通过 WSS 对战，分别验证 Wasm 和回退版。生产构建中没有测试证书、测试地址或关闭证书校验的代码。
+1. 安装锁定的 Flutter 和 Node 依赖，执行 Flutter 静态分析、TypeScript 类型检查、Wrangler 本地打包、Miniflare 真实 WebSocket 测试、Dart 核心测试及界面回归。重建并验证示例模组，核对示例单卡、规则文本和预组卡组码。离线验收会添加两个临时网络命名空间和一对虚拟网卡，两个命名空间只有直连路由。
+2. 构建 Flutter Web Wasm 和 JavaScript 回退包，检查本地渲染器、卡包和相对路径。用临时证书在回环接口启动测试环境，Chromium 加载发布包并与原生 Dart 进程通过 WSS 对战，分别验证 Wasm 和回退版。两端还要通过[规则导入、试算、撤回、保存与导出检查](../test/browser/rules.py)。生产构建中没有测试证书、测试地址或关闭证书校验的代码。
 3. Android 只构建 `arm64-v8a`。用 [verify_android.py](../tool/verify_android.py) 检查 APK 的原生库目录、Flutter 运行库、应用 AOT 库及所有原生库的 ELF 架构。验签后生成 `SHA256SUMS.txt`，并保留 7 天 Actions 构建产物。使用 `apksigner` 指定正式密钥签发最终安装包并验签，把 APK 内的签名证书转成 DER，逐字节比对密钥库导出的公钥证书，核对包名 `org.wd_fz.lscards`。应用名为 LSCards，旧包可独立保留，无数据迁移。
 4. 兼容性和 Web 测试通过后，部署作业从 `worker/` 执行 `wrangler deploy`。Wrangler 自动创建或更新 Worker、类迁移及 Custom Domain。部署输出只暂存于运行器，错误按权限、域名或部署失败分类。GitHub 日志不输出原始令牌、账户 ID 或 Wrangler 调试日志。
 5. 等待 HTTPS 证书就绪，检查 `/health` 后，通过真实域名创建临时公网房间，运行内置卡包和自定义模组双端对局。全部成功后才部署 Pages 产物。缺少密钥、域名未就绪或真实 WSS 验证失败都会阻止客户端发布。临时构建产物和公开 Release 的用途不同。
 6. Pages 部署后，再由独立运行器确认线上版本，使用系统证书信任链加载正式站点，分别用 Wasm 和 JavaScript 客户端与原生端完成 WSS 对战、刷新重连和再战。该步骤不接触部署凭据。
-7. 正式站实测与 Android 签名校验都通过后，发布任务从 `pubspec.yaml` 读取版本号。以 `1.13.0+24` 为例，GitHub 正式发布标签为 `v1.13.0`，设为 Latest，附上 `LSCards-arm64-v8a.apk` 和 `SHA256SUMS.txt`。若存在 `docs/releases/v1.13.0.md` 就采用该文件，否则由 GitHub 生成说明。已有版本不会覆盖，发布新版时同时更新版本号、构建号和应用内版本显示。
+7. 正式站实测与 Android 签名校验都通过后，发布任务从 `pubspec.yaml` 读取版本号。以 `1.16.0+27` 为例，GitHub 正式发布标签为 `v1.16.0`，设为 Latest，附上 `LSCards-arm64-v8a.apk` 和 `SHA256SUMS.txt`。「信号群岛」的 `relay.kpack`、`relay.lscard`、`relay.ls`、`relay.txt`，中日三份模组与「夜航信标」的 `buoy.kpack`、`buoy.lscard`、`buoy.json`、`buoy.txt` 单独附上。CI 检查 APK 和网页构建只携带基础包。若存在 `docs/releases/v1.16.0.md` 就采用该文件，否则由 GitHub 生成说明。已有版本不会覆盖，发布新版时同时更新版本号、构建号和应用内版本显示。
 
 修改 Durable Object 类时保留已部署的迁移标签，新增迁移使用新标签。变更消息结构时保持已发行客户端兼容，破坏性变化要单独提升房间协议版本。不要为更新服务端重写历史回放。
 
 ### 用已发布的 APK 复测正式网页
 
-在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写正式版本标签，例如 `v1.13.0`。也可把对应的 Release 标签存入环境变量 `TAG`，从仓库目录运行以下命令。
+在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写正式版本标签，例如 `v1.16.0`。也可把对应的 Release 标签存入环境变量 `TAG`，从仓库目录运行以下命令。
 
 ```sh
 gh workflow run android-crossplay.yml --ref main -f release="$TAG"
 ```
 
-[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对正式发布状态、SHA-256、APK 签名、arm64-v8a 原生库、包名和 Pages 的版本号、构建号。随后在全新的 Android 模拟器上检查 ARM64 支持，通过原生桥运行正式包，并核对安装后选用的 ABI。默认用 Android 15，也可指定 `-f android_api=34` 使用 Android 14。测试会从无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。实测结果见[1.13.0 验证记录](VALIDATION.md#1130-模组与阵营附加包)，其中包括 [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52196109984/job/161406847501) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52196118953/job/161406879322) 的完整联机步骤。
+[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对正式发布状态、SHA-256、APK 签名、arm64-v8a 原生库、包名和 Pages 的版本号、构建号。随后在全新的 Android 模拟器上检查 ARM64 支持，通过原生桥运行正式包，并核对安装后选用的 ABI。默认用 Android 15，也可指定 `-f android_api=34` 使用 Android 14。测试会从无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。构建号 26 验证计数模板和规则文本。从构建号 27 起，在同一台模拟器打开高级编辑器，向空白脚本输入 `on deploy {trace(4);}`，确认编译通过后，依次试算出牌和结束回合。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。本次结果见[1.16.0 验证记录](VALIDATION.md#1160-卡牌编程词条库与最后一击)，其中包括 [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52356254664/job/161936389746) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52356247179/job/161936359416) 的完整联机与编辑器验收步骤。
 
 ### Android 游戏分类与全屏
 
@@ -95,11 +95,18 @@ python3 -m venv /tmp/lscards-qa
 /tmp/lscards-qa/bin/pip install playwright==1.62.0
 tool/with_worker.sh /tmp/lscards-qa/bin/python tool/test_web_pair.py
 tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/custom_room.py
+tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/custom_room.py --buoy
+dart tool/script_reference.dart --check
+dart tool/example_script.dart
+dart tool/verify.dart docs/examples/relay.kpack
+/tmp/lscards-qa/bin/python test/browser/scripts.py
+tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/custom_room.py --relay
+/tmp/lscards-qa/bin/python test/browser/rules.py
 tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/opening_resume.py
 /tmp/lscards-qa/bin/python test/browser/faction_icon.py
 ```
 
-第二个脚本让两个独立浏览器会话分别从模组工坊导入示例包和联合卡组，检查规则不一致时的拒绝、恢复房间和独立战绩。第三个脚本在两个渲染器中上传阵营图标、检查导出的 PNG、重载后直接保存新卡，也可追加 `--published` 对正式站执行。需要验证同站点升级时，传入已构建的 1.4.1 网页目录。脚本在临时目录中切换静态资源，旧构建和开发者个人浏览器数据均保持原样。
+`custom_room.py` 让两个独立浏览器会话从模组工坊导入示例包和联合卡组，检查规则不一致时的拒绝、恢复房间和独立战绩。加上 `--buoy` 后双方改用「夜航信标」并分别出牌。`--relay` 运行信号群岛，检查跨端出牌、重连、双方状态哈希和总部被击毁到回房间的显示顺序。`scripts.py` 在两种网页构建中编写、试算、导出再导入脚本，创建共享词条，重载后检查卡包内容。`rules.py` 检查模板、无效参数、规则文本、撤回、重做、试算和导出。`faction_icon.py` 在两个渲染器中上传阵营图标、检查导出的 PNG、重载后直接保存新卡，也可追加 `--published` 对正式站执行。需要验证同站点升级时，传入已构建的 1.4.1 网页目录。脚本在临时目录中切换静态资源，旧构建和开发者个人浏览器数据均保持原样。
 
 ```sh
 tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/upgrade.py /path/to/1.4.1/build/web
@@ -107,13 +114,22 @@ tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/upgrade.py /path/to/
 
 浏览器脚本还需要 Python 3.11 及以上版本、OpenSSL 与系统安装的 Chromium 或 Chrome。可设置 `CHROME_EXECUTABLE`。脚本仅在自己的临时浏览器进程里将测试域名映射到回环接口，使用专用证书公钥指纹。结束后删除临时目录。生产客户端测试使用系统信任链。
 
+### 发布后验收
+
 ```sh
 curl -fsS https://lscards-api.wd-fz.org/health
-LSCARDS_WORKER=wss://lscards-api.wd-fz.org dart test -r expanded test/core/friends_test.dart --name 'real Worker'
+LSCARDS_WORKER=wss://lscards-api.wd-fz.org dart test -r expanded test/core/friends_test.dart --name 'real Worker|^Worker 词条脚本发报'
 LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python tool/test_web_pair.py
 LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python test/browser/custom_room.py
+LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python test/browser/custom_room.py --buoy
+/tmp/lscards-qa/bin/python test/browser/scripts.py --published
+/tmp/lscards-qa/bin/python test/browser/battle_audio.py --published --rounds 3
+LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python test/browser/custom_room.py --relay
+/tmp/lscards-qa/bin/python test/browser/rules.py --published
 LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python test/browser/opening_resume.py
 ```
+
+`battle_audio.py --published --rounds 3` 在正式站的两种客户端分别进入「越过哨线」三次，用岬角岸炮攻击赤石要塞。它记录「最后一击」到「训练完成」之间的用时和帧回调，检查中间至少有一次绘制机会，另从 Web Audio 检查实际输出。计时包含当前设备的渲染开销。
 
 ## 故障处理
 

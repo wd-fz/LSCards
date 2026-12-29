@@ -31,7 +31,7 @@ class TrainingScreen extends ConsumerStatefulWidget {
 
 class _TrainingScreenState extends ConsumerState<TrainingScreen> {
   late final resources = ref.read(resourcesProvider);
-  late final builtIn = ref.read(deskProvider).builtIn;
+  late final builtIn = ref.read(deskProvider).trainingPack;
   late final course = TrainingLesson.load(builtIn, resources.store);
 
   @override

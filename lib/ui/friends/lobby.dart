@@ -17,6 +17,7 @@ class _RoomState extends State<_Room> {
   late Deck? _chosen = _decks.firstOrNull;
   int? _seenRound;
   bool _wasFinished = false;
+  PlaySession? _animating;
   bool get _post => room.betweenRounds;
   bool get _voted => room.votes.contains(room.seat);
   bool get _canPick =>
@@ -102,18 +103,26 @@ class _RoomState extends State<_Room> {
   @override
   Widget build(BuildContext context) {
     final game = room.session;
-    if (game != null) {
+    if (game != null && (!game.finished || identical(game, _animating))) {
       return Stack(
         fit: StackFit.expand,
         children: [
           BattleScreen(
             key: ObjectKey(game),
             session: game,
-            roomResult: _roomPage,
+            onFinalAnimation: (playing) {
+              if (mounted && identical(game, room.session)) {
+                setState(() => _animating = playing ? game : null);
+              }
+            },
             pack: desk.pack,
             localHost: widget.server != null,
             friendLan: _local,
-            connected: room.live && room.problem != 'desync',
+            // The server may already be back in the lobby. This is a local
+            // finishing animation, so don't cover it with a reconnect banner.
+            connected:
+                identical(game, _animating) ||
+                (room.live && room.problem != 'desync'),
             connectionBanner: Material(
               color: Tone.high,
               child: Padding(
@@ -153,17 +162,13 @@ class _RoomState extends State<_Room> {
               ReplayScreen(pack: desk.pack, timeline: timeline, startAt: frame),
             ),
           ),
-          if (!_post && (room.problem == 'desync' || room.problem == 'hash'))
+          if (room.problem == 'desync' || room.problem == 'hash')
             Positioned.fill(
               child: Material(color: const Color(0xc70a1415), child: _status()),
             ),
         ],
       );
     }
-    return _roomPage();
-  }
-
-  Widget _roomPage() {
     return PopScope<bool>(
       canPop: false,
       onPopInvokedWithResult: (popped, _) {

@@ -243,7 +243,6 @@ final class AnimationDirector extends ChangeNotifier {
     bool reduce = false,
     void Function(GameEvent)? onCue,
     void Function(BattleCue)? onEffect,
-    void Function(double pan)? onCollapse,
   }) async {
     if (_locked || _disposed) {
       throw StateError('Animation director unavailable');
@@ -323,9 +322,7 @@ final class AnimationDirector extends ChangeNotifier {
             live &&
             changes.isNotEmpty &&
             (e.type == EventType.order || e.type == EventType.deploy);
-        if (!reduce && !grouped && !covered && !resumed && !cue.finale) {
-          onEffect?.call(cue);
-        }
+        if (!reduce && !grouped && !covered && !resumed) onEffect?.call(cue);
         final duration = !reveal
             ? cue.durationMs
             : e.type == EventType.reveal
@@ -335,24 +332,7 @@ final class AnimationDirector extends ChangeNotifier {
         _clock.duration = Duration(milliseconds: duration ~/ (quick ? 2 : 1));
         _clock.value = 0;
         notifyListeners();
-        if (cue.finale && onCollapse != null) {
-          void impact() {
-            if (_clock.value < BattleCue.collapseAt) return;
-            _clock.removeListener(impact);
-            if (!_disposed && !_skip) onCollapse(cue.pan);
-          }
-
-          _clock.addListener(impact);
-          try {
-            await _clock.forward().orCancel;
-          } finally {
-            _clock.removeListener(impact);
-          }
-        } else {
-          await _clock.forward().orCancel;
-        }
-        // The result sting belongs to the score screen, after the HQ falls.
-        if (cue.finale && !_skip && !_disposed) onEffect?.call(cue);
+        await _clock.forward().orCancel;
       }
       if (!_skip && !_disposed && best != null) onEffect?.call(best);
     } on TickerCanceled {

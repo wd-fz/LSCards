@@ -56,6 +56,7 @@ final class MatchLog {
         pk36 is! int ||
         pk36 < 0 ||
         pk36 > count ||
+        edition != 5 && pk36 != 0 ||
         capped != null && (capped is! int || edition == 2 || edition == 4) ||
         prior != null &&
             (edition == 2 ||
@@ -176,6 +177,9 @@ final class ReplayTimeline {
                     log.rulesRevision != 4 &&
                     !preAlly) ||
                 log.rulesHash != recorded?.rulesHash)) ||
+        log.pk36Through < 0 ||
+        log.pk36Through > log.actions.length ||
+        log.rulesRevision != 5 && log.pk36Through != 0 ||
         cappedCount < 0 ||
         cappedCount > log.actions.length ||
         log.cappedThrough != null &&

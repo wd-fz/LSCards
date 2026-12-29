@@ -6,16 +6,20 @@ import '../models/cards.dart';
 import '../models/match.dart';
 import '../models/types.dart';
 import '../tcte/budget.dart';
+import '../script/board.dart';
+import '../script/language.dart';
 import '../tcte/nodes.dart';
 import 'credits.dart';
 import 'development.dart';
 import '../models/maneuver.dart';
 import 'exchange.dart';
+import 'filters.dart';
 import 'legal.dart';
 import 'random.dart';
 import 'view.dart';
 
 part 'combat.dart';
+part '../script/actions.dart';
 part 'campaign.dart';
 part 'orders.dart';
 part 'battalion.dart';
@@ -23,6 +27,11 @@ part 'operations.dart';
 part 'signals.dart';
 part 'conversion.dart';
 part '../tcte/interpreter.dart';
+part '../tcte/values.dart';
+part '../tcte/advanced_effects.dart';
+part '../tcte/observers.dart';
+part '../tcte/schedules.dart';
+part '../tcte/trace.dart';
 
 typedef Loadout = ({String faction, List<String> cards});
 
@@ -175,6 +184,7 @@ final class GameEngine {
     GameAction action, {
     bool allowOffTurnResign = false,
     bool replayOldPk36 = false,
+    List<RuleTrace>? trialTrace,
   }) {
     Transition rejected(String code) => Transition(state, [
       GameEvent(EventType.error, side: actor, code: code),
@@ -198,6 +208,7 @@ final class GameEngine {
       rules,
       ExecutionBudget(maxDepth: maxDepth, steps: maxSteps),
       _creditRules,
+      trialTrace,
       replayOldPk36,
     );
     try {
@@ -227,9 +238,11 @@ final class _Resolution {
     this.rules,
     this.budget,
     this.creditRules,
+    this.trace,
     this.replayOldPk36,
   );
   final bool replayOldPk36;
+  final List<RuleTrace>? trace;
   final CreditRules creditRules;
   bool get legacy => creditRules == CreditRules.v2;
   int _pendingCounter = 0;
@@ -391,30 +404,25 @@ final class _Resolution {
           );
         }
         closeCampaignTurn(side);
+        clearLimits();
+        expireRules();
         begin(side.other);
       case Resign():
         win(side.other);
     }
   }
 
-  void win(Side side, {int? target, int? source, String? cardId}) {
+  void win(Side side) {
     if (finished) return;
     s = s.copyWith(phase: Phase.finished, winner: side);
-    // Only a destroyed HQ has a target. Concessions and alternate wins don't.
-    events.add(
-      GameEvent(
-        EventType.victory,
-        side: side,
-        target: target,
-        source: source,
-        cardId: cardId,
-      ),
-    );
+    events.add(GameEvent(EventType.victory, side: side));
   }
 
   void turnTriggers(Side side, Trigger trigger) {
     // 只处理阶段开始时还在场的单位。新召唤的单位不能重复插队。
-    for (final original in s.pieces.where((p) => p.owner == side)) {
+    final present = s.pieces;
+    scheduled(trigger, side, 0);
+    for (final original in present.where((p) => p.owner == side)) {
       if (finished) return;
       final unit = s.piece(original.uid);
       if (unit != null &&
@@ -467,6 +475,8 @@ final class _Resolution {
         GameEvent(EventType.immunity, side: side, target: u.uid, value: 0),
       );
     }
+    scheduled(Trigger.refill, side, 0);
+    if (finished) return;
     openCampaignTurn(side, grew: capacity > p.capacity);
     if (finished) return;
     if (s.turn > 2) draw(side, 1, 0);
@@ -481,7 +491,10 @@ final class _Resolution {
 
   Piece boost(Piece unit, int power, int defense, {String? code}) {
     final changed = unit.boost(
-      activeRule(rules, unit, Maneuver.puppet) ? 0 : power,
+      (activeRule(rules, unit, Maneuver.puppet) ||
+              passiveOn(rules, unit, Passive.fixedAttack))
+          ? 0
+          : power,
       defense,
     );
     replace(changed);
@@ -552,13 +565,19 @@ final class _Resolution {
         : selected > action.index
         ? selected - 1
         : selected;
+    // Only the preview may fall back to the printed cost. Paying a broken
+    // scripted price must reject the entire action and report its source.
+    final price = inHand(
+      rules,
+      s,
+      side,
+      card.id,
+      budget: budget,
+      logger: trace == null ? null : (b) => scriptLogger(card, b, 'price'),
+    ).cost;
     player(side, p.withoutCard(action.index));
     // 反制的扣费与退款不写入公共事件。己方从自己的视角读取余额。
-    pay(
-      side,
-      inHand(rules, s, side, card.id).cost,
-      concealed: card.kind == CardKind.counter,
-    );
+    pay(side, price, concealed: card.kind == CardKind.counter);
     if (card.kind == CardKind.order && p.count('discount') > 0) {
       track(side, 'discount', 0);
     }
@@ -575,7 +594,11 @@ final class _Resolution {
     // 反制还未入列时，在反应窗口内也要对对手隐藏这笔支付。
     if (card.kind == CardKind.counter) _pendingCounter = card.cost;
     // 先支付并离手，再进入反制窗口。被取消的卡直接进弃牌区。
-    final cancelled = interrupt(Trigger.enemyPlay, card: card);
+    final cancelled = interrupt(
+      Trigger.enemyPlay,
+      card: card,
+      scriptTarget: action.target == null ? null : s.piece(action.target!),
+    );
     _pendingCounter = 0;
     // 指令先亮牌。未被取消时，先播完反制，再在棋盘上表现原指令。
     if (card.kind == CardKind.order) {
@@ -604,6 +627,7 @@ final class _Resolution {
         player(side, now.armFrom(p, action.index));
       case CardKind.order:
         discard(side, card.id);
+        final audience = s.pieces;
         execute(
           card,
           Trigger.deploy,
@@ -616,6 +640,14 @@ final class _Resolution {
             option: action.option,
           ),
           0,
+        );
+        announce(
+          Trigger.allyOrder,
+          Trigger.enemyOrder,
+          side,
+          0,
+          card: card,
+          audience: audience,
         );
       default:
         deploy(
@@ -650,6 +682,7 @@ final class _Resolution {
       return;
     }
     slot = min(slot, count);
+    final audience = s.pieces;
     var unit = Piece.deploy(s.nextUid, side, card, slot, legacy: legacy);
     if (lane == Lane.front) {
       if (s.front == null) {
@@ -658,7 +691,15 @@ final class _Resolution {
       unit = unit.copyWith(lane: lane);
     }
     // 召唤多个单位时依次入场。前一个已在队形中，后一个可以计入它。
-    final resistance = resistanceEntry(s.pieces, side, card);
+    final entry = entryDefense(
+      s.pieces,
+      side,
+      card,
+      rules: rules,
+      budget: budget,
+      depth: depth,
+      logger: trace == null ? null : (b) => scriptLogger(card, b, 'entry'),
+    );
     final n = legacy && unit.has(Trait.mountain)
         ? s.pieces.where((p) => p.owner == side && p.has(Trait.mountain)).length
         : mountainBonus(rules, s.pieces, side, card);
@@ -677,23 +718,23 @@ final class _Resolution {
       ),
     );
     if (n > 0) unit = boost(unit, n, n, code: Trait.mountain.name);
-    if (resistance.defense > 0) {
-      unit = boost(unit, 0, resistance.defense, code: Trait.resistance.name);
-    } else if (resistance.damage > 0) {
-      // 抵抗自伤按能力伤害结算，和受伤、亡计、死亡补位共用一次事务。
-      hits(
-        [(unit, resistance.damage, unit)],
-        depth + 1,
-        ignoreArmor: true,
-        fixed: true,
+    if (entry > 0) {
+      unit = boost(
+        unit,
+        0,
+        entry,
+        code: card.resistance > 0 ? Trait.resistance.name : null,
       );
+    } else if (entry < 0) {
+      // 抵抗自伤按能力伤害结算，和受伤、亡计、死亡补位共用一次事务。
+      hits([(unit, -entry, unit)], depth + 1, ignoreArmor: true, fixed: true);
       if (finished) return;
       final live = s.piece(unit.uid);
       if (live == null || live.cardId != card.id) return;
       unit = live;
     }
     if (card.resistance > 0) {
-      onResistance(side, depth + 1);
+      onResistance(side, depth + 1, source: unit);
       if (finished || s.piece(unit.uid) == null) return;
       unit = s.piece(unit.uid)!;
     }
@@ -705,6 +746,14 @@ final class _Resolution {
       held: held,
       option: option,
       depth: depth + 1,
+    );
+    announce(
+      Trigger.allyDeploy,
+      Trigger.enemyDeploy,
+      side,
+      depth,
+      source: unit,
+      audience: audience,
     );
   }
 }

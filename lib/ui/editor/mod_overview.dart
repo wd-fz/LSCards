@@ -30,6 +30,11 @@ class _OverviewState extends _Page<_ModOverview> {
     if (mounted) notice(context, context.tr('mod.saved'));
   }
 
+  Future<void> _keywords() => run(() async {
+    final edited = await manageKeywords(context, _pack);
+    if (edited != null && mounted) await _save(edited);
+  });
+
   Future<void> _profile() => run(() async {
     final changed = await modForm(context, builtInPack, original: _pack);
     if (changed != null && mounted) await _save(changed);
@@ -125,6 +130,12 @@ class _OverviewState extends _Page<_ModOverview> {
                       onPressed: () => _cards(),
                       icon: const Icon(Icons.style_outlined, size: 19),
                       label: Text(context.tr('mod.cards')),
+                    ),
+                    OutlinedButton.icon(
+                      key: const ValueKey('mod-keywords'),
+                      onPressed: _keywords,
+                      icon: const Icon(Icons.label_outline_rounded, size: 19),
+                      label: const Text('词条库'),
                     ),
                     Text(
                       context.tr('mod.collectible', mainCards),

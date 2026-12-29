@@ -331,47 +331,187 @@ void _recoveryTests(KPack Function() load, String? endpoint) {
       );
     }
 
-    test('$transport 部署选择同步至对手，断线后复现相同结果', () async {
-      final source = expandedCatalog();
-      final unit = source.rules['china.sabre'];
-      final pack = source.change({
-        'rules/cards.json': jsonBytes([
-          for (final c in source.rules.cards.values)
-            if (c.collectible && (c.faction == 'tide' || c.faction == 'ridge'))
-              unit
-                  .copyWith(
-                    id: c.id,
-                    cost: 1,
-                    faction: c.faction,
-                    rarity: c.rarity,
-                  )
-                  .toJson()
-            else
-              c.toJson(),
-        ]),
-      });
-      final pair = await selectionPair(pack);
-      final a = pair.a, b = pair.b;
-      for (var i = 1; i <= 2; i++) {
-        final player = a.session!.active == Side.a ? a : b;
-        expect((await player.session!.submit(Mulligan())).accepted, isTrue);
-        await waitFor(a, () => a.sequence == i);
-        await waitFor(b, () => b.sequence == i);
-      }
-      final actor = a.session!.active == Side.a ? a : b;
-      final result = await actor.session!.submit(
-        const Play(0, slot: 0, option: 'attack'),
+    test('$transport 词条脚本发报、重复帧、重连、总部被击毁和逐步回放', () async {
+      final mod = KPack.decode(
+        File('docs/examples/relay.kpack').readAsBytesSync(),
       );
-      expect(result.accepted, isTrue);
-      for (final client in [a, b]) {
-        await waitFor(client, () => client.sequence == 3);
-        client.resync();
-        await waitFor(client, () => client.live);
-        expect(client.session!.view!.piece(3)!.attack, 5);
-        expect(client.sequence, 3);
+      final deck = presets(mod, strict: true).single;
+      final pack = load().withMod(mod);
+      final pair = await _playing(pack, worker, east: deck, west: deck);
+      final a = pair.a, b = pair.b;
+      var synced = false;
+      final played = <Side>{};
+      while (!a.session!.finished) {
+        final seq = a.sequence + 1;
+        expect(seq, lessThan(60));
+        final side = a.session!.active;
+        final actor = side == Side.a ? a : b;
+        final peer = side == Side.a ? b : a;
+        final view = actor.session!.view!;
+        final plays = view.legal
+            .whereType<Play>()
+            .where(
+              (p) => pack.rules[view.hand[p.index]].kind != CardKind.counter,
+            )
+            .toList();
+        int points(Play p) =>
+            pack.rules[view.hand[p.index]].keywords['radio'] ?? 1;
+        plays.sort((x, y) => points(y).compareTo(points(x)));
+        final GameAction move = view.phase == Phase.mulligan
+            ? Mulligan()
+            : plays.firstOrNull ?? const EndTurn();
+        if (move is Play) {
+          played.add(side);
+          if (!synced) pair.guest.repeat = 'commit';
+        }
+        final outcome = await actor.session!.submit(move);
+        expect(
+          outcome.accepted,
+          isTrue,
+          reason:
+              '$seq ${move.toJson()} ${outcome.error} ${actor.status} ${actor.problem}',
+        );
+        await waitFor(a, () => a.sequence == seq);
+        await waitFor(b, () => b.sequence == seq);
+        expect(a.stateHash, b.stateHash);
+        if (move is Play && !synced) {
+          expect(actor.session!.view!.me.marks['信号'], greaterThan(0));
+          expect(
+            peer.session!.view!.opponent.marks,
+            actor.session!.view!.me.marks,
+          );
+          peer.resync();
+          await waitFor(peer, () => peer.live);
+          await waitFor(actor, () => actor.live);
+          expect(peer.sequence, seq);
+          expect(a.stateHash, b.stateHash);
+          synced = true;
+        }
+        // Respect the room's per-socket burst limit during automated play.
+        await Future<void>.delayed(const Duration(milliseconds: 135));
       }
-      expect(a.stateHash, b.stateHash);
-    });
+      expect(played, Side.values.toSet());
+      expect(a.saveFailed || b.saveFailed, isFalse);
+      expect(b.session!.view!.winner, a.session!.view!.winner);
+      expect(synced, isTrue);
+      expect(
+        a.session!.view!.pieces.any(
+          (u) =>
+              u.health <= 0 &&
+              pack.rules[u.cardId].kind == CardKind.headquarters,
+        ),
+        isTrue,
+      );
+      final result = a.session!.review().winner;
+      expect(b.session!.review().winner, result);
+      await a.close(leave: true);
+      await b.close(leave: true);
+      final left = (await a.vault.stats()).recent.single;
+      final right = (await b.vault.stats()).recent.single;
+      expect(left.code, right.code);
+      expect(
+        ReplayTimeline.verify(pack, MatchLog.decode(left.code)).winner,
+        result,
+      );
+    }, timeout: const Timeout(Duration(seconds: 115)));
+
+    for (final mode in ['原始专属', '工坊自定义', '公式与筛选']) {
+      final advanced = mode != '原始专属';
+      test('$transport 部署选择同步至对手，断线后复现相同结果 · $mode', () async {
+        final source = advanced ? load() : expandedCatalog();
+        final unit = advanced
+            ? CardDef(
+                id: 'trial',
+                faction: 'tide',
+                kind: CardKind.infantry,
+                health: 3,
+                attack: 2,
+                abilities: [
+                  Ability(Trigger.deploy, [
+                    const Effect(EffectType.draw),
+                  ], branch: Branch.choice),
+                  Ability(
+                    Trigger.deploy,
+                    [
+                      if (mode == '公式与筛选') ...[
+                        const Effect(
+                          EffectType.mark,
+                          key: '补给',
+                          amountFrom: Formula(
+                            Metric.units,
+                            where: CardFilter(kind: CardKind.infantry),
+                            offset: 1,
+                          ),
+                        ),
+                        const Effect(
+                          EffectType.buff,
+                          amountFrom: Formula(
+                            Metric.marks,
+                            key: '补给',
+                            offset: 1,
+                          ),
+                        ),
+                        const Effect(
+                          EffectType.pieceMark,
+                          key: '推进',
+                          amount: 2,
+                        ),
+                      ] else ...[
+                        const Effect(EffectType.buff, amount: 3),
+                        const Effect(EffectType.mark, key: '补给', amount: 2),
+                      ],
+                    ],
+                    branch: Branch.choice,
+                    skill: '突破',
+                  ),
+                ],
+              )
+            : source.rules['china.sabre'];
+        final pack = source.change({
+          'rules/cards.json': jsonBytes([
+            for (final c in source.rules.cards.values)
+              if (c.collectible &&
+                  (c.faction == 'tide' || c.faction == 'ridge'))
+                unit
+                    .copyWith(
+                      id: c.id,
+                      cost: 1,
+                      faction: c.faction,
+                      rarity: c.rarity,
+                    )
+                    .toJson()
+              else
+                c.toJson(),
+          ]),
+        });
+        final pair = await selectionPair(pack);
+        final a = pair.a, b = pair.b;
+        for (var i = 1; i <= 2; i++) {
+          final player = a.session!.active == Side.a ? a : b;
+          expect((await player.session!.submit(Mulligan())).accepted, isTrue);
+          await waitFor(a, () => a.sequence == i);
+          await waitFor(b, () => b.sequence == i);
+        }
+        final actor = a.session!.active == Side.a ? a : b;
+        final result = await actor.session!.submit(
+          Play(0, slot: 0, option: advanced ? 'plan.1' : 'attack'),
+        );
+        expect(result.accepted, isTrue);
+        for (final client in [a, b]) {
+          await waitFor(client, () => client.sequence == 3);
+          client.resync();
+          await waitFor(client, () => client.live);
+          expect(client.session!.view!.piece(3)!.attack, 5);
+          if (advanced) {
+            final v = client.session!.view!;
+            expect((client == actor ? v.me : v.opponent).marks, {'补给': 2});
+            if (mode == '公式与筛选') expect(v.piece(3)!.mark('mod:推进'), 2);
+          }
+          expect(client.sequence, 3);
+        }
+        expect(a.stateHash, b.stateHash);
+      });
+    }
     test('$transport 手选转换按一次提交，双方重连后复现原手牌位置', () async {
       final source = load();
       // Every starter draw in this mod exercises a selection regardless of

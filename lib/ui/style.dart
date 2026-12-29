@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'words.dart';
 
-const appVersion = '1.13.1';
+const appVersion = '1.16.1';
 
 enum ScreenSize {
   short,

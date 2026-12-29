@@ -6,6 +6,7 @@ import '../models/match.dart';
 import '../models/types.dart';
 import '../tcte/nodes.dart';
 import 'view.dart';
+import 'filters.dart';
 import 'development.dart';
 import '../models/maneuver.dart';
 
@@ -35,7 +36,13 @@ int damageAfterArmor(Piece target, int raw, {bool ignoreArmor = false}) =>
         raw - (ignoreArmor || !target.has(Trait.armor) ? 0 : target.armor),
       );
 
-int combatPower(RuleBook rules, Piece attacker, Piece target, {int bonus = 1}) {
+int combatPower(
+  RuleBook rules,
+  Piece attacker,
+  Piece target, {
+  int bonus = 1,
+  int Function(int)? roll,
+}) {
   final kind = rules[target.cardId].kind;
   var power = attacker.attack;
   if (activeRule(rules, attacker, Maneuver.partisan) &&
@@ -46,6 +53,21 @@ int combatPower(RuleBook rules, Piece attacker, Piece target, {int bonus = 1}) {
     power *= 2;
   }
   if (activeRule(rules, attacker, Maneuver.katyusha)) power += bonus;
+  if (!attacker.suppressed) {
+    final mods = rules[attacker.cardId].passives;
+    bool applies(Effect? e) =>
+        e != null &&
+        fits(e.match, rules[target.cardId], piece: target, self: attacker);
+    final multiplier = mods[Passive.combatMultiplier];
+    if (applies(multiplier)) power *= multiplier!.amount;
+    final extra = mods[Passive.combatBonus];
+    if (applies(extra)) {
+      power += extra!.amount;
+      if (roll != null && extra.defense > extra.amount) {
+        power += roll(extra.defense - extra.amount + 1);
+      }
+    }
+  }
   return power;
 }
 
@@ -59,6 +81,17 @@ int effectiveDamage(
   if (activeRule(rules, target, Maneuver.mu) ||
       !ignoreArmor && activeRule(rules, target, Maneuver.thousand)) {
     return min(amount, 1);
+  }
+  if (!target.suppressed) {
+    final mods = rules[target.cardId].passives;
+    var capped = amount;
+    if (mods[Passive.incomingLimit] case final e?) {
+      capped = min(e.amount, capped);
+    }
+    if (!ignoreArmor && mods[Passive.combatLimit] != null) {
+      capped = min(mods[Passive.combatLimit]!.amount, capped);
+    }
+    return capped;
   }
   return amount;
 }
@@ -89,7 +122,10 @@ FireEstimate estimateFire(RuleBook rules, PlayerView view, Attack attack) {
           (rules[u.cardId].maneuver != null ||
               rules[u.cardId].abilities.any(
                 (ability) => switch (ability.trigger) {
-                  Trigger.beforeAttack => u == a,
+                  Trigger.beforeAttack || Trigger.afterAttack => u == a,
+                  Trigger.passive => rules[u.cardId].hasPassive(
+                    Passive.combatBonus,
+                  ),
                   Trigger.hurt => loss > 0 && loss < u.health,
                   Trigger.death => loss >= u.health,
                   Trigger.kill =>

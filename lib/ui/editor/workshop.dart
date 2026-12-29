@@ -26,6 +26,7 @@ import 'library.dart';
 import 'preview.dart';
 import 'print_export.dart';
 import 'properties.dart';
+import 'rule_lab.dart';
 
 part 'workspace_actions.dart';
 
@@ -69,6 +70,7 @@ class Workshop extends ConsumerStatefulWidget {
 
 class _WorkshopState extends ConsumerState<Workshop> {
   late Workbench _bench;
+  TrialSetup _labSetup = const TrialSetup();
   late ModEntry? _entry;
   String? _faction;
   bool _busy = false;
@@ -131,6 +133,7 @@ class _WorkshopState extends ConsumerState<Workshop> {
 
   void _replace(Workbench bench, {bool reset = true}) {
     setState(() {
+      if (bench.id != _bench.id || reset) _labSetup = const TrialSetup();
       _bench = bench;
       if (_faction != null) _faction = draft.card.faction;
       if (reset) {
@@ -212,7 +215,8 @@ class _WorkshopState extends ConsumerState<Workshop> {
 
   final _propertiesKey = GlobalKey();
   String _section(Diagnostic d) {
-    if (d.path.isNotEmpty ||
+    if (d.code.startsWith('advanced.') ||
+        d.path.isNotEmpty ||
         const {
           'spell.empty',
           'manual.empty',
@@ -636,6 +640,7 @@ class _WorkshopState extends ConsumerState<Workshop> {
                     onChanged: _update,
                   ),
                   'effects' => Abilities(
+                    onLab: _lab,
                     draft: draft,
                     pack: pack,
                     onChanged: _update,

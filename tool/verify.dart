@@ -9,11 +9,12 @@ import 'bundled_pack.dart';
 /// Verify a .kpack and optionally finished replays from simulate.dart (JSON)
 /// or the game's copy button (LSR1). Does not write or activate a pack.
 void main(List<String> args) {
-  final expanded = args.firstOrNull == '--addons';
+  final expanded =
+      args.firstOrNull == '--mod' || args.firstOrNull == '--addons';
   if (expanded) args = args.skip(1).toList();
   if (args.isEmpty) {
     stderr.writeln(
-      'Usage: dart run tool/verify.dart [--addons] PACK [REPLAY ...]',
+      'Usage: dart run tool/verify.dart [--mod] PACK [REPLAY ...]',
     );
     exitCode = 64;
     return;
@@ -25,7 +26,7 @@ void main(List<String> args) {
       throw const FormatException('Pack size limit');
     }
     if (expanded && source.uri.pathSegments.last != 'harbor.kpack') {
-      throw const FormatException('Expected harbor.kpack for --addons');
+      throw const FormatException('Expected harbor.kpack for --mod');
     }
     final pack = expanded
         ? expandedCatalog(directory: source.parent.path)

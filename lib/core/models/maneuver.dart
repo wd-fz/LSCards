@@ -131,6 +131,32 @@ enum Maneuver {
 enum SabreChoice { guard, armor, attack }
 
 extension ManeuverTarget on Maneuver {
+  /// References in the pre-script rule set (including searches, buffs and
+  /// triggers on cards that do not themselves carry a stack). New cards use
+  /// the compiler's reference table, never another list of card names.
+  bool get usesResistance => const {
+    Maneuver.american,
+    Maneuver.armed,
+    Maneuver.cheer,
+    Maneuver.chennault,
+    Maneuver.firstArmy,
+    Maneuver.hurrah,
+    Maneuver.iSix,
+    Maneuver.incident,
+    Maneuver.kid,
+    Maneuver.light,
+    Maneuver.mao,
+    Maneuver.militia,
+    Maneuver.pk36,
+    Maneuver.redGuard,
+    Maneuver.spy,
+    Maneuver.sunan,
+    Maneuver.supervisor,
+    Maneuver.wan,
+    Maneuver.wolf,
+    Maneuver.yellowRiver,
+  }.contains(this);
+
   bool supportedBy(bool Function(String) contains) =>
       (this == Maneuver.liaison ||
           this == Maneuver.yamamoto ||

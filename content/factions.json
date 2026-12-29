@@ -38,13 +38,5 @@
   {
     "id": "dusk",
     "allyOnly": true
-  },
-  {
-    "id": "china",
-    "hq": "china.hq"
-  },
-  {
-    "id": "japan",
-    "hq": "japan.hq"
   }
 ]

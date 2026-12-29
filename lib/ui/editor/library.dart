@@ -42,6 +42,9 @@ class _CardLibraryState extends State<CardLibrary> {
                 p.name(c.id),
                 c.id,
                 p.name(c.faction),
+                p.description(c.id),
+                ...c.keywordLevels.keys,
+                c.script,
                 context.tr('kind.${c.kind.name}'),
               ].join(' ').toLowerCase().contains(_query),
         )

@@ -3,6 +3,7 @@ import 'package:lscards/core/core.dart';
 import 'package:lscards/state/animation_director.dart';
 import 'package:lscards/state/battle_cue.dart';
 import 'package:lscards/state/desk.dart';
+import 'package:lscards/state/match_controller.dart';
 import 'package:lscards/state/session.dart';
 import 'package:lscards/state/store.dart';
 import 'package:lscards/ui/battle/battle_effects.dart';
@@ -70,6 +71,154 @@ BattleEffects currentEffect(WidgetTester t) => t
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(prepareUi);
+
+  for (final mode in ['standard', 'quick', 'instant', 'skip']) {
+    testWidgets('总部被击毁先播放最后一击，结算不靠固定延时 · $mode', (t) async {
+      final input = position();
+      final game = PlaySession.sandbox(
+        base,
+        input.copyWith(
+          pieces: [
+            for (final p in input.pieces)
+              if (p.uid == 2) p.copyWith(health: 1) else p,
+          ],
+        ),
+      );
+      final store = MemoryStore();
+      await store.put('sound', 'off');
+      await store.put('animation', mode);
+      final notices = <bool>[];
+      await mount(
+        t,
+        BattleScreen(session: game, pack: base, onFinalAnimation: notices.add),
+        data: await GameResources.load(base, store),
+        viewport: const Size(1280, 800),
+      );
+      await dragTo(t, 'unit-7', 'unit-2', settle: false);
+      await t.pump();
+      expect(game.finished, isTrue);
+      expect(game.view!.winner, Side.a);
+      if (mode != 'instant') {
+        expect(by('final-result'), findsNothing);
+        final board = t.widget<BattleBoard>(find.byType(BattleBoard));
+        expect(board.interactive, isFalse);
+        expect(notices, [true]);
+        expect(find.textContaining('最后一击'), findsWidgets);
+        expect(by('action-guide'), findsNothing);
+        expect(by('waiting'), findsNothing);
+        expect(find.textContaining('获胜'), findsNothing);
+        if (mode == 'skip') {
+          await t.tap(by('skip'));
+        } else {
+          for (var i = 0; i < 30 && board.director.cue?.lethal != true; i++) {
+            await t.pump(const Duration(milliseconds: 50));
+          }
+          expect(currentEffect(t).cue.lethal, isTrue);
+          expect(currentEffect(t).cue.sound, BattleSound.breach);
+          await t.pump(Duration(milliseconds: mode == 'quick' ? 180 : 370));
+          expect(by('final-result'), findsNothing);
+          expect(by('unit-2'), findsOneWidget);
+          if (mode == 'standard') await capture(t, 'fx-final-breach');
+        }
+      }
+      await t.pumpAndSettle();
+      expect(notices, [true, false]);
+      expect(by('final-result'), findsOneWidget);
+      expect(find.byType(BattleBoard), findsNothing);
+      if (mode == 'standard') {
+        await t.tap(find.text('战报'));
+        await t.pumpAndSettle();
+        expect(find.textContaining('甲方获胜'), findsOneWidget);
+      }
+      expect(t.takeException(), isNull);
+    });
+  }
+  testWidgets('手机联机连发两次攻击，第二次击毁总部会取代旧动画，播完才回房', (t) async {
+    final s = position();
+    final controller = MatchController.sandbox(
+      base,
+      s.copyWith(
+        pieces: [
+          for (final u in s.pieces) u.uid == 2 ? u.copyWith(health: 1) : u,
+        ],
+      ),
+    );
+    addTearDown(controller.close);
+    final guest = PlaySession.online(base, controller, Side.b);
+    final room = ValueNotifier(false);
+    addTearDown(room.dispose);
+    final notices = <bool>[];
+    final store = MemoryStore();
+    await store.put('sound', 'off');
+    await mount(
+      t,
+      ValueListenableBuilder(
+        valueListenable: room,
+        builder: (_, back, child) => back ? const Text('联机房间') : child!,
+        child: BattleScreen(
+          session: guest,
+          pack: base,
+          onFinalAnimation: (active) {
+            notices.add(active);
+            room.value = !active;
+          },
+        ),
+      ),
+      data: await GameResources.load(base, store),
+      viewport: const Size(390, 844),
+    );
+
+    final director = t.widget<BattleBoard>(find.byType(BattleBoard)).director;
+    expect(
+      (await controller.dispatch(Side.a, const Attack(6, 3))).accepted,
+      isTrue,
+    );
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 32));
+    expect(director.locked, isTrue);
+    expect(
+      (await controller.dispatch(Side.a, const Attack(7, 2))).accepted,
+      isTrue,
+    );
+    await t.pump();
+    expect(guest.finished, isTrue);
+    expect(guest.view!.winner, Side.a);
+    expect(notices, [true]);
+    expect(find.text('最后一击'), findsOneWidget);
+    expect(find.text('联机房间'), findsNothing);
+    for (var i = 0; i < 30 && director.cue?.lethal != true; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    expect(director.cue?.lethal, isTrue);
+    expect(director.cue?.event.target, 2);
+    await t.pump(const Duration(milliseconds: 370));
+    expect(by('unit-2'), findsOneWidget);
+    expect(by('action-guide'), findsNothing);
+    expect(by('friend-wait'), findsNothing);
+    await capture(t, 'fx-final-phone');
+    await t.pumpAndSettle();
+    expect(notices, [true, false]);
+    expect(find.text('联机房间'), findsOneWidget);
+    expect(find.byType(BattleBoard), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('直接把总部防御设为零也演出末击，非致命削弱不会标为终局', (t) async {
+    final pieces = position().pieces;
+    final home = pieces.firstWhere((p) => p.uid == 2);
+    BattleCue cue(int delta) => BattleCue.visible(
+      GameEvent(EventType.buff, target: home.uid, defense: delta),
+      pieces,
+      base.rules,
+      Side.a,
+    );
+    expect(cue(1 - home.health).lethal, isFalse);
+    final lethal = cue(-home.health);
+    expect(lethal.lethal, isTrue);
+    expect(lethal.sound, BattleSound.breach);
+    expect(cue(-home.health - 1).lethal, isTrue);
+  });
+
   testWidgets('长按兵种图标也会打开完整卡面', (t) async {
     await mount(
       t,

@@ -32,6 +32,7 @@ class FieldPrint extends StatelessWidget {
     required this.card,
     required this.pack,
     this.live,
+    this.library,
     required this.title,
     required this.description,
     required this.mountain,
@@ -46,6 +47,7 @@ class FieldPrint extends StatelessWidget {
   final CardDef card;
   final KPack pack;
   final Piece? live;
+  final Map<String, ScriptKeyword>? library;
   final String title, description;
   final int mountain, morale;
   final ResistanceEntry? resistance;
@@ -171,6 +173,7 @@ class FieldPrint extends StatelessWidget {
                 child: cardRules(
                   context,
                   text,
+                  library: library ?? pack.rules.keywords,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: suppressed ? const Color(0xff832615) : Stock.ink,
@@ -196,7 +199,8 @@ class FieldPrint extends StatelessWidget {
           if (mountain > 0 ||
               known ||
               morale > 0 ||
-              card.resistance > 0 && resistance != null)
+              (resistance?.damage ?? 0) > 0 ||
+              (resistance?.defense ?? 0) > 0)
             Positioned(
               top: frame.art.top + 3,
               left: 8,
@@ -219,7 +223,8 @@ class FieldPrint extends StatelessWidget {
                           '+$mountain/+$mountain',
                           Tone.mint,
                         ),
-                      if (resistance case final entry? when card.resistance > 0)
+                      if (resistance case final entry?
+                          when entry.damage > 0 || entry.defense > 0)
                         _signal(
                           Icons.local_fire_department,
                           entry.defense > 0

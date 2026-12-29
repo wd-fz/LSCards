@@ -35,9 +35,9 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
   Future<void> _progressOfCourse() async {
     final r = ref.read(resourcesProvider);
     try {
-      final base = ref.read(deskProvider).builtIn;
+      final base = ref.read(deskProvider).trainingPack;
       final course = await TrainingLesson.load(base, r.store);
-      if (mounted && identical(ref.read(deskProvider).builtIn, base)) {
+      if (mounted && identical(ref.read(deskProvider).trainingPack, base)) {
         setState(() {
           _progress = course.where((l) => l.best != null).length;
           _total = course.length;
@@ -149,7 +149,7 @@ class _CommandHomeState extends ConsumerState<CommandHome> {
   Widget build(BuildContext context) {
     final desk = ref.watch(deskProvider);
     ref.listen(
-      deskProvider.select((d) => d.builtIn),
+      deskProvider.select((d) => d.trainingPack),
       (_, _) => _progressOfCourse(),
     );
     final base = desk.builtIn;
