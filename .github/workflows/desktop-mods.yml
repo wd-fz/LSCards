@@ -36,11 +36,12 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - name: Verify signed downloads, updates, rollback, copies and local recovery
+      - name: Verify signed installs, rollback, local recovery, editing and export
         shell: bash
         run: |
           set -euo pipefail
-          args=(test --no-pub -d ${{ matrix.device }} -r expanded integration_test/official_live_test.dart)
+          args=(test --no-pub -d ${{ matrix.device }} -r expanded
+            integration_test/official_live_test.dart integration_test/workshop_test.dart)
           if [[ "$RUNNER_OS" == Linux ]]; then
             LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1366x920x24" flutter "${args[@]}"
           else

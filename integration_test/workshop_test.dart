@@ -23,9 +23,10 @@ void main() {
     final store = MemoryStore();
     await store.put('sound', 'off');
     await store.put('fast', 'on');
-    final temp = await (await getTemporaryDirectory()).createTemp(
-      'lscards-it-',
-    );
+    // On a fresh macOS sandbox the cache directory may not exist yet.
+    final cache = await getTemporaryDirectory();
+    await cache.create(recursive: true);
+    final temp = await cache.createTemp('lscards-it-');
     addTearDown(() => temp.delete(recursive: true));
     final repository = PackRepository(
       NativeShelf(() async => temp),

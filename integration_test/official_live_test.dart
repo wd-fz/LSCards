@@ -27,9 +27,10 @@ void main() {
       Uint8List.sublistView(await rootBundle.load('assets/harbor.kpack')),
     );
     await Shaders.load();
-    final temp = await (await getTemporaryDirectory()).createTemp(
-      'lscards-official-',
-    );
+    // On a fresh macOS sandbox the cache directory may not exist yet.
+    final cache = await getTemporaryDirectory();
+    await cache.create(recursive: true);
+    final temp = await cache.createTemp('lscards-official-');
     addTearDown(() => temp.delete(recursive: true));
     final store = MemoryStore();
     await store.put('sound', 'off');
