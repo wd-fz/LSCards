@@ -74,8 +74,23 @@ def play_legacy(tab, version):
     tab.expect('指挥点 5/3')
     drag(p, '扩建码头')
     tab.expect('指挥点 3/4')
+    # The HUD can update before the newly drawn fighter has finished
+    # moving into the hand. Drag its final position, then verify the cost
+    # and that the deployed unit is actionable before aiming at the HQ.
+    fighter = find(p, '银鸥战斗机.*2 费')
+    fighter.wait_for(state='visible')
+
+    def settled():
+        before = fighter.bounding_box()
+        p.wait_for_timeout(350)
+        return before is not None and before == fighter.bounding_box()
+
+    tab.wait(settled, 'dealt fighter settled in hand')
+    tab.capture('legacy-drawn')
     x, y = center(p, '潮汐港')
     drag(p, '银鸥战斗机.*2 费', (x - 126, y))
+    tab.expect('指挥点 1/4')
+    find(p, '银鸥战斗机.*可以行动').wait_for(state='visible')
     drag(p, '银鸥战斗机.*可以行动', center(p, '赤石要塞'))
     tab.expect('训练完成')
     tab.wait(lambda: any('.training.v1.dock.' in key for key in records(tab)), 'solved lesson')
@@ -114,7 +129,11 @@ def exercise(previous, renderer):
             tab = Tab(browser, renderer)
             p = tab.page
             p.set_default_timeout(60000)
-            before, personal = play_legacy(tab, version)
+            try:
+                before, personal = play_legacy(tab, version)
+            except Exception:
+                tab.capture('legacy-failure')
+                raise
             print(renderer, version, 'deck, replay, checkpoint and training complete', flush=True)
             serve(latest)
             # Revalidate the deployment without clearing either browser store.

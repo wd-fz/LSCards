@@ -49,6 +49,10 @@
 
 在 Pages 项目 `lscards-mods` 的自定义域名中关联 `cards-mods.wd-fz.org`。使用 Cloudflare DNS 时，核对 `cards-mods` 的代理 CNAME 指向 `lscards-mods.pages.dev`，等域名和 TLS 验证生效。此域名无需 Worker 路由。GitHub Pages 的 `/mods/china.kpack`、`/mods/japan.kpack` 是为 1.17.3 保留的原始个人副本。CI 仍会逐字节比对这两个文件。`lscards-api.wd-fz.org` 仍由 Wrangler 的 Worker Custom Domain 管理。发布流程和诊断方法见[官方模组文档](OFFICIAL_MODS.md)。
 
+可在独立模组仓库运行 `python3 tools/check_site.py dist`，将本机已验签的发布产物与两个域名逐个对照。首次上传时如果有边缘节点暂时找不到新文件，检查会有限重试。若字节数、摘要、缓存或跨域头不一致，应排查发布文件与响应头，禁止跳过检查。
+
+### 房间服务版本兼容
+
 修改 Durable Object 类时保留已部署的迁移标签，新增迁移使用新标签。变更消息结构时保持已发行客户端兼容，破坏性变化要单独提升房间协议版本。不要为更新服务端重写历史回放。
 
 ### 用已发布的 APK 复测正式网页
@@ -59,7 +63,9 @@
 gh workflow run android-crossplay.yml --ref main -f release="$TAG"
 ```
 
-[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对正式发布状态、SHA-256、APK 签名、arm64-v8a 原生库、包名和 Pages 的版本号、构建号。随后在全新的 Android 模拟器上检查 ARM64 支持，通过原生桥运行正式包，并核对安装后选用的 ABI。默认用 Android 15，也可指定 `-f android_api=34` 使用 Android 14。测试会从无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。构建号 26 验证计数模板和规则文本。从构建号 27 起，在同一台模拟器打开高级编辑器，向空白脚本输入 `on deploy {trace(4);}`，确认编译通过后，依次试算出牌和结束回合。从构建号 28 起还会在积木画布打开整数插槽、确认数值、往返切换代码和积木。从构建号 32 起，另从官方仓库安装信号群岛，在模拟器中断网冷启动，再恢复网络与下载相同版本的网页对战，检查重连和结局。邀请码只在测试进程内传递。测试不会上传界面转储或用户存档。上一版结果见[1.16.0 验证记录](VALIDATION.md#1160-卡牌编程词条库与最后一击)，其中包括 [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52356254664/job/161936389746) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52356247179/job/161936359416) 的完整联机与编辑器验收步骤。
+[验收工作流](../.github/workflows/android-crossplay.yml) 只需读取仓库内容，不使用 Cloudflare 密钥或发布权限。它先核对正式发布状态、SHA-256、APK 签名、arm64-v8a 原生库、包名和 Pages 的版本号、构建号。随后在全新的 Android 模拟器上检查 ARM64 支持，通过原生桥运行正式包，并核对安装后选用的 ABI。默认用 Android 15，也可指定 `-f android_api=34` 使用 Android 14。测试会从无障碍树查找控件并模拟触控，与 Chromium 中的正式网页联机。构建号 26 验证计数模板和规则文本。从构建号 27 起，在同一台模拟器打开高级编辑器，向空白脚本输入 `on deploy {trace(4);}`，确认编译通过后，依次试算出牌和结束回合。从构建号 28 起还会在积木画布打开整数插槽、确认数值、往返切换代码和积木。从构建号 32 起，另从官方仓库安装信号群岛，在模拟器中断网冷启动，再恢复网络与下载相同版本的网页对战，检查重连和结局。邀请码只在测试进程内传递。使用 Android 15 还会选择历史版、更新、回退、再次切换。测试不会上传界面转储或用户存档。
+
+查看 [1.18.0 版本更新和跨端联机记录](VALIDATION.md#正式-apk-与网页)。早期回归见[1.16.0 验证记录](VALIDATION.md#1160-卡牌编程词条库与最后一击)，其中包括 [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52356254664/job/161936389746) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52356247179/job/161936359416) 的完整联机与编辑器验收步骤。
 
 ### Android 游戏分类与全屏
 
@@ -118,10 +124,13 @@ dart tool/verify.dart docs/examples/relay.kpack
 tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/custom_room.py --relay
 /tmp/lscards-qa/bin/python test/browser/official_store.py
 tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/custom_room.py --relay --official
+tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/official_versions.py
 /tmp/lscards-qa/bin/python test/browser/rules.py
 tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/opening_resume.py
 /tmp/lscards-qa/bin/python test/browser/faction_icon.py
 ```
+
+`official_versions.py` 先让两位玩家安装同一份「夜航信标」并导入卡组，再让 JavaScript 玩家回退到旧版。测试要求两个文件的 SHA-256 不同、规则一致，回退前的卡组仍在。双方都要打出模组卡，并在重连前后对照操作序号与状态摘要。本地运行使用仓库中的签名样本和本地房间服务。设置 `LSCARDS_PUBLISHED=1` 时会创建短期公网房间，使用正式网站和发布目录。
 
 若有 1.17.2 或 1.17.3 的完整 Web 构建，可执行 `/tmp/lscards-qa/bin/python test/browser/official_upgrade.py /path/to/1.17.2/build/web`。脚本分别在两种渲染器创建临时配置，录入真实卡组、训练成绩、战绩和续局，替换同源网页文件，断网打开新版并继续原对局。在 1.17.3 上也会下载单国副本并比对它的安装记录。原构建和玩家数据保持原样。
 
@@ -134,6 +143,16 @@ tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/upgrade.py /path/to/
 浏览器脚本还需要 Python 3.11 及以上版本、OpenSSL 与系统安装的 Chromium 或 Chrome。可设置 `CHROME_EXECUTABLE`。脚本仅在自己的临时浏览器进程里将测试域名映射到回环接口，使用专用证书公钥指纹。结束后删除临时目录。生产客户端测试使用系统信任链。
 
 ### 发布后验收
+
+[桌面验收](../.github/workflows/desktop-mods.yml) 使用 GitHub 标准运行器分别编译原生 Linux、Windows 和 macOS 应用。此工作流只手动运行，只读仓库，不使用发布密钥。可从 Actions 页面运行，或执行 `gh workflow run desktop-mods.yml --ref main`。
+
+本机可执行下面的命令。Windows 和 macOS 分别将设备名换为 `windows` 和 `macos`。无显示器的 Linux 环境可在命令前添加 `xvfb-run -a`。
+
+```sh
+flutter test --no-pub -d linux integration_test/official_live_test.dart integration_test/workshop_test.dart
+```
+
+第一项测试需要联网访问正式模组站，从工坊下载安装历史包，写入官方版本和个人副本。随后用新的本地仓库实例验证文件。第二项检查已有工坊的制卡、沙盒试牌、导出、导入及恢复。两项测试都使用单独的临时目录，结束后自动清除，保留玩家数据。
 
 ```sh
 curl -fsS https://lscards-api.wd-fz.org/health
@@ -148,6 +167,7 @@ LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python test/browser/custom_room.py --buo
 LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python test/browser/custom_room.py --relay
 /tmp/lscards-qa/bin/python test/browser/official_store.py --published
 LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python test/browser/custom_room.py --relay --official
+LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python test/browser/official_versions.py
 /tmp/lscards-qa/bin/python test/browser/rules.py --published
 LSCARDS_PUBLISHED=1 /tmp/lscards-qa/bin/python test/browser/opening_resume.py
 ```
