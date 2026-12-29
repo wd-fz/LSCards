@@ -6,6 +6,9 @@ import '../deck/deck.dart';
 import '../deck/library.dart';
 import '../deck/presets.dart';
 import '../pack/kpack.dart';
+import '../pack/official_catalog.dart';
+import 'friend_vault.dart';
+import 'official_store.dart';
 import 'match_controller.dart';
 import 'mod_download.dart';
 import 'pack_shelf.dart';
@@ -43,7 +46,7 @@ final class GameResources {
     var failed = false;
     KPack? selected;
     try {
-      selected = await repo.read();
+      selected = await repo.read(builtIn: base);
       active ??= selected;
       if (selected != null && repo.activeLegacy) {
         await _migrateLegacy(store, repo.activeSlot!, selected);
@@ -317,6 +320,61 @@ final class DeskController extends Notifier<Desk> {
     final base = state.builtIn;
     final pack = await _repo.select(slot, builtIn: base);
     if (ref.mounted) await refresh(pack: pack ?? base);
+  }
+
+  Future<OfficialInstall> installOfficial(OfficialDownload download) async {
+    final item = await _repo.install(download, state.builtIn);
+    if (ref.mounted) await refresh();
+    return item;
+  }
+
+  Future<void> selectOfficial(OfficialInstall item) async {
+    final pack = await _repo.selectOfficial(item, state.builtIn);
+    if (ref.mounted) await refresh(pack: pack);
+  }
+
+  Future<ModEntry> copyOfficial(OfficialInstall item) async {
+    final original = await _repo.openOfficial(item, builtIn: state.builtIn);
+    return addMod(original);
+  }
+
+  Future<void> uninstallOfficial(OfficialInstall item) async {
+    final repo = _repo;
+    if (repo.activeInstall?.key == item.key) throw OfficialIssue.active;
+    // Do not remove the last usable archive for a pending local game or
+    // a live room. Even after uninstall the scoped saves are never purged.
+    final local = ModStore(_store, item.slot);
+    final base = state.builtIn;
+    KPack? pack;
+    try {
+      pack = base.withMod(await repo.openOfficial(item, builtIn: base));
+    } on OfficialIssue {
+      // Uninstalling a damaged or incompatible blob allows a clean install.
+    }
+    if (pack != null &&
+        (await BattleVault(local, pack).hasPending() ||
+            (await FriendVault(local, pack).tickets()).isNotEmpty)) {
+      // An index entry is no proof that another copy still works. Its
+      // bytes may have been evicted, corrupted, or require a newer client.
+      var recoverable = false;
+      for (final other in repo.installed) {
+        if (other.key == item.key || other.slot != item.slot) continue;
+        try {
+          final alternate = base.withMod(
+            await repo.openOfficial(other, builtIn: base),
+          );
+          if (alternate.networkRulesHash == pack.networkRulesHash) {
+            recoverable = true;
+            break;
+          }
+        } on OfficialIssue {
+          continue;
+        }
+      }
+      if (!recoverable) throw OfficialIssue.pending;
+    }
+    await repo.uninstall(item);
+    if (ref.mounted) await refresh();
   }
 
   Future<void> deleteMod(String slot) async {

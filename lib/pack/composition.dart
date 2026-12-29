@@ -3,6 +3,11 @@ part of 'kpack.dart';
 // Only the published workshop archives may restore historic training and
 // replay patches. Never trust a user-controlled filename or package ID.
 const _historicMods = {
+  // Official 1.0.1 archives retain the historic rules, decks and lessons.
+  'a758bb176e7bd6d5bc48670f0782d4429e5f0941e85e30f53aad778d0ab62da0',
+  '2f0b8a5f3c2c47441c45bbfe285fd246a55ba95c742e9c17a64c6867f3623831',
+  'cab0a71711be4ad67b217c0c7750150ea923c4f2d6b7c2d088a359bb2b4fae77',
+  // Original 1.0.0 archives.
   '2d4bd3a012367075dac2442d598ef8b1a9d63bcd53700e4534d1add5bb6a3e69',
   'ea21624726c5370b0ae527aa3df3c6bb73f158c0b515321f6d62b73abcb8ebae',
   '606915d328be1ceb573e16d9a02525a9003059acfa16e03c4249381c0051c0a5',

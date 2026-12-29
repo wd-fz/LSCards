@@ -3,6 +3,7 @@
 Run from the repository root with the same tools as tool/test_web_pair.py.
 By default, use local workerd. LSCARDS_PUBLISHED=1 uses both deployed domains.
 Add --buoy for the rules demo, --relay for scripts, shared keywords and HQ defeat.
+Add --official to either example to use the store on both devices.
 """
 import argparse
 import json
@@ -10,6 +11,7 @@ import os
 import re
 
 from support import ROOT, Tab, start_browser
+from official_store import Fixture, install_latest
 from supply import drag
 
 
@@ -42,17 +44,20 @@ class Player(Tab):
             if msg['t'] == 'commit':
                 self.winner = msg['after'].get('winner')
 
-    def install(self, sample, name, hq, custom):
+    def install(self, sample, name, hq, custom, *, official=False):
         sample = ROOT / 'docs/examples' / (sample + '.kpack')
         deck = sample.with_suffix('.txt').read_text().strip()
-        self.button('模组工坊')
-        self.page.once('filechooser', lambda dialog: dialog.set_files(sample))
-        self.button('导入模组')
-        self.expect(name)
-        self.button('导入副本')
-        self.expect(hq)
-        self.button('启用')
-        self.expect('停用')
+        if official:
+            install_latest(self, name)
+        else:
+            self.button('模组工坊')
+            self.page.once('filechooser', lambda dialog: dialog.set_files(sample))
+            self.button('导入模组')
+            self.expect(name)
+            self.button('导入副本')
+            self.expect(hq)
+            self.button('启用')
+            self.expect('停用')
         self.home()
         self.expect(name)
         self.button('卡组构筑')
@@ -90,7 +95,7 @@ class Player(Tab):
         return False
 
 
-def exercise(browser, program=False, relay=False):
+def exercise(browser, program=False, relay=False, official=False):
     if relay:
         sample = ('relay', '信号群岛', '主灯塔', True)
         name = '灯塔接力'
@@ -105,8 +110,11 @@ def exercise(browser, program=False, relay=False):
         if relay:
             for player in (a, b):
                 player.page.add_init_script(IMPACT)
+        if official and os.environ.get('LSCARDS_PUBLISHED') != '1':
+            for player in (a, b):
+                Fixture(player)
         a.home()
-        a.install(*sample)
+        a.install(*sample, official=official)
         a.button('好友联机')
         a.button('创建房间')
         a.expect('将邀请码发给好友')
@@ -121,7 +129,7 @@ def exercise(browser, program=False, relay=False):
         b.errors.clear()
         print('mismatched pack rejected before seating', flush=True)
         b.home()
-        b.install(*sample)
+        b.install(*sample, official=official)
         b.join(code)
         b.expect(name)
         b.button('准备')
@@ -219,6 +227,9 @@ if __name__ == '__main__':
     demo = parser.add_mutually_exclusive_group()
     demo.add_argument('--relay', action='store_true', help='Script a lethal HQ hit and verify both animations')
     demo.add_argument('--buoy', action='store_true', help='Play both seats with the rule-editor sample')
+    parser.add_argument('--official', action='store_true', help='Install both seats through the signed catalog')
     args = parser.parse_args()
+    if args.official and not (args.relay or args.buoy):
+        parser.error('--official requires --relay or --buoy')
     with start_browser(live=os.environ.get('LSCARDS_PUBLISHED') == '1') as (browser, _):
-        exercise(browser, program=args.buoy, relay=args.relay)
+        exercise(browser, program=args.buoy, relay=args.relay, official=args.official)

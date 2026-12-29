@@ -195,6 +195,147 @@ def check_editor():
     print('PASS • Android workshop template, rule text and trial on both turns')
 
 
+def check_official(browser):
+    """Use the real public catalog and a clean APK/Web client for each seat."""
+    package = 'org.wd_fz.lscards'
+    version = re.search(rb'\bversionCode=(\d+)', adb('shell', 'dumpsys', 'package', package))
+    assert version, 'Installed APK has no version code'
+    if int(version[1]) < 32:
+        return
+    from official_store import install_latest, local_index
+
+    def restart():
+        adb('shell', 'am', 'force-stop', package)
+        adb('shell', 'am', 'start', '-W', '-n', package + '/.MainActivity')
+        check_startup()
+
+    def connection(expected):
+        deadline = time.monotonic() + 75
+        while time.monotonic() < deadline:
+            state = adb('shell', 'dumpsys', 'connectivity')
+            result = re.search(rb'Active default network:\s*(\S+)', state)
+            if result is not None:
+                online = result[1].lower() not in (b'none', b'null', b'-1')
+                if online == expected:
+                    return
+            time.sleep(1)
+        raise AssertionError('Emulator default network state did not change')
+
+    def active():
+        deadline = time.monotonic() + 90
+        while time.monotonic() < deadline:
+            if any('信号群岛' in row[0] for row in screen()):
+                return
+        raise AssertionError('Installed official mod was not active after restart')
+
+    restart()
+    tap('模组工坊')
+    tap('官方仓库')
+    tap('玩法')
+    tap('查看信号群岛详情')
+
+    def choose(status, number=None):
+        # Read the release number from the real picker. Never key a tap to
+        # the ZIP size, screen resolution or the catalog's current latest.
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            for text, enabled, x, y in screen():
+                match = re.search(r'v(\d+\.\d+\.\d+)\s*·\s*' + status + r'\s*·', text)
+                if enabled and match and (number is None or number == match[1]):
+                    adb('shell', 'input', 'tap', x, y)
+                    return match[1]
+        raise AssertionError('Android did not show version with status ' + status)
+
+    def activate(number):
+        tap('启用此版本')
+        find('停用')
+        find(f'已启用 信号群岛 v{number}。')
+
+    find('下载安装')
+    if os.environ.get('ANDROID_API') == '35':
+        latest = choose('最新')
+        older = choose('历史')
+        assert older != latest
+        tap('下载安装')
+        activate(older)
+        choose('使用中', older)
+        choose('最新', latest)
+        tap('更新至 ' + latest)
+        # Installing a newer file does not switch the current game.
+        activate(latest)
+        choose('使用中', latest)
+        choose('已安装', older)
+        activate(older)
+        choose('使用中', older)
+        choose('已安装', latest)
+        activate(latest)
+        print('PASS • Android version history, manual update and rollback', flush=True)
+    else:
+        tap('下载安装')
+        tap('启用此版本')
+        find('停用')
+    try:
+        adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable')
+        adb('shell', 'svc', 'wifi', 'disable')
+        adb('shell', 'svc', 'data', 'disable')
+        connection(False)
+        restart()
+        active()
+        tap('战术训练')
+        find('已完成 0 / 28')
+        print('PASS • Android cold boot with installed mod and no default network', flush=True)
+    finally:
+        adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable')
+        adb('shell', 'svc', 'data', 'enable')
+        adb('shell', 'svc', 'wifi', 'enable')
+    connection(True)
+    restart()
+    active()
+    web = Tab(browser, 'js')
+    try:
+        web.home()
+        install_latest(web)
+        assert local_index(web)['activeOfficial'].startswith('relay@')
+        web.home()
+        web.expect('信号群岛')
+        tap('好友联机')
+        tap('创建房间')
+        _, _, room = find('将邀请码发给好友')
+        invite = re.search(r'[2-9A-HJ-NP-Z]{5}-[2-9A-HJ-NP-Z]{5}',
+                           ' '.join(row[0] for row in room))
+        assert invite
+        tap('准备')
+        web.join(invite.group())
+        web.button('准备')
+        web.expect('等待房主开始对战')
+        tap('进入战场')
+        web.event('live', 0)
+        web.button('保留全部')
+        tap('保留全部')
+        web.event('commit', 1)
+        turn = web.event('commit', 2)
+        for sequence in (3, 4):
+            if turn[3] == 'a':
+                tap('结束回合')
+            else:
+                web.button('结束回合')
+            turn = web.event('commit', sequence)
+        web.home()
+        web.button('好友联机')
+        web.button('重连')
+        assert web.event('live', 4)[2:] == turn[2:]
+        web.button('对局菜单')
+        web.button('认输')
+        web.button('确认')
+        web.event('commit', 5)
+        web.expect('战败')
+        find('胜利')
+        assert not web.errors
+        print('PASS • Android and Pages JS installed 信号群岛, played and reconnected over public WSS', flush=True)
+    finally:
+        web.context.close()
+
+
 def run(browser):
     web = Tab(browser, 'wasm')
     web.home()
@@ -276,4 +417,5 @@ if __name__ == '__main__':
     adb('shell', 'am', 'start', '-W', '-n', 'org.wd_fz.lscards/.MainActivity')
     with start_browser(live=True) as (browser, _):
         run(browser)
-    check_editor()
+        check_editor()
+        check_official(browser)

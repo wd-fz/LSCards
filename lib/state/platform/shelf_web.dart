@@ -7,6 +7,8 @@ import '../pack_shelf.dart';
 external JSPromise<JSUint8Array?> _read(JSString key);
 @JS('LSCardsStorage.write')
 external JSPromise<JSAny?> _write(JSUint8Array? bytes, JSString key);
+@JS('LSCardsStorage.offlineReady')
+external JSPromise<JSBoolean> _offlineReady();
 @JS('LSCardsStorage.commit')
 external JSPromise<JSBoolean> _commit(
   JSString catalog,
@@ -29,7 +31,17 @@ Future<T> _storage<T>(Future<T> Function() action) async {
   }
 }
 
-final class _BrowserShelf implements AtomicPackShelf {
+final class _BrowserShelf implements AtomicPackShelf, OfflinePackShelf {
+  @override
+  Future<bool> get offlineReady async {
+    try {
+      return (await _offlineReady().toDart.timeout(const Duration(minutes: 3)))
+          .toDart;
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   Future<Uint8List?> read([String key = 'active']) =>
       _storage(() async => (await _read(key.toJS).toDart)?.toDart);
