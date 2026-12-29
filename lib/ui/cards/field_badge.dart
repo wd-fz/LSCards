@@ -3,73 +3,135 @@ import 'package:material_ui/material_ui.dart';
 import '../style.dart';
 import 'stock.dart';
 
-/// Dark enamel number plaques. Only changed values use a coloured backing.
-/// A corner arrow also conveys the change when colour is hard to distinguish.
+/// The number compares to the print. Damage compares to the current peak:
+/// a reinforced unit can be wounded and still have green defense.
+Color statInk(int value, int base) => value < base
+    ? const Color(0xffff7560)
+    : value > base
+    ? const Color(0xffa6e57f)
+    : Stock.ivory;
+
 class FieldStat extends StatelessWidget {
   const FieldStat.cost(this.number, {super.key, this.reserved = false})
     : cost = true,
-      raised = false,
-      wounded = false,
+      base = number,
+      maximum = number,
       headquarters = false;
-  const FieldStat.attack(this.number, {super.key, this.raised = false})
-    : cost = false,
+  const FieldStat.attack(this.number, {super.key, required this.base})
+    : maximum = number,
+      cost = false,
       reserved = false,
-      wounded = false,
       headquarters = false;
   const FieldStat.defense(
     this.number, {
     super.key,
-    this.raised = false,
-    this.wounded = false,
+    required this.base,
+    required this.maximum,
     this.headquarters = false,
   }) : cost = false,
        reserved = false;
 
-  final int? number;
-  final bool cost, raised, wounded, headquarters, reserved;
+  final int number, base, maximum;
+  final bool cost, headquarters, reserved;
+  bool get raised => number > base;
+  bool get lowered => number < base;
+  bool get wounded => number < maximum;
 
   @override
   Widget build(BuildContext context) {
     if (cost) {
       return _Number(number, color: reserved ? Stock.black : Stock.ivory);
     }
-    final color = wounded
-        ? const Color(0xff812c25)
-        : raised
-        ? const Color(0xff305625)
-        : Stock.ink;
+    final ink = statInk(number, base);
+    final wideWound = wounded && number >= 10;
     final value = Stack(
       fit: StackFit.expand,
       children: [
-        Padding(
-          padding: EdgeInsets.only(bottom: headquarters ? 4 : 0),
-          child: _Number(number),
+        if (wounded) CustomPaint(painter: _Impact(headquarters)),
+        FractionallySizedBox(
+          alignment: Alignment.topLeft,
+          widthFactor: wideWound ? .92 : 1,
+          heightFactor: headquarters
+              ? .84
+              : wideWound
+              ? .9
+              : 1,
+          child: _Number(number, color: ink),
         ),
-        if (wounded || raised)
+        if (raised || lowered && !wounded)
           FractionallySizedBox(
-            alignment: wounded ? Alignment.bottomRight : Alignment.topRight,
-            widthFactor: .36,
-            heightFactor: .36,
+            alignment: raised ? Alignment.topRight : Alignment.bottomRight,
+            widthFactor: .32,
+            heightFactor: .32,
             child: FittedBox(
               child: Icon(
-                wounded ? Icons.arrow_drop_down : Icons.arrow_drop_up,
-                color: Stock.ivory,
+                raised ? Icons.arrow_drop_up : Icons.arrow_drop_down,
+                color: ink,
               ),
             ),
           ),
       ],
     );
-    if (headquarters) return CustomPaint(painter: _Shield(color), child: value);
-    return DecoratedBox(
-      decoration: Stock.plaque(color: color, radius: 6),
-      child: value,
-    );
+    if (headquarters) {
+      return CustomPaint(painter: const _Shield(), child: value);
+    }
+    return DecoratedBox(decoration: Stock.plaque(radius: 6), child: value);
   }
 }
 
+/// Two chips cut across the enamel rim, leaving the centre clear for digits.
+/// Keep the marks fixed in card coordinates, including during a hit animation.
+class _Impact extends CustomPainter {
+  const _Impact(this.shield);
+  final bool shield;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 34, size.height / 34);
+    if (shield) {
+      canvas.translate(4, 3);
+      canvas.scale(.84);
+    }
+    final cut = Path()
+      ..moveTo(18, 34)
+      ..lineTo(25, 29)
+      ..lineTo(24, 28)
+      ..lineTo(30, 23)
+      ..lineTo(29, 21)
+      ..lineTo(34, 14)
+      ..lineTo(33, 23)
+      ..lineTo(31, 26)
+      ..lineTo(33, 26)
+      ..lineTo(27, 31)
+      ..lineTo(28, 32)
+      ..close()
+      ..moveTo(20, 30)
+      ..lineTo(29, 20)
+      ..lineTo(25, 26)
+      ..close();
+    final paint = Paint();
+    canvas.drawPath(cut.shift(const Offset(0, 1)), paint..color = Stock.paper);
+    canvas.drawPath(cut, paint..color = const Color(0xff92261b));
+    canvas.drawPath(
+      Path()
+        ..moveTo(21, 33)
+        ..lineTo(29, 26)
+        ..lineTo(27, 26)
+        ..lineTo(33, 19)
+        ..lineTo(30, 27)
+        ..close(),
+      paint..color = const Color(0xfff36342),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Impact oldDelegate) => shield != oldDelegate.shield;
+}
+
 class _Shield extends CustomPainter {
-  const _Shield(this.color);
-  final Color color;
+  const _Shield();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -82,7 +144,7 @@ class _Shield extends CustomPainter {
       ..quadraticBezierTo(38, 25, 20, 33)
       ..quadraticBezierTo(2, 25, 2, 16)
       ..close();
-    canvas.drawPath(path, Paint()..color = color);
+    canvas.drawPath(path, Paint()..color = Stock.ink);
     canvas.drawPath(
       path,
       Paint()
@@ -94,19 +156,19 @@ class _Shield extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Shield oldDelegate) => color != oldDelegate.color;
+  bool shouldRepaint(_Shield oldDelegate) => false;
 }
 
 class _Number extends StatelessWidget {
   const _Number(this.number, {this.color = Stock.ivory});
-  final int? number;
+  final int number;
   final Color color;
   @override
   Widget build(BuildContext context) => FittedBox(
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       child: Text(
-        number == null ? '–' : '$number',
+        '$number',
         style: figures(32, color: color, spacing: 0).copyWith(height: 1.03),
         textScaler: TextScaler.noScaling,
       ),

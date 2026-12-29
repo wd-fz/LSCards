@@ -8,6 +8,7 @@ import 'package:lscards/pack/card_draft.dart';
 import 'package:lscards/ui/cards/art.dart';
 import 'package:lscards/ui/cards/battle_card.dart';
 import 'package:lscards/ui/cards/card_frame.dart';
+import 'package:lscards/ui/cards/field_badge.dart';
 import 'package:lscards/ui/cards/field_print.dart';
 import 'package:lscards/ui/cards/insignia.dart';
 import 'package:lscards/ui/editor/art_templates.dart';
@@ -67,7 +68,7 @@ void main() {
       selected.value = kind;
       await t.pump();
       final art = t.getRect(find.byType(CardArt)).shift(-origin);
-      final layout = PrintLayout(kind.isUnit);
+      final layout = PrintLayout(kind);
       expect(art, layout.art);
       expect(art.top, greaterThan(layout.name.bottom));
       expect(art.bottom, layout.type.center.dy);
@@ -82,11 +83,19 @@ void main() {
               ),
             ) -
             origin,
-        layout.type.center,
+        layout.headquarters ? PrintLayout.cost.center : layout.type.center,
       );
-      if (kind != CardKind.headquarters) {
-        expect(t.getCenter(find.text('12')) - origin, PrintLayout.cost.center);
+      if (layout.headquarters) {
+        final shield = find.byType(FieldStat);
+        expect(t.widget<FieldStat>(shield).headquarters, isTrue);
+        expect(t.getRect(shield).shift(-origin), layout.type);
+        expect(find.text('8'), findsOneWidget);
+        expect(find.text('7'), findsNothing);
+        expect(find.text('10'), findsNothing);
+        expect(find.text('12'), findsNothing);
+        continue;
       }
+      expect(t.getCenter(find.text('12')) - origin, PrintLayout.cost.center);
       for (final (stat, slot) in [
         ('10', PrintLayout.action),
         ('7', PrintLayout.attack),

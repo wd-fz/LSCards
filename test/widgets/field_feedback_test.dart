@@ -5,7 +5,12 @@ import 'package:lscards/core/core.dart';
 import 'package:lscards/state/session.dart';
 import 'package:lscards/state/store.dart';
 import 'package:lscards/ui/battle/screen.dart';
+import 'package:lscards/ui/battle/selection.dart';
+import 'package:lscards/ui/battle/status.dart';
 import 'package:lscards/ui/cards/battle_card.dart';
+import 'package:lscards/ui/cards/field_badge.dart';
+import 'package:lscards/ui/cards/stock.dart';
+import 'package:lscards/ui/style.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'harness.dart';
@@ -38,6 +43,140 @@ void main() {
     );
     return session;
   }
+
+  testWidgets('总部仅有防御盾，查看、朗读、战报和拖动预估都不显示攻击或反击', (t) async {
+    final game = await open(t, 'reach');
+    final view = game.view!;
+    final hq = by('unit-2');
+    final context = t.element(hq);
+    final label = describeSource(context, base, view, const Selection.unit(2));
+    expect(label, contains('防御 3'));
+    expect(label, isNot(contains('攻 0')));
+    final log = describeEvents(context, base, view, null, [
+      const GameEvent(EventType.buff, target: 2, value: 0, defense: 2),
+    ]);
+    expect(log.single, endsWith('防御 +2'));
+    void checkShield(Finder face) {
+      final shield = t.widget<FieldStat>(
+        find.descendant(of: face, matching: find.byType(FieldStat)),
+      );
+      expect(shield.headquarters && shield.wounded && shield.lowered, isTrue);
+      expect(shield.number, 3);
+    }
+
+    checkShield(hq);
+    await click(t, 'unit-2');
+    expect(t.widget<Text>(by('live-stats')).data, '防御 3');
+    expect(find.textContaining('基础攻防'), findsNothing);
+    await capture(t, 'hq-inspection');
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    await t.longPress(hq);
+    await t.pumpAndSettle();
+    checkShield(by('enlarged-card'));
+    await click(t, 'enlarged-card');
+    final drag = await beginDrag(t, 'unit-3');
+    final tag = by('estimate-2');
+    expect(find.descendant(of: tag, matching: find.text('-3')), findsOneWidget);
+    expect(
+      find.descendant(of: tag, matching: find.byType(Text)),
+      findsOneWidget,
+    );
+    await drag.cancel();
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('小牌和大牌对照印刷值着色，伤痕随防御损失和修复变化', (t) async {
+    final tank = Piece.deploy(
+      3,
+      Side.a,
+      base.rules['ridge.basalt'],
+      0,
+      fresh: false,
+    );
+    final hit = tank.copyWith(health: tank.health - 3);
+    final reinforced = tank.boost(1, 3);
+    final hq = Piece.deploy(1, Side.a, base.rules['ridge.hq'], 1);
+    final states = [
+      ('修复至满防', hit.gainDefense(3)),
+      ('受到 3 点伤害', hit),
+      ('加防后受伤', reinforced.copyWith(health: tank.health + 1)),
+      ('攻防降低', tank.boost(-2, -1)),
+      ('总部受损', hq.copyWith(health: 12)),
+    ];
+    final pieces = states.map((s) => s.$2).toList();
+    Widget face(int i, bool tile) => SizedBox(
+      width: tile ? 144 : 200,
+      height: tile ? 120 : 280,
+      child: BattleCardWidget(
+        key: ValueKey('face-$i-$tile'),
+        pack: base,
+        card: base.rules[pieces[i].cardId],
+        unit: tile ? pieces[i] : null,
+        inspected: tile ? null : pieces[i],
+        tilt: false,
+      ),
+    );
+    await mount(
+      t,
+      Scaffold(
+        body: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            for (var i = 0; i < pieces.length; i++)
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(states[i].$1, style: heading(18)),
+                  const SizedBox(height: 14),
+                  face(i, true),
+                  const SizedBox(height: 20),
+                  face(i, false),
+                ],
+              ),
+          ],
+        ),
+      ),
+      viewport: const Size(1120, 512),
+    );
+    for (final tile in [true, false]) {
+      List<FieldStat> stats(int i) => t
+          .widgetList<FieldStat>(
+            find.descendant(
+              of: by('face-$i-$tile'),
+              matching: find.byType(FieldStat),
+            ),
+          )
+          .where((s) => !s.cost)
+          .toList();
+      expect(stats(0).last.wounded, isFalse);
+      expect(stats(1).last.lowered && stats(1).last.wounded, isTrue);
+      expect(stats(2).last.raised && stats(2).last.wounded, isTrue);
+      expect(stats(3).first.lowered, isTrue);
+      expect(stats(3).last.lowered && !stats(3).last.wounded, isTrue);
+      expect(stats(4).single.headquarters, isTrue);
+      for (final (i, p) in pieces.indexed) {
+        final badge = find
+            .descendant(
+              of: by('face-$i-$tile'),
+              matching: find.byType(FieldStat),
+            )
+            .last;
+        final text = t.widget<Text>(
+          find.descendant(of: badge, matching: find.byType(Text)),
+        );
+        expect(text.data, '${p.health}');
+        expect(
+          text.style!.color,
+          statInk(p.health, base.rules[p.cardId].health),
+        );
+      }
+    }
+    expect(statInk(6, 6), Stock.ivory);
+    expect(statInk(7, 6).g, greaterThan(statInk(7, 6).r));
+    expect(statInk(3, 6).r, greaterThan(statInk(3, 6).g));
+    await capture(t, 'damage-states');
+  });
 
   testWidgets('两条战线实时更新山地预览，同名援兵分别显示当前攻防', (t) async {
     final game = await open(t, 'reinforce');

@@ -13,6 +13,9 @@ import '../words.dart';
 typedef Cell = ({int row, int slot});
 typedef Sight = ({Offset from, Offset to});
 
+String hqLoss(BuildContext c, int dealt) =>
+    dealt == 0 ? c.tr('battle.blocked') : '${c.tr('battle.defense')} −$dealt';
+
 Cell cellOf(Piece piece, Side viewer) => (
   row: piece.lane == Lane.front
       ? 1
@@ -432,8 +435,13 @@ String describeSource(
   return [
     pack.name(card.id),
     c.tr('kind.${card.kind.name}'),
-    if (p == null) c.tr('ui.costLine', card.cost) else position,
-    if (card.kind.isUnit || p != null)
+    if (p != null)
+      position
+    else if (card.kind != CardKind.headquarters)
+      c.tr('ui.costLine', card.cost),
+    if (card.kind == CardKind.headquarters)
+      '${c.tr('battle.defense')} ${p?.health ?? card.health}'
+    else if (card.kind.isUnit)
       c.tr('ui.stats', p?.attack ?? card.attack, p?.health ?? card.health),
     if (p == null)
       pack.description(card.id)

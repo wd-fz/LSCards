@@ -248,8 +248,11 @@ class BattleBoard extends StatelessWidget {
                 event.type == EventType.buff || event.type == EventType.link;
             final notice = switch (event.type) {
               EventType.buff when event.code != null =>
-                '${context.tr('trait.${event.code}')} ${statChange(event)}',
-              EventType.buff => statChange(event),
+                '${context.tr('trait.${event.code}')} ${statChange(event, headquarters: cue.headquarters)}',
+              EventType.buff => statChange(
+                event,
+                headquarters: cue.headquarters,
+              ),
               EventType.pin => context.tr(
                 event.value == 0 ? 'battle.unpin' : 'effect.pin',
               ),
@@ -844,6 +847,9 @@ class BattleBoard extends StatelessWidget {
                         heightFactor: .32,
                         child: _ExchangeTag(
                           key: ValueKey('estimate-${piece.uid}'),
+                          headquarters:
+                              pack.rules[piece.cardId].kind ==
+                              CardKind.headquarters,
                           compact: grid.cardWidth < 96 || grid.cardHeight < 80,
                           estimate: estimateFire(pack.rules, view, dest),
                         ),
@@ -881,16 +887,19 @@ class BattleBoard extends StatelessWidget {
 class _ExchangeTag extends StatelessWidget {
   const _ExchangeTag({
     super.key,
+    required this.headquarters,
     required this.estimate,
     required this.compact,
   });
-  final bool compact;
+  final bool compact, headquarters;
   final FireEstimate estimate;
 
   @override
   Widget build(BuildContext context) {
     final (:dealt, :taken, :conditional) = estimate;
-    final label = context.tr('battle.exchange', dealt, taken);
+    final label = headquarters
+        ? hqLoss(context, dealt)
+        : context.tr('battle.exchange', dealt, taken);
     final size = compact ? 16.0 : 21.0;
     return Semantics(
       label: conditional ? '$label · ${context.tr('battle.unknown')}' : label,
@@ -924,15 +933,21 @@ class _ExchangeTag extends StatelessWidget {
                     dealt == 0 ? '0' : '-$dealt',
                     style: figures(size, color: Tone.red, spacing: 0),
                   ),
-                  SizedBox(width: compact ? 5 : 8),
-                  if (!compact) ...[
-                    const Icon(Icons.reply_rounded, size: 17, color: Tone.cyan),
-                    const SizedBox(width: 3),
+                  if (!headquarters) ...[
+                    SizedBox(width: compact ? 5 : 8),
+                    if (!compact) ...[
+                      const Icon(
+                        Icons.reply_rounded,
+                        size: 17,
+                        color: Tone.cyan,
+                      ),
+                      const SizedBox(width: 3),
+                    ],
+                    Text(
+                      taken == 0 ? '0' : '-$taken',
+                      style: figures(size, color: Tone.cyan, spacing: 0),
+                    ),
                   ],
-                  Text(
-                    taken == 0 ? '0' : '-$taken',
-                    style: figures(size, color: Tone.cyan, spacing: 0),
-                  ),
                   if (conditional) ...[
                     SizedBox(width: compact ? 3 : 6),
                     Icon(

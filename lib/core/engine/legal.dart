@@ -56,7 +56,9 @@ final class Legality {
     return (filter.side == Allegiance.any ||
             (filter.side == Allegiance.ally) == (side == piece.owner)) &&
         (filter.lane == null || filter.lane == piece.lane) &&
-        (filter.maxAttack == null || piece.attack <= filter.maxAttack!) &&
+        (filter.maxAttack == null ||
+            rules[piece.cardId].kind != CardKind.headquarters &&
+                piece.attack <= filter.maxAttack!) &&
         (filter.kind == null ||
             filter.kind == rules[piece.cardId].kind ||
             filter.kind == CardKind.tank && countsAsTank(rules, piece)) &&

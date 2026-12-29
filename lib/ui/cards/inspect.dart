@@ -10,6 +10,28 @@ import 'battle_card.dart';
 import 'card_back.dart';
 import 'rule_text.dart';
 
+String currentStats(
+  BuildContext c,
+  CardDef card,
+  Piece piece, {
+  bool compact = false,
+}) {
+  final defense = '${c.tr('battle.defense')} ${piece.health}';
+  if (card.kind == CardKind.headquarters) return defense;
+  if (compact) return c.tr('battle.liveStats', piece.attack, piece.health);
+  return '${c.tr('battle.strength')} ${piece.attack}   /   $defense';
+}
+
+String? baseStats(BuildContext c, CardDef card, Piece piece) {
+  if (card.kind == CardKind.headquarters) {
+    return piece.health == card.health
+        ? null
+        : c.tr('battle.hqDefense', card.health);
+  }
+  if (piece.attack == card.attack && piece.health == card.health) return null;
+  return c.tr('battle.baseStats', card.attack, card.health);
+}
+
 String activeTraits(BuildContext c, Piece piece, {KPack? pack}) {
   final library = (pack ?? Words.of(c).pack).rules.keywords;
   final labels = [
@@ -113,7 +135,7 @@ Future<void> inspectCard(
             ),
           ),
         const SizedBox(height: 14),
-        if (mountain > 0)
+        if (card.kind.isUnit && mountain > 0)
           Text(
             c.tr(
               'battle.mountainPreview',
@@ -124,20 +146,20 @@ Future<void> inspectCard(
             ),
             style: heading(15, color: Tone.mint),
           ),
-        if (piece != null)
+        if (piece != null) ...[
           Text(
-            '${c.tr('battle.strength')} ${piece.attack}   /   ${c.tr('battle.defense')} ${piece.health}',
+            currentStats(c, card, piece),
             style: const TextStyle(
               color: Tone.gold,
               fontWeight: FontWeight.bold,
             ),
           ),
-        if (piece != null &&
-            (piece.attack != card.attack || piece.health != card.health))
-          Text(
-            c.tr('battle.baseStats', card.attack, card.health),
-            style: const TextStyle(color: Tone.secondary, fontSize: 13),
-          ),
+          if (baseStats(c, card, piece) case final text?)
+            Text(
+              text,
+              style: const TextStyle(color: Tone.secondary, fontSize: 13),
+            ),
+        ],
         if (morale != null && card.traits.contains(Trait.cooperation))
           Padding(
             padding: const EdgeInsets.only(top: 6),

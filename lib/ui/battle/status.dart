@@ -4,6 +4,7 @@ import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../cards/battle_card.dart';
 import '../cards/faction_mark.dart';
+import '../cards/field_badge.dart';
 import '../cards/card_back.dart';
 import '../cards/inspect.dart';
 import '../cards/stock.dart';
@@ -17,8 +18,10 @@ String signedStat(int n) => n > 0
     ? '−${-n}'
     : '0';
 
-String statChange(GameEvent event) =>
-    '${signedStat(event.value ?? 0)}/${signedStat(event.defense ?? 0)}';
+String statChange(GameEvent event, {required bool headquarters}) {
+  final defense = signedStat(event.defense ?? 0);
+  return headquarters ? defense : '${signedStat(event.value ?? 0)}/$defense';
+}
 
 List<String> describeEvents(
   BuildContext context,
@@ -46,6 +49,13 @@ List<String> describeEvents(
         : context.tr('player.${event.side?.name}');
     final source = name(event.source);
     final target = name(event.target);
+    String change() {
+      final id = ids[event.target];
+      final hq = id != null && pack.rules[id].kind == CardKind.headquarters;
+      final delta = statChange(event, headquarters: hq);
+      return hq ? '${context.tr('battle.defense')} $delta' : delta;
+    }
+
     final card = event.cardId == null ? '' : pack.name(event.cardId!);
     final key = 'event.${event.type.name}';
     final text = switch (event.type) {
@@ -122,9 +132,9 @@ List<String> describeEvents(
         target,
         pack.rules.keywords[event.code]?.name ??
             context.tr('trait.${event.code}'),
-        statChange(event),
+        change(),
       ),
-      EventType.buff => context.tr('event.stats', target, statChange(event)),
+      EventType.buff => context.tr('event.stats', target, change()),
       EventType.fatigue => context.tr(key, who, event.value),
       EventType.cancel => context.tr(key),
       EventType.capacity => context.tr(key, who, signedStat(event.value!)),
@@ -388,7 +398,8 @@ class FieldStats extends StatelessWidget {
             short ? (mine ? 'ui.homeHq' : 'ui.awayHq') : 'kind.headquarters',
           ),
           value: '${hq.health}',
-          color: hq.health <= 5 ? Tone.red : color,
+          color: color,
+          valueColor: statInk(hq.health, pack.rules[hq.cardId].health),
         ),
       if (p.marks.isNotEmpty) ...[
         const SizedBox(width: 8),
@@ -552,11 +563,13 @@ class _Stat extends StatelessWidget {
     required this.label,
     required this.value,
     required this.color,
+    this.valueColor,
   });
   final bool compact;
   final IconData icon;
   final String label, value;
   final Color color;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -578,7 +591,11 @@ class _Stat extends StatelessWidget {
         ],
         Text(
           value,
-          style: figures(compact ? 21 : 24, color: color, spacing: 0),
+          style: figures(
+            compact ? 21 : 24,
+            color: valueColor ?? color,
+            spacing: 0,
+          ),
         ),
       ],
     ),

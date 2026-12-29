@@ -4,6 +4,46 @@ import 'package:test/test.dart';
 import 'fixture.dart';
 
 void main() {
+  test('总部只接受防御变化，不能被低攻击筛选或发起反击', () {
+    final game = engine([
+      spell('boost', const [
+        Effect(EffectType.buff, selector: enemy, amount: 4, defense: 2),
+        Effect(EffectType.buff, selector: own, amount: 5),
+      ]),
+    ]);
+    expect(game.rules['hq'].copyWith(attack: 6).attack, 0);
+    final s = arena(
+      pieces: [unit(3, Side.a, 'foot', 0, front: true)],
+      hand: ['boost'],
+    );
+    final play = act(s, const Play(0), game: game);
+    final home = play.state.piece(1)!;
+    final hq = play.state.piece(2)!;
+    final foot = play.state.piece(3)!;
+    expect((home.attack, home.health), (0, 9));
+    expect((hq.attack, hq.health), (0, 11));
+    final buff = play.events.singleWhere((e) => e.type == EventType.buff);
+    expect((buff.target, buff.value, buff.defense), (2, 0, 2));
+    for (final selector in const [
+      Selector(Target.manual, includeHq: true, maxAttack: 3),
+      Selector(Target.manual, includeHq: true, where: CardFilter(maxAttack: 3)),
+    ]) {
+      final legal = Legality(game.rules);
+      expect(legal.matches(selector, Side.a, hq), isFalse);
+      expect(legal.matches(selector, Side.a, foot), isTrue);
+    }
+    expect(returnFire(game.rules, foot, hq), ReturnFire.none);
+    expect(combatPower(game.rules, hq.copyWith(attack: 6), foot), 0);
+    final view = game.view(play.state, Side.a);
+    expect(view.legal.whereType<Attack>().any((a) => a.unit == 1), isFalse);
+    const hit = Attack(3, 2);
+    final estimate = estimateFire(game.rules, view, hit);
+    expect((estimate.dealt, estimate.taken), (3, 0));
+    final battle = act(play.state, hit, game: game);
+    expect(battle.state.piece(2)!.health, 8);
+    expect(battle.state.piece(3)!.health, foot.health);
+  });
+
   test('public forecasts match real combat across reach, armor, ambush and overkill', () {
     var cases = 0;
     for (final attacker in ['foot', 'tank', 'gun', 'bomb', 'plane', 'armor']) {

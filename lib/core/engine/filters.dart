@@ -11,6 +11,11 @@ bool fits(CardFilter? filter, CardDef card, {Piece? piece, Piece? self}) {
   if (filter == null) return true;
   if (piece?.masked == true) return false;
   final kind = card.kind;
+  // Headquarters have no attack stat, even for "attack at most" effects.
+  if (kind == CardKind.headquarters &&
+      (filter.minAttack != null || filter.maxAttack != null)) {
+    return false;
+  }
   final traits = piece?.traits ?? card.traits;
   final attack = piece?.attack ?? card.attack;
   final tank =

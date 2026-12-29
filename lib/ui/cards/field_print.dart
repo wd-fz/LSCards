@@ -6,23 +6,30 @@ import '../style.dart';
 import '../words.dart';
 import 'faction_mark.dart';
 import 'field_badge.dart';
+import 'insignia.dart';
 import 'rule_text.dart';
 import 'stock.dart';
 
 /// Gameplay coordinates are in the 200 × 280 print, including PNG exports.
 class PrintLayout {
-  const PrintLayout(this.unit);
-  final bool unit;
+  const PrintLayout(this.kind);
+  final CardKind kind;
+  bool get unit => kind.isUnit;
+  bool get headquarters => kind == CardKind.headquarters;
   static const cost = Rect.fromLTWH(4, 4, 34, 34);
   static const action = Rect.fromLTWH(39, 19, 19, 19);
   static const attack = Rect.fromLTWH(16, 169, 34, 34);
   static const defense = Rect.fromLTWH(150, 169, 34, 34);
   static const crest = Rect.fromLTWH(163, 4, 33, 34);
   Rect get name => Rect.fromLTRB(unit ? 59 : 39, 4, 162, 38);
-  Rect get art => Rect.fromLTRB(4, 39, 196, unit ? 188 : 158);
-  Rect get type =>
-      Rect.fromCenter(center: Offset(100, art.bottom), width: 55, height: 28);
-  Rect get description => Rect.fromLTRB(9, type.bottom + 4, 191, 249);
+  Rect get art => Rect.fromLTRB(4, 39, 196, unit || headquarters ? 188 : 158);
+  Rect get type => Rect.fromCenter(
+    center: Offset(100, art.bottom),
+    width: headquarters ? 50 : 55,
+    height: headquarters ? 42 : 28,
+  );
+  Rect get description =>
+      Rect.fromLTRB(9, type.bottom + 4, 191, headquarters ? 275 : 249);
 }
 
 /// One print is shared by hand, inspection, deck builder and workshop.
@@ -72,18 +79,16 @@ class FieldPrint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final frame = PrintLayout(card.kind.isUnit);
-    final hq = card.kind == CardKind.headquarters;
+    final frame = PrintLayout(card.kind);
+    final hq = frame.headquarters;
     final stats = live;
+    final defense = card.health + (frame.unit ? mountain : 0);
     final suppressed = stats?.suppressed == true;
     final text = suppressed
         ? context.tr('battle.suppressed')
         : hq
         ? [
-            if (stats == null)
-              context.tr('battle.hqDefense', card.health)
-            else
-              "${context.tr('battle.defense')} ${stats.health}",
+            context.tr('battle.hqDefense', card.health),
             if (description.isNotEmpty) description,
           ].join('\n')
         : description;
@@ -98,11 +103,23 @@ class FieldPrint extends StatelessWidget {
       child: Stack(
         children: [
           Positioned.fromRect(rect: frame.art, child: art),
-          panel(
-            PrintLayout.cost,
-            FieldStat.cost(hq ? null : card.cost, reserved: reserved),
-            color: reserved ? Stock.amber : Stock.black,
-          ),
+          if (hq)
+            panel(
+              PrintLayout.cost,
+              const Padding(
+                padding: EdgeInsets.all(3),
+                child: CustomPaint(
+                  painter: BranchMark(CardKind.headquarters, Stock.ivory),
+                ),
+              ),
+              color: Stock.black,
+            )
+          else
+            panel(
+              PrintLayout.cost,
+              FieldStat.cost(card.cost, reserved: reserved),
+              color: reserved ? Stock.amber : Stock.black,
+            ),
           if (frame.unit) ...[
             panel(
               const Rect.fromLTWH(39, 4, 19, 15),
@@ -137,33 +154,30 @@ class FieldPrint extends StatelessWidget {
             ),
             color: Color.lerp(Stock.black, tint, .16)!,
           ),
-          if (frame.unit) ...[
+          if (frame.unit)
             Positioned.fromRect(
               rect: PrintLayout.attack,
               child: FieldStat.attack(
                 stats?.attack ?? card.attack + mountain,
-                raised: stats == null
-                    ? mountain > 0
-                    : stats.attack > card.attack,
+                base: card.attack,
               ),
             ),
+          if (frame.unit || hq)
             Positioned.fromRect(
-              rect: PrintLayout.defense,
+              rect: hq ? frame.type : PrintLayout.defense,
               child: FieldStat.defense(
-                stats?.health ??
-                    (resistance?.healthAfter(card.health + mountain) ??
-                        card.health + mountain),
-                raised: stats == null
-                    ? mountain + (resistance?.defense ?? 0) >
-                          (resistance?.damage ?? 0)
-                    : stats.health > card.health,
-                wounded: stats == null
-                    ? (resistance?.damage ?? 0) > 0
-                    : stats.health < stats.maxHealth,
+                stats?.health ?? resistance?.healthAfter(defense) ?? defense,
+                base: card.health,
+                maximum:
+                    stats?.maxHealth ?? defense + (resistance?.defense ?? 0),
+                headquarters: hq,
               ),
             ),
-          ],
-          Positioned.fromRect(rect: frame.type, child: BranchBadge(card.kind)),
+          if (!hq)
+            Positioned.fromRect(
+              rect: frame.type,
+              child: BranchBadge(card.kind),
+            ),
           Positioned.fromRect(
             rect: frame.description,
             child: FittedBox(
