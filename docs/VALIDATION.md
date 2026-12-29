@@ -2,6 +2,38 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 1.18.2 模组按需安装
+
+[本体 PR #16](https://github.com/wd-fz/LSCards/pull/16) · [签名目录修订 4](https://github.com/wd-fz/LSCards-Mods/pull/3) · [下架检查](https://github.com/wd-fz/LSCards-Mods/actions/runs/52566343908) · [安装和存档说明](OFFICIAL_MODS.md)
+
+官方仓库只提供 DeepShawn 的「中国与日本」。推荐版 1.0.1 为 3,940,970 字节，原版 1.0.0 为 5,967,857 字节。两个版本与本体组合后均有 604 张牌和 31 关训练，使用相同的 `web-deepshawn` 存档和 `networkRulesHash`。停用后恢复 407 张牌和 28 关训练。
+
+[合并前检查](https://github.com/wd-fz/LSCards/actions/runs/52566423423) 通过 423 项核心测试、289 项界面与存储测试以及离线局域网、房间服务和浏览器回归。历史包只在测试中按固定提交和 SHA-256 校验后提取。本体当前版本唯一的 `.kpack` 为 `assets/harbor.kpack`。新用户启动时只加载基础包，下载并启用合包后才使用扩展牌库。
+
+[桌面验收](https://github.com/wd-fz/LSCards/actions/runs/52568087471) 在 Windows、macOS 和 Linux 从正式站下载安装 1.0.0，更新到 1.0.1，创建个人副本，回退至旧版，重新打开本地安装。三个系统均通过工坊编辑、沙盒、导出和导入测试。
+
+[独立模组站](https://cards-mods.wd-fz.org/) 及 Pages 备用域名的签名目录、两份合包和三张截图均通过核对。两站的新部署均不含已下架的 10 个版本文件。此前部分文件采用一年期不可变缓存，已缓存的旧直链仍可能暂时有效。新目录和客户端不再列出这些下载，已有安装可以在「已安装」中继续使用。
+
+### 从旧网页恢复
+
+分别用 1.17.2 和 1.17.3 创建卡组、训练成绩、一份已结算的对局和一份未完成的对局。保持浏览器和站点地址不变，将页面替换成 1.18.2。启动时没有自动请求目录或模组文件。从工坊进入官方仓库，安装并启用 1.0.0，断网重开。Wasm 和 JavaScript 的四组测试都读回相同的本地数据并成功续局。1.17.3 下载的单国副本也保留了原安装记录。复现命令见[部署与验证](DEPLOYMENT.md)。
+
+用 1.18.1 正式网页和隔离浏览器配置，先从历史签名目录安装「夜航信标」，再启用原网页合包，导入「东京巡防」并存下一场对局。正式站更新至 1.18.2 后，使用同一配置重新进入。两份安装记录和六条存档值逐项相同，没有自动下载合包。默认目录只有「中国与日本」。在「已安装」仍能找到「夜航信标」及下架提示。安装 1.0.1 后仍使用 1.0.0，手动启用新版后存档未变。浏览器离线缓存只有当前构建与基础包，断网刷新后可直接续局。
+
+### 线上构建
+
+[正式网页回归](https://github.com/wd-fz/LSCards/actions/runs/52569770759/job/162672021203) 中，Wasm 和 JavaScript 客户端分别与独立原生客户端完成公网对战、重连、更换卡组、再战和战绩隔离检查。另用全新浏览器配置从正式目录安装并启用推荐合包，两个渲染器均通过断网冷启动。
+
+[发布流水线](https://github.com/wd-fz/LSCards/actions/runs/52569770759) 通过房间服务验证，跳过未改动的 Worker 部署。逐一校验 [GitHub Pages](https://cards.wd-fz.org/) 离线清单中的 54 个资源，全部与构建产物一致。游戏站原有的 `mods/china.kpack`、`mods/japan.kpack` 和 `assets/mods/deepshawn.kpack` 均返回 404。较 1.18.1 少部署 11,934,203 字节的可选模组文件。
+
+[正式版 v1.18.2](https://github.com/wd-fz/LSCards/releases/tag/v1.18.2) 对应构建 34。重新下载的 APK 为 41,117,637 字节，与签名构建产物逐字节相同，SHA-256 为 `f0fdcd967f2650a9323b275d2450066dd94732487ebf39fcca2d391a17ca6357`。包名为 `org.wd_fz.lscards`，签名证书与 1.17.0 正式版一致。5 个原生库均为 arm64-v8a。网页和 APK 中的基础包均与源码文件相同。
+
+[Android 14](https://github.com/wd-fz/LSCards/actions/runs/52574233654) 和 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52574221315) 模拟器从正式发布页安装 APK，确认原生桥使用 arm64-v8a。两端均从官方仓库安装合包，在飞行模式下关闭 Wi-Fi 和移动数据，确认无默认网络。强制停止后冷启动仍能进入 31 关训练。恢复网络后与下载了相同合包的正式 JavaScript 网页对战并重连。Android 15 还验证了从历史版本安装、手动更新、回退和重新启用最新版。
+
+### 合包跨版本联机
+
+用 [official_versions.py](../test/browser/official_versions.py) 连接正式网页、模组站和公网房间。两端都从工坊安装 1.0.1 并导入「东京巡防」，再将 JavaScript 端回退到 1.0.0。它仍能选择原卡组。Wasm 端打出「竹林斥候」，JavaScript 端打出「海岸步兵」。两端文件摘要不同，7 次操作的状态哈希逐一一致。JavaScript 端重载页面后重连，双方正常结算。
+
 ## 1.18.0 官方模组仓库
 
 [游戏内使用说明](OFFICIAL_MODS.md) · [独立仓库](https://github.com/wd-fz/LSCards-Mods) · [生产目录](https://cards-mods.wd-fz.org/catalog.json) · [复测命令](DEPLOYMENT.md#本地复现)

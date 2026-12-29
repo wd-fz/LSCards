@@ -4,7 +4,7 @@
 
 [在浏览器中开局](https://cards.wd-fz.org/) · [官方模组仓库](https://cards-mods.wd-fz.org/) · [下载 Android 正式版（仅 arm64-v8a）](https://github.com/wd-fz/LSCards/releases/latest/download/LSCards-arm64-v8a.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/latest) · [校验文件](https://github.com/wd-fz/LSCards/releases/latest/download/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
 
-**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。从 1.10.0 构建 21 起，正式版只支持 arm64-v8a。在支持该架构的设备上可以覆盖安装同证书的 1.6.x 至 1.17.x。1.5.1 及更早的旧包可单独保留，两边的存档各自独立，不迁移数据。
+**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。从 1.10.0 构建 21 起，正式版只支持 arm64-v8a。在支持该架构的设备上可以覆盖安装同证书的 1.6.0 至 1.18.1。1.5.1 及更早的旧包可单独保留，两边的存档各自独立，不迁移数据。
 
 ![LSCards 的指挥部与黄昏海岸](docs/images/home.png)
 
@@ -95,7 +95,7 @@ on enterFront {
 
 普通模组与内置内容独立保存。新建空模组不会替换内置牌，空阵营也不会成为组牌默认选项。需要改内置牌时，请使用「扩展内置」编辑副本。
 
-下载一份 `.kpack`，打开 **模组工坊 → 导入模组 → 导入副本 → 启用**。一次可启用一个模组，想同时使用两国请选合包。联机双方使用同一份模组。停用或选择「恢复内置」即可回到基础牌库。
+下载一份 `.kpack`，打开 **模组工坊 → 导入模组 → 导入副本 → 启用**。一次可启用一个模组。联机双方可使用规则相同的合包版本。停用或选择「恢复内置」即可回到基础牌库。
 
 [旧卡组与回放说明](docs/CONTENT.md#独立阵营模组) · [合包源文件](https://github.com/wd-fz/LSCards-Mods/tree/main/sources/deepshawn)
 
