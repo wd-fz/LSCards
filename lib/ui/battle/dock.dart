@@ -35,6 +35,7 @@ String describeAction(
   if (action is Advance) return '${c.tr('ui.advance')} · ${gap(action.slot)}';
   if (action is Play) {
     final hits = previewHits(pack.rules, v, action);
+    final pending = hits.values.where((h) => h.loss == null).length;
     final hit = action.target == null && hits.length == 1
         ? hits.values.single
         : hits[action.target];
@@ -45,7 +46,10 @@ String describeAction(
       if (hit != null && hit.loss != null)
         '${hqLoss(c, hit.loss!)}${hit.uncertain ? " ?" : ""}',
       if (hit != null && hit.loss == null) '?',
-      if (hits.length > 1 || hit == null && hits.isNotEmpty)
+      if (pending > 0 && (hits.length > 1 || hit == null)) ...[
+        if (pending < hits.length) c.tr('ui.fixedHits', hits.length - pending),
+        c.tr('ui.pendingHits', pending),
+      ] else if (hits.length > 1 || hit == null && hits.isNotEmpty)
         '${c.tr('ui.affectedCount', hits.length)}${hit == null && hits.values.any((h) => h.uncertain) ? " ?" : ""}',
     ].join(' · ');
   }

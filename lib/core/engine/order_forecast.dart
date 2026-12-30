@@ -32,6 +32,22 @@ extension _OrderForecast on _Forecast {
         );
       case Maneuver.siege:
         hit(target, enemies.length);
+      case Maneuver.youth:
+        // Replacement recruits may themselves be PK36s. Their number,
+        // entry effects and firing order can change while filling the rows.
+        if (target != null &&
+            rules[target.cardId].resistance > 0 &&
+            living(target.owner)
+                .any((u) => activeRule(rules, u, Maneuver.pk36))) {
+          strike(
+            field.values.where((u) => u.owner != target.owner).toList(),
+            null,
+          );
+        }
+      case Maneuver.solidarity:
+        for (final p in enemies.where((p) => p.attack <= 5)) {
+          suppress(p);
+        }
       case Maneuver.feint:
         // The order first consumes one of the player's permanent slots.
         final lost = view.me.lostSlots + (view.me.capacity > 0 ? 1 : 0);
@@ -87,6 +103,14 @@ extension _OrderForecast on _Forecast {
         destroy(allies.where((p) => p.has(Trait.resistance)));
       case Maneuver.yangtze:
         hit(home, 5);
+        reinforcements(5, 2);
+      case Maneuver.wave:
+        reinforcements(
+          2 * laneSize,
+          rules.resolve('china.militia')?.attack ?? 1,
+        );
+      case Maneuver.sphere:
+        if (away != null) hit(away, away.health, fixed: true);
       case Maneuver.rise:
         strike(opposing, view.me.casualties + view.opponent.casualties);
       case Maneuver.sunset:
@@ -107,7 +131,15 @@ extension _OrderForecast on _Forecast {
             in field.values.where((p) => p.owner == side && unit(p)).toList()) {
           resistance(p);
         }
-        if (rule == Maneuver.yellowRiver) destroy(enemies);
+        if (rule == Maneuver.yellowRiver && !finished) {
+          destroy(enemies);
+          deathDamage();
+          reinforcements(
+            2,
+            rules.resolve('china.pat')?.attack ?? 2,
+            supportOnly: true,
+          );
+        }
       case Maneuver.light:
         if (target == null) return;
         final boosted = target
@@ -120,33 +152,60 @@ extension _OrderForecast on _Forecast {
     }
   }
 
+  Iterable<Piece> living(Side owner) =>
+      field.values.where((u) => u.health > 0 && u.owner == owner && unit(u));
+
+  // Only existing pieces have a card face. Add each recruit's attack to
+  // successive PK36 bursts without creating new units or invoking scripts.
+  void reinforcements(int count, int attack, {bool supportOnly = false}) {
+    if (finished ||
+        !living(side).any((u) => activeRule(rules, u, Maneuver.pk36))) {
+      return;
+    }
+    int space(Lane lane) =>
+        laneSize -
+        field.values
+            .where((p) => p.owner == side && p.lane == lane && p.health > 0)
+            .length;
+    final front = supportOnly || view.front == side.other
+        ? 0
+        : space(Lane.front);
+    final total = min(count, space(Lane.support) + front);
+    for (int i = 1; i <= total && !finished; i++) {
+      resistanceFire(side, extraAttack: i * attack);
+    }
+  }
+
   void resistance(Piece original) {
     final p = field[original.uid];
-    if (p == null || p.health <= 0 || p.resistance == 0) return;
+    if (p == null || p.health <= 0 || p.resistance == 0 || finished) return;
     if (rules.definitions.containsKey(ScriptKeyword.resistanceId)) {
       hit(p, null);
       return;
     }
-    Iterable<Piece> living(Side side) =>
-        field.values.where((u) => u.health > 0 && u.owner == side && unit(u));
     if (!living(p.owner).any((u) => u.uid != p.uid && u.resistance > 0)) {
       hit(p, p.resistance, fixed: true);
     } else {
       field[p.uid] = p.boost(0, p.resistance);
     }
+    resistanceFire(p.owner);
+  }
+
+  void resistanceFire(Side owner, {int extraAttack = 0}) {
     // Every surviving PK36 fires separately. Remove casualties before
     // distributing the next burst, keeping the engine's formation order.
     for (final _ in living(
-      p.owner,
+      owner,
     ).where((u) => activeRule(rules, u, Maneuver.pk36)).toList()) {
-      final attack = living(p.owner).fold<int>(0, (n, u) => n + u.attack);
+      if (finished) return;
+      final attack = living(owner)
+          .fold<int>(extraAttack, (n, u) => n + u.attack);
       final targets = field.values
-          .where((u) => u.owner != p.owner && available(u))
+          .where((u) => u.owner != owner && u.health > 0)
           .toList();
-      final hidden = view.pieces.any(
-        (u) => u.owner != p.owner && u.has(Trait.covert),
-      );
+      final hidden = view.pieces.any((u) => u.owner != owner && u.masked);
       strike(targets, hidden ? null : attack, divide: true);
+      deathDamage();
     }
   }
 }

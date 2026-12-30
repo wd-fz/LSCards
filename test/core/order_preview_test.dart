@@ -190,6 +190,7 @@ void main() {
       ('japan.dawn', null),
       ('japan.naval', 3),
       ('china.siege', 3),
+      ('china.solidarity', null),
       ('china.sacrifice', 5),
       ('china.feint', null),
       ('china.wuhan', null),
@@ -219,6 +220,66 @@ void main() {
           expect(
             hits[p.uid]?.lethal ?? false,
             loss == p.health,
+            reason: 'uid=${p.uid}',
+          );
+        }
+      });
+    }
+
+    test('友军加防再自伤后仍有净增益，不会显示负数或盾牌', () {
+      final s = table('china.light');
+      const play = Play(0, target: 5);
+      expect(previewHits(rules, g.view(s, Side.a), play), isEmpty);
+      final result = act(s, play, game: g);
+      expect(result.state.piece(5)!.health, s.piece(5)!.health + 2);
+    });
+
+    test('指令击毁远海巡航机后预览其亡计对出牌方总部的伤害', () {
+      final s = table('ember.depot');
+      final board = s.copyWith(
+        pieces: [
+          for (final p in s.pieces)
+            if (p.uid == 3)
+              Piece.deploy(
+                3,
+                Side.b,
+                rules['tide.watch'],
+                1,
+                fresh: false,
+              ).copyWith(health: 1)
+            else
+              p,
+        ],
+      );
+      const play = Play(0, target: 3);
+      final hits = previewHits(rules, g.view(board, Side.a), play);
+      expect(hits[1]!.loss, 5);
+      expect(hits[2]!.loss, 3);
+      final result = act(board, play, game: g);
+      expect(result.state.piece(1)!.health, 15);
+    });
+
+    for (final id in ['china.wave', 'china.yangtze', 'china.yellowRiver']) {
+      test('$id 逐个召唤抵抗单位时累加 PK36 的分摊伤害', () {
+        final s = table(id);
+        final board = s.copyWith(
+          pieces: [
+            for (final p in s.pieces)
+              if (p.uid == 5)
+                Piece.deploy(5, Side.a, rules['china.pk36'], 1, fresh: false)
+              else if (p.uid != 7)
+                p,
+          ],
+        );
+        const play = Play(0);
+        final hits = previewHits(rules, g.view(board, Side.a), play);
+        final result = act(board, play, game: g).state;
+        expect(hits[2]!.loss, greaterThan(0));
+        for (final p in board.pieces) {
+          final lost = p.health - (result.piece(p.uid)?.health ?? 0);
+          expect(
+            hits[p.uid]?.loss ?? 0,
+            lost < 0 ? 0 : lost,
             reason: 'uid=${p.uid}',
           );
         }

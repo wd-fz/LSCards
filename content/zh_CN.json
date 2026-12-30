@@ -1805,6 +1805,8 @@
   "ui.recent": "最近行动",
   "ui.expectedHit": "预计损失 {0} 防御",
   "ui.affectedCount": "影响 {0} 个目标",
+  "ui.pendingHits": "待定 {0}",
+  "ui.fixedHits": "确定 {0}",
   "ui.lethalHit": "预计摧毁",
   "ui.battleHistory": "历史轨迹",
   "ui.historyEffects": "结算明细",

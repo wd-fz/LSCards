@@ -64,6 +64,7 @@ final class _Forecast {
   late final side = view.side;
   late final legal = Legality(rules);
   final estimates = <int, ProjectedHit>{};
+  final _deaths = <Piece>[];
   late final field = {
     for (final p in view.pieces)
       if (!p.masked) p.uid: p,
@@ -77,6 +78,7 @@ final class _Forecast {
   bool unit(Piece p) => rules[p.cardId].kind.isUnit;
   Piece? headquarters(Side owner) =>
       field.values.where((p) => p.owner == owner && !unit(p)).firstOrNull;
+  bool get finished => field.values.any((p) => p.health <= 0 && !unit(p));
 
   void suppress(Piece p) {
     final next = p.suppress(rules[p.cardId]);
@@ -113,6 +115,12 @@ final class _Forecast {
                 : effectiveDamage(rules, p, amount, ignoreArmor: true),
           );
     field[p.uid] = p.copyWith(health: p.health - loss);
+    if (card.kind == CardKind.order &&
+        loss == p.health &&
+        unit(p) &&
+        !p.suppressed) {
+      _deaths.add(p);
+    }
     estimates[p.uid] = (
       loss: (prior?.loss ?? 0) + loss,
       lethal: loss == p.health,
@@ -338,18 +346,112 @@ final class _Forecast {
             times == null ||
             times > 32;
         for (var i = 0; i < (uncertain ? 1 : times); i++) {
+          if (finished) break;
           effect(e, uncertain);
+          deathDamage();
         }
       }
     }
     if (card.kind == CardKind.order && card.programmable) {
       for (final script in rules.programs(card)) {
         for (final hint in script.code.orderHints) {
+          if (finished) break;
           effect(hint.effect, hint.uncertain);
+          deathDamage();
+        }
+      }
+    }
+    if (card.kind == CardKind.order && estimates.isNotEmpty) {
+      deathDamage();
+      // Print the change from the visible card, not the sum of intermediate
+      // hits. For example, +3 defense followed by 1 self-damage is a gain.
+      for (final p in view.pieces) {
+        final hit = estimates[p.uid];
+        if (hit == null || hit.loss == null || hit.loss == 0) continue;
+        final remaining = field[p.uid]!.health;
+        final net = p.health - remaining;
+        if (net > 0) {
+          estimates[p.uid] = (
+            loss: net,
+            lethal: remaining == 0,
+            uncertain: hit.uncertain,
+          );
+        } else if (hit.uncertain) {
+          estimates[p.uid] = _unknown;
+        } else {
+          estimates.remove(p.uid);
         }
       }
     }
     return estimates;
+  }
+
+  // Resolve visible, direct death shots after removing the whole set of
+  // casualties. Unit effects have their own owner, and can hit covert units.
+  void deathDamage() {
+    while (_deaths.isNotEmpty && !finished) {
+      final source = _deaths.removeAt(0);
+      // A random volley may or may not have finished this unit. Its
+      // secondary shots are possible even with only one eligible target.
+      final possible = field[source.uid]!.health > 0;
+      for (final a in rules[source.cardId].abilities) {
+        if (a.trigger != Trigger.death || a.bound) continue;
+        for (final e in a.effects) {
+          if (e.type != EffectType.damage && e.type != EffectType.volley) {
+            continue;
+          }
+          final selector = e.selector;
+          final owner = source.owner;
+          final amount =
+              !possible &&
+                  a.condition == null &&
+                  a.branch == Branch.sequence &&
+                  e.amountFrom == null &&
+                  e.repeat == null &&
+                  !selector.hasRange
+              ? e.amount
+              : null;
+          bool eligible(Piece p) =>
+              p.health > 0 && legal.matches(selector, owner, p, self: source);
+          switch (selector.target) {
+            case Target.enemyHq || Target.ownHq:
+              final hq = headquarters(
+                selector.target == Target.enemyHq ? owner.other : owner,
+              );
+              if (hq != null && eligible(hq)) hit(hq, amount);
+            case Target.randomEnemy ||
+                Target.randomAlly ||
+                Target.allEnemies ||
+                Target.allAllies:
+              final random =
+                  selector.target == Target.randomEnemy ||
+                  selector.target == Target.randomAlly;
+              final side =
+                  selector.target == Target.randomEnemy ||
+                      selector.target == Target.allEnemies
+                  ? owner.other
+                  : owner;
+              final targets = field.values
+                  .where(
+                    (p) =>
+                        p.owner == side &&
+                        (unit(p) || selector.includeHq) &&
+                        eligible(p),
+                  )
+                  .toList();
+              final hidden = view.pieces.any(
+                (p) => p.masked && p.owner == side,
+              );
+              strike(
+                targets,
+                random && (targets.length > 1 || hidden) ? null : amount,
+              );
+            default:
+              break;
+          }
+        }
+      }
+    }
   }
 
   void effect(Effect e, bool uncertain) {
@@ -405,6 +507,21 @@ final class _Forecast {
         unknownSelection ||
         e.type == EffectType.distribute && selected.length > 1;
     final raw = previousUncertain ? null : amount;
+    if (card.kind == CardKind.order &&
+        previousUncertain &&
+        (e.type == EffectType.damage ||
+            e.type == EffectType.volley ||
+            e.type == EffectType.distribute ||
+            e.type == EffectType.barrage ||
+            e.type == EffectType.destroy)) {
+      for (final p in selected.where(unit)) {
+        if (p.suppressed) continue;
+        if (e.type == EffectType.destroy ||
+            !p.immune && (amount == null || amount >= p.health)) {
+          _deaths.add(p);
+        }
+      }
+    }
     switch (e.type) {
       case EffectType.intel:
         possibleIntel = min(

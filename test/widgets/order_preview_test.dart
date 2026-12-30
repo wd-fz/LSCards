@@ -84,6 +84,11 @@ void main() {
       expect(hit(1).loss, 3);
       expect(hit(2).loss, 3);
       expect(hit(4).lethal, isTrue);
+      // Destroying the howitzer can randomly hit any of our five units.
+      for (final uid in [6, 7, 8, 9, 10]) {
+        expect(hit(uid), (loss: null, lethal: false, uncertain: true));
+      }
+      expect(find.textContaining('确定 3 · 待定 5'), findsWidgets);
       expect(by('projected-hit-3'), findsNothing);
       expect(by('projected-hit-5'), findsNothing);
       await capture(t, 'orders-aim-$w');
@@ -97,6 +102,7 @@ void main() {
       expect(hit(4).loss, 2);
       expect(hit(4).uncertain, isTrue);
       expect(hit(5), (loss: 0, lethal: false, uncertain: false));
+      expect(hit(6), (loss: null, lethal: false, uncertain: true));
       await capture(t, 'orders-random-$w');
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
