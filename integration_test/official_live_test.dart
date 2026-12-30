@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:lscards/deck/presets.dart';
 import 'package:lscards/main.dart';
 import 'package:lscards/pack/kpack.dart';
 import 'package:lscards/state/desk.dart';
@@ -115,10 +116,31 @@ void main() {
     await press(t, 'official-copy');
     await awaitResult(() => repo.mods.length == 1, 'copy');
     expect(repo.mods.single.profile.title, '中国与日本');
+    final legacySlot = repo.activeInstall!.slot;
+    expect(legacySlot, PackRepository.webSlot);
+    await install('1.1.0');
+    expect(repo.activeInstall?.key, 'deepshawn@1.0.1');
+    await activate('1.1.0');
+    final japan = currentPack(t);
+    final updatedHash = japan.networkRulesHash;
+    expect(updatedHash, isNot(hash));
+    expect(repo.activeInstall!.slot, isNot(legacySlot));
+    expect(japan.restoredCatalog, isNull);
+    for (final nation in ['china', 'japan']) {
+      expect(
+        japan.rules.cards.values.where(
+          (c) => c.collectible && c.faction == nation,
+        ),
+        hasLength(130),
+      );
+    }
+    final decks = presets(japan, strict: true);
+    expect(decks.where((d) => d.faction == 'japan'), hasLength(4));
+    expect(decks.where((d) => d.faction == 'china'), hasLength(3));
     await choose('1.0.0');
     await activate('1.0.0');
     // Reconstruct the library from disk, without a store client or a
-    // catalog cache. Both versions and the personal copy must still work.
+    // catalog cache. All three versions and the copy must still work.
     final fresh = disk();
     final loaded = await GameResources.load(
       base,
@@ -129,10 +151,15 @@ void main() {
     expect(loaded.initial.pack.networkRulesHash, hash);
     expect(fresh.activeInstall?.key, 'deepshawn@1.0.0');
     expect(fresh.mods.single.profile.title, '中国与日本');
-    expect(fresh.installed, hasLength(2));
+    expect(fresh.installed, hasLength(3));
     for (final entry in fresh.installed) {
       final mod = await fresh.openOfficial(entry, builtIn: base);
-      expect(base.withMod(mod).networkRulesHash, hash);
+      final isJapanUpdate = entry.release.version == '1.1.0';
+      expect(
+        base.withMod(mod).networkRulesHash,
+        isJapanUpdate ? updatedHash : hash,
+      );
+      expect(entry.slot == legacySlot, !isJapanUpdate);
     }
   });
 }

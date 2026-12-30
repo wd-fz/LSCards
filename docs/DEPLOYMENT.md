@@ -1,4 +1,4 @@
-# LSCards 部署与验证 · 1.18.2
+# LSCards 部署与验证 · 1.18.3
 
 生产入口为 [GitHub Pages](https://cards.wd-fz.org/) 和 [房间服务探活](https://lscards-api.wd-fz.org/health)。原生客户端内置局域网服务器，不需要部署本地服务。公网房间连接 Cloudflare Worker。官方模组目录与文件使用单独的静态 Pages 项目，仅在浏览仓库或下载时访问。
 
@@ -59,7 +59,7 @@
 
 ### 用已发布的 APK 复测正式网页
 
-在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写正式版本标签，例如 `v1.18.2`。也可把对应的 Release 标签存入环境变量 `TAG`，从仓库目录运行以下命令。
+在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写正式版本标签，例如 `v1.18.3`。也可把对应的 Release 标签存入环境变量 `TAG`，从仓库目录运行以下命令。
 
 ```sh
 gh workflow run android-crossplay.yml --ref main -f release="$TAG"
@@ -132,7 +132,7 @@ tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/opening_resume.py
 /tmp/lscards-qa/bin/python test/browser/faction_icon.py
 ```
 
-`official_versions.py` 先让两位玩家安装同一份模组并导入卡组，再让 JavaScript 玩家回退到旧版。测试要求两个文件的 SHA-256 不同、规则一致，回退前的卡组仍在。双方都要打出模组卡，并在重连前后对照操作序号与状态摘要。本地运行使用历史签名目录、固定提交中的「夜航信标」和本地房间服务。设置 `LSCARDS_PUBLISHED=1` 时会创建短期公网房间，使用正式网站和发布目录中的「中国与日本」。
+本地运行 `official_versions.py` 时，使用历史签名目录、固定提交中的「夜航信标」和本地房间服务。设置 `LSCARDS_PUBLISHED=1` 时会使用正式网页、签名目录和临时公网房间，先验证「中国与日本」1.1.0 与 1.0.0 规则不同时拒绝加入，再切回 1.1.0 打出新版日本单位。另一局使用 1.0.1 和 1.0.0，校验不同文件能共享旧规则与原卡组。两局都要比对动作序号、重连状态和胜负。
 
 若有 1.17.2 或 1.17.3 的完整 Web 构建，可执行 `/tmp/lscards-qa/bin/python test/browser/official_upgrade.py /path/to/1.17.2/build/web`。脚本分别在两种渲染器创建临时配置，录入真实卡组、训练成绩、战绩和续局，替换同源网页文件，验证无预装包的启动和工坊恢复提示，从签名目录安装合包后断网继续原对局。在 1.17.3 上也会下载单国副本并比对它的安装记录。原构建和玩家数据保持原样。
 

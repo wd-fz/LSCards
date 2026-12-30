@@ -2,11 +2,25 @@
 
 [作战手册](RULES.md) · [构建与测试命令](../README.md#开发与验证) · [最初七个里程碑](#最初七个里程碑) · [1.4.0 的发布与验证](https://github.com/wd-fz/LSCards/blob/17327c924e7af02f72e02d1f5effba7a5dc64f33b40b1d7994542c6e5c980fb4/docs/VALIDATION.md) · [1.3.1 的发布与验证](https://github.com/wd-fz/LSCards/blob/67e43f2aa727b51786217140c0fa7bee09be54650f62d075bebb7944c619ed61/docs/VALIDATION.md)
 
+## 中国与日本 1.1.0 · 日本篇
+
+[合包 PR #5](https://github.com/wd-fz/LSCards-Mods/pull/5) · [签名与发布](https://github.com/wd-fz/LSCards-Mods/actions/runs/52694695518) · [对局数据与复测命令](https://github.com/wd-fz/LSCards-Mods/blob/main/docs/JAPAN_BALANCE.md) · [存档切换](OFFICIAL_MODS.md)
+
+官方目录修订 5 保留合包 1.0.0、1.0.1，推荐 1.1.0。新包 6,026,106 字节，SHA-256 为 `58dbd4818cb69d0785ce63954beefe30be0ee922b5e88de3eeef498dfe6c26da`。主域名与备用域名上的目录、三个安装包和五张截图均已核对。以下客户端验收使用 [LSCards 1.18.3](https://github.com/wd-fz/LSCards/releases/tag/v1.18.3)，没有随模组重新打包游戏。
+
+| 环境 | 验证结果 |
+| --- | --- |
+| 真实引擎 | 中日各 130 张可组牌。日本四套预组对中国三套预组交换先后手，在军官、老兵两种难度下胜 10,612 / 19,200 局。使用 1.18.3 复测，逐组结果与 1.18.2 一致。 |
+| [Android 14](https://github.com/wd-fz/LSCards/actions/runs/52695056759) 与 [Android 15](https://github.com/wd-fz/LSCards/actions/runs/52695049251) 模拟器 | 用正式签名 arm64-v8a APK 从官方仓库安装，断网重启，再联网与正式网页对战、重连和再来一局。Android 15 还验证了切回 1.0.1 再启用 1.1.0。 |
+| [Windows、macOS、Linux](https://github.com/wd-fz/LSCards/actions/runs/52695053048) | 安装三个版本、创建可编辑副本，核对中日牌数和七套预组，回退后从磁盘重新加载各版本及副本。 |
+| 网页 Wasm 与 JavaScript | 分别在同一浏览器配置中从 1.0.1 更新至 1.1.0。断网切换、刷新后，旧版仍有「东京巡防」、604 张牌和 31 关，新版仍有「破阵炮群」、696 张牌和 28 关。这里的总牌数包含总部与衍生牌。 |
+| 公网跨渲染器 | 1.1.0 与 1.0.0 进入同一房间时提示「卡包规则不同」。切回 1.1.0 后双方从原卡组打出新版日本单位，重连和结算时状态一致。另测 1.0.1 与 1.0.0，两个旧版可直接同局。 |
+
 ## 1.18.2 模组按需安装
 
 [本体 PR #16](https://github.com/wd-fz/LSCards/pull/16) · [签名目录修订 4](https://github.com/wd-fz/LSCards-Mods/pull/3) · [下架检查](https://github.com/wd-fz/LSCards-Mods/actions/runs/52566343908) · [安装和存档说明](OFFICIAL_MODS.md)
 
-官方仓库只提供 DeepShawn 的「中国与日本」。推荐版 1.0.1 为 3,940,970 字节，原版 1.0.0 为 5,967,857 字节。两个版本与本体组合后均有 604 张牌和 31 关训练，使用相同的 `web-deepshawn` 存档和 `networkRulesHash`。停用后恢复 407 张牌和 28 关训练。
+当时官方仓库只提供 DeepShawn 的「中国与日本」。推荐版 1.0.1 为 3,940,970 字节，原版 1.0.0 为 5,967,857 字节。两个版本与本体组合后均有 604 张牌和 31 关训练，使用相同的 `web-deepshawn` 存档和 `networkRulesHash`。停用后恢复 407 张牌和 28 关训练。
 
 [合并前检查](https://github.com/wd-fz/LSCards/actions/runs/52566423423) 通过 423 项核心测试、289 项界面与存储测试以及离线局域网、房间服务和浏览器回归。历史包只在测试中按固定提交和 SHA-256 校验后提取。本体当前版本唯一的 `.kpack` 为 `assets/harbor.kpack`。新用户启动时只加载基础包，下载并启用合包后才使用扩展牌库。
 

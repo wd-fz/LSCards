@@ -228,26 +228,27 @@ def check_official(browser):
                 return
         raise AssertionError('Installed official mod was not active after restart')
 
-    restart()
-    tap('模组工坊')
-    tap('官方仓库')
-    find('已验签')
-    tap('合集')
-    # Flutter's Android bridge joins Semantics.label and Semantics.hint
-    # in content-desc. Match the whole label, including the pack name, on
-    # its own or as a separate field. Never report a raw accessibility dump.
-    deadline = time.monotonic() + 90
-    while time.monotonic() < deadline:
-        rows = screen()
-        entry = next(((x, y) for text, enabled, x, y in rows if enabled and
-                      '查看中国与日本详情' in re.split(r'\s*[,，\n]\s*', text)), None)
-        if entry is not None:
-            adb('shell', 'input', 'tap', *entry)
-            print('Android 查看中国与日本详情', flush=True)
-            break
-    else:
-        raise AssertionError('No accessible 中国与日本 detail control after filtering')
-    find('官方只读')
+    def open_detail():
+        restart()
+        tap('模组工坊')
+        tap('官方仓库')
+        find('已验签')
+        tap('合集')
+        # Flutter's Android bridge joins Semantics.label and Semantics.hint
+        # in content-desc. Match the whole label, including the pack name, on
+        # its own or as a separate field. Never report a raw accessibility dump.
+        deadline = time.monotonic() + 90
+        while time.monotonic() < deadline:
+            rows = screen()
+            entry = next(((x, y) for text, enabled, x, y in rows if enabled and
+                          '查看中国与日本详情' in re.split(r'\s*[,，\n]\s*', text)), None)
+            if entry is not None:
+                adb('shell', 'input', 'tap', *entry)
+                print('Android 查看中国与日本详情', flush=True)
+                break
+        else:
+            raise AssertionError('No accessible 中国与日本 detail control after filtering')
+        find('官方只读')
 
     def choose(status, number=None):
         # Read the release number from the real picker. Never key a tap to
@@ -266,10 +267,11 @@ def check_official(browser):
         find('停用')
         find(f'已启用 中国与日本 v{number}。')
 
+    open_detail()
     find('下载安装')
+    latest = choose('最新')
     if os.environ.get('ANDROID_API') == '35':
-        latest = choose('最新')
-        older = choose('历史')
+        older = choose('历史', '1.0.1')
         assert older != latest
         tap('下载安装')
         activate(older)
@@ -281,14 +283,19 @@ def check_official(browser):
         choose('使用中', latest)
         choose('已安装', older)
         activate(older)
-        choose('使用中', older)
-        choose('已安装', latest)
+        # Reload the original campaign on rollback. Only the historic
+        # manifests may restore the three extra lessons and old saves.
+        restart()
+        active()
+        tap('战术训练')
+        find('已完成 0 / 31')
+        open_detail()
         activate(latest)
         print('PASS • Android version history, manual update and rollback', flush=True)
     else:
+        choose('最新', latest)
         tap('下载安装')
-        tap('启用此版本')
-        find('停用')
+        activate(latest)
     try:
         adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable')
         adb('shell', 'svc', 'wifi', 'disable')
@@ -297,7 +304,8 @@ def check_official(browser):
         restart()
         active()
         tap('战术训练')
-        find('已完成 0 / 31')
+        lessons = 31 if latest in ('1.0.0', '1.0.1') else 28
+        find(f'已完成 0 / {lessons}')
         print('PASS • Android cold boot with installed mod and no default network', flush=True)
     finally:
         adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable')
@@ -310,7 +318,7 @@ def check_official(browser):
     try:
         web.home()
         install_latest(web)
-        assert local_index(web)['activeOfficial'].startswith('deepshawn@')
+        assert local_index(web)['activeOfficial'] == 'deepshawn@' + latest
         web.home()
         web.expect('中国与日本')
         tap('好友联机')

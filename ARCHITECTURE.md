@@ -32,7 +32,7 @@ PlaySession → MatchController.dispatch → MatchTransport.send
 - [官方仓库](lib/pack/official_catalog.dart)验证 Ed25519 签名、修订号、最低客户端及下载地址。[下载器](lib/state/official_store.dart)限制流量与超时，核对长度和 SHA-256，交给同一个 `KPack.decode` 和 `withMod`。Web 使用无请求体的 Fetch，原生使用 HTTP 客户端。两者共用数据模型和校验代码，打开商店前不会请求目录。
 - [安装索引](lib/state/pack_shelf.dart)在 `mods-v1` 中独立记录只读版本和当前启用版本。原生端在文件锁内比较索引、刷新并改名，Web 复用单次 IndexedDB 事务。每版本有独立文件，按短名、包 ID 和独立牌库规则哈希定位存档。安装、更新和创建副本均不切换正在使用的牌库。卸载不清除存档。
 - [应用资源](pubspec.yaml)只声明基础包 `assets/harbor.kpack`。Android 和 Web 的产物检查拒绝额外的卡包。工坊按需从独立签名目录下载，单国旧副本仍在原来的本地槽位。官方目录移除的条目只在「已安装」中管理，旧目录缓存不会重新列出已下架的下载。
-- [网页旧存档](lib/state/pack_shelf.dart)沿用 `web-deepshawn`。旧索引只有开关时启动基础牌库，保留恢复提示。已安装且规则兼容时可离线打开。只有官方包 ID、目录标识和规则摘要都匹配才复用旧槽位，个人副本仍独立保存。
+- [网页旧存档](lib/state/pack_shelf.dart)沿用 `web-deepshawn`。旧索引只有开关时启动基础牌库，保留恢复提示。已安装且规则兼容时可离线打开。只有官方包 ID、目录标识和规则摘要都匹配才复用旧槽位。中日合包 1.0.0 与 1.0.1 共享旧槽和三关追加训练。1.1.0 使用按新规则摘要划分的官方槽，沿用本体训练。个人副本仍独立保存。
 - [存档](lib/state/desk.dart)以本地槽位隔离。卡组按模组 ID 归档，对局按规则哈希归档。首次读取旧的 `active.kpack` 或 IndexedDB 的 `active` 记录时复制旧卡组、存档和战报到 `legacy` 槽位。内置内容保留原存储键。设置和内置训练成绩跨模组共用。详见[模组指南](docs/CONTENT.md)。
 - 游戏状态保存 XorShift32 的完整进度。规范化 JSON 对对象键递归排序并保留数组顺序，UTF-8 编码后计算 SHA-256。系统时间只用于局外选种，动画和音效不会推进随机数。
 
