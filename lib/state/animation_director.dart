@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import '../core/core.dart';
 import 'battle_cue.dart';
 
+part 'draw_batch.dart';
+
 bool showCardEvent(GameEvent event) => switch (event.type) {
   EventType.reveal ||
   EventType.order => event.cardId != null && event.code != 'resume',
@@ -67,6 +69,12 @@ final class AnimationDirector extends ChangeNotifier {
   }
 
   BattleCue? _cue;
+  DrawBatch? _draw;
+  DrawBatch? get draw => _draw;
+  _DrawQueue? _draws;
+  bool awaitingDraw(PlayerView view, int handIndex) =>
+      identical(view, _draws?.view) &&
+      (_draws?.pending.contains(handIndex) ?? false);
   BattleCue? _impact;
   BattleCue? get upcomingImpact => _impact;
   bool _locked = false, _skip = false, _disposed = false;
@@ -292,9 +300,23 @@ final class AnimationDirector extends ChangeNotifier {
       if (live && !pulsed) pulse();
       BattleCue? best;
       final frames = instant || reduce ? events : presentation(events);
+      if (!instant &&
+          !reduce &&
+          from != null &&
+          next != null &&
+          from.side == next.side) {
+        _draws = _DrawQueue(from, next, frames);
+      }
+      var batchEnd = -1;
       for (final (index, e) in frames.indexed) {
         if (_skip || _disposed) break;
         if (e.privateCounter) continue;
+        if (index < batchEnd) {
+          onCue?.call(e);
+          continue;
+        }
+        _draw = _draws?.at(index);
+        if (_draw case final batch?) batchEnd = index + batch.cards.length;
         final previous = _cue;
         final start = _from = _to;
         final cue = _cue = BattleCue.visible(
@@ -337,18 +359,19 @@ final class AnimationDirector extends ChangeNotifier {
             changes.isNotEmpty &&
             (e.type == EventType.order || e.type == EventType.deploy);
         if (!reduce && !grouped && !covered && !resumed) onEffect?.call(cue);
-        final duration = !reveal
-            ? cue.durationMs
-            : e.type == EventType.reveal
-            ? 1900
-            : 1750;
+        final duration =
+            _draw?.durationMs ??
+            (!reveal
+                ? cue.durationMs
+                : e.type == EventType.reveal
+                ? 1900
+                : 1750);
         if (duration == 0) continue;
         _clock.duration = Duration(milliseconds: duration ~/ (quick ? 2 : 1));
         _clock.value = 0;
         _next = false;
-        final surface = _running = reduce || _conversions != null
-            ? null
-            : playback;
+        final surface = _running =
+            reduce || _conversions != null || _draw != null ? null : playback;
         // Firing does not move units in the rules engine. A direct hit on
         // that same target can share the firing layout and texture upload.
         // Both events keep their own sound, timing and interruption points.
@@ -380,11 +403,18 @@ final class AnimationDirector extends ChangeNotifier {
         }
         _running = null;
         if (!_skip && !_next && !_disposed) await _clock.forward().orCancel;
+        if (_draw case final batch?) {
+          _draws!.land(batch);
+          _draw = null;
+          if (!_disposed) notifyListeners();
+        }
       }
       if (!_skip && !_disposed && best != null) onEffect?.call(best);
     } on TickerCanceled {
       // Explicit skip or route disposal.
     } finally {
+      _draw = null;
+      _draws = null;
       _cue = _impact = null;
       _from = _to = null;
       _locked = false;

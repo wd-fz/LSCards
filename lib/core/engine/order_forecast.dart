@@ -22,6 +22,55 @@ extension _OrderForecast on _Forecast {
     }
 
     switch (rule) {
+      case Maneuver.will:
+        const gains = [(5, 4), (3, 3), (2, 2), (1, 1)];
+        for (final (index, p) in allies.take(gains.length).indexed) {
+          boost(p, gains[index].$1, gains[index].$2);
+        }
+      case Maneuver.hundred || Maneuver.conference || Maneuver.united:
+        final amount = rule == Maneuver.hundred ? 1 : 2;
+        for (final p in allies) {
+          boost(p, amount, amount);
+        }
+      case Maneuver.production:
+        final n = allies.where((p) => p.lane == Lane.front).length;
+        for (final p in allies) {
+          boost(p, n, view.me.capacity + n >= 5 ? n : 0);
+        }
+      case Maneuver.distance:
+        final n = min(
+          creditLimit,
+          min(view.me.capacity, view.opponent.capacity) + 4,
+        );
+        if (target != null) boost(target, n, n);
+      case Maneuver.firepower:
+        int total(List<Piece> army) => army.fold(0, (n, p) => n + p.attack);
+        if (total(enemies) > total(allies)) {
+          _maybeBuff.addAll(allies.map((p) => p.uid));
+        }
+      case Maneuver.peoplesWar:
+        if (target != null) boost(target, board.length, board.length);
+      case Maneuver.joint:
+        final kinds = {
+          for (final p in allies) rules[p.cardId].kind,
+          if (allies.any((p) => countsAsTank(rules, p))) CardKind.tank,
+        };
+        if (target != null) boost(target, kinds.length, kinds.length);
+      case Maneuver.unite:
+        if (home != null) boost(home, 0, home.health);
+      case Maneuver.wall:
+        if (home != null) boost(home, 0, 40 - home.health);
+        draw(side, 1);
+      case Maneuver.unity:
+        draw(side, 3);
+      case Maneuver.reinforce:
+        // The generated T-34 takes up a hand slot before the deck draw.
+        draw(side, 1, reserved: 1);
+      case Maneuver.yamamoto:
+        for (final p in allies.where((u) => rules[u.cardId].kind.isAir)) {
+          boost(p, 2, 2);
+        }
+        draw(side, 1);
       case Maneuver.sacrifice:
         if (target == null) return;
         hit(target, 0, destroy: true);
@@ -65,6 +114,7 @@ extension _OrderForecast on _Forecast {
         }
       case Maneuver.martyr || Maneuver.fireOnMe:
         destroy(board);
+        if (rule == Maneuver.fireOnMe) draw(side, 1);
       case Maneuver.bayonet || Maneuver.people:
         final threshold = rule == Maneuver.bayonet ? 3 : 4;
         destroy(board.where((p) => p.attack <= threshold));
@@ -91,16 +141,20 @@ extension _OrderForecast on _Forecast {
         }
         strike(field.values.where(available).toList(), 6);
       case Maneuver.war:
-        if (home != null) hit(home, home.health - 15, fixed: true);
+        if (home != null) boost(home, 0, 15 - home.health);
         if (away != null) {
           final defense = view.opponent.faction == 'japan' ? 8 : 15;
-          hit(away, away.health - defense, fixed: true);
+          boost(away, 0, defense - away.health);
         }
       case Maneuver.retaliate:
         // Even a yes/no test for an extra spy would disclose hidden cards.
         strike(opposing, null);
       case Maneuver.wan:
-        destroy(allies.where((p) => p.has(Trait.resistance)));
+        final victims = allies.where((p) => p.has(Trait.resistance)).toList();
+        destroy(victims);
+        if (target != null) {
+          boost(target, victims.length * 2, victims.length * 2);
+        }
       case Maneuver.yangtze:
         hit(home, 5);
         reinforcements(5, 2);
@@ -112,6 +166,7 @@ extension _OrderForecast on _Forecast {
       case Maneuver.sphere:
         if (away != null) hit(away, away.health, fixed: true);
       case Maneuver.rise:
+        draw(side, 1);
         strike(opposing, view.me.casualties + view.opponent.casualties);
       case Maneuver.sunset:
         hit(target, 12);

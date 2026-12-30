@@ -94,6 +94,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     (seat) => _who(before, seat),
   );
   final _opening = GlobalKey<OpeningHandState>();
+  final _handBounds = GlobalKey();
   void _present(PlayerView before, PlayerView after) {
     if (_input.hasFocus &&
         !(before.phase == Phase.mulligan &&
@@ -998,6 +999,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
             return _training && v.handOrder.isEmpty
                 ? _emptyBrief()
                 : HandFan(
+                    key: _handBounds,
+                    director: _director,
                     pack: widget.pack,
                     view: v,
                     input: _input,
@@ -1268,6 +1271,8 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                     director: _director,
                     pack: widget.pack,
                     viewer: v.side,
+                    handBounds: _handBounds,
+                    view: v,
                   ),
                 ),
               ),

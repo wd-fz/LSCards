@@ -7,11 +7,32 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../pack/kpack.dart';
+import '../../state/animation_director.dart';
 import '../cards/battle_card.dart';
 import '../cards/inspect.dart';
 import '../style.dart';
 import '../words.dart';
 import 'selection.dart';
+
+/// The fan and the last frame of an incoming draw share this layout.
+Rect handSlotRect(Size area, int count, int position, {bool raised = false}) {
+  final height = math.min(204.0, area.height * .914);
+  final w = math.min(
+    height * BattleCardWidget.ratio,
+    math.min(area.width * .54, (area.width - 24) / (1 + .55 * (count - 1))),
+  );
+  final step = math.min(
+    w + 5.0,
+    math.max(0.0, area.width - w - 22) / math.max(1, count - 1),
+  );
+  final offset = position - (count - 1) / 2;
+  return Rect.fromLTWH(
+    (area.width - w) / 2 + step * offset,
+    raised ? -height * .09 : height * (.012 + .002 * offset * offset),
+    w,
+    w / BattleCardWidget.ratio,
+  );
+}
 
 class HandFan extends StatefulWidget {
   const HandFan({
@@ -19,12 +40,14 @@ class HandFan extends StatefulWidget {
     required this.pack,
     required this.view,
     required this.input,
+    this.director,
     this.onFocus,
     this.interactive = true,
   });
   final KPack pack;
   final PlayerView view;
   final BattleInput input;
+  final AnimationDirector? director;
   final ValueChanged<int?>? onFocus;
   final bool interactive;
   @override
@@ -107,18 +130,6 @@ class _HandFanState extends State<HandFan> {
     }
     return LayoutBuilder(
       builder: (context, c) {
-        final height = math.min(204.0, c.maxHeight * .914);
-        final w = math.min(
-          height * BattleCardWidget.ratio,
-          math.min(
-            c.maxWidth * .54,
-            (c.maxWidth - 24) / (1 + .55 * (hand.length - 1)),
-          ),
-        );
-        final step = math.min(
-          w + 5.0,
-          math.max(0.0, c.maxWidth - w - 22) / math.max(1, hand.length - 1),
-        );
         final center = (hand.length - 1) / 2;
         final active =
             widget.input.selection?.hand ?? widget.input.reading?.hand;
@@ -137,13 +148,11 @@ class _HandFanState extends State<HandFan> {
               _FanPosition(
                 key: ValueKey(i),
                 cardKey: ValueKey('hand-$i'),
-                rect: Rect.fromLTWH(
-                  c.maxWidth / 2 - w / 2 + step * (i - center),
-                  i == focus
-                      ? -height * .09
-                      : height * (.012 + .002 * math.pow(i - center, 2)),
-                  w,
-                  w / BattleCardWidget.ratio,
+                rect: handSlotRect(
+                  c.biggest,
+                  hand.length,
+                  i,
+                  raised: i == focus,
                 ),
                 child: MouseRegion(
                   onEnter: (e) => _track(i, e),
@@ -196,7 +205,7 @@ class _HandFanState extends State<HandFan> {
       tilt: widget.interactive,
       hoverTilt: !kIsWeb || _hover == position,
     );
-    return PickSource(
+    final sourceCard = PickSource(
       pack: pack,
       source: source,
       input: input,
@@ -205,6 +214,20 @@ class _HandFanState extends State<HandFan> {
       enabled: widget.interactive,
       onTap: () => input.read(source),
       child: face,
+    );
+    final director = widget.director;
+    if (director == null) return sourceCard;
+    // The action is committed already. Hide the duplicate face until it
+    // lands, but keep its gesture recognizer mounted so the very first
+    // pointer down can skip the animation and drag this card immediately.
+    return ListenableBuilder(
+      listenable: director,
+      child: sourceCard,
+      builder: (_, child) => Opacity(
+        key: ValueKey('arrival-$position'),
+        opacity: director.awaitingDraw(v, i) ? 0 : 1,
+        child: child,
+      ),
     );
   }
 }

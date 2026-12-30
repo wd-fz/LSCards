@@ -1,7 +1,27 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../style.dart';
 import 'stock.dart';
+
+/// The card face and the aim overlay must use the exact same stat sockets.
+final class FieldSockets {
+  const FieldSockets(this.width, this.height);
+  final double width, height;
+  double get inset => math.min(4.0, math.min(width, height) * .035);
+  double get stat => math.min(38.0, math.min(width * .25, height * .274));
+  double get base => inset * 1.5;
+  double get shield => math.min(width * .55, height * .4);
+  Rect get attack => Rect.fromLTWH(base, height - base - stat, stat, stat);
+  Rect get defense => attack.shift(Offset(width - 2 * base - stat, 0));
+  Rect get hq => Rect.fromLTWH(
+    (width - shield) / 2,
+    height - 1 - shield * .84,
+    shield,
+    shield * .84,
+  );
+}
 
 /// The number compares to the print. Damage compares to the current peak:
 /// a reinforced unit can be wounded and still have green defense.
@@ -12,13 +32,24 @@ Color statInk(int value, int base) => value < base
     : Stock.ivory;
 
 class FieldStat extends StatelessWidget {
+  const FieldStat.preview(
+    this.number, {
+    super.key,
+    required this.base,
+    this.headquarters = false,
+  }) : preview = true,
+       cost = false,
+       reserved = false,
+       maximum = number;
   const FieldStat.cost(this.number, {super.key, this.reserved = false})
-    : cost = true,
+    : preview = false,
+      cost = true,
       base = number,
       maximum = number,
       headquarters = false;
   const FieldStat.attack(this.number, {super.key, required this.base})
-    : maximum = number,
+    : preview = false,
+      maximum = number,
       cost = false,
       reserved = false,
       headquarters = false;
@@ -28,11 +59,12 @@ class FieldStat extends StatelessWidget {
     required this.base,
     required this.maximum,
     this.headquarters = false,
-  }) : cost = false,
+  }) : preview = false,
+       cost = false,
        reserved = false;
 
   final int number, base, maximum;
-  final bool cost, headquarters, reserved;
+  final bool cost, headquarters, reserved, preview;
   bool get raised => number > base;
   bool get lowered => number < base;
   bool get wounded => number < maximum;
@@ -41,6 +73,16 @@ class FieldStat extends StatelessWidget {
   Widget build(BuildContext context) {
     if (cost) {
       return _Number(number, color: reserved ? Stock.black : Stock.ivory);
+    }
+    if (preview) {
+      final fill = raised ? const Color(0xff1e6331) : const Color(0xff982a1d);
+      final value = _Number(number);
+      return headquarters
+          ? CustomPaint(painter: _Shield(fill), child: value)
+          : DecoratedBox(
+              decoration: Stock.plaque(color: fill, radius: 6),
+              child: value,
+            );
     }
     final ink = statInk(number, base);
     final wideWound = wounded && number >= 10;
@@ -131,7 +173,8 @@ class _Impact extends CustomPainter {
 }
 
 class _Shield extends CustomPainter {
-  const _Shield();
+  const _Shield([this.fill = Stock.ink]);
+  final Color fill;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -144,7 +187,7 @@ class _Shield extends CustomPainter {
       ..quadraticBezierTo(38, 25, 20, 33)
       ..quadraticBezierTo(2, 25, 2, 16)
       ..close();
-    canvas.drawPath(path, Paint()..color = Stock.ink);
+    canvas.drawPath(path, Paint()..color = fill);
     canvas.drawPath(
       path,
       Paint()
@@ -156,7 +199,7 @@ class _Shield extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Shield oldDelegate) => false;
+  bool shouldRepaint(_Shield oldDelegate) => fill != oldDelegate.fill;
 }
 
 class _Number extends StatelessWidget {
