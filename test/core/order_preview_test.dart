@@ -142,6 +142,120 @@ void main() {
     }
   });
 
+  group('范围指令与亡计的总部防御', () {
+    // The first wave removes the defenders. Resolve public death effects
+    // for their owner before projecting the follow-up shot at the HQ.
+    final g = engine([
+      for (final id in ['coast', 'conditional', 'opposite'])
+        card(
+          id,
+          CardKind.infantry,
+          hp: 3,
+          abilities: [
+            Ability(
+              Trigger.death,
+              [
+                Effect(
+                  EffectType.heal,
+                  selector: id == 'opposite' ? enemy : own,
+                  amount: 2,
+                ),
+              ],
+              condition: id == 'conditional'
+                  ? const Check(Predicate.frontline, side: Allegiance.any)
+                  : null,
+            ),
+          ],
+        ),
+      for (final n in [1, 2, 3, 5])
+        spell('salvo$n', [
+          const Effect(
+            EffectType.barrage,
+            selector: Selector(Target.allEnemies),
+            amount: 4,
+          ),
+          Effect(EffectType.damage, selector: enemy, amount: n),
+        ]),
+      spell('scatter', const [
+        Effect(
+          EffectType.damage,
+          selector: Selector(Target.randomEnemy),
+          amount: 4,
+        ),
+        Effect(EffectType.damage, selector: enemy, amount: 2),
+      ]),
+    ]);
+    const play = Play(0);
+    MatchState battle(
+      String order,
+      List<String> defenders, {
+      bool suppressed = false,
+    }) {
+      final s = arena(
+        hand: [order],
+        pieces: [
+          for (final (slot, id) in defenders.indexed)
+            unit(
+              slot + 3,
+              Side.b,
+              id,
+              slot,
+              game: g,
+            ).copyWith(suppressed: suppressed),
+        ],
+      );
+      return s.copyWith(
+        pieces: [
+          for (final p in s.pieces)
+            p.uid == 2 ? p.copyWith(health: 2, maxHealth: 2) : p,
+        ],
+      );
+    }
+
+    test('满防时亡计仍能抵消后续伤害，不能误报致命或抵挡', () {
+      for (final damage in [1, 2]) {
+        final s = battle('salvo$damage', ['coast']);
+        final before = s.hash;
+        final hits = previewHits(g.rules, g.view(s, Side.a), play);
+        expect(hits[3]?.lethal, isTrue);
+        expect(hits.containsKey(2), isFalse);
+        expect(s.hash, before);
+        expect(act(s, play, game: g).state.piece(2)!.health, 4 - damage);
+      }
+    });
+
+    test('多张亡计都计入净损失，抑制、归属和实际致命各自结算', () {
+      for (final (s, loss) in [
+        (battle('salvo3', ['coast']), 1),
+        (battle('salvo5', ['coast', 'coast']), 1),
+        (battle('salvo5', ['coast']), 2),
+        (battle('salvo2', ['coast'], suppressed: true), 2),
+        (battle('salvo2', ['opposite']), 2),
+      ]) {
+        final hits = previewHits(g.rules, g.view(s, Side.a), play);
+        final result = act(s, play, game: g).state;
+        expect(hits[2], (loss: loss, lethal: loss == 2, uncertain: false));
+        expect(result.piece(2)!.health, 2 - loss);
+        expect(hits.containsKey(1), isFalse);
+      }
+    });
+
+    test('条件亡计的加防不能当成确定伤害', () {
+      final s = battle('salvo2', ['conditional']);
+      final hits = previewHits(g.rules, g.view(s, Side.a), play);
+      expect(hits[2], (loss: null, lethal: false, uncertain: true));
+      expect(hits[3]?.lethal, isTrue);
+    });
+
+    test('随机击杀可能触发亡计，不能预报确定斩杀', () {
+      final s = battle('scatter', ['coast', 'foot']);
+      final hits = previewHits(g.rules, g.view(s, Side.a), play);
+      expect(hits[2], (loss: null, lethal: false, uncertain: true));
+      expect(hits[3]?.uncertain, isTrue);
+      expect(hits[4]?.uncertain, isTrue);
+    });
+  });
+
   group('基础包与中日合包', () {
     final rules = expandedCatalog().rules;
     final g = GameEngine(rules);

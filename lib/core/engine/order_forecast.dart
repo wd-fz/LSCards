@@ -133,7 +133,7 @@ extension _OrderForecast on _Forecast {
         }
         if (rule == Maneuver.yellowRiver && !finished) {
           destroy(enemies);
-          deathDamage();
+          resolveDeaths();
           reinforcements(
             2,
             rules.resolve('china.pat')?.attack ?? 2,
@@ -205,7 +205,7 @@ extension _OrderForecast on _Forecast {
           .toList();
       final hidden = view.pieces.any((u) => u.owner != owner && u.masked);
       strike(targets, hidden ? null : attack, divide: true);
-      deathDamage();
+      resolveDeaths();
     }
   }
 }

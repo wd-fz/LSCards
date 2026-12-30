@@ -65,6 +65,7 @@ final class _Forecast {
   late final legal = Legality(rules);
   final estimates = <int, ProjectedHit>{};
   final _deaths = <Piece>[];
+  final _possibleHqRepairs = <int>{};
   late final field = {
     for (final p in view.pieces)
       if (!p.masked) p.uid: p,
@@ -348,7 +349,7 @@ final class _Forecast {
         for (var i = 0; i < (uncertain ? 1 : times); i++) {
           if (finished) break;
           effect(e, uncertain);
-          deathDamage();
+          resolveDeaths();
         }
       }
     }
@@ -357,12 +358,12 @@ final class _Forecast {
         for (final hint in script.code.orderHints) {
           if (finished) break;
           effect(hint.effect, hint.uncertain);
-          deathDamage();
+          resolveDeaths();
         }
       }
     }
     if (card.kind == CardKind.order && estimates.isNotEmpty) {
-      deathDamage();
+      resolveDeaths();
       // Print the change from the visible card, not the sum of intermediate
       // hits. For example, +3 defense followed by 1 self-damage is a gain.
       for (final p in view.pieces) {
@@ -370,7 +371,9 @@ final class _Forecast {
         if (hit == null || hit.loss == null || hit.loss == 0) continue;
         final remaining = field[p.uid]!.health;
         final net = p.health - remaining;
-        if (net > 0) {
+        if (net > 0 && _possibleHqRepairs.contains(p.uid)) {
+          estimates[p.uid] = _unknown;
+        } else if (net > 0) {
           estimates[p.uid] = (
             loss: net,
             lethal: remaining == 0,
@@ -386,9 +389,9 @@ final class _Forecast {
     return estimates;
   }
 
-  // Resolve visible, direct death shots after removing the whole set of
-  // casualties. Unit effects have their own owner, and can hit covert units.
-  void deathDamage() {
+  // Resolve public death effects between waves. The casualty's owner
+  // determines which HQ receives a repair before the next shot.
+  void resolveDeaths() {
     while (_deaths.isNotEmpty && !finished) {
       final source = _deaths.removeAt(0);
       // A random volley may or may not have finished this unit. Its
@@ -397,10 +400,16 @@ final class _Forecast {
       for (final a in rules[source.cardId].abilities) {
         if (a.trigger != Trigger.death || a.bound) continue;
         for (final e in a.effects) {
-          if (e.type != EffectType.damage && e.type != EffectType.volley) {
+          final selector = e.selector;
+          final repair =
+              e.type == EffectType.heal &&
+              (selector.target == Target.ownHq ||
+                  selector.target == Target.enemyHq);
+          if (!repair &&
+              e.type != EffectType.damage &&
+              e.type != EffectType.volley) {
             continue;
           }
-          final selector = e.selector;
           final owner = source.owner;
           final amount =
               !possible &&
@@ -418,7 +427,14 @@ final class _Forecast {
               final hq = headquarters(
                 selector.target == Target.enemyHq ? owner.other : owner,
               );
-              if (hq != null && eligible(hq)) hit(hq, amount);
+              if (hq == null || !eligible(hq)) continue;
+              if (!repair) {
+                hit(hq, amount);
+              } else if (amount == null) {
+                _possibleHqRepairs.add(hq.uid);
+              } else if (amount > 0) {
+                field[hq.uid] = hq.gainDefense(amount);
+              }
             case Target.randomEnemy ||
                 Target.randomAlly ||
                 Target.allEnemies ||
