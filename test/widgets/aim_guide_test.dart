@@ -185,6 +185,11 @@ void main() {
       expect(paints, initial);
       expect(guides.length, greaterThanOrEqualTo(13));
       expect(guides.last!.clearance, greaterThan(0));
+      expect(guides.last!.stamps.single.contains(dest), isTrue);
+      expect(
+        identical(guides.last!.stamps, guides[guides.length - 2]!.stamps),
+        isTrue,
+      );
       expect(guides.last!.to, offsetMoreOrLessEquals(dest));
       await t.pump();
       expect(find.byKey(const ValueKey('projected-hit-4')), findsOneWidget);

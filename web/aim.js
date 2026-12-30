@@ -39,7 +39,22 @@
     "text-anchor": "middle", "paint-order": "stroke", stroke: ink,
     "stroke-width": 5, fill: gold, "font-size": 14, "font-weight": 600
   });
-  root.append(arc, reticle, caption);
+  const clip = make("clipPath", {id: "lscards-aim-clip"});
+  const holes = make("path", {"clip-rule": "evenodd"});
+  clip.append(holes);
+  root.append(arc, reticle, caption, clip);
+  // Only change the clip when the projected set of cards changes. The
+  // rects are disjoint and in the same CSS pixels as the aim path.
+  let cutouts = "";
+  function protect(stamps) {
+    if (cutouts === stamps) return;
+    cutouts = stamps;
+    if (stamps) holes.setAttribute("d", "M0 0H" + innerWidth + "V" + innerHeight + "H0Z" + stamps);
+    for (const part of [arc, reticle]) {
+      if (stamps) part.setAttribute("clip-path", "url(#lscards-aim-clip)");
+      else part.removeAttribute("clip-path");
+    }
+  }
   const place = (x, y) => "translate(" + x + " " + y + ")";
   // Pointer events can arrive faster than the display. Never queue input:
   // only the SVG writes are coalesced, with the first target drawn at once.
@@ -77,7 +92,8 @@
     caption(text) {
       if (caption.textContent !== text) caption.textContent = text;
     },
-    draw(x, y, u, v, clearance) {
+    draw(x, y, u, v, clearance, stamps = "") {
+      protect(stamps);
       if (!root.isConnected) {
         document.body.appendChild(root);
         paint(x, y, u, v, clearance);

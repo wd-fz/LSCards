@@ -10,6 +10,10 @@ final class PublicCommander {
   PublicCommander._(Commander p, this.credits, {bool opponent = false})
     : faction = p.faction,
       capacity = p.capacity,
+      // Public losses can be read by order formulas. Never expose the
+      // campaign map itself, which also holds concealed triggers.
+      casualties = p.count('casualties'),
+      lostSlots = p.count('lost'),
       fatigue = p.fatigue,
       marks = p.customMarks,
       // Only publicly played orders schedule commander effects. Reserved
@@ -30,6 +34,7 @@ final class PublicCommander {
   final bool reserve;
   final int credits, capacity, fatigue, deckCount, handCount, secretCount;
   final int morale;
+  final int casualties, lostSlots;
   final Map<String, int> marks, pending;
   final Map<int, String> revealed;
   final List<String> discard;

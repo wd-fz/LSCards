@@ -34,15 +34,19 @@ String describeAction(
   }
   if (action is Advance) return '${c.tr('ui.advance')} · ${gap(action.slot)}';
   if (action is Play) {
-    final hit = action.target == null
-        ? null
-        : previewHits(pack.rules, v, action)[action.target];
+    final hits = previewHits(pack.rules, v, action);
+    final hit = action.target == null && hits.length == 1
+        ? hits.values.single
+        : hits[action.target];
     return [
       c.tr(action.slot == null ? 'ui.play' : 'ui.deploy'),
       if (action.slot != null) gap(action.slot!),
       if (action.target != null) name(action.target!),
       if (hit != null && hit.loss != null)
         '${hqLoss(c, hit.loss!)}${hit.uncertain ? " ?" : ""}',
+      if (hit != null && hit.loss == null) '?',
+      if (hits.length > 1 || hit == null && hits.isNotEmpty)
+        '${c.tr('ui.affectedCount', hits.length)}${hit == null && hits.values.any((h) => h.uncertain) ? " ?" : ""}',
     ].join(' · ');
   }
   return '';
@@ -112,24 +116,45 @@ class FocusDock extends StatelessWidget {
     }
 
     void zoom() => input.inspect(id, p, reserved);
-    final picture = card == null
+    final face = card == null
         ? null
-        : GestureDetector(
-            onTap: zoom,
-            child: AspectRatio(
-              aspectRatio: BattleCardWidget.ratio,
-              child: BattleCardWidget(
-                pack: pack,
-                card: card,
-                inspected: p,
-                reserved: reserved,
-                mountain: mountain,
-                resistance: resistance,
-                tilt: false,
-                look: pack.style(id).copyWith(foil: false),
-              ),
+        : AspectRatio(
+            aspectRatio: BattleCardWidget.ratio,
+            child: BattleCardWidget(
+              pack: pack,
+              card: card,
+              inspected: p,
+              reserved: reserved,
+              mountain: mountain,
+              resistance: resistance,
+              tilt: false,
+              look: pack.style(id).copyWith(foil: false),
             ),
           );
+    final picture = face == null
+        ? null
+        : !wide &&
+              pinned &&
+              i != null &&
+              !reserved &&
+              card!.kind == CardKind.order &&
+              source.options(view).isNotEmpty
+        ? PickSource(
+            key: const ValueKey('dock-order'),
+            input: input,
+            source: source,
+            view: view,
+            pack: pack,
+            id: id,
+            onTap: zoom,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                boxShadow: [BoxShadow(color: Tone.mint, blurRadius: 5)],
+              ),
+              child: face,
+            ),
+          )
+        : GestureDetector(onTap: zoom, child: face);
     final info = SingleChildScrollView(
       key: ValueKey((id, p?.uid, i)),
       child: Column(

@@ -7,8 +7,25 @@ import '../words.dart';
 
 /// Prompt a gesture the player can actually make. Only the public projection
 /// and legal actions feed this hint, never a prediction about a hidden card.
-String actionPrompt(PlayerView view, RuleBook rules, {bool training = false}) {
+String actionPrompt(
+  PlayerView view,
+  RuleBook rules, {
+  bool training = false,
+  int? hand,
+}) {
   if (!view.canAct) return 'ui.study';
+  if (hand != null &&
+      hand >= 0 &&
+      hand < view.hand.length &&
+      rules[view.hand[hand]].kind == CardKind.order) {
+    final order = view.legal
+        .whereType<Play>()
+        .where((p) => p.index == hand)
+        .firstOrNull;
+    if (order != null) {
+      return order.target == null ? 'ui.playFree' : 'ui.playTarget';
+    }
+  }
   final attacks = view.legal.whereType<Attack>();
   for (final action in attacks) {
     final target = view.piece(action.target);

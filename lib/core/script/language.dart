@@ -13,6 +13,7 @@ part 'block_scope.dart';
 part 'parser.dart';
 part 'check.dart';
 part 'machine.dart';
+part 'order_hints.dart';
 part 'symbols.dart';
 
 /// Source is the only portable representation. AST nodes are always rebuilt
@@ -146,6 +147,11 @@ final class CardScript {
   final ScriptProblem? problem;
   final List<ScriptReference> references;
   final Set<String> calls;
+
+  /// A static description for aiming. Evaluating a script here would run
+  /// user code before play and could reveal private information.
+  late final List<({Effect effect, bool uncertain})> orderHints =
+      List.unmodifiable(_orderHints(this));
   bool get filtered => _filter != null;
   bool get valid => problem == null;
   bool handles(String event) => handlers.any((h) => h.event == event);
