@@ -4,7 +4,7 @@
 
 [在浏览器中开局](https://cards.wd-fz.org/) · [官方模组仓库](https://cards-mods.wd-fz.org/) · [下载 Android 正式版（仅 arm64-v8a）](https://github.com/wd-fz/LSCards/releases/latest/download/LSCards-arm64-v8a.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/latest) · [校验文件](https://github.com/wd-fz/LSCards/releases/latest/download/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
 
-**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。从 1.10.0 构建 21 起，正式版只支持 arm64-v8a。在支持该架构的设备上可以覆盖安装同证书的 1.6.0 至 1.18.3。1.5.1 及更早的旧包可单独保留，两边的存档各自独立，不迁移数据。
+**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。从 1.10.0 构建 21 起，正式版只支持 arm64-v8a。在支持该架构的设备上可以覆盖安装同证书的 1.6.0 至 1.18.4。1.5.1 及更早的旧包可单独保留，两边的存档各自独立，不迁移数据。
 
 ![LSCards 的指挥部与黄昏海岸](docs/images/home.png)
 
@@ -21,6 +21,10 @@
 日本与中国各有 **130 张可组牌**。在卡组构筑中点「复制预组」，可选海空协同、山道先遣、战车突进、纵深防御和原来的三套中国预组。日本原有 47 张牌已重做，另增 83 张可组牌与 9 张衍生牌。旧卡组码可以导入新版，旧战绩、续局及追加训练请切回 1.0.x 查看。联机双方请使用相同规则。
 
 [日本篇玩法与图鉴](docs/JAPAN.md) · [实战卡组码和对战数据](https://github.com/wd-fz/LSCards-Mods/blob/main/docs/JAPAN_BALANCE.md) · [安装与回退](docs/OFFICIAL_MODS.md)
+
+## 1.18.5 · 修复抽牌提前入手
+
+新牌从右侧飞出，翻面后短暂停留。飞向手牌时，旧牌才让位，落下后手牌数量才增加。即使对手出牌后马上结束回合，新牌也不会提前出现在手中。连抽时每批牌依次入手，直接拖牌仍可跳过动画。
 
 ## 1.18.4 · 攻防预览与抽牌动画
 
