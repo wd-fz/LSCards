@@ -14,6 +14,7 @@ final class PublicCommander {
       // campaign map itself, which also holds concealed triggers.
       casualties = p.count('casualties'),
       lostSlots = p.count('lost'),
+      drawPaused = p.count('noDraw') != 0,
       fatigue = p.fatigue,
       marks = p.customMarks,
       // Only publicly played orders schedule commander effects. Reserved
@@ -31,7 +32,7 @@ final class PublicCommander {
       discard = p.discard;
 
   final String faction;
-  final bool reserve;
+  final bool reserve, drawPaused;
   final int credits, capacity, fatigue, deckCount, handCount, secretCount;
   final int morale;
   final int casualties, lostSlots;

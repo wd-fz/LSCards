@@ -8,26 +8,44 @@ import '../../state/animation_director.dart';
 import '../cards/battle_card.dart';
 import '../style.dart';
 import '../words.dart';
+import 'draw_flight.dart';
 import 'stage.dart';
 
-/// Shared by a live table and automatic replay. The event carries the only
-/// identity we may show. A face-down counter never consults hand/discard data.
+/// Shared by the live table and automatic replay. Only private draws may
+/// consult the viewer's own hand. A counter requires a public reveal.
 class CardShowcase extends StatelessWidget {
   const CardShowcase({
     super.key,
     required this.director,
     required this.pack,
     required this.viewer,
+    this.handBounds,
+    this.view,
   });
 
   final AnimationDirector director;
   final KPack pack;
   final Side viewer;
+  final GlobalKey? handBounds;
+  final PlayerView? view;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: director,
     builder: (context, _) {
+      final draw = director.draw;
+      if (draw != null && draw.viewer == viewer) {
+        return IgnorePointer(
+          child: DrawFlight(
+            key: const ValueKey('draw-flight'),
+            batch: draw,
+            clock: director.clock,
+            pack: pack,
+            handBounds: handBounds,
+            view: view,
+          ),
+        );
+      }
       final e = director.event;
       if (e == null || !showCardEvent(e)) {
         return const SizedBox.shrink();

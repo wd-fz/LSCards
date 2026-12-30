@@ -305,9 +305,8 @@ class _TableFace extends StatelessWidget {
           capture?.call(art, child) ?? child;
       final w = c.maxWidth, h = c.maxHeight;
       final hq = card.kind == CardKind.headquarters;
-      final inset = math.min(4.0, math.min(w, h) * .035);
-      final stat = math.min(38.0, math.min(w * .25, h * .274));
-      final base = inset * 1.5;
+      final slots = FieldSockets(w, h);
+      final inset = slots.inset, stat = slots.stat, base = slots.base;
       final branch = math
           .min(stat * 1.63, w - stat * 2 - 2 * base - 3)
           .clamp(0.0, w);
@@ -318,7 +317,6 @@ class _TableFace extends StatelessWidget {
         base: card.health,
         maximum: p.maxHealth,
       );
-      final shield = math.min(w * .55, h * .4);
       final attributes = <Widget>[
         if (p.immune) const Icon(Icons.shield, color: Tone.cyan),
         if (p.links.isNotEmpty) const Icon(Icons.link, color: Tone.mint),
@@ -386,13 +384,7 @@ class _TableFace extends StatelessWidget {
                         ),
                       ),
                     ),
-                    Positioned(
-                      bottom: 1,
-                      left: (w - shield) / 2,
-                      width: shield,
-                      height: shield * .84,
-                      child: defense,
-                    ),
+                    Positioned.fromRect(rect: slots.hq, child: defense),
                   ] else ...[
                     Positioned(
                       top: inset * .5,
@@ -404,20 +396,11 @@ class _TableFace extends StatelessWidget {
                         available: available,
                       ),
                     ),
-                    Positioned(
-                      left: base,
-                      bottom: base,
-                      width: stat,
-                      height: stat,
+                    Positioned.fromRect(
+                      rect: slots.attack,
                       child: FieldStat.attack(p.attack, base: card.attack),
                     ),
-                    Positioned(
-                      right: base,
-                      bottom: base,
-                      width: stat,
-                      height: stat,
-                      child: defense,
-                    ),
+                    Positioned.fromRect(rect: slots.defense, child: defense),
                     Positioned(
                       left: (w - branch) / 2,
                       bottom: base,

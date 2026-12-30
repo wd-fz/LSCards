@@ -9,6 +9,8 @@ import '../cards/stock.dart';
 import '../style.dart';
 import '../words.dart';
 import 'selection.dart';
+import 'stat_preview.dart';
+import 'status.dart' show signedStat;
 
 String describeAction(
   BuildContext c,
@@ -34,7 +36,9 @@ String describeAction(
   }
   if (action is Advance) return '${c.tr('ui.advance')} · ${gap(action.slot)}';
   if (action is Play) {
-    final hits = previewHits(pack.rules, v, action);
+    final outcome = previewAction(pack.rules, v, action);
+    final hits = outcome.hits;
+    final gained = outcome.stats[action.target];
     final pending = hits.values.where((h) => h.loss == null).length;
     final hit = action.target == null && hits.length == 1
         ? hits.values.single
@@ -43,6 +47,11 @@ String describeAction(
       c.tr(action.slot == null ? 'ui.play' : 'ui.deploy'),
       if (action.slot != null) gap(action.slot!),
       if (action.target != null) name(action.target!),
+      if (gained != null && gained.attack != 0)
+        "${c.tr('battle.strength')} ${signedStat(gained.attack)}",
+      if (gained != null && gained.defense > 0)
+        "${c.tr('battle.defense')} ${signedStat(gained.defense)}",
+      if (outcome.draws[v.side] case final draw?) drawSummary(c, draw),
       if (hit != null && hit.loss != null)
         '${hqLoss(c, hit.loss!)}${hit.uncertain ? " ?" : ""}',
       if (hit != null && hit.loss == null) '?',

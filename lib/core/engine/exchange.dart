@@ -99,6 +99,32 @@ int effectiveDamage(
 
 typedef FireEstimate = ({int dealt, int taken, bool conditional});
 
+/// These reactions have public, fixed outcomes in the stat preview. A
+/// defender gaining attack after a hit does not change its return fire.
+bool fixedStatReaction(Ability a, Effect e) {
+  if (a.bound ||
+      a.condition != null ||
+      a.branch != Branch.sequence ||
+      a.limit != RepeatLimit.none ||
+      e.amountFrom != null ||
+      e.defenseFrom != null ||
+      e.repeat != null ||
+      e.selector.hasRange) {
+    return false;
+  }
+  final target = e.selector.target;
+  final direct =
+      target == Target.self ||
+      target == Target.ownHq ||
+      target == Target.enemyHq;
+  return switch (e.type) {
+    EffectType.draw => direct,
+    EffectType.heal || EffectType.buff =>
+      direct || target == Target.allAllies || target == Target.allEnemies,
+    _ => false,
+  };
+}
+
 /// Public exchange only. Never run TCTE, roll the RNG or inspect hidden cards
 /// to answer a hover. Mark any unmodelled potential trigger conservatively.
 FireEstimate estimateFire(RuleBook rules, PlayerView view, Attack attack) {
@@ -127,8 +153,17 @@ FireEstimate estimateFire(RuleBook rules, PlayerView view, Attack attack) {
                   Trigger.passive => rules[u.cardId].hasPassive(
                     Passive.combatBonus,
                   ),
-                  Trigger.hurt => loss > 0 && loss < u.health,
-                  Trigger.death => loss >= u.health,
+                  Trigger.hurt =>
+                    loss > 0 &&
+                        loss < u.health &&
+                        ability.effects.any(
+                          (e) => !fixedStatReaction(ability, e),
+                        ),
+                  Trigger.death =>
+                    loss >= u.health &&
+                        ability.effects.any(
+                          (e) => !fixedStatReaction(ability, e),
+                        ),
                   Trigger.kill =>
                     loss < u.health &&
                         (u == a ? dealt >= d.health : taken >= a.health),

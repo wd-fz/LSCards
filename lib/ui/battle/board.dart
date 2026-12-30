@@ -15,7 +15,7 @@ import '../style.dart';
 import '../words.dart';
 import 'battle_effects.dart';
 import 'conversion_effects.dart';
-import 'damage_stamp.dart';
+import 'stat_preview.dart';
 import 'fx_surface.dart';
 import 'dock.dart';
 import 'selection.dart';
@@ -574,8 +574,8 @@ class BattleBoard extends StatelessWidget {
       late final hitRects = grid.positions(view.pieces, view.side);
       // Reuse the visible hit areas across pointer events on one target.
       // Other hits can lie on the arrow's path, including the player's HQ.
-      final orderTargets = <Play, List<int>>{};
-      final stampRects = <Play, List<Rect>>{};
+      final targets = <GameAction, Set<int>>{};
+      final stampRects = <GameAction, List<Rect>>{};
 
       DropHit? locate(Selection source, Offset global) {
         if (!input.accepts(source)) return null;
@@ -584,23 +584,27 @@ class BattleBoard extends StatelessWidget {
         final hit = grid.locate(view, source, local, hitRects);
         final origin = box.localToGlobal(Offset.zero);
         final action = hit?.action;
-        int? focus = action is Attack ? action.target : null;
+        int? focus;
         input.aimStamps = const [];
-        if (action is Play && action.slot == null) {
-          final ids = orderTargets.putIfAbsent(
+        if (action != null &&
+            (action is Attack || action is Play && action.slot == null)) {
+          final ids = targets.putIfAbsent(
             action,
-            () => previewHits(pack.rules, view, action).keys.toList(),
+            () => previewAction(pack.rules, view, action).affected,
           );
-          focus =
-              action.target ??
-              ids.where((id) => hitRects[id]!.contains(local)).firstOrNull;
+          focus = action is Attack
+              ? action.target
+              : (action as Play).target ??
+                    ids
+                        .where((id) => hitRects[id]!.contains(local))
+                        .firstOrNull;
           input.aimStamps = stampRects.putIfAbsent(
             action,
             () => [
               for (final id in ids)
                 if (hitRects[id] case final r?)
                   Rect.fromCenter(
-                    center: r.center + origin,
+                    center: r.center + origin + Offset(0, r.height * .16),
                     width: r.width * _stampWidth,
                     height: r.height * _stampHeight,
                   ),
@@ -667,19 +671,19 @@ class BattleBoard extends StatelessWidget {
     },
   );
 
-  static const _stampWidth = .82, _stampHeight = .48;
+  static const _stampWidth = .94, _stampHeight = .66;
 
   Widget _forecasts(_Grid grid) {
-    // A tap only inspects. Preview a playable order without turning a later
+    // A tap only inspects. Preview a playable card without turning a later
     // tap on the board into a play, or accidentally enabling reserved cards.
     final reading = input.reading;
     final index = reading?.hand;
-    final inspectingOrder =
+    final inspectingCard =
         index != null &&
         index >= 0 &&
         index < view.hand.length &&
-        pack.rules[view.hand[index]].kind == CardKind.order;
-    final choice = input.selection ?? (inspectingOrder ? reading : null);
+        pack.rules[view.hand[index]].kind != CardKind.counter;
+    final choice = input.selection ?? (inspectingCard ? reading : null);
     if (choice == null) return const SizedBox.shrink();
     final hot = input.hot.value;
     final positions = grid.positions(view.pieces, view.side);
@@ -694,35 +698,45 @@ class BattleBoard extends StatelessWidget {
             ? null
             : choice.match(view, hot, target));
     final hits = <int, ProjectedHit>{};
+    final stats = <int, ProjectedStats>{};
+    final draws = <Side, ProjectedDraw>{};
     if (action != null &&
         (action is! Play ||
             action.slot == null ||
             choice.slot != null ||
             action.target == null ||
             input.targeting)) {
-      hits.addAll(previewHits(pack.rules, view, action));
+      final result = previewAction(pack.rules, view, action);
+      hits.addAll(result.hits);
+      stats.addAll(result.stats);
+      draws.addAll(result.draws);
     } else if (choice.hand != null) {
-      // For manual orders, mark each legal direct target and collateral
-      // hits that are identical for every possible aim. Do not add losses
-      // from different candidate plays together.
-      final options = choice
-          .options(view)
-          .whereType<Play>()
-          .where(
-            (p) => p.target != null && (p.slot == null || choice.slot != null),
-          );
-      Map<int, ProjectedHit>? common;
+      // Keep independent targets separate. Effects shared by every legal
+      // aim (including drawing cards) can be shown before the drop.
+      final options = choice.options(view).whereType<Play>();
+      final seen = <int?>{};
+      Map<int, ProjectedHit>? commonHits;
+      Map<int, ProjectedStats>? commonStats;
       for (final option in options) {
-        final projection = previewHits(pack.rules, view, option);
-        final uid = option.target!;
-        if (projection[uid] case final hit?) hits[uid] = hit;
-        if (common == null) {
-          common = Map.of(projection);
+        if (!seen.add(option.target)) continue;
+        final result = previewAction(pack.rules, view, option);
+        final uid = option.target;
+        if (uid != null && (option.slot == null || choice.slot != null)) {
+          if (result.hits[uid] case final hit?) hits[uid] = hit;
+          if (result.stats[uid] case final value?) stats[uid] = value;
+        }
+        if (commonHits == null) {
+          commonHits = Map.of(result.hits);
+          commonStats = Map.of(result.stats);
+          draws.addAll(result.draws);
         } else {
-          common.removeWhere((id, hit) => projection[id] != hit);
+          commonHits.removeWhere((id, hit) => result.hits[id] != hit);
+          commonStats!.removeWhere((id, value) => result.stats[id] != value);
+          draws.removeWhere((seat, value) => result.draws[seat] != value);
         }
       }
-      if (common != null) hits.addAll(common);
+      if (commonHits != null) hits.addAll(commonHits);
+      if (commonStats != null) stats.addAll(commonStats);
     }
     return Stack(
       children: [
@@ -745,26 +759,38 @@ class BattleBoard extends StatelessWidget {
                         ),
                 ),
               ),
-        for (final entry in hits.entries)
-          Positioned.fromRect(
-            rect: positions[entry.key]!,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: corners,
-                border: Border.all(
-                  color: entry.value.lethal
-                      ? const Color(0xffff583b)
-                      : Stock.trim,
-                  width: entry.value.lethal ? 2.5 : 1,
-                ),
+        for (final uid in {...hits.keys, ...stats.keys})
+          if (view.piece(uid) case final piece?)
+            Positioned.fromRect(
+              key: ValueKey('stat-preview-$uid'),
+              rect: positions[uid]!,
+              child: StatPreview(
+                piece: piece,
+                headquarters:
+                    !piece.masked &&
+                    pack.rules[piece.cardId].kind == CardKind.headquarters,
+                hit: hits[uid],
+                stats: stats[uid],
               ),
-              child: FractionallySizedBox(
-                heightFactor: _stampHeight,
-                widthFactor: _stampWidth,
-                child: DamageStamp(
-                  key: ValueKey('projected-hit-${entry.key}'),
-                  hit: entry.value,
-                ),
+            ),
+        for (final entry in draws.entries)
+          Positioned(
+            left: grid.sideLabels ? 4 : null,
+            right: grid.sideLabels ? null : 4,
+            top:
+                grid.rowHeight * (entry.key == view.side ? 2 : 0) +
+                (grid.sideLabels ? grid.rowHeight * .62 : 0),
+            width: grid.size.width * (grid.sideLabels ? .15 : .34),
+            height: grid.sideLabels
+                ? math.min(32, grid.rowHeight * .32)
+                : math.max(15, grid.labelHeight),
+            child: Align(
+              alignment: grid.sideLabels
+                  ? Alignment.centerLeft
+                  : Alignment.centerRight,
+              child: DrawHint(
+                entry.value,
+                key: ValueKey('preview-draw-${entry.key.name}'),
               ),
             ),
           ),
