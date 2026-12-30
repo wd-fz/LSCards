@@ -572,19 +572,42 @@ class BattleBoard extends StatelessWidget {
       // The view and grid are immutable until the next layout. Reuse hit
       // rectangles throughout a drag, including every pointer move on Web.
       late final hitRects = grid.positions(view.pieces, view.side);
+      // Reuse the visible hit areas across pointer events on one target.
+      // Other hits can lie on the arrow's path, including the player's HQ.
+      final orderTargets = <Play, List<int>>{};
+      final stampRects = <Play, List<Rect>>{};
+
       DropHit? locate(Selection source, Offset global) {
         if (!input.accepts(source)) return null;
         final box = context.findRenderObject() as RenderBox;
         final local = box.globalToLocal(global);
         final hit = grid.locate(view, source, local, hitRects);
-        final focus = switch (hit?.action) {
-          Attack a => a.target,
-          Play p when p.slot == null => p.target,
-          _ => null,
-        };
-        input.aimTarget = hitRects[focus]?.shift(
-          box.localToGlobal(Offset.zero),
-        );
+        final origin = box.localToGlobal(Offset.zero);
+        final action = hit?.action;
+        int? focus = action is Attack ? action.target : null;
+        input.aimStamps = const [];
+        if (action is Play && action.slot == null) {
+          final ids = orderTargets.putIfAbsent(
+            action,
+            () => previewHits(pack.rules, view, action).keys.toList(),
+          );
+          focus =
+              action.target ??
+              ids.where((id) => hitRects[id]!.contains(local)).firstOrNull;
+          input.aimStamps = stampRects.putIfAbsent(
+            action,
+            () => [
+              for (final id in ids)
+                if (hitRects[id] case final r?)
+                  Rect.fromCenter(
+                    center: r.center + origin,
+                    width: r.width * _stampWidth,
+                    height: r.height * _stampHeight,
+                  ),
+            ],
+          );
+        }
+        input.aimTarget = hitRects[focus]?.shift(origin);
         final over = (Offset.zero & box.size).contains(local);
         final target = hit != null
             ? null
@@ -631,6 +654,7 @@ class BattleBoard extends StatelessWidget {
         onMove: (d) => input.hot.value = locate(d.data, d.offset)?.cell,
         onLeave: (_) {
           input.aimTarget = null;
+          input.aimStamps = const [];
           input.hot.value = null;
           input.hover(null, null, false, () => '');
         },
@@ -643,8 +667,19 @@ class BattleBoard extends StatelessWidget {
     },
   );
 
+  static const _stampWidth = .82, _stampHeight = .48;
+
   Widget _forecasts(_Grid grid) {
-    final choice = input.selection;
+    // A tap only inspects. Preview a playable order without turning a later
+    // tap on the board into a play, or accidentally enabling reserved cards.
+    final reading = input.reading;
+    final index = reading?.hand;
+    final inspectingOrder =
+        index != null &&
+        index >= 0 &&
+        index < view.hand.length &&
+        pack.rules[view.hand[index]].kind == CardKind.order;
+    final choice = input.selection ?? (inspectingOrder ? reading : null);
     if (choice == null) return const SizedBox.shrink();
     final hot = input.hot.value;
     final positions = grid.positions(view.pieces, view.side);
@@ -667,14 +702,27 @@ class BattleBoard extends StatelessWidget {
             input.targeting)) {
       hits.addAll(previewHits(pack.rules, view, action));
     } else if (choice.hand != null) {
-      // Before choosing a target show only each candidate's own direct hit.
-      // Splash and collateral damage appear when there is a definite aim.
-      for (final p in view.pieces) {
-        final option = choice.match(view, cellOf(p, view.side), p);
-        if (option is! Play || option.target != p.uid) continue;
-        final hit = previewHits(pack.rules, view, option)[p.uid];
-        if (hit != null) hits[p.uid] = hit;
+      // For manual orders, mark each legal direct target and collateral
+      // hits that are identical for every possible aim. Do not add losses
+      // from different candidate plays together.
+      final options = choice
+          .options(view)
+          .whereType<Play>()
+          .where(
+            (p) => p.target != null && (p.slot == null || choice.slot != null),
+          );
+      Map<int, ProjectedHit>? common;
+      for (final option in options) {
+        final projection = previewHits(pack.rules, view, option);
+        final uid = option.target!;
+        if (projection[uid] case final hit?) hits[uid] = hit;
+        if (common == null) {
+          common = Map.of(projection);
+        } else {
+          common.removeWhere((id, hit) => projection[id] != hit);
+        }
       }
+      if (common != null) hits.addAll(common);
     }
     return Stack(
       children: [
@@ -711,8 +759,8 @@ class BattleBoard extends StatelessWidget {
                 ),
               ),
               child: FractionallySizedBox(
-                heightFactor: .48,
-                widthFactor: .82,
+                heightFactor: _stampHeight,
+                widthFactor: _stampWidth,
                 child: DamageStamp(
                   key: ValueKey('projected-hit-${entry.key}'),
                   hit: entry.value,

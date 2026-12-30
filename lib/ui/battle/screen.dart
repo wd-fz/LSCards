@@ -165,6 +165,12 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       },
     );
     _input.guideLabel = browserLabel;
+    _input.addListener(() {
+      if (_input.hasFocus && _miss.value.isNotEmpty) {
+        _dismiss?.cancel();
+        _miss.value = '';
+      }
+    });
     if (widget.tutorial) _input.addListener(_trackLesson);
     final options = ref.read(deskProvider);
     _sound = TableAudio(widget.pack)
@@ -1119,16 +1125,20 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                             : null,
                       )
                     else
-                      ActionGuide(
-                        key: const ValueKey('action-guide'),
-                        prompt: actionPrompt(
-                          v,
-                          widget.pack.rules,
-                          training: _training,
+                      ListenableBuilder(
+                        listenable: _input,
+                        builder: (_, _) => ActionGuide(
+                          key: const ValueKey('action-guide'),
+                          prompt: actionPrompt(
+                            v,
+                            widget.pack.rules,
+                            training: _training,
+                            hand: (_input.selection ?? _input.reading)?.hand,
+                          ),
+                          active: v.canAct,
+                          inline: true,
+                          turn: inlineTurn ? label : null,
                         ),
-                        active: v.canAct,
-                        inline: true,
-                        turn: inlineTurn ? label : null,
                       ),
                   if (opening)
                     Expanded(

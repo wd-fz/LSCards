@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ClipOp;
 
 import 'package:flutter/gestures.dart'
     show Drag, ImmediateMultiDragGestureRecognizer;
@@ -11,7 +12,7 @@ import '../style.dart';
 import '../words.dart';
 
 typedef Cell = ({int row, int slot});
-typedef Sight = ({Offset from, Offset to, double clearance});
+typedef Sight = ({Offset from, Offset to, double clearance, List<Rect> stamps});
 
 String hqLoss(BuildContext c, int dealt) =>
     dealt == 0 ? c.tr('battle.blocked') : '${c.tr('battle.defense')} −$dealt';
@@ -235,6 +236,7 @@ final class BattleInput extends ChangeNotifier {
   final void Function(GameAction action) _submit;
   final ValueNotifier<Sight?> sight = ValueNotifier(null);
   Rect? aimTarget;
+  List<Rect> aimStamps = const [];
   final overlay = GlobalKey();
 
   Selection? _selection;
@@ -253,13 +255,15 @@ final class BattleInput extends ChangeNotifier {
 
   void begin(PlayerView view, Selection source, Offset from) {
     if (locked || dragging || _disposed || source.options(view).isEmpty) return;
-    reading = null;
+    // On narrow screens the inspected order replaces the hand. Keep its
+    // drag recognizer mounted until release or cancellation.
+    if (!identical(reading, source)) reading = null;
     _keyboard = null;
     _zone = null;
     hint.value = "";
     _drag = source;
     final start = guide == null ? _local(from) : from;
-    sight.value = (from: start, to: start, clearance: 0.0);
+    sight.value = (from: start, to: start, clearance: 0.0, stamps: const []);
     choose(source);
   }
 
@@ -321,6 +325,9 @@ final class BattleInput extends ChangeNotifier {
       from: current.from,
       to: guide == null ? _local(end) : end,
       clearance: target == null ? 0.0 : target.shortestSide * .41 + 6,
+      stamps: guide == null && aimStamps.isNotEmpty
+          ? [for (final r in aimStamps) r.shift(_local(Offset.zero))]
+          : aimStamps,
     );
     if (guide != null) {
       guide!(next);
@@ -331,8 +338,10 @@ final class BattleInput extends ChangeNotifier {
 
   void stop() {
     if (dragging) guide?.call(null);
+    if (dragging && identical(reading, _drag)) reading = null;
     _drag = null;
     aimTarget = null;
+    aimStamps = const [];
     if (_disposed) return;
     hot.value = null;
     sight.value = null;
@@ -616,6 +625,10 @@ class AimPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final aim = sight.value;
     if (aim == null || (aim.to - aim.from).distance < 14) return;
+    canvas.save();
+    for (final rect in aim.stamps) {
+      canvas.clipRect(rect, clipOp: ClipOp.difference);
+    }
     // Keep the arc off both cards' damage numbers on a direct hit.
     final delta = aim.to - aim.from;
     final margin = math.min(aim.clearance, delta.distance * .38);
@@ -663,6 +676,7 @@ class AimPainter extends CustomPainter {
       );
       canvas.restore();
     }
+    canvas.restore();
   }
 
   @override
