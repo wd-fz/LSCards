@@ -6,15 +6,21 @@ typedef Arrival = ({String? face, int? index});
 /// a card identity for a private draw.
 final class DrawBatch {
   const DrawBatch(this.owner, this.viewer, this.cards, this.overflow);
+  static const landingStart = .65;
   final Side owner, viewer;
   final List<Arrival> cards;
   final bool overflow;
   bool get mine => owner == viewer;
+  bool includes(int index) => cards.any((c) => c.index == index);
   int get durationMs => (mine ? 1050 : 540) + (cards.length - 1) * 135;
 }
 
 final class _DrawQueue {
   _DrawQueue(PlayerView before, this.view, this.events) {
+    // Only the number of incoming card backs is public.
+    opposing = events
+        .where((e) => e.type == EventType.draw && e.side == view.side.other)
+        .length;
     final indices = [
       for (final (i, e) in events.indexed)
         if (e.type == EventType.draw && e.side == view.side) i,
@@ -49,6 +55,21 @@ final class _DrawQueue {
   final List<GameEvent> events;
   final _places = <int, int>{};
   final pending = <int>{};
+  late int opposing;
+  bool get hasPending => opposing > 0 || pending.isNotEmpty;
+
+  bool appliesTo(PlayerView current) =>
+      view.side == current.side && view.revision <= current.revision;
+
+  // The board can already be showing a later commit while this draw waits
+  // its turn. Only carry the hold forward for the same private hand slot.
+  bool holds(PlayerView current, int index) =>
+      pending.contains(index) &&
+      (identical(current, view) ||
+          (appliesTo(current) &&
+              index < current.hand.length &&
+              RuleBook.printId(current.hand[index]) ==
+                  RuleBook.printId(view.hand[index])));
 
   DrawBatch? at(int index) {
     final e = events[index];
@@ -74,6 +95,11 @@ final class _DrawQueue {
   }
 
   void land(DrawBatch batch) {
+    if (batch.overflow) return;
+    if (!batch.mine) {
+      opposing -= batch.cards.length;
+      return;
+    }
     for (final card in batch.cards) {
       pending.remove(card.index);
     }

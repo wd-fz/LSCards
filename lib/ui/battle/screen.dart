@@ -390,7 +390,15 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       widget.onFinalAnimation?.call(true);
     }
     _frames.add((before, after, events));
-    if (_playing) return;
+    if (_playing) {
+      if (!_skip &&
+          !_paused &&
+          !ref.read(deskProvider).fast &&
+          !MediaQuery.disableAnimationsOf(context)) {
+        _director.reserveDraws(before, after, events);
+      }
+      return;
+    }
     setState(() => _playing = true);
     try {
       while (mounted && _frames.isNotEmpty) {
@@ -1041,11 +1049,15 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                           ),
                         Expanded(
                           flex: 6,
-                          child: FieldStats(
-                            view: v,
-                            pack: widget.pack,
-                            short: narrow || short,
-                            caption: _who(v, v.side.other),
+                          child: ListenableBuilder(
+                            listenable: _director.handChanges,
+                            builder: (_, _) => FieldStats(
+                              view: v,
+                              pack: widget.pack,
+                              short: narrow || short,
+                              caption: _who(v, v.side.other),
+                              handCount: _director.opponentHandCount(v),
+                            ),
                           ),
                         ),
                         if (!inlineTurn)
@@ -1404,13 +1416,17 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
       final resources = Row(
         children: [
           Expanded(
-            child: FieldStats(
-              view: v,
-              pack: widget.pack,
-              caption: _who(v, v.side),
-              mine: true,
-              stacked: hand != null,
-              short: short || narrow,
+            child: ListenableBuilder(
+              listenable: _director.handChanges,
+              builder: (_, _) => FieldStats(
+                view: v,
+                pack: widget.pack,
+                caption: _who(v, v.side),
+                mine: true,
+                handCount: _director.fanOrder(v).length,
+                stacked: hand != null,
+                short: short || narrow,
+              ),
             ),
           ),
           if (v.me.reserve && !locked)

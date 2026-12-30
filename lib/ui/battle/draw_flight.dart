@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/core.dart';
 import '../../pack/kpack.dart';
 import '../../state/animation_director.dart';
 import '../cards/battle_card.dart';
@@ -21,19 +20,16 @@ class DrawFlight extends StatelessWidget {
     required this.clock,
     required this.pack,
     required this.handBounds,
-    required this.view,
+    required this.landingOrder,
   });
 
   final DrawBatch batch;
   final Animation<double> clock;
   final KPack pack;
   final GlobalKey? handBounds;
-  final PlayerView? view;
+  final List<int> landingOrder;
 
-  Rect? _destination(BuildContext context, int? index) {
-    if (index == null || view?.side != batch.viewer) return null;
-    final order = view!.handOrder;
-    final slot = order.indexOf(index);
+  Rect? _destination(BuildContext context, int slot) {
     final fan = handBounds?.currentContext?.findRenderObject();
     final overlay = context.findRenderObject();
     if (slot < 0 ||
@@ -43,7 +39,7 @@ class DrawFlight extends StatelessWidget {
       return null;
     }
     final origin = overlay.globalToLocal(fan.localToGlobal(Offset.zero));
-    return handSlotRect(fan.size, order.length, slot).shift(origin);
+    return handSlotRect(fan.size, landingOrder.length, slot).shift(origin);
   }
 
   @override
@@ -98,7 +94,8 @@ class DrawFlight extends StatelessWidget {
           builder: (context, _) {
             final time = clock.value;
             final leave = Curves.easeInOutCubic.transform(
-              ((time - .65) / .35).clamp(0.0, 1.0),
+              ((time - DrawBatch.landingStart) / (1 - DrawBatch.landingStart))
+                  .clamp(0.0, 1.0),
             );
             Widget flight(int i) {
               final offset = i - (count - 1) / 2;
@@ -110,12 +107,12 @@ class DrawFlight extends StatelessWidget {
               final flip = face == null
                   ? 0.0
                   : (turn - (show ? 1 : 0)) * math.pi;
-              final target = leave > 0
-                  ? _destination(context, batch.cards[i].index)
-                  : null;
+              final index = batch.cards[i].index;
+              final slot = index == null ? -1 : landingOrder.indexOf(index);
+              final target = leave > 0 ? _destination(context, slot) : null;
               final start = Offset(
-                size.width + width * .10,
-                size.height * (mine ? .74 : .14),
+                size.width + width * .18,
+                size.height * (mine ? .55 : .14),
               );
               final center = Offset(
                 size.width / 2 + offset * width,
@@ -139,7 +136,12 @@ class DrawFlight extends StatelessWidget {
               final scale =
                   (.32 + enter * .68) * (1 - leave) +
                   leave * (target == null ? .32 : target.width / width);
-              final tilt = (1 - enter) * .28 + offset * .035 * (1 - leave);
+              final tilt =
+                  (1 - enter) * .28 +
+                  offset * .035 * (1 - leave) +
+                  (target == null
+                      ? 0
+                      : leave * handTilt(landingOrder.length, slot));
               return Positioned(
                 top: 0,
                 left: 0,

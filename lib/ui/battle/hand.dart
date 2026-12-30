@@ -14,6 +14,8 @@ import '../style.dart';
 import '../words.dart';
 import 'selection.dart';
 
+double handTilt(int count, int position) => (position - (count - 1) / 2) * .028;
+
 /// The fan and the last frame of an incoming draw share this layout.
 Rect handSlotRect(Size area, int count, int position, {bool raised = false}) {
   final height = math.min(204.0, area.height * .914);
@@ -65,9 +67,14 @@ class _HandFanState extends State<HandFan> {
     _pending = null;
   }
 
+  bool _hidden(int i) =>
+      widget.director?.awaitingDraw(widget.view, widget.view.handOrder[i]) ??
+      false;
+
   void _focus(int i) {
     if (widget.input.sight.value != null ||
         i >= widget.view.handOrder.length ||
+        _hidden(i) ||
         widget.input.selection?.hand == widget.view.handOrder[i]) {
       return;
     }
@@ -78,6 +85,7 @@ class _HandFanState extends State<HandFan> {
   void _track(int i, PointerEvent event) {
     if (_hover == i ||
         i >= widget.view.handOrder.length ||
+        _hidden(i) ||
         widget.input.sight.value != null) {
       return;
     }
@@ -119,6 +127,15 @@ class _HandFanState extends State<HandFan> {
 
   @override
   Widget build(BuildContext context) {
+    final director = widget.director;
+    if (director == null) return _fan();
+    return ListenableBuilder(
+      listenable: director.handChanges,
+      builder: (_, _) => _fan(),
+    );
+  }
+
+  Widget _fan() {
     final hand = widget.view.handOrder;
     if (hand.isEmpty) {
       return Center(
@@ -128,9 +145,13 @@ class _HandFanState extends State<HandFan> {
         ),
       );
     }
+    final director = widget.director;
+    final visible =
+        director?.fanOrder(widget.view, entering: director.landing) ?? hand;
+    final slots = [for (final index in hand) visible.indexOf(index)];
+    final hidden = [for (var i = 0; i < hand.length; i++) _hidden(i)];
     return LayoutBuilder(
       builder: (context, c) {
-        final center = (hand.length - 1) / 2;
         final active =
             widget.input.selection?.hand ?? widget.input.reading?.hand;
         final focus = active == null ? _hover : hand.indexOf(active);
@@ -138,8 +159,13 @@ class _HandFanState extends State<HandFan> {
         // keeps a tappable edge on each neighbor on narrow screens.
         final peak = (focus ?? hand.length - 1).clamp(0, hand.length - 1);
         final order = [
-          for (var i = 0; i < peak; i++) i,
-          for (var i = hand.length - 1; i >= peak; i--) i,
+          // Pending cards must not intercept a gesture on an existing card.
+          for (var i = 0; i < hand.length; i++)
+            if (hidden[i]) i,
+          for (var i = 0; i < peak; i++)
+            if (!hidden[i]) i,
+          for (var i = hand.length - 1; i >= peak; i--)
+            if (!hidden[i]) i,
         ];
         final fan = Stack(
           clipBehavior: Clip.none,
@@ -150,9 +176,9 @@ class _HandFanState extends State<HandFan> {
                 cardKey: ValueKey('hand-$i'),
                 rect: handSlotRect(
                   c.biggest,
-                  hand.length,
-                  i,
-                  raised: i == focus,
+                  slots[i] < 0 ? hand.length : visible.length,
+                  slots[i] < 0 ? i : slots[i],
+                  raised: !hidden[i] && i == focus,
                 ),
                 child: MouseRegion(
                   onEnter: (e) => _track(i, e),
@@ -165,10 +191,13 @@ class _HandFanState extends State<HandFan> {
                     }
                   },
                   child: Transform.rotate(
-                    angle: i == focus || MediaQuery.disableAnimationsOf(context)
+                    angle:
+                        hidden[i] ||
+                            i == focus ||
+                            MediaQuery.disableAnimationsOf(context)
                         ? 0
-                        : (i - center) * .028,
-                    child: _card(i, hand[i]),
+                        : handTilt(visible.length, slots[i]),
+                    child: _card(i, hand[i], hidden[i]),
                   ),
                 ),
               ),
@@ -180,7 +209,7 @@ class _HandFanState extends State<HandFan> {
     );
   }
 
-  Widget _card(int position, int i) {
+  Widget _card(int position, int i, bool hidden) {
     final source = Selection.hand(i);
     final v = widget.view, pack = widget.pack, input = widget.input;
     final id = v.handCard(i);
@@ -215,19 +244,14 @@ class _HandFanState extends State<HandFan> {
       onTap: () => input.read(source),
       child: face,
     );
-    final director = widget.director;
-    if (director == null) return sourceCard;
+    if (widget.director == null) return sourceCard;
     // The action is committed already. Hide the duplicate face until it
     // lands, but keep its gesture recognizer mounted so the very first
     // pointer down can skip the animation and drag this card immediately.
-    return ListenableBuilder(
-      listenable: director,
+    return Opacity(
+      key: ValueKey('arrival-$position'),
+      opacity: hidden ? 0 : 1,
       child: sourceCard,
-      builder: (_, child) => Opacity(
-        key: ValueKey('arrival-$position'),
-        opacity: director.awaitingDraw(v, i) ? 0 : 1,
-        child: child,
-      ),
     );
   }
 }
