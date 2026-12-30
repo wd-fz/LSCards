@@ -48,6 +48,17 @@ final class AnimationDirector extends ChangeNotifier {
         animationBehavior: AnimationBehavior.preserve,
       ),
       _pulseClock = AnimationController(vsync: vsync) {
+    _clock.addListener(() {
+      final batch = _draw;
+      if (batch != null &&
+          batch.mine &&
+          !batch.overflow &&
+          _landing == null &&
+          _clock.value >= DrawBatch.landingStart) {
+        _landing = batch;
+        _handChanges.value++;
+      }
+    });
     _pulseClock.addStatusListener((status) {
       if (status == AnimationStatus.completed) _clearConversions();
     });
@@ -71,10 +82,47 @@ final class AnimationDirector extends ChangeNotifier {
   BattleCue? _cue;
   DrawBatch? _draw;
   DrawBatch? get draw => _draw;
-  _DrawQueue? _draws;
+  final _draws = <PlayerView, _DrawQueue>{};
+  final _handChanges = ValueNotifier(0);
+  Listenable get handChanges => _handChanges;
+  DrawBatch? _landing;
+  DrawBatch? get landing => _landing;
+
+  /// Reserve the new slots when the action arrives, even if its effects
+  /// will play only after an earlier action has finished.
+  void reserveDraws(PlayerView from, PlayerView next, List<GameEvent> events) {
+    if (from.side != next.side ||
+        _draws.containsKey(next) ||
+        !events.any(
+          (e) => e.type == EventType.draw || e.type == EventType.overdraw,
+        )) {
+      return;
+    }
+    final queue = _DrawQueue(from, next, presentation(events));
+    _draws[next] = queue;
+    if (queue.hasPending) _handChanges.value++;
+  }
+
   bool awaitingDraw(PlayerView view, int handIndex) =>
-      identical(view, _draws?.view) &&
-      (_draws?.pending.contains(handIndex) ?? false);
+      _draws.values.any((queue) => queue.holds(view, handIndex));
+
+  int opponentHandCount(PlayerView view) {
+    final p = view.opponent;
+    var count = p.handCount;
+    for (final queue in _draws.values) {
+      if (queue.appliesTo(view)) count -= queue.opposing;
+    }
+    return count.clamp(p.revealed.length, p.handCount);
+  }
+
+  List<int> fanOrder(PlayerView view, {DrawBatch? entering}) => _draws.isEmpty
+      ? view.handOrder
+      : [
+          for (final index in view.handOrder)
+            if (!awaitingDraw(view, index) || entering?.includes(index) == true)
+              index,
+        ];
+
   BattleCue? _impact;
   BattleCue? get upcomingImpact => _impact;
   bool _locked = false, _skip = false, _disposed = false;
@@ -299,14 +347,13 @@ final class AnimationDirector extends ChangeNotifier {
 
       if (live && !pulsed) pulse();
       BattleCue? best;
-      final frames = instant || reduce ? events : presentation(events);
-      if (!instant &&
-          !reduce &&
-          from != null &&
-          next != null &&
-          from.side == next.side) {
-        _draws = _DrawQueue(from, next, frames);
+      if (!instant && !reduce && from != null && next != null) {
+        reserveDraws(from, next, events);
       }
+      final draws = instant || reduce ? null : _draws[next];
+      final frames = instant || reduce
+          ? events
+          : draws?.events ?? presentation(events);
       var batchEnd = -1;
       for (final (index, e) in frames.indexed) {
         if (_skip || _disposed) break;
@@ -315,7 +362,7 @@ final class AnimationDirector extends ChangeNotifier {
           onCue?.call(e);
           continue;
         }
-        _draw = _draws?.at(index);
+        _draw = draws?.at(index);
         if (_draw case final batch?) batchEnd = index + batch.cards.length;
         final previous = _cue;
         final start = _from = _to;
@@ -404,9 +451,13 @@ final class AnimationDirector extends ChangeNotifier {
         _running = null;
         if (!_skip && !_next && !_disposed) await _clock.forward().orCancel;
         if (_draw case final batch?) {
-          _draws!.land(batch);
+          draws!.land(batch);
           _draw = null;
-          if (!_disposed) notifyListeners();
+          _landing = null;
+          if (!_disposed) {
+            if (!batch.overflow) _handChanges.value++;
+            notifyListeners();
+          }
         }
       }
       if (!_skip && !_disposed && best != null) onEffect?.call(best);
@@ -414,7 +465,11 @@ final class AnimationDirector extends ChangeNotifier {
       // Explicit skip or route disposal.
     } finally {
       _draw = null;
-      _draws = null;
+      _landing = null;
+      final remaining = _draws.remove(next);
+      if (!_disposed && remaining?.hasPending == true) {
+        _handChanges.value++;
+      }
       _cue = _impact = null;
       _from = _to = null;
       _locked = false;
@@ -430,6 +485,11 @@ final class AnimationDirector extends ChangeNotifier {
 
   void skip() {
     _skip = true;
+    if (_draws.isNotEmpty) {
+      _draws.clear();
+      _landing = null;
+      _handChanges.value++;
+    }
     _running?.stop();
     _clock.stop();
     _clearConversions();
@@ -440,6 +500,8 @@ final class AnimationDirector extends ChangeNotifier {
     _disposed = true;
     _running?.stop();
     _clock.dispose();
+    _draws.clear();
+    _handChanges.dispose();
     _pulseClock.dispose();
     super.dispose();
   }

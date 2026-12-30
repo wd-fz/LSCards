@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/state/animation_director.dart';
 import 'package:lscards/state/desk.dart';
+import 'package:lscards/state/match_controller.dart';
 import 'package:lscards/state/session.dart';
 import 'package:lscards/state/store.dart';
 import 'package:lscards/ui/battle/board.dart';
@@ -35,6 +36,71 @@ PlaySession _table() {
 
 void main() {
   setUpAll(prepareUi);
+  testWidgets('对手出牌动画未结束就换回合，己方新牌只在翻面落下后进入手牌', (t) async {
+    final s = position();
+    final controller = MatchController.sandbox(
+      base,
+      s.copyWith(
+        active: Side.b,
+        b: s.b.copyWith(
+          hand: ['tide.radio'],
+          deck: ['tide.guard', 'ridge.puma'],
+        ),
+      ),
+    );
+    addTearDown(controller.close);
+    final session = PlaySession.online(base, controller, Side.a);
+    final store = MemoryStore();
+    await store.put('sound', 'off');
+    await mount(
+      t,
+      BattleScreen(session: session, pack: base),
+      data: await GameResources.load(base, store),
+      viewport: const Size(390, 844),
+    );
+    final director = t.widget<BattleBoard>(find.byType(BattleBoard)).director;
+    final oldPosition = t.getCenter(by('hand-3'));
+    expect((await controller.dispatch(Side.b, const Play(0))).accepted, isTrue);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 200));
+    expect(director.event?.type, EventType.order);
+    Finder away(int count) =>
+        find.descendant(of: by('intel-away'), matching: find.text('$count'));
+    expect(session.view!.opponent.handCount, 2);
+    expect(away(0), findsOneWidget);
+    expect(
+      (await controller.dispatch(Side.b, const EndTurn())).accepted,
+      isTrue,
+    );
+    await t.pump();
+    expect(session.view!.hand.last, 'tide.tern');
+    double opacity() => t.widget<Opacity>(by('arrival-4')).opacity;
+    await t.pump(const Duration(milliseconds: 240));
+    expect(director.event?.type, EventType.order);
+    expect(opacity(), 0, reason: '抽牌还在队列里时不能提前露出新牌');
+    expect(t.getCenter(by('hand-3')), oldPosition);
+    for (var i = 0; i < 10 && director.draw?.mine != true; i++) {
+      director.next();
+      await t.pump();
+      expect(opacity(), 0);
+    }
+    expect(director.draw?.mine, isTrue);
+    expect(away(2), findsOneWidget);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 510));
+    expect(by('draw-face-0'), findsOneWidget);
+    expect(opacity(), 0);
+    expect(t.getCenter(by('hand-3')), oldPosition);
+    await t.pump(const Duration(milliseconds: 220));
+    await t.pump(const Duration(milliseconds: 150));
+    expect(opacity(), 0);
+    expect(t.getCenter(by('hand-3')), isNot(oldPosition));
+    await t.pumpAndSettle();
+    expect(by('draw-flight'), findsNothing);
+    expect(opacity(), 1);
+    expect(t.getCenter(by('hand-3')), isNot(oldPosition));
+  });
+
   for (final size in [const Size(390, 844), const Size(844, 390)]) {
     testWidgets('手牌、部署和受伤加成直接落在各自攻防格，取消不结算 $size', (t) async {
       final game = _table();
@@ -121,6 +187,44 @@ void main() {
       expect(opacity(4), 1);
     });
   }
+
+  testWidgets('连续两次结算抽到同名牌，手牌只为当前批次让位，跳过后全部可见', (t) async {
+    final director = AnimationDirector(t);
+    addTearDown(director.dispose);
+    final g = GameEngine(base.rules);
+    final s = position();
+    PlayerView after(int draws) => g.view(
+      s.copyWith(
+        revision: s.revision + draws,
+        a: s.a.copyWith(
+          hand: [...s.a.hand, ...List.filled(draws, 'tide.guard')],
+        ),
+      ),
+      Side.a,
+    );
+    final before = after(0), one = after(1), two = after(2);
+    const events = [GameEvent(EventType.draw, side: Side.a)];
+    final first = director.play(events, one, from: before);
+    await t.pump();
+    director.reserveDraws(one, two, events);
+    expect(director.fanOrder(two), before.handOrder);
+    expect(director.fanOrder(after(2)), before.handOrder);
+    expect(director.fanOrder(two, entering: director.draw), one.handOrder);
+    await t.pump(const Duration(milliseconds: 760));
+    expect(director.fanOrder(two, entering: director.landing), one.handOrder);
+    expect(director.fanOrder(two), before.handOrder);
+    director.next();
+    await first;
+    expect(director.fanOrder(two), one.handOrder);
+    final second = director.play(events, two, from: one);
+    final three = after(3);
+    director.reserveDraws(two, three, events);
+    expect(director.fanOrder(three), one.handOrder);
+    director.skip();
+    await second;
+    expect(director.fanOrder(three), three.handOrder);
+    expect(director.landing, isNull);
+  });
 
   testWidgets('相同牌按手牌索引逐批入手，跳过不隐藏旧牌或后续手牌', (t) async {
     final director = AnimationDirector(t);

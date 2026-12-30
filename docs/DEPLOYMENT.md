@@ -1,4 +1,4 @@
-# LSCards 部署与验证 · 1.18.4
+# LSCards 部署与验证 · 1.18.5
 
 生产入口为 [GitHub Pages](https://cards.wd-fz.org/) 和 [房间服务探活](https://lscards-api.wd-fz.org/health)。原生客户端内置局域网服务器，不需要部署本地服务。公网房间连接 Cloudflare Worker。官方模组目录与文件使用单独的静态 Pages 项目，仅在浏览仓库或下载时访问。
 
@@ -59,7 +59,7 @@
 
 ### 用已发布的 APK 复测正式网页
 
-在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写正式版本标签，例如 `v1.18.4`。也可把对应的 Release 标签存入环境变量 `TAG`，从仓库目录运行以下命令。
+在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写正式版本标签，例如 `v1.18.5`。也可把对应的 Release 标签存入环境变量 `TAG`，从仓库目录运行以下命令。
 
 ```sh
 gh workflow run android-crossplay.yml --ref main -f release="$TAG"

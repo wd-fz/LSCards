@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/core/core.dart';
 import 'package:lscards/pack/kpack.dart';
+import 'package:lscards/state/animation_director.dart';
 import 'package:lscards/ui/battle/hand.dart';
 import 'package:lscards/ui/battle/selection.dart';
 import 'package:lscards/ui/words.dart';
@@ -35,21 +36,25 @@ void main() {
       'zh_CN': {'kind.infantry': '步兵', 'rarity.standard': '普通'},
     },
   );
-  final view = PlayerView.project(
+  PlayerView handView(List<String> cards) => PlayerView.project(
     MatchState(
-      a: Commander(faction: 'home', hand: ['first', 'second'], credits: 1),
+      a: Commander(faction: 'home', hand: cards, credits: 1),
       b: Commander(faction: 'home'),
       phase: Phase.battle,
       rng: 11,
       pieces: const [],
     ),
     Side.a,
-    const [Play(0, slot: 0), Play(1, slot: 0)],
+    [for (var i = 0; i < cards.length; i++) Play(i, slot: 0)],
     rules: pack.rules,
   );
+  final view = handView(['first', 'second']);
   late BattleInput input;
   late List<String?> previews;
-  Future<TestGesture> showHand(WidgetTester t) async {
+  Future<TestGesture> showHand(
+    WidgetTester t, {
+    AnimationDirector? director,
+  }) async {
     previews = [];
     input = BattleInput((_) {});
     addTearDown(input.dispose);
@@ -64,6 +69,7 @@ void main() {
                 height: 190,
                 width: 540,
                 child: HandFan(
+                  director: director,
                   pack: pack,
                   view: view,
                   input: input,
@@ -85,6 +91,35 @@ void main() {
 
   Offset center(WidgetTester t, int i) =>
       t.getCenter(find.byKey(ValueKey('hand-$i')));
+
+  testWidgets('a queued draw cannot move the hand or open a hover preview', (
+    t,
+  ) async {
+    final director = AnimationDirector(t);
+    addTearDown(director.dispose);
+    final before = handView(['first']);
+    const events = [GameEvent(EventType.draw, side: Side.a)];
+    director.reserveDraws(before, view, events);
+    final mouse = await showHand(t, director: director);
+    final middle = t.getCenter(find.byType(HandFan)).dx;
+    expect(center(t, 0).dx, closeTo(middle, .01));
+    await mouse.moveTo(center(t, 1) + const Offset(20, 0));
+    await t.pump(const Duration(milliseconds: 110));
+    expect(previews, isEmpty);
+    final draw = director.play(events, view, from: before);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 490));
+    expect(center(t, 0).dx, closeTo(middle, .01));
+    await t.pumpAndSettle();
+    await draw;
+    expect(center(t, 0).dx, lessThan(middle));
+    await mouse.moveTo(Offset.zero);
+    await mouse.moveTo(center(t, 1));
+    await t.pump(const Duration(milliseconds: 110));
+    expect(previews.last, 'second');
+    await mouse.moveTo(Offset.zero);
+    await t.pumpAndSettle();
+  });
 
   testWidgets(
     'a sweep skips fleeting previews on web, then focuses the resting card',
