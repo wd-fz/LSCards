@@ -4,6 +4,7 @@ Run from the repository root with the same tools as tool/test_web_pair.py.
 By default, use local workerd. LSCARDS_PUBLISHED=1 uses both deployed domains.
 Add --buoy for the rules demo, --relay for scripts, shared keywords and HQ defeat.
 Add --official to either example to use the store on both devices.
+Add --multi to load the other sample in reverse order on the two peers.
 """
 import argparse
 import json
@@ -44,15 +45,13 @@ class Player(Tab):
             if msg['t'] == 'commit':
                 self.winner = msg['after'].get('winner')
 
-    def install(self, sample, name, hq, custom, *, official=False):
-        folder = 'test/fixtures/official' if sample == 'deepshawn' else 'docs/examples'
-        deck = (ROOT / folder / (sample + '.txt')).read_text().strip()
-        sample = ARCHIVES / 'docs/examples' / (sample + '.kpack')
+    def enable(self, sample, name, hq, *, official=False):
         if official:
             install_latest(self, name)
         else:
+            path = ARCHIVES / 'docs/examples' / (sample + '.kpack')
             self.button('模组工坊')
-            self.page.once('filechooser', lambda dialog: dialog.set_files(sample))
+            self.page.once('filechooser', lambda dialog: dialog.set_files(path))
             self.button('导入模组')
             self.expect(name)
             self.button('导入副本')
@@ -61,6 +60,21 @@ class Player(Tab):
             self.expect('停用')
         self.home()
         self.expect(name)
+
+    def install(self, sample, name, hq, custom, *, official=False, multi=False):
+        folder = 'test/fixtures/official' if sample == 'deepshawn' else 'docs/examples'
+        deck = (ROOT / folder / (sample + '.txt')).read_text().strip()
+        projects = [(sample, name, hq, official)]
+        if multi:
+            extra = (('buoy', '夜航信标', '灯船站') if sample == 'relay'
+                     else ('relay', '信号群岛', '主灯塔'))
+            projects.append((*extra, False))
+            if self.renderer == 'js':
+                projects.reverse()
+        for slug, title, base, signed in projects:
+            self.enable(slug, title, base, official=signed)
+        for _, title, _, _ in projects:
+            self.expect(title)
         self.button('卡组构筑')
         self.button('导入卡组')
         self.type_text(deck)
@@ -101,7 +115,7 @@ class Player(Tab):
         return False
 
 
-def exercise(browser, program=False, relay=False, official=False):
+def exercise(browser, program=False, relay=False, official=False, multi=False):
     if relay:
         sample = ('relay', '信号群岛', '主灯塔', True)
         name = '灯塔接力'
@@ -120,7 +134,7 @@ def exercise(browser, program=False, relay=False, official=False):
             for player in (a, b):
                 Fixture(player)
         a.home()
-        a.install(*sample, official=official)
+        a.install(*sample, official=official, multi=multi)
         a.button('好友联机')
         a.button('创建房间')
         a.expect('将邀请码发给好友')
@@ -135,7 +149,7 @@ def exercise(browser, program=False, relay=False, official=False):
         b.errors.clear()
         print('mismatched pack rejected before seating', flush=True)
         b.home()
-        b.install(*sample, official=official)
+        b.install(*sample, official=official, multi=multi)
         b.join(code)
         b.expect(name)
         b.button('准备')
@@ -234,8 +248,10 @@ if __name__ == '__main__':
     demo.add_argument('--relay', action='store_true', help='Script a lethal HQ hit and verify both animations')
     demo.add_argument('--buoy', action='store_true', help='Play both seats with the rule-editor sample')
     parser.add_argument('--official', action='store_true', help='Install both seats through the signed catalog')
+    parser.add_argument('--multi', action='store_true', help='Also enable the other sample, in opposite order')
     args = parser.parse_args()
     if args.official and not (args.relay or args.buoy):
         parser.error('--official requires --relay or --buoy')
     with start_browser(live=os.environ.get('LSCARDS_PUBLISHED') == '1') as (browser, _):
-        exercise(browser, program=args.buoy, relay=args.relay, official=args.official)
+        exercise(browser, program=args.buoy, relay=args.relay, official=args.official,
+                 multi=args.multi)

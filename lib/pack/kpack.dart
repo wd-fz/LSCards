@@ -17,6 +17,7 @@ part 'previous.dart';
 part 'rarity_upgrade.dart';
 part 'mod.dart';
 part 'composition.dart';
+part 'workshop_ids.dart';
 
 const _cards = 'rules/cards.json';
 const _keywords = 'rules/keywords.json';
@@ -404,11 +405,13 @@ final class KPack {
     Map<String, Uint8List> files, {
     bool owned = false,
     bool historical = false,
+    bool composed = false,
     KPack? standalone,
   }) {
-    // A running overlay combines two already bounded, validated inputs.
-    // It is never persisted or exported in place of the user's archive.
-    final parts = standalone == null ? 1 : 2;
+    // All overlays together share the same budget as the original two-pack
+    // union. Adding another mod never increases archive or runtime limits.
+    final combined = composed || standalone != null;
+    final parts = combined ? 2 : 1;
     if (!CardLinter.identifier.hasMatch(id) ||
         !files.containsKey(_cards) ||
         !files.containsKey(_factions) ||
@@ -445,7 +448,7 @@ final class KPack {
       }
     }
     final issues = const CardLinter()
-        .check(pack.rules, composed: standalone != null)
+        .check(pack.rules, composed: combined)
         .where(
           (i) => i.isError && !(historical && i.code == 'rarity.allyElite'),
         );

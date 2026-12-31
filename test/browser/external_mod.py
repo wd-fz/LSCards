@@ -56,6 +56,28 @@ def downloads(tab, live=False):
     tab.expect('中国与日本')
     tab.button('模组工坊')
     tab.expect('604 张牌')
+    # Add a personal project to the verified official install while the
+    # network is down. Reload the whole document, then remove only this mod.
+    sample = ARCHIVES / 'docs/examples/relay.kpack'
+    page.once('filechooser', lambda dialog: dialog.set_files(sample))
+    tab.button('导入模组')
+    tab.expect('信号群岛')
+    tab.button('导入副本')
+    tab.expect('主灯塔')
+    tab.button('启用')
+    tab.expect('停用')
+    combined = local_index(tab)
+    assert set(combined['enabled']) == {'deepshawn@1.0.0', combined['mods'][0]['slot']}
+    assert not combined.get('activeOfficial') and not combined.get('active')
+    tab.open(reload=True)
+    tab.expect('中国与日本')
+    tab.button('模组工坊')
+    tab.expect('内置与 2 个模组')
+    tab.expect('615 张牌')
+    tab.capture('offline-multi-mod')
+    tab.button('停用')
+    tab.expect('604 张牌')
+    assert local_index(tab)['activeOfficial'] == 'deepshawn@1.0.0'
     tab.button('官方仓库')
     tab.expect('已验签缓存')
     detail(tab, '中国与日本')
@@ -69,7 +91,7 @@ def downloads(tab, live=False):
     tab.expect('407 张牌')
     assert all(path.endswith('/harbor.kpack') for _, path in requests), requests
     assert not tab.errors, tab.errors
-    print(tab.renderer, 'PASS stock only, signed combined install, offline reload and disable', flush=True)
+    print(tab.renderer, 'PASS stock only, signed install, offline multi-mod reload and individual disable', flush=True)
 
 
 def check(tab):

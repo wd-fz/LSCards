@@ -1140,20 +1140,10 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                             : null,
                       )
                     else
-                      ListenableBuilder(
-                        listenable: _input,
-                        builder: (_, _) => ActionGuide(
-                          key: const ValueKey('action-guide'),
-                          prompt: actionPrompt(
-                            v,
-                            widget.pack.rules,
-                            training: _training,
-                            hand: (_input.selection ?? _input.reading)?.hand,
-                          ),
-                          active: v.canAct,
-                          inline: true,
-                          turn: inlineTurn ? label : null,
-                        ),
+                      _actionGuide(
+                        v,
+                        inline: true,
+                        turn: inlineTurn ? label : null,
                       ),
                   if (opening)
                     Expanded(
@@ -1296,6 +1286,29 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
     },
   );
 
+  Widget _actionGuide(
+    PlayerView v, {
+    bool inline = false,
+    bool short = false,
+    String? turn,
+  }) => ListenableBuilder(
+    listenable: Listenable.merge([_director.handChanges, if (inline) _input]),
+    builder: (_, _) => ActionGuide(
+      key: const ValueKey('action-guide'),
+      prompt: actionPrompt(
+        v,
+        widget.pack.rules,
+        training: _training,
+        hand: (_input.selection ?? _input.reading)?.hand,
+        visibleHand: _director.fanOrder(v),
+      ),
+      active: v.canAct,
+      inline: inline,
+      short: short,
+      turn: turn,
+    ),
+  );
+
   Widget _rail(PlayerView v, bool short, String summary) =>
       ValueListenableBuilder(
         valueListenable: _focus,
@@ -1319,16 +1332,7 @@ class _BattleScreenState extends ConsumerState<BattleScreen>
                         alignment: Alignment.centerLeft,
                         child: SizedBox(
                           width: short ? 184 : 256,
-                          child: ActionGuide(
-                            key: const ValueKey('action-guide'),
-                            prompt: actionPrompt(
-                              v,
-                              widget.pack.rules,
-                              training: _training,
-                            ),
-                            active: v.canAct,
-                            short: short,
-                          ),
+                          child: _actionGuide(v, short: short),
                         ),
                       ),
                     ),

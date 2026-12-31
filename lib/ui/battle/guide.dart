@@ -12,11 +12,14 @@ String actionPrompt(
   RuleBook rules, {
   bool training = false,
   int? hand,
+  List<int>? visibleHand,
 }) {
   if (!view.canAct) return 'ui.study';
+  bool visible(int index) => visibleHand == null || visibleHand.contains(index);
   if (hand != null &&
       hand >= 0 &&
       hand < view.hand.length &&
+      visible(hand) &&
       rules[view.hand[hand]].kind == CardKind.order) {
     final order = view.legal
         .whereType<Play>()
@@ -36,14 +39,19 @@ String actionPrompt(
     }
   }
   if (attacks.isNotEmpty) return 'ui.attackUnit';
-  final cards = view.legal.whereType<Play>();
+  final cards = view.legal.whereType<Play>().where((p) => visible(p.index));
   if (cards.any((p) => p.slot != null)) return 'ui.deployUnit';
   if (cards.any((p) => p.target != null)) return 'ui.playTarget';
   if (cards.isNotEmpty) return 'ui.playFree';
   if (view.legal.any((a) => a is Advance)) return 'ui.advance';
   if (view.legal.any((a) => a is CallReserve) &&
-      view.afterReserve.any((a) => a is Play || a is Attack || a is Advance)) {
+      view.afterReserve.any(
+        (a) => a is Play && visible(a.index) || a is Attack || a is Advance,
+      )) {
     return 'ui.getCredit';
+  }
+  if (visibleHand != null && visibleHand.length < view.handOrder.length) {
+    return 'ui.waitDraw';
   }
   return training ? 'training.stuck' : 'ui.passTurn';
 }

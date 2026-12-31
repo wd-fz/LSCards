@@ -38,6 +38,31 @@ WATCH = """
 """
 
 
+# The flying face has just a title. Only its actionable hand button carries
+# the kind and cost. Observe both transitions even on a slow software renderer.
+WATCH_DRAW = """
+() => {
+  const log = window.arrival = {};
+  const observer = new MutationObserver(() => {
+    let inHand = false, inFlight = false;
+    for (const node of document.querySelectorAll('flt-semantics')) {
+      const label = node.getAttribute('aria-label') || node.textContent || '';
+      if (label.includes('抽牌 ×1')) inFlight = true;
+      if (label.includes('银鸥战斗机，战斗机，')) inHand = true;
+    }
+    const now = performance.now();
+    if (inFlight) log.flight ??= now;
+    if (inHand) log.hand ??= now;
+    if (inFlight && inHand) log.duplicate = true;
+    if (log.flight && !inFlight) log.done ??= now;
+    if (log.done && log.hand) observer.disconnect();
+  });
+  observer.observe(document, {subtree: true, childList: true, characterData: true,
+                              attributes: true, attributeFilter: ['aria-label']});
+}
+"""
+
+
 def lesson(tab, name, start):
     page = tab.page
     tab.home()
@@ -82,12 +107,19 @@ def orders(tab):
     tab.expect('指挥点 5/3')
     # The other card has settled into the middle of the hand.
     page.wait_for_timeout(200)
+    page.evaluate(WATCH_DRAW)
     drag(page, '扩建码头', overlap=1)
     tab.expect('指挥点 3/4')
     page.wait_for_function('billboard.cards[1]?.full', timeout=32000)
     tab.capture('order')
     log = page.evaluate('window.billboard')
     assert len(log['cards']) == 2 and not log['errors'], log
+    page.wait_for_function('arrival.hand && arrival.done', timeout=32000)
+    arrival = page.evaluate('window.arrival')
+    assert arrival['flight'] < arrival['done'] <= arrival['hand'], arrival
+    assert not arrival.get('duplicate'), arrival
+    tab.capture('draw-landed')
+    print(tab.renderer, 'PASS: hand button appeared after draw', arrival, flush=True)
     assert not tab.errors, tab.errors
     print(tab.renderer, 'PASS: interrupted order, immediate second play, credits 3/3 → 5/3 → 3/4', log, flush=True)
 
@@ -122,6 +154,7 @@ if __name__ == '__main__':
                 except Exception:
                     print(tab.page.locator('body').aria_snapshot()[:2200], flush=True)
                     print(tab.page.evaluate('window.billboard'), flush=True)
+                    print(tab.page.evaluate('window.arrival'), flush=True)
                     tab.capture('initiative-error')
                     raise
                 finally:

@@ -46,15 +46,15 @@ final class GameResources {
     KPack? selected;
     try {
       selected = await repo.read(builtIn: base);
-      active ??= selected;
       if (selected != null && repo.activeLegacy) {
-        await _migrateLegacy(store, repo.activeSlot!, selected);
+        final legacy = repo.enabled.personal.singleWhere((v) => v.legacy);
+        await _migrateLegacy(store, legacy.slot, await repo.open(legacy.slot));
       }
     } catch (_) {
       failed = true;
     }
     try {
-      if (active != null) active = base.withMod(active);
+      active = active == null ? selected : base.withMod(active);
     } catch (_) {
       active = null;
       failed = true;
@@ -292,24 +292,42 @@ final class DeskController extends Notifier<Desk> {
 
   /// Inactive mods can still have their own live games. Check the original
   /// rules in the correct local slot before editing either kind of mod.
-  Future<bool> hasModCheckpoint(ModEntry entry, KPack original) => BattleVault(
-    ModStore(_store, entry.slot),
-    state.builtIn.withMod(original),
-  ).hasPending();
+  Future<bool> _pendingGroup(String slot) async {
+    for (final group in _repo.groupsFor(slot)) {
+      final local = ModStore(_store, group.scope);
+      if (await BattleVault.hasCheckpoint(local, group.rulesHash) ||
+          (await FriendVault.ticketsFor(local, group.rulesHash)).isNotEmpty) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<bool> hasModCheckpoint(ModEntry entry, KPack original) async =>
+      await BattleVault(
+        ModStore(_store, entry.slot),
+        state.builtIn.withMod(original),
+      ).hasPending() ||
+      await _pendingGroup(entry.slot);
 
   Future<ModEntry> saveMod(ModEntry old, KPack pack) async {
     final repo = _repo;
-    final combined = old.slot == state.slot
-        ? state.builtIn.withMod(pack)
-        : null;
-    await repo.update(old, pack);
+    final combined = await repo.update(old, pack, builtIn: state.builtIn);
     if (ref.mounted) await refresh(pack: combined);
     return repo.entry(old.slot);
   }
 
   Future<void> selectMod(String? slot) async {
     final base = state.builtIn;
-    final pack = await _repo.select(slot, builtIn: base);
+    final pack = slot == null
+        ? await _repo.select(null, builtIn: base)
+        : await _repo.enable(slot, base);
+    if (ref.mounted) await refresh(pack: pack ?? base);
+  }
+
+  Future<void> disableMod(String slot) async {
+    final base = state.builtIn;
+    final pack = await _repo.disable(slot, base);
     if (ref.mounted) await refresh(pack: pack ?? base);
   }
 
@@ -331,7 +349,7 @@ final class DeskController extends Notifier<Desk> {
 
   Future<void> uninstallOfficial(OfficialInstall item) async {
     final repo = _repo;
-    if (repo.activeInstall?.key == item.key) throw OfficialIssue.active;
+    if (repo.enabled.selected(item.key)) throw OfficialIssue.active;
     // Do not remove the last usable archive for a pending local game or
     // a live room. Even after uninstall the scoped saves are never purged.
     final local = ModStore(_store, item.slot);
@@ -344,7 +362,8 @@ final class DeskController extends Notifier<Desk> {
     }
     if (pack != null &&
         (await BattleVault(local, pack).hasPending() ||
-            (await FriendVault(local, pack).tickets()).isNotEmpty)) {
+            (await FriendVault(local, pack).tickets()).isNotEmpty ||
+            await _pendingGroup(item.slot))) {
       // An index entry is no proof that another copy still works. Its
       // bytes may have been evicted, corrupted, or require a newer client.
       var recoverable = false;
@@ -371,9 +390,14 @@ final class DeskController extends Notifier<Desk> {
   Future<void> deleteMod(String slot) async {
     final base = state.builtIn;
     final local = ModStore(_store, slot);
-    await _repo.remove(slot);
-    if (ref.mounted) await refresh(pack: state.slot == slot ? base : null);
+    final active = _repo.enabled.contains(slot);
+    final groups = _repo.groupsFor(slot).map((g) => g.scope).toSet();
+    final rest = await _repo.remove(slot, builtIn: base);
+    if (ref.mounted) await refresh(pack: active ? rest ?? base : null);
     await local.purge();
+    for (final group in groups) {
+      await ModStore(_store, group).purge();
+    }
   }
 
   Future<void> settings({

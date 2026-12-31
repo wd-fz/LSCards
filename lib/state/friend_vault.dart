@@ -60,9 +60,15 @@ final class FriendVault {
   FriendVault(this._store, this._pack);
   final KPack _pack;
   final LocalStore _store;
-  late final _prefix = 'friends.v1.${_pack.rulesHash}';
-  Future<List<RoomTicket>> tickets() async {
-    final raw = await _store.get('$_prefix.tickets');
+  static String _key(String hash) => 'friends.v1.$hash';
+  late final _prefix = _key(_pack.rulesHash);
+  Future<List<RoomTicket>> tickets() => ticketsFor(_store, _pack.rulesHash);
+
+  static Future<List<RoomTicket>> ticketsFor(
+    LocalStore store,
+    String hash,
+  ) async {
+    final raw = await store.get('${_key(hash)}.tickets');
     if (raw == null) return [];
     try {
       return readList(jsonDecode(raw), RoomTicket.restore).toList();

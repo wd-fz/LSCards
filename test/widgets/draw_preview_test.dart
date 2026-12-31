@@ -36,6 +36,39 @@ PlaySession _table() {
 
 void main() {
   setUpAll(prepareUi);
+  for (final screen in [const Size(390, 844), const Size(1280, 800)]) {
+    testWidgets('新牌落定后才提示拖动该牌 $screen', (t) async {
+      final s = position();
+      final game = MatchController.sandbox(
+        base,
+        s.copyWith(
+          a: s.a.copyWith(hand: ['tide.quay'], deck: ['tide.tern']),
+          pieces: s.pieces.take(2),
+        ),
+      );
+      addTearDown(game.close);
+      final session = PlaySession.online(base, game, Side.a);
+      final store = MemoryStore();
+      await store.put('sound', 'off');
+      await mount(
+        t,
+        BattleScreen(session: session, pack: base),
+        data: await GameResources.load(base, store),
+        viewport: screen,
+      );
+      expect((await game.dispatch(Side.a, const Play(0))).accepted, isTrue);
+      await t.pump();
+      final waiting = find.text(base.lookup('ui.waitDraw')!);
+      final deploy = find.text(base.lookup('ui.deployUnit')!);
+      expect(session.view!.hand, ['tide.tern']);
+      expect(waiting, findsOneWidget);
+      expect(deploy, findsNothing);
+      await t.pumpAndSettle();
+      expect(waiting, findsNothing);
+      expect(deploy, findsOneWidget);
+    });
+  }
+
   testWidgets('反制退回不计作抽牌，回合开始的新牌在飞行结束前不显示牌面', (t) async {
     final s = position();
     final game = MatchController.sandbox(

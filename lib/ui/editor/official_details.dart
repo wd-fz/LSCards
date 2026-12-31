@@ -83,15 +83,19 @@ class _OfficialDetailsState extends ConsumerState<_OfficialDetails> {
     return '已安装 v${_version.version}，启用后生效。当前牌库保持不变。';
   });
 
-  Future<void> _select(OfficialInstall item, bool active) =>
-      _run('正在切换牌库', () async {
-        if (active) {
-          await _desk.selectMod(null);
-          return '已停用，当前使用内置牌库。';
-        }
-        await _desk.selectOfficial(item);
-        return '已启用 ${item.release.info.title} v${item.release.version}。';
-      });
+  Future<void> _select(
+    OfficialInstall item,
+    bool active,
+  ) => _run('正在切换牌库', () async {
+    if (active) {
+      await _desk.disableMod(item.slot);
+      return _repo.enabled.length == 0
+          ? '已停用，当前使用内置牌库。'
+          : '已停用 ${item.release.info.title}，其余 ${_repo.enabled.length} 个模组继续生效。';
+    }
+    await _desk.selectOfficial(item);
+    return '已启用 ${item.release.info.title} v${item.release.version}。';
+  });
 
   Future<void> _uninstall(OfficialInstall item) async {
     if (!await ask(
@@ -116,8 +120,8 @@ class _OfficialDetailsState extends ConsumerState<_OfficialDetails> {
     final state = ref.watch(deskProvider);
     final info = widget.mod.info;
     final item = _repo.installedVersion(_version.key);
-    final active = _repo.activeInstall?.key == _version.key;
-    final unavailable = active && state.slot != item?.slot;
+    final active = _repo.enabled.selected(_version.key);
+    final unavailable = active && state.slot != _repo.activeSlot;
     final compact = MediaQuery.sizeOf(context).height < 520;
     final latest = widget.mod.recommended;
     final update =
@@ -238,7 +242,7 @@ class _OfficialDetailsState extends ConsumerState<_OfficialDetails> {
   Widget _versions() {
     String name(OfficialVersion v) {
       final installed = _repo.installedVersion(v.key);
-      final flag = installed != null && _repo.activeInstall?.key == v.key
+      final flag = installed != null && _repo.enabled.selected(v.key)
           ? '使用中'
           : installed != null
           ? '已安装'

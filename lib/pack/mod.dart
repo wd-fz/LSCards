@@ -83,6 +83,7 @@ enum ModIssue implements Exception {
   id,
   duplicateId,
   stockConflict,
+  modConflict,
   title,
   duplicateTitle,
   profile,
