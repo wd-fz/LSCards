@@ -7,6 +7,8 @@ import '../pack/kpack.dart';
 import '../pack/official_catalog.dart';
 import 'official_store.dart';
 
+part 'active_mods.dart';
+
 /// Keys are generated locally. Neither a file name nor a mod ID from an
 /// import is ever used as a path. "active" is the original 1.2.0 slot.
 abstract interface class PackShelf {
@@ -161,19 +163,28 @@ final class PackRepository {
   bool _needsWebRestore = false;
   bool get needsWebRestore => _needsWebRestore;
 
-  bool get activeLegacy => _active == _legacy;
+  bool get activeLegacy => _active.contains(_legacy);
   bool _loaded = false, _writing = false;
   Uint8List? _index;
   List<ModEntry> _mods = const [];
-  String? _active;
+  ActiveMods _active = ActiveMods.empty;
+  ActiveMods get enabled => _active;
+  List<_Group> _groups = const [];
+  Iterable<({String scope, String rulesHash})> groupsFor(String slot) sync* {
+    for (final group in _groups) {
+      if (group.members.contains(slot)) {
+        yield (scope: group.scope, rulesHash: group.hash);
+      }
+    }
+  }
+
   List<ModEntry> get mods => _mods;
   List<OfficialInstall> _installed = const [];
   List<OfficialInstall> get installed => _installed;
-  OfficialInstall? _activeInstall;
-  OfficialInstall? get activeInstall => _activeInstall;
+  OfficialInstall? get activeInstall => _active.official.lastOrNull;
   OfficialInstall? installedVersion(String key) =>
       _installed.where((v) => v.key == key).firstOrNull;
-  String? get activeSlot => _active;
+  String? get activeSlot => _active.scope;
   ModEntry entry(String slot) =>
       _mods.where((m) => m.slot == slot).firstOrNull ??
       (throw ModIssue.missing);
@@ -192,8 +203,8 @@ final class PackRepository {
         if (old == null) return null;
         final pack = await decode(old);
         _mods = [ModEntry.of(_legacy, 'active', pack)];
-        _active = _legacy;
-        return pack;
+        _active = ActiveMods.empty._change(local: _mods.single);
+        return builtIn?.withMod(pack) ?? pack;
       }
       final json = asJson(readJson(index));
       final items = readList(json['mods'], ModEntry.fromJson).toList();
@@ -203,6 +214,7 @@ final class PackRepository {
         OfficialInstall._read,
       ).toList();
       final chosen = json['activeOfficial'] as String?;
+      final enabled = json['enabled'] as List<Object?>?;
       var selected = releases.where((v) => v.key == chosen).firstOrNull;
       if (json['version'] != 1 ||
           items.map((e) => e.slot).toSet().length != items.length ||
@@ -213,6 +225,8 @@ final class PackRepository {
               }.length !=
               items.length + releases.length ||
           chosen != null && (selected == null || active != null) ||
+          enabled != null &&
+              (enabled.length < 2 || chosen != null || active != null) ||
           active != null && !items.any((e) => e.slot == active)) {
         throw const FormatException('Invalid mod catalog');
       }
@@ -220,7 +234,10 @@ final class PackRepository {
       _index = index;
       _mods = List.unmodifiable(items);
       _installed = List.unmodifiable(releases);
-      if (selected == null && active == null && json['webMod'] == webSlot) {
+      if (enabled == null &&
+          selected == null &&
+          active == null &&
+          json['webMod'] == webSlot) {
         // Only an existing compatible install can be restored automatically.
         // A new download always requires a visit to the official store.
         final matches = releases.where(
@@ -231,15 +248,18 @@ final class PackRepository {
             matches.firstOrNull;
         _needsWebRestore = selected == null;
       }
+      _active = ActiveMods._parse(
+        enabled ?? [?active, ?selected?.key],
+        items,
+        releases,
+      );
+      _groups = readList(json['groups'] ?? const [], _Group.read).toList();
       _needsWebRestore =
           _needsWebRestore ||
-          (json['restoreWeb'] == true && selected?.slot != webSlot);
-      _activeInstall = selected;
-      _active = selected?.slot ?? active;
+          (json['restoreWeb'] == true && !_active.contains(webSlot));
       _loaded = true;
     }
-    if (_active == null) return null;
-    return open(_active!, builtIn: builtIn);
+    return _compose(_active, builtIn);
   }
 
   Future<Uint8List> _stored(OfficialInstall item) async {
@@ -252,16 +272,16 @@ final class PackRepository {
   }
 
   Future<Uint8List> archive(String slot) async {
-    final current = _activeInstall;
-    if (current != null && current.slot == slot) return _stored(current);
+    final current = _active.install(slot);
+    if (current != null) return _stored(current);
     if (slot == webSlot) throw ModIssue.missing;
     return await shelf.read(entry(slot).blob) ??
         (throw const FormatException('Missing mod file'));
   }
 
   Future<KPack> open(String slot, {KPack? builtIn}) async {
-    final current = _activeInstall;
-    if (current != null && current.slot == slot) {
+    final current = _active.install(slot);
+    if (current != null) {
       return openOfficial(current, builtIn: builtIn);
     }
     return decode(await archive(slot));
@@ -311,19 +331,11 @@ final class PackRepository {
     return item;
   }
 
-  Future<KPack> selectOfficial(OfficialInstall item, KPack base) async {
-    final expected = _index;
-    final mod = await openOfficial(item, builtIn: base);
-    final combined = base.withMod(mod);
-    if (!identical(expected, _index)) throw ModIssue.stale;
-    if (item.key != _activeInstall?.key) {
-      await _commit(_mods, item.slot, activation: item);
-    }
-    return combined;
-  }
+  Future<KPack> selectOfficial(OfficialInstall item, KPack base) async =>
+      (await _select(_active._change(release: item), base))!;
 
   Future<void> uninstall(OfficialInstall item) async {
-    if (_activeInstall?.key == item.key) throw OfficialIssue.active;
+    if (_active.selected(item.key)) throw OfficialIssue.active;
     if (installedVersion(item.key)?.blob != item.blob) throw ModIssue.stale;
     await _commit(
       _mods,
@@ -335,28 +347,41 @@ final class PackRepository {
 
   Future<void> _commit(
     List<ModEntry> mods,
-    String? active, {
+    ActiveMods active, {
     String? file,
     Uint8List? bytes,
     String? obsolete,
     List<OfficialInstall>? installs,
-    OfficialInstall? activation,
+    KPack? combined,
   }) async {
     if (!_loaded || _writing) throw ModIssue.stale;
     _writing = true;
     try {
       final releases = installs ?? _installed;
-      final selected =
-          activation ?? (active == _active ? _activeInstall : null);
-      final restore = _needsWebRestore && selected?.slot != webSlot;
+      final restore = _needsWebRestore && !active.contains(webSlot);
+      // Personal slots cannot be recovered after an explicit deletion.
+      // Official slots are stable and may be restored by reinstalling.
+      final removed = _mods.map((v) => v.slot).toSet()
+        ..removeAll(mods.map((v) => v.slot));
+      final groups = [
+        for (final g in _groups)
+          if (!g.members.any(removed.contains)) g,
+      ];
+      if (active.mixed && combined != null) {
+        final group = _Group(active._members, combined.rulesHash);
+        if (!groups.any(
+          (g) => g.hash == group.hash && listEquals(g.members, group.members),
+        )) {
+          groups.add(group);
+        }
+      }
       final next = jsonBytes({
         'version': 1,
-        // Older clients only accept local IDs in the active field.
-        'active': active == webSlot || selected != null ? null : active,
+        ...active._fields,
+        if (groups.isNotEmpty) 'groups': groups.map((g) => g.toJson()).toList(),
         if (restore) 'restoreWeb': true,
         if (releases.isNotEmpty)
           'official': releases.map((i) => i.toJson()).toList(),
-        if (selected != null) 'activeOfficial': selected.key,
         'mods': mods.map((m) => m.toJson()).toList(),
       });
       if (next.length > 2 * 1024 * 1024) {
@@ -386,7 +411,7 @@ final class PackRepository {
       _index = next;
       _mods = List.unmodifiable(mods);
       _installed = List.unmodifiable(releases);
-      _activeInstall = selected;
+      _groups = groups;
       _needsWebRestore = restore;
       _active = active;
       if (shelf is! AtomicPackShelf && obsolete != null) {
@@ -412,37 +437,116 @@ final class PackRepository {
     return entry;
   }
 
-  Future<void> update(ModEntry old, KPack pack) async {
-    final bytes = await encode(pack);
-    if (entry(old.slot).blob != old.blob) throw ModIssue.stale;
+  /// Preflight the entire set before changing the small, atomic index.
+  /// The bytes of installed official packages are verified again on every
+  /// open, including cold starts and changing a different component.
+  Future<KPack?> _compose(
+    ActiveMods selection,
+    KPack? base, {
+    ModEntry? editing,
+    KPack? replacement,
+  }) async {
+    if (selection.length == 0) return null;
+    if (selection.mixed && base == null) {
+      throw StateError('A mixed library requires the built-in pack');
+    }
+    final packs = <KPack>[];
+    var total = 0;
+    void append(KPack pack) {
+      // Bound transient memory too, even for a damaged selection index.
+      // The final union still has to pass the stricter normal pack limits.
+      for (final bytes in pack.files.values) {
+        total += bytes.length;
+      }
+      if (total > 96 * 1024 * 1024 || packs.length >= 64) {
+        throw ModIssue.full;
+      }
+      packs.add(pack);
+    }
+
+    for (final item in selection.personal) {
+      final pack = item.slot == editing?.slot
+          ? replacement!
+          : await open(item.slot);
+      if (pack.id != item.profile.id) throw ModIssue.stale;
+      append(pack);
+    }
+    for (final item in selection.official) {
+      append(await openOfficial(item, builtIn: base));
+    }
+    return base?.withMods(packs) ?? packs.single;
+  }
+
+  Future<KPack?> update(ModEntry old, KPack pack, {KPack? builtIn}) async {
+    final expected = _index;
     final fresh = ModEntry.of(old.slot, _key(), pack);
+    final active = _active.contains(old.slot);
+    final selection = active ? _active._change(local: fresh) : _active;
+    if (selection.length != _active.length) throw ModIssue.modConflict;
+    final combined = active
+        ? await _compose(selection, builtIn, editing: fresh, replacement: pack)
+        : null;
+    final bytes = await encode(pack);
+    if (!identical(expected, _index) || entry(old.slot).blob != old.blob) {
+      throw ModIssue.stale;
+    }
     await _commit(
       [
         for (final m in _mods)
           if (m.slot == old.slot) fresh else m,
       ],
-      _active,
+      selection,
+      combined: combined,
       file: fresh.blob,
       bytes: bytes,
       obsolete: old.blob,
     );
+    return combined;
   }
 
-  Future<KPack?> select(String? slot, {KPack? builtIn}) async {
+  Future<KPack?> _select(ActiveMods next, KPack? base) async {
     final expected = _index;
-    final raw = slot == null ? null : await open(slot, builtIn: builtIn);
+    final pack = await _compose(next, base);
     if (!identical(expected, _index)) throw ModIssue.stale;
-    final pack = raw == null ? null : builtIn?.withMod(raw) ?? raw;
-    if (slot != _active) await _commit(_mods, slot);
+    if (!listEquals(_active._keys, next._keys)) {
+      await _commit(_mods, next, combined: pack);
+    }
     return pack;
   }
 
-  Future<void> remove(String slot) async {
+  /// Explicit single-pack selection retained for legacy imports and reset.
+  Future<KPack?> select(String? slot, {KPack? builtIn}) async {
+    if (slot == null) return _select(ActiveMods.empty, builtIn);
+    final official = _active.install(slot);
+    return _select(
+      official == null
+          ? ActiveMods.empty._change(local: entry(slot))
+          : ActiveMods.empty._change(release: official),
+      builtIn,
+    );
+  }
+
+  Future<KPack> enable(String slot, KPack base) async =>
+      (await _select(_active._change(local: entry(slot)), base))!;
+
+  Future<KPack?> disable(String slot, KPack base) async {
+    if (!_active.contains(slot)) throw ModIssue.stale;
+    return _select(_active._change(remove: slot), base);
+  }
+
+  Future<KPack?> remove(String slot, {KPack? builtIn}) async {
     final old = entry(slot);
+    final expected = _index;
+    final active = _active.contains(slot);
+    final selection = active ? _active._change(remove: slot) : _active;
+    final combined = active ? await _compose(selection, builtIn) : null;
+    if (!identical(expected, _index)) throw ModIssue.stale;
     await _commit(
       _mods.where((m) => m.slot != slot).toList(),
-      slot == _active ? null : _active,
+      selection,
+      combined: combined,
       obsolete: old.blob,
     );
+    return combined;
   }
 }

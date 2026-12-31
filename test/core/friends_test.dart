@@ -45,8 +45,11 @@ Future<void> exercise(
   KPack pack,
   RoomTicket aTicket,
   RoomTicket bTicket,
-  WebSocketChannel Function(Uri)? dial,
-) async {
+  WebSocketChannel Function(Uri)? dial, {
+  KPack? otherPack,
+  String hostNation = 'tide',
+  String guestNation = 'ridge',
+}) async {
   final storage = MemoryStore();
   final isolated = BattleVault(storage, pack);
   Deck deck(String id) {
@@ -58,14 +61,16 @@ Future<void> exercise(
 
   final local = MatchController.start(
     pack,
-    Lineup(a: deck('tide'), b: deck('ridge'), seed: 9),
+    Lineup(a: deck(hostNation), b: deck(guestNation), seed: 9),
   );
   await isolated.save(local);
   addTearDown(local.close);
   final aVault = FriendVault(storage, pack);
-  final bVault = FriendVault(MemoryStore(), pack);
-  final art = pack.change({
-    for (final path in pack.files.keys.where(
+  final guest = otherPack ?? pack;
+  expect(guest.networkRulesHash, pack.networkRulesHash);
+  final bVault = FriendVault(MemoryStore(), guest);
+  final art = guest.change({
+    for (final path in guest.files.keys.where(
       (p) => p.startsWith('assets/art/'),
     ))
       path: null,
@@ -97,12 +102,12 @@ Future<void> exercise(
   expect(a.seat, Side.a);
   expect(b.seat, Side.b);
   expect(b.different, isTrue);
-  a.setReady(deck('tide'));
-  b.setReady(deck('ridge'));
+  a.setReady(deck(hostNation));
+  b.setReady(deck(guestNation));
   await waitFor(a, () => a.canStart);
   b.setReady(null);
   await waitFor(a, () => !a.canStart);
-  b.setReady(deck('ridge'));
+  b.setReady(deck(guestNation));
   await waitFor(a, () => a.canStart);
   a.start();
   await waitFor(a, () => a.live);
@@ -190,8 +195,8 @@ Future<void> exercise(
   await waitFor(a, () => a.session!.finished);
   expect(a.betweenRounds && b.betweenRounds, isTrue);
   final original = a.stateHash;
-  final nextA = deck('ridge').copyWith(name: '新编队');
-  final nextB = deck('tide').copyWith(name: '增援');
+  final nextA = deck(guestNation).copyWith(name: '新编队');
+  final nextB = deck(hostNation).copyWith(name: '增援');
   expect(a.canSwap && b.canSwap, isTrue);
   a.again(true, deck: nextA);
   await waitFor(b, () => b.votes.contains(Side.a));
@@ -201,7 +206,7 @@ Future<void> exercise(
   a.resync();
   await waitFor(a, () => a.live);
   expect(a.selected?.name, nextA.name);
-  expect(a.roundDeck?.faction, deck('tide').faction);
+  expect(a.roundDeck?.faction, deck(hostNation).faction);
   expect(a.stateHash, original);
   a.again(false);
   await waitFor(b, () => b.votes.isEmpty);
@@ -478,6 +483,35 @@ void main() {
   );
   final url = Platform.environment['LSCARDS_WORKER'];
   _recoveryTests(() => pack, url);
+  for (final endpoint in [null, if (url != null) Uri.parse(url)]) {
+    test(
+      'two mods in reverse order, reconnect and swap decks over ${endpoint == null ? "LAN" : "Worker"}',
+      () async {
+        KPack load(String slug) => KPack.decode(
+          testArchive('docs/examples/$slug.kpack').readAsBytesSync(),
+        );
+        final first = pack.withMods([load('buoy'), load('relay')]);
+        final second = pack.withMods([load('relay'), load('buoy')]);
+        final host = endpoint == null ? await LanHost.start(first) : null;
+        if (host != null) addTearDown(host.close);
+        final ticket = host?.ticket ?? RoomTicket.fresh(newInvitation());
+        await exercise(
+          first,
+          ticket,
+          RoomTicket.fresh(ticket.code, address: ticket.address),
+          endpoint == null
+              ? null
+              : (uri) => IOWebSocketChannel.connect(
+                  endpoint.replace(path: uri.path),
+                ),
+          otherPack: second,
+          hostNation: 'relay',
+          guestNation: 'buoy',
+        );
+      },
+      timeout: const Timeout(Duration(seconds: 90)),
+    );
+  }
   if (url != null) {
     test('PK36 rules digest rejects pre-fix China peers over Worker', () async {
       await checkPk36Room(Uri.parse(url));

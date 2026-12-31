@@ -71,7 +71,8 @@ class _OverviewState extends _Page<_ModOverview> {
 
   @override
   Widget build(BuildContext context) {
-    final active = ref.watch(deskProvider.select((d) => d.slot)) == _entry.slot;
+    ref.watch(deskProvider);
+    final active = data.repository.enabled.contains(_entry.slot);
     final mainCount = _pack.rules.mainFactions.length;
     final factions = _pack.rules.factions.values.toList().reversed;
     final enough = _pack.rules.mainFactions.any(
@@ -107,7 +108,7 @@ class _OverviewState extends _Page<_ModOverview> {
           else
             OutlinedButton(
               key: const ValueKey('disable-mod'),
-              onPressed: () => use(null),
+              onPressed: () => use(_entry.slot),
               child: Text(context.tr('mod.disable')),
             ),
         ],

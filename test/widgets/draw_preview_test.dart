@@ -36,6 +36,128 @@ PlaySession _table() {
 
 void main() {
   setUpAll(prepareUi);
+  for (final screen in [const Size(390, 844), const Size(1280, 800)]) {
+    testWidgets('新牌落定后才提示拖动该牌 $screen', (t) async {
+      final s = position();
+      final game = MatchController.sandbox(
+        base,
+        s.copyWith(
+          a: s.a.copyWith(hand: ['tide.quay'], deck: ['tide.tern']),
+          pieces: s.pieces.take(2),
+        ),
+      );
+      addTearDown(game.close);
+      final session = PlaySession.online(base, game, Side.a);
+      final store = MemoryStore();
+      await store.put('sound', 'off');
+      await mount(
+        t,
+        BattleScreen(session: session, pack: base),
+        data: await GameResources.load(base, store),
+        viewport: screen,
+      );
+      expect((await game.dispatch(Side.a, const Play(0))).accepted, isTrue);
+      await t.pump();
+      final waiting = find.text(base.lookup('ui.waitDraw')!);
+      final deploy = find.text(base.lookup('ui.deployUnit')!);
+      expect(session.view!.hand, ['tide.tern']);
+      expect(waiting, findsOneWidget);
+      expect(deploy, findsNothing);
+      await t.pumpAndSettle();
+      expect(waiting, findsNothing);
+      expect(deploy, findsOneWidget);
+    });
+  }
+
+  testWidgets('反制退回不计作抽牌，回合开始的新牌在飞行结束前不显示牌面', (t) async {
+    final s = position();
+    final game = MatchController.sandbox(
+      base,
+      s.copyWith(
+        active: Side.b,
+        a: s.a.copyWith(secrets: ['ridge.jam'], deck: ['tide.tern']),
+      ),
+    );
+    addTearDown(game.close);
+    final session = PlaySession.online(base, game, Side.a);
+    final store = MemoryStore();
+    await store.put('sound', 'off');
+    await mount(
+      t,
+      BattleScreen(session: session, pack: base),
+      data: await GameResources.load(base, store),
+      viewport: const Size(844, 390),
+    );
+    final director = t.widget<BattleBoard>(find.byType(BattleBoard)).director;
+    final before = t.getCenter(by('hand-4'));
+    expect((await game.dispatch(Side.b, const EndTurn())).accepted, isTrue);
+    await t.pump();
+    final v = session.view!;
+    expect(v.hand, [...s.a.hand, 'ridge.jam', 'tide.tern']);
+    void pending() {
+      expect(director.fanOrder(v), [0, 1, 2, 3, 4]);
+      expect(t.widget<Opacity>(by('arrival-4')).opacity, 1);
+      expect(t.widget<Opacity>(by('arrival-5')).opacity, 0);
+      expect(
+        find.descendant(
+          of: by('hand-5'),
+          matching: find.byType(BattleCardWidget),
+        ),
+        findsNothing,
+        reason: '没有落地的牌只能出现在飞牌层',
+      );
+    }
+
+    pending();
+    expect(t.getCenter(by('hand-4')), before);
+    for (var i = 0; i < 10 && director.draw == null; i++) {
+      director.next();
+      await t.pump();
+      pending();
+    }
+    expect(director.draw?.cards.single.face, 'tide.tern');
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(by('draw-face-0'), findsOneWidget);
+    pending();
+    await t.pump(const Duration(milliseconds: 540));
+    pending();
+    await t.pumpAndSettle();
+    expect(by('draw-flight'), findsNothing);
+    expect(t.widget<Opacity>(by('arrival-5')).opacity, 1);
+    expect(director.fanOrder(v), v.handOrder);
+  });
+
+  testWidgets('抽到的同名牌在后续动作移位或离手时，等待的牌仍然准确', (t) async {
+    final director = AnimationDirector(t);
+    addTearDown(director.dispose);
+    final engine = GameEngine(base.rules);
+    final s = position();
+    final start = s.copyWith(
+      a: s.a.copyWith(
+        hand: ['tide.radio', 'tide.guard', 'tide.guard'],
+        deck: ['tide.guard', 'tide.guard'],
+      ),
+    );
+    final result = engine.apply(start, Side.a, const Play(0));
+    expect(result.accepted, isTrue);
+    final v = engine.view(result.state, Side.a);
+    director.reserveDraws(engine.view(start, Side.a), v, result.events);
+    expect(director.fanOrder(v), [0, 1]);
+    final shifted = result.state.copyWith(
+      a: result.state.a.withoutCard(0),
+      revision: v.revision + 1,
+    );
+    expect(director.fanOrder(engine.view(shifted, Side.a)), [0]);
+    final replaced = shifted.copyWith(
+      a: shifted.a.withoutCard(1).copyWith(hand: List.filled(3, 'tide.guard')),
+      revision: v.revision + 2,
+    );
+    expect(director.fanOrder(engine.view(replaced, Side.a)), [0, 2]);
+    director.skip();
+    expect(director.fanOrder(engine.view(replaced, Side.a)), [0, 1, 2]);
+  });
+
   testWidgets('对手出牌动画未结束就换回合，己方新牌只在翻面落下后进入手牌', (t) async {
     final s = position();
     final controller = MatchController.sandbox(

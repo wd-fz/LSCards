@@ -64,7 +64,11 @@ abstract class _Page<T extends ConsumerStatefulWidget>
   }
 
   Future<void> use(String? slot) => run(() async {
-    await desk.selectMod(slot);
+    if (slot != null && data.repository.enabled.contains(slot)) {
+      await desk.disableMod(slot);
+    } else {
+      await desk.selectMod(slot);
+    }
     if (!mounted) return;
     final selected = ref.read(deskProvider);
     notice(
@@ -175,9 +179,8 @@ class _LibraryState extends _Page<ModWorkshop> {
   Widget _shortcuts(Desk state, Map<String, String> titles, bool compact) {
     final selected =
         _target ??
-        (state.slot != null && !titles.containsKey(state.slot)
-            ? ''
-            : state.slot);
+        data.repository.enabled.personal.lastOrNull?.slot ??
+        (state.slot != null ? '' : null);
     final entry = selected == ''
         ? null
         : state.mods.where((e) => e.slot == selected).firstOrNull ??
@@ -306,7 +309,12 @@ class _LibraryState extends _Page<ModWorkshop> {
     final yes = await ask(
       context,
       context.tr('mod.delete'),
-      context.tr('mod.deleteBody', displayName),
+      context.tr(
+        data.repository.groupsFor(entry.slot).isEmpty
+            ? 'mod.deleteBody'
+            : 'mod.deleteGroupBody',
+        displayName,
+      ),
       confirm: context.tr('delete'),
     );
     if (!yes || !mounted) return;
@@ -314,9 +322,18 @@ class _LibraryState extends _Page<ModWorkshop> {
     if (mounted) notice(context, context.tr('mod.deleted'));
   });
 
+  Future<void> _exportSlot(Desk state, String? slot) => run(() async {
+    await exportMod(
+      slot == null
+          ? state.builtIn
+          : await data.repository.open(slot, builtIn: state.builtIn),
+    );
+  }, error: 'editor.fileFail');
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(deskProvider);
+    final enabled = data.repository.enabled;
     // Identical imports retain the author's title, ID and portable hashes.
     // Label later copies locally so a delete prompt names the chosen row.
     final counts = <String, int>{};
@@ -326,6 +343,11 @@ class _LibraryState extends _Page<ModWorkshop> {
       final n = counts.update(title, (value) => value + 1, ifAbsent: () => 1);
       titles[m.slot] = n == 1 ? title : context.tr('mod.sameTitle', title, n);
     }
+    final members = {
+      for (final m in enabled.personal) m.slot: titles[m.slot]!,
+      for (final m in enabled.official)
+        m.slot: '${m.release.info.title} v${m.release.version}',
+    };
     final small = MediaQuery.sizeOf(context).width < 560;
     return page(
       FieldPage(
@@ -383,14 +405,18 @@ class _LibraryState extends _Page<ModWorkshop> {
               const SizedBox(height: 20),
               _Banner(
                 pack: state.pack,
-                label: context.tr(
-                  state.slot == null ? 'mod.activeBase' : 'mod.activePool',
-                ),
+                label: enabled.mixed && state.slot != null
+                    ? context.tr('mod.activeGroup', enabled.length)
+                    : context.tr(
+                        state.slot == null
+                            ? 'mod.activeBase'
+                            : 'mod.activePool',
+                      ),
                 footer: Wrap(
                   spacing: 8,
                   runSpacing: 6,
                   children: [
-                    if (state.slot != null)
+                    if (enabled.length != 0)
                       OutlinedButton.icon(
                         key: const ValueKey('use-base'),
                         onPressed: () => use(null),
@@ -404,28 +430,59 @@ class _LibraryState extends _Page<ModWorkshop> {
                         icon: const Icon(Icons.copy_all_rounded, size: 17),
                         label: Text(context.tr('mod.cloneBase')),
                       ),
-                    IconButton(
-                      key: const ValueKey('export-active'),
-                      tooltip: context.tr('mod.export'),
-                      onPressed: () => run(() async {
-                        final slot = state.slot;
-                        await exportMod(
-                          slot == null
-                              ? state.builtIn
-                              : await data.repository.open(
-                                  slot,
-                                  builtIn: state.builtIn,
-                                ),
-                        );
-                      }, error: 'editor.fileFail'),
-                      icon: const Icon(
-                        Icons.file_download_outlined,
-                        color: Tone.gold,
+                    if (enabled.mixed)
+                      PopupMenuButton<String>(
+                        key: const ValueKey('export-active'),
+                        tooltip: context.tr('mod.export'),
+                        icon: const Icon(
+                          Icons.file_download_outlined,
+                          color: Tone.gold,
+                        ),
+                        onSelected: (slot) => _exportSlot(state, slot),
+                        itemBuilder: (_) => [
+                          for (final member in members.entries)
+                            PopupMenuItem(
+                              value: member.key,
+                              child: Text(member.value),
+                            ),
+                        ],
+                      )
+                    else
+                      IconButton(
+                        key: const ValueKey('export-active'),
+                        tooltip: context.tr('mod.export'),
+                        onPressed: () => _exportSlot(state, state.slot),
+                        icon: const Icon(
+                          Icons.file_download_outlined,
+                          color: Tone.gold,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
+              if (enabled.mixed || enabled.official.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    for (final member in members.entries)
+                      InputChip(
+                        key: ValueKey('stop-${member.key}'),
+                        label: Text(
+                          member.value,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        deleteButtonTooltipMessage: context.tr(
+                          'mod.stopOne',
+                          member.value,
+                        ),
+                        onDeleted: () => use(member.key),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 20),
               if (data.repository.needsWebRestore) ...[
                 Card(
@@ -476,7 +533,7 @@ class _LibraryState extends _Page<ModWorkshop> {
                   _item(
                     m,
                     index,
-                    state.slot == m.slot,
+                    enabled.contains(m.slot),
                     compact,
                     titles[m.slot]!,
                   ),
@@ -576,17 +633,15 @@ class _LibraryState extends _Page<ModWorkshop> {
                   ),
                 ),
                 const SizedBox(width: 4),
-                if (active)
-                  Text(
-                    context.tr('mod.active'),
-                    style: heading(13, color: Tone.mint),
-                  )
-                else
-                  TextButton(
-                    key: ValueKey('activate-mod-$i'),
-                    onPressed: () => use(m.slot),
-                    child: Text(context.tr('mod.activate')),
+                TextButton(
+                  key: ValueKey(
+                    active ? 'deactivate-mod-$i' : 'activate-mod-$i',
                   ),
+                  onPressed: () => use(m.slot),
+                  child: Text(
+                    context.tr(active ? 'mod.disable' : 'mod.activate'),
+                  ),
+                ),
                 if (!small) ...[
                   const SizedBox(width: 17),
                   OutlinedButton(

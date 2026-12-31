@@ -65,11 +65,17 @@ typedef Statistics = ({
 /// A saved game never becomes publicly browsable history until it is over.
 final class BattleVault {
   BattleVault(this.store, KPack pack)
-    : _key = 'matches.v2.${pack.rulesHash}',
+    : _key = _prefix(pack.rulesHash),
       _pack = pack;
   final KPack _pack;
   final LocalStore store;
   final String _key;
+
+  static String _prefix(String rulesHash) => 'matches.v2.$rulesHash';
+
+  /// An inactive combination need not be reassembled just to check its save.
+  static Future<bool> hasCheckpoint(LocalStore store, String rulesHash) async =>
+      (await store.get('${_prefix(rulesHash)}.active'))?.isNotEmpty ?? false;
 
   Future<String?> _read(String suffix) async {
     final current = await store.get('$_key$suffix');

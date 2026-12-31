@@ -42,6 +42,7 @@ class CardShowcase extends StatelessWidget {
             clock: director.clock,
             pack: pack,
             handBounds: handBounds,
+            view: view,
             landingOrder: view?.side == viewer
                 ? director.fanOrder(view!, entering: draw)
                 : const [],

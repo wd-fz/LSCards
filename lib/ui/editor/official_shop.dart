@@ -30,6 +30,8 @@ String _problem(Object? error) => switch (error) {
   OfficialIssue.incompatible => '客户端版本不兼容，请更新 LSCards。',
   OfficialIssue.length || OfficialIssue.checksum => '文件大小或 SHA-256 校验失败，未安装。',
   OfficialIssue.archive || ModIssue.stockConflict => '无法验证模组文件或组合规则，原有内容已保留。',
+  ModIssue.modConflict => '与已启用的模组存在重复编号或不兼容的词条。请先停用冲突的模组。',
+  ModIssue.full => '组合牌库超过容量上限，请先停用部分模组。',
   OfficialIssue.stock => '本体素材与此版本不匹配，请更新游戏或选择其他版本。',
   OfficialIssue.active => '请先停用这个版本。',
   OfficialIssue.pending => '此模组还有未结束的对局，请先完成或放弃续局。',
@@ -406,7 +408,9 @@ class _Listing extends StatelessWidget {
     final installed = repo.installed.where(
       (v) => v.release.info.slug == info.slug,
     );
-    final active = repo.activeInstall?.release.info.slug == info.slug;
+    final active = repo.enabled.official.any(
+      (v) => v.release.info.slug == info.slug,
+    );
     final update = _hasUpdate(mod, repo.installed);
     final latest = mod.recommended ?? mod.versions.first;
     final status = update

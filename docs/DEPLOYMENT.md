@@ -1,4 +1,4 @@
-# LSCards 部署与验证 · 1.18.5
+# LSCards 部署与验证 · 1.19.0
 
 生产入口为 [GitHub Pages](https://cards.wd-fz.org/) 和 [房间服务探活](https://lscards-api.wd-fz.org/health)。原生客户端内置局域网服务器，不需要部署本地服务。公网房间连接 Cloudflare Worker。官方模组目录与文件使用单独的静态 Pages 项目，仅在浏览仓库或下载时访问。
 
@@ -59,7 +59,7 @@
 
 ### 用已发布的 APK 复测正式网页
 
-在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写正式版本标签，例如 `v1.18.5`。也可把对应的 Release 标签存入环境变量 `TAG`，从仓库目录运行以下命令。
+在 Actions 打开 [Android and Pages cross-play](https://github.com/wd-fz/LSCards/actions/workflows/android-crossplay.yml)，选择 `Run workflow`，填写正式版本标签，例如 `v1.19.0`。也可把对应的 Release 标签存入环境变量 `TAG`，从仓库目录运行以下命令。
 
 ```sh
 gh workflow run android-crossplay.yml --ref main -f release="$TAG"
@@ -126,6 +126,7 @@ dart tool/verify.dart build/examples/relay.kpack
 tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/custom_room.py --relay
 /tmp/lscards-qa/bin/python test/browser/official_store.py
 tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/custom_room.py --relay --official
+tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/custom_room.py --buoy --multi
 tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/official_versions.py
 /tmp/lscards-qa/bin/python test/browser/rules.py
 tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/opening_resume.py
@@ -135,6 +136,8 @@ tool/with_worker.sh /tmp/lscards-qa/bin/python test/browser/opening_resume.py
 本地运行 `official_versions.py` 时，使用历史签名目录、固定提交中的「夜航信标」和本地房间服务。设置 `LSCARDS_PUBLISHED=1` 时会使用正式网页、签名目录和临时公网房间，先验证「中国与日本」1.1.0 与 1.0.0 规则不同时拒绝加入，再切回 1.1.0 打出新版日本单位。另一局使用 1.0.1 和 1.0.0，校验不同文件能共享旧规则与原卡组。两局都要比对动作序号、重连状态和胜负。
 
 若有 1.17.2 或 1.17.3 的完整 Web 构建，可执行 `/tmp/lscards-qa/bin/python test/browser/official_upgrade.py /path/to/1.17.2/build/web`。脚本分别在两种渲染器创建临时配置，录入真实卡组、训练成绩、战绩和续局，替换同源网页文件，验证无预装包的启动和工坊恢复提示，从签名目录安装合包后断网继续原对局。在 1.17.3 上也会下载单国副本并比对它的安装记录。原构建和玩家数据保持原样。
+
+`external_mod.py` 检查 Wasm 和 JavaScript 两端的签名安装、离线追加个人模组、重新加载组合与逐项停用。`custom_room.py --buoy --multi` 在两端反向启用信号群岛和夜航信标，校验重连、对局哈希和战绩。示例包来自固定测试快照，无需把它们加入发布目录。
 
 `custom_room.py` 让两个独立浏览器会话从模组工坊导入示例包和联合卡组，检查规则不一致时的拒绝、恢复房间和独立战绩。加上 `--buoy` 后双方改用「夜航信标」并分别出牌。`--relay` 运行信号群岛，检查跨端出牌、重连、双方状态哈希和总部被击毁到回房间的显示顺序。本地运行 `--relay --official` 时，从测试用的历史签名目录安装「信号群岛」，再按同样的流程验收。`scripts.py` 在两种网页构建中编写、试算、导出再导入脚本，创建共享词条，重载后检查卡包内容。`rules.py` 检查模板、无效参数、规则文本、撤回、重做、试算和导出。`faction_icon.py` 在两个渲染器中上传阵营图标、检查导出的 PNG、重载后直接保存新卡，也可追加 `--published` 对正式站执行。需要验证同站点升级时，传入已构建的 1.4.1 网页目录。脚本在临时目录中切换静态资源，旧构建和开发者个人浏览器数据均保持原样。
 

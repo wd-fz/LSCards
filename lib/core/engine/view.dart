@@ -71,6 +71,7 @@ final class PlayerView {
          state.player(side).hand.map((id) => inHand(rules, state, side, id).id),
        ),
        handOrder = state.player(side).handOrder,
+       drawOrigins = state.player(side).drawOrigins,
        secrets = state.player(side).secrets,
        homeImmune = state.pieces.any(
          (u) =>
@@ -98,6 +99,7 @@ final class PlayerView {
   final PublicCommander me, opponent;
   final List<String> hand, secrets;
   final List<int> handOrder;
+  final DrawOrigins? drawOrigins;
   bool reserved(int index) => index >= hand.length;
   String handCard(int index) =>
       reserved(index) ? secrets[index - hand.length] : hand[index];

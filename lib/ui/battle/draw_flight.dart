@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/core.dart' show PlayerView;
 import '../../pack/kpack.dart';
 import '../../state/animation_director.dart';
 import '../cards/battle_card.dart';
@@ -21,6 +22,7 @@ class DrawFlight extends StatelessWidget {
     required this.pack,
     required this.handBounds,
     required this.landingOrder,
+    required this.view,
   });
 
   final DrawBatch batch;
@@ -28,6 +30,7 @@ class DrawFlight extends StatelessWidget {
   final KPack pack;
   final GlobalKey? handBounds;
   final List<int> landingOrder;
+  final PlayerView? view;
 
   Rect? _destination(BuildContext context, int slot) {
     final fan = handBounds?.currentContext?.findRenderObject();
@@ -107,7 +110,7 @@ class DrawFlight extends StatelessWidget {
               final flip = face == null
                   ? 0.0
                   : (turn - (show ? 1 : 0)) * math.pi;
-              final index = batch.cards[i].index;
+              final index = batch.cards[i].positionIn(view);
               final slot = index == null ? -1 : landingOrder.indexOf(index);
               final target = leave > 0 ? _destination(context, slot) : null;
               final start = Offset(
