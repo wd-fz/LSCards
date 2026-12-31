@@ -320,11 +320,21 @@ final class BattleInput extends ChangeNotifier {
     final current = sight.value;
     if (current == null) return;
     final target = aimTarget;
-    final end = target?.center ?? to;
+    final destination = target?.center ?? to;
+    final end = guide == null ? _local(destination) : destination;
+    final ray = end - current.from;
+    // Stop at the edge intersected by this ray. Using the shortest side
+    // alone put diagonal arrowheads over the projected defense number.
+    final clearance = target == null || ray == Offset.zero
+        ? 0.0
+        : math.min(target.width / ray.dx.abs(), target.height / ray.dy.abs()) *
+                  ray.distance /
+                  2 +
+              5;
     final next = (
       from: current.from,
-      to: guide == null ? _local(end) : end,
-      clearance: target == null ? 0.0 : target.shortestSide * .41 + 6,
+      to: end,
+      clearance: clearance,
       stamps: guide == null && aimStamps.isNotEmpty
           ? [for (final r in aimStamps) r.shift(_local(Offset.zero))]
           : aimStamps,

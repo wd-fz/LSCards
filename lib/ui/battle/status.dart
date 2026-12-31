@@ -363,15 +363,18 @@ class FieldStats extends StatelessWidget {
     this.short = false,
     this.showPiles = true,
     this.stacked = false,
+    this.handCount,
   });
   final PlayerView view;
   final KPack pack;
   final bool mine, short, showPiles, stacked;
   final String? caption;
+  final int? handCount;
 
   @override
   Widget build(BuildContext context) {
     final p = mine ? view.me : view.opponent;
+    final count = handCount ?? p.handCount;
     final color = mine ? Tone.mint : Tone.red;
     final hq = view.pieces
         .where(
@@ -448,10 +451,8 @@ class FieldStats extends StatelessWidget {
           icon: p.revealed.isEmpty
               ? Icons.style_outlined
               : Icons.visibility_outlined,
-          label: context.tr('battle.handCount', p.handCount, p.revealed.length),
-          text: p.revealed.isEmpty
-              ? '${p.handCount}'
-              : '${p.revealed.length}/${p.handCount}',
+          label: context.tr('battle.handCount', count, p.revealed.length),
+          text: p.revealed.isEmpty ? '$count' : '${p.revealed.length}/$count',
           color: p.revealed.isEmpty
               ? Tone.secondary
               : mine

@@ -242,8 +242,10 @@ void main() {
 
     test('条件亡计的加防不能当成确定伤害', () {
       final s = battle('salvo2', ['conditional']);
-      final hits = previewHits(g.rules, g.view(s, Side.a), play);
+      final result = previewAction(g.rules, g.view(s, Side.a), play);
+      final hits = result.hits;
       expect(hits[2], (loss: null, lethal: false, uncertain: true));
+      expect(result.stats[2], (attack: 0, defense: 0, uncertain: true));
       expect(hits[3]?.lethal, isTrue);
     });
 

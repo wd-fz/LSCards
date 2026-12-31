@@ -1,4 +1,4 @@
-import 'dart:math' show min;
+import 'dart:math' show max, min;
 
 import '../actions/action.dart';
 import '../models/cards.dart';
@@ -14,6 +14,7 @@ import 'legal.dart';
 import 'view.dart';
 
 part 'order_forecast.dart';
+part 'stat_forecast.dart';
 
 /// Loss on one visible card. Unknown damage must never look like a block.
 typedef ProjectedHit = ({int? loss, bool lethal, bool uncertain});
@@ -25,32 +26,49 @@ Map<int, ProjectedHit> previewHits(
   RuleBook rules,
   PlayerView view,
   GameAction action,
+) => previewAction(rules, view, action).hits;
+
+ActionPreview previewAction(
+  RuleBook rules,
+  PlayerView view,
+  GameAction action,
 ) {
   if (action is Attack) {
     final attacker = view.piece(action.unit);
     final target = view.piece(action.target);
-    if (attacker == null || target == null || attacker.masked) return {};
-    if (target.masked) return {target.uid: _unknown};
+    if (attacker == null || target == null || attacker.masked) {
+      return const ActionPreview();
+    }
+    if (target.masked) return ActionPreview(hits: {target.uid: _unknown});
     final shot = estimateFire(rules, view, action);
-    ProjectedHit hit(Piece p, int loss) => (
-      loss: loss,
-      lethal: loss >= p.health,
-      uncertain: shot.conditional || rules[p.cardId].programmable,
-    );
-    return {
-      target.uid: hit(target, shot.dealt),
-      if (returnFire(rules, attacker, target) != ReturnFire.none)
-        attacker.uid: hit(attacker, shot.taken),
-    };
+    final forecast = _Forecast(rules, view, rules[attacker.cardId], target);
+    void exchange(Piece p, int loss) {
+      // estimateFire already accounted for armor, immunity and ambush.
+      forecast.hit(p, loss, fixed: true);
+      forecast.estimates[p.uid] = (
+        loss: loss,
+        lethal: loss >= p.health,
+        uncertain: shot.conditional || rules[p.cardId].programmable,
+      );
+    }
+
+    exchange(target, shot.dealt);
+    if (returnFire(rules, attacker, target) != ReturnFire.none) {
+      exchange(attacker, shot.taken);
+    }
+    forecast.deathDamage();
+    return forecast.outcome();
   }
   if (action is! Play || action.index < 0 || action.index >= view.hand.length) {
-    return {};
+    return const ActionPreview();
   }
   final card = rules[view.hand[action.index]];
-  if (card.kind == CardKind.counter) return {};
+  if (card.kind == CardKind.counter) return const ActionPreview();
   final chosen = action.target == null ? null : view.piece(action.target!);
-  if (chosen?.masked == true) return {};
-  return _Forecast(rules, view, card, chosen).project(action);
+  if (chosen?.masked == true) return const ActionPreview();
+  final forecast = _Forecast(rules, view, card, chosen);
+  forecast.project(action);
+  return forecast.outcome();
 }
 
 /// A private copy of visible stats, shared between the steps of one play.
@@ -64,8 +82,11 @@ final class _Forecast {
   late final side = view.side;
   late final legal = Legality(rules);
   final estimates = <int, ProjectedHit>{};
+  final draws = <Side, ProjectedDraw>{};
+  final _hurt = <int>[];
+  final _maybeBuff = <int>{};
+  bool playingCard = false;
   final _deaths = <Piece>[];
-  final _possibleHqRepairs = <int>{};
   late final field = {
     for (final p in view.pieces)
       if (!p.masked) p.uid: p,
@@ -85,7 +106,7 @@ final class _Forecast {
     final next = p.suppress(rules[p.cardId]);
     // The number on the original card includes any defense stripped before
     // the following damage. A second suppression cannot take it twice.
-    hit(p, p.health - next.health, fixed: true);
+    hit(p, p.health - next.health, fixed: true, damage: false);
     field[p.uid] = next;
   }
 
@@ -94,6 +115,7 @@ final class _Forecast {
     int? amount, {
     bool destroy = false,
     bool fixed = false,
+    bool damage = true,
   }) {
     final p = field[target?.uid];
     if (p == null || p.health <= 0 || destroy && !unit(p)) return;
@@ -116,11 +138,12 @@ final class _Forecast {
                 : effectiveDamage(rules, p, amount, ignoreArmor: true),
           );
     field[p.uid] = p.copyWith(health: p.health - loss);
-    if (card.kind == CardKind.order &&
-        loss == p.health &&
-        unit(p) &&
-        !p.suppressed) {
-      _deaths.add(p);
+    if (loss > 0 && unit(p) && !p.suppressed) {
+      if (loss == p.health) {
+        _deaths.add(p);
+      } else if (damage && !destroy) {
+        _hurt.add(p.uid);
+      }
     }
     estimates[p.uid] = (
       loss: (prior?.loss ?? 0) + loss,
@@ -307,14 +330,16 @@ final class _Forecast {
     };
   }
 
-  Map<int, ProjectedHit> project(Play action) {
+  void project(Play action) {
+    playingCard = true;
     final cost = view.moraleCost(card);
     if (cost > 0) {
       hit(headquarters(side), cost);
-      if (headquarters(side)?.health == 0) return estimates;
+      if (headquarters(side)?.health == 0) return;
     }
     if (card.kind == CardKind.order && card.maneuver != null) {
       specialOrder(card.maneuver!);
+      deathDamage();
     }
 
     bool? previous = true;
@@ -349,7 +374,7 @@ final class _Forecast {
         for (var i = 0; i < (uncertain ? 1 : times); i++) {
           if (finished) break;
           effect(e, uncertain);
-          resolveDeaths();
+          deathDamage();
         }
       }
     }
@@ -357,13 +382,23 @@ final class _Forecast {
       for (final script in rules.programs(card)) {
         for (final hint in script.code.orderHints) {
           if (finished) break;
-          effect(hint.effect, hint.uncertain);
-          resolveDeaths();
+          final e = hint.effect;
+          if (e.type == EffectType.draw && e.amount > handLimit) {
+            effect(
+              Effect(e.type, selector: e.selector, amount: handLimit),
+              hint.uncertain,
+            );
+          } else {
+            effect(e, hint.uncertain);
+          }
+          deathDamage();
         }
       }
     }
-    if (card.kind == CardKind.order && estimates.isNotEmpty) {
-      resolveDeaths();
+  }
+
+  ActionPreview outcome() {
+    if (estimates.isNotEmpty) {
       // Print the change from the visible card, not the sum of intermediate
       // hits. For example, +3 defense followed by 1 self-damage is a gain.
       for (final p in view.pieces) {
@@ -371,7 +406,9 @@ final class _Forecast {
         if (hit == null || hit.loss == null || hit.loss == 0) continue;
         final remaining = field[p.uid]!.health;
         final net = p.health - remaining;
-        if (net > 0 && _possibleHqRepairs.contains(p.uid)) {
+        // react() already applied guaranteed repairs between waves. A
+        // conditional repair can still prevent an apparent HQ kill.
+        if (net > 0 && !unit(p) && _maybeBuff.contains(p.uid)) {
           estimates[p.uid] = _unknown;
         } else if (net > 0) {
           estimates[p.uid] = (
@@ -386,30 +423,32 @@ final class _Forecast {
         }
       }
     }
-    return estimates;
+    return statsAndDraws();
   }
 
-  // Resolve public death effects between waves. The casualty's owner
-  // determines which HQ receives a repair before the next shot.
-  void resolveDeaths() {
-    while (_deaths.isNotEmpty && !finished) {
+  // Resolve visible wound reactions and direct death shots after removing
+  // casualties. Unit effects have their own owner and can hit covert units.
+  void deathDamage() {
+    while ((_hurt.isNotEmpty || _deaths.isNotEmpty) && !finished) {
+      if (_hurt.isNotEmpty) {
+        final unit = field[_hurt.removeAt(0)]!;
+        if (unit.health > 0 && !unit.suppressed) {
+          react(unit, Trigger.hurt);
+        }
+        continue;
+      }
       final source = _deaths.removeAt(0);
       // A random volley may or may not have finished this unit. Its
       // secondary shots are possible even with only one eligible target.
       final possible = field[source.uid]!.health > 0;
+      react(source, Trigger.death, possible: possible);
       for (final a in rules[source.cardId].abilities) {
         if (a.trigger != Trigger.death || a.bound) continue;
         for (final e in a.effects) {
-          final selector = e.selector;
-          final repair =
-              e.type == EffectType.heal &&
-              (selector.target == Target.ownHq ||
-                  selector.target == Target.enemyHq);
-          if (!repair &&
-              e.type != EffectType.damage &&
-              e.type != EffectType.volley) {
+          if (e.type != EffectType.damage && e.type != EffectType.volley) {
             continue;
           }
+          final selector = e.selector;
           final owner = source.owner;
           final amount =
               !possible &&
@@ -427,14 +466,7 @@ final class _Forecast {
               final hq = headquarters(
                 selector.target == Target.enemyHq ? owner.other : owner,
               );
-              if (hq == null || !eligible(hq)) continue;
-              if (!repair) {
-                hit(hq, amount);
-              } else if (amount == null) {
-                _possibleHqRepairs.add(hq.uid);
-              } else if (amount > 0) {
-                field[hq.uid] = hq.gainDefense(amount);
-              }
+              if (hq != null && eligible(hq)) hit(hq, amount);
             case Target.randomEnemy ||
                 Target.randomAlly ||
                 Target.allEnemies ||
@@ -539,6 +571,14 @@ final class _Forecast {
       }
     }
     switch (e.type) {
+      case EffectType.draw || EffectType.seek:
+        final owners = s.target == Target.self
+            ? {side}
+            : selected.map((p) => p.owner).toSet();
+        for (final owner in owners) {
+          draw(owner, e.type == EffectType.seek ? null : raw);
+        }
+        previousIds = const [];
       case EffectType.intel:
         possibleIntel = min(
           view.opponent.handCount,
@@ -578,23 +618,40 @@ final class _Forecast {
       case EffectType.suppress ||
           EffectType.immunity ||
           EffectType.heal ||
+          EffectType.link ||
+          EffectType.setAttack ||
+          EffectType.setDefense ||
           EffectType.buff:
-        if (previousUncertain) return;
+        if (previousUncertain) {
+          if (e.type != EffectType.suppress && e.type != EffectType.immunity) {
+            _maybeBuff.addAll(previousIds);
+          }
+          return;
+        }
         for (final p in selected) {
           if (e.type == EffectType.suppress && unit(p)) {
             suppress(p);
           } else if (e.type == EffectType.immunity) {
             field[p.uid] = p.copyWith(immune: true);
-          } else if (e.type == EffectType.heal && raw != null) {
-            field[p.uid] = p.gainDefense(raw);
           } else if (e.type == EffectType.buff) {
             final defense = measure(e.defenseFrom, e.defense);
-            if (defense == null) continue;
-            if (defense < 0) {
-              hit(p, -defense, fixed: true);
-            } else {
-              field[p.uid] = p.boost(raw ?? 0, defense);
-            }
+            if (defense == null || raw == null) _maybeBuff.add(p.uid);
+            boost(p, raw ?? 0, defense ?? 0);
+          } else if (raw == null) {
+            _maybeBuff.add(p.uid);
+          } else if (e.type == EffectType.heal) {
+            field[p.uid] = p.gainDefense(max(0, raw));
+          } else if (e.type == EffectType.setAttack && unit(p)) {
+            boost(p, raw - p.attack, 0);
+          } else if (e.type == EffectType.setDefense) {
+            boost(p, 0, raw - p.health);
+          } else if (e.type == EffectType.link &&
+              card.kind.isUnit &&
+              unit(p) &&
+              p.owner == side &&
+              raw > 0) {
+            // The incoming deployment has no public uid until resolution.
+            field[p.uid] = p.withLink(-1, raw);
           }
         }
       default:

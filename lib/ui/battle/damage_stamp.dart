@@ -7,8 +7,8 @@ import '../cards/stock.dart';
 import '../style.dart';
 import '../words.dart';
 
-/// The preview floats over the illustration. The two printed stats stay
-/// unchanged until the action is actually resolved.
+/// History has a printed stamp. While aiming, keep the illustration clear
+/// and place an outlined delta immediately above the affected stat.
 class DamageStamp extends StatelessWidget {
   const DamageStamp({super.key, required this.hit, this.resolved = false});
   final ProjectedHit hit;
@@ -33,47 +33,141 @@ class DamageStamp extends StatelessWidget {
         if (hit.uncertain && !unknown) context.tr('battle.unknown'),
       ].join('，'),
       excludeSemantics: true,
-      child: FittedBox(
-        child: SizedBox(
-          width: hit.lethal || hit.uncertain && !unknown ? 82 : 63,
-          height: 49,
-          child: CustomPaint(
-            painter: _Burst(
-              unknown
-                  ? Stock.ink
-                  : blocked
-                  ? const Color(0xff35494e)
-                  : const Color(0xffa1291f),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
-              child: FittedBox(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (hit.lethal) ...[
-                      const CustomPaint(size: Size(22, 24), painter: _Skull()),
-                      const SizedBox(width: 3),
-                    ],
-                    if (blocked)
-                      const Icon(Icons.shield, size: 25, color: Stock.ivory)
-                    else if (!unknown)
-                      Text(
-                        '-$loss',
-                        style: figures(32, color: Stock.ivory, spacing: 0),
+      child: !resolved
+          ? FittedBox(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (hit.lethal) ...[
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Color(0xff891d13),
+                        boxShadow: [
+                          BoxShadow(color: Colors.black87, blurRadius: 5),
+                        ],
                       ),
-                    if (hit.uncertain)
-                      Text(
-                        '?',
-                        style: figures(unknown ? 32 : 23, color: Stock.amber),
+                      child: Padding(
+                        padding: EdgeInsets.all(4),
+                        child: CustomPaint(
+                          size: Size(22, 24),
+                          painter: _Skull(),
+                        ),
                       ),
+                    ),
+                    const SizedBox(width: 2),
                   ],
+                  if (blocked)
+                    const Icon(
+                      Icons.shield,
+                      size: 30,
+                      color: Stock.ivory,
+                      shadows: [
+                        Shadow(color: Colors.black, blurRadius: 6),
+                        Shadow(color: Color(0xff264d62), offset: Offset(1, 2)),
+                      ],
+                    )
+                  else if (loss != null)
+                    DeltaNumber(-loss),
+                  if (unknown || hit.uncertain) const DeltaNumber(null),
+                ],
+              ),
+            )
+          : FittedBox(
+              child: SizedBox(
+                width: hit.lethal || hit.uncertain && !unknown ? 82 : 63,
+                height: 49,
+                child: CustomPaint(
+                  painter: _Burst(
+                    unknown
+                        ? Stock.ink
+                        : blocked
+                        ? const Color(0xff35494e)
+                        : const Color(0xffa1291f),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
+                    child: FittedBox(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (hit.lethal) ...[
+                            const CustomPaint(
+                              size: Size(22, 24),
+                              painter: _Skull(),
+                            ),
+                            const SizedBox(width: 3),
+                          ],
+                          if (blocked)
+                            const Icon(
+                              Icons.shield,
+                              size: 25,
+                              color: Stock.ivory,
+                            )
+                          else if (!unknown)
+                            Text(
+                              '-$loss',
+                              style: figures(
+                                32,
+                                color: Stock.ivory,
+                                spacing: 0,
+                              ),
+                            ),
+                          if (hit.uncertain)
+                            Text(
+                              '?',
+                              style: figures(
+                                unknown ? 32 : 23,
+                                color: Stock.amber,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
+    );
+  }
+}
+
+class DeltaNumber extends StatelessWidget {
+  const DeltaNumber(this.delta, {super.key});
+  final int? delta;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = delta;
+    final text = n == null
+        ? '?'
+        : n > 0
+        ? '+$n'
+        : '−${-n}';
+    final color = n == null
+        ? Stock.amber
+        : n > 0
+        ? const Color(0xffb4ff73)
+        : const Color(0xffff8061);
+    final style = figures(38, spacing: 0, color: color).copyWith(height: 1.05);
+    return Stack(
+      children: [
+        ExcludeSemantics(
+          child: Text(
+            text,
+            textScaler: TextScaler.noScaling,
+            style: style.copyWith(
+              foreground: Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 5
+                ..strokeJoin = StrokeJoin.round
+                ..color = const Color(0xff201710),
+              shadows: const [Shadow(offset: Offset(1, 2), blurRadius: 6)],
+            ),
           ),
         ),
-      ),
+        Text(text, textScaler: TextScaler.noScaling, style: style),
+      ],
     );
   }
 }

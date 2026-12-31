@@ -40,6 +40,16 @@ Iterable<({Effect effect, bool uncertain})> _orderHints(
     return null;
   }
 
+  int? literal(_Expr value) {
+    if (value.form == _Form.literal) return int.tryParse(value.name);
+    if (value.form == _Form.unary &&
+        value.name == '-' &&
+        value.args.single.form == _Form.literal) {
+      return int.tryParse('-${value.args.single.name}');
+    }
+    return null;
+  }
+
   Iterable<({Effect effect, bool uncertain})> walk(
     List<_Stmt> body,
     Map<String, Selector> scope,
@@ -73,24 +83,40 @@ Iterable<({Effect effect, bool uncertain})> _orderHints(
         'destroy' => EffectType.destroy,
         'suppress' => EffectType.suppress,
         'immune' => EffectType.immunity,
+        'heal' => EffectType.heal,
+        'buff' => EffectType.buff,
+        'setAttack' => EffectType.setAttack,
+        'setDefense' => EffectType.setDefense,
+        'draw' => EffectType.draw,
         _ => null,
       };
       if (type == null) continue;
       final subject = expr.args.first;
-      final target = selector(subject, scope);
+      final target = type == EffectType.draw
+          ? switch (subject.name) {
+              'me' => const Selector(Target.self),
+              'foe' => const Selector(Target.enemyHq),
+              _ => null,
+            }
+          : selector(subject, scope);
       if (target == null) continue;
-      final value = expr.args.length == 1 ? null : expr.args[1];
-      final amount = value == null
-          ? 1
-          : value.form == _Form.literal
-          ? int.tryParse(value.name)
-          : null;
+      final value = expr.args.length == 1 ? 1 : literal(expr.args[1]);
+      final amount = type == EffectType.buff || value == null
+          ? value
+          : max(0, value);
+      final defense = type == EffectType.buff ? literal(expr.args[2]) : 0;
       yield (
-        effect: Effect(type, selector: target, amount: amount ?? 1),
+        effect: Effect(
+          type,
+          selector: target,
+          amount: amount ?? 1,
+          defense: defense ?? 0,
+        ),
         // A loop can hit one fixed target multiple times, or not at all.
         uncertain:
             conditional ||
             amount == null ||
+            defense == null ||
             scope.isNotEmpty &&
                 (subject.form != _Form.variable ||
                     !scope.containsKey(subject.name)),
