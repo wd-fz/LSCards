@@ -39,8 +39,9 @@ extension _StatForecast on _Forecast {
       final attack = !unit(p) || projected.health == 0
           ? 0
           : projected.attack - broken - p.attack;
-      final defense = projected.health - p.health;
       final uncertain = _maybeBuff.contains(p.uid);
+      // Do not print a definite new HQ value beside an uncertain hit.
+      final defense = uncertain && !unit(p) ? 0 : projected.health - p.health;
       if (attack != 0 || defense != 0 || uncertain) {
         stats[p.uid] = (attack: attack, defense: defense, uncertain: uncertain);
       }

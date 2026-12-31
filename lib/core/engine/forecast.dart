@@ -406,7 +406,11 @@ final class _Forecast {
         if (hit == null || hit.loss == null || hit.loss == 0) continue;
         final remaining = field[p.uid]!.health;
         final net = p.health - remaining;
-        if (net > 0) {
+        // react() already applied guaranteed repairs between waves. A
+        // conditional repair can still prevent an apparent HQ kill.
+        if (net > 0 && !unit(p) && _maybeBuff.contains(p.uid)) {
+          estimates[p.uid] = _unknown;
+        } else if (net > 0) {
           estimates[p.uid] = (
             loss: net,
             lethal: remaining == 0,
