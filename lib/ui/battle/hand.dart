@@ -215,25 +215,32 @@ class _HandFanState extends State<HandFan> {
     final id = v.handCard(i);
     final reserved = v.reserved(i);
     final selected = source.same(input.selection) || source.same(input.reading);
-    final face = BattleCardWidget(
-      pack: pack,
-      card: pack.rules[id],
-      known: v.me.revealed.containsKey(position),
-      reserved: reserved,
-      morale: v.homeImmune ? 0 : v.moraleCost(pack.rules[id]),
-      resistance: resistanceEntry(
-        v.pieces,
-        v.side,
-        pack.rules[id],
-        rules: pack.rules,
-      ),
-      mountain: mountainBonus(pack.rules, v.pieces, v.side, pack.rules[id]),
-      available:
-          widget.interactive && !reserved && source.options(v).isNotEmpty,
-      selected: selected,
-      tilt: widget.interactive,
-      hoverTilt: !kIsWeb || _hover == position,
-    );
+    final face = hidden
+        ? const SizedBox.expand()
+        : BattleCardWidget(
+            pack: pack,
+            card: pack.rules[id],
+            known: v.me.revealed.containsKey(position),
+            reserved: reserved,
+            morale: v.homeImmune ? 0 : v.moraleCost(pack.rules[id]),
+            resistance: resistanceEntry(
+              v.pieces,
+              v.side,
+              pack.rules[id],
+              rules: pack.rules,
+            ),
+            mountain: mountainBonus(
+              pack.rules,
+              v.pieces,
+              v.side,
+              pack.rules[id],
+            ),
+            available:
+                widget.interactive && !reserved && source.options(v).isNotEmpty,
+            selected: selected,
+            tilt: widget.interactive,
+            hoverTilt: !kIsWeb || _hover == position,
+          );
     final sourceCard = PickSource(
       pack: pack,
       source: source,

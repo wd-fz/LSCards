@@ -529,21 +529,19 @@ final class _Resolution {
       } else {
         if (onDraw(side, p.deck.first, depth)) continue;
         final overflow = p.handSize >= handLimit;
-        player(
-          side,
-          p.copyWith(
-            deck: p.deck.skip(1),
-            hand: overflow ? p.hand : [...p.hand, p.deck.first],
-          ),
+        final event = GameEvent(
+          overflow ? EventType.overdraw : EventType.draw,
+          side: side,
+          cardId: overflow ? p.deck.first : null,
         );
-        if (overflow) discard(side, p.deck.first);
-        events.add(
-          GameEvent(
-            overflow ? EventType.overdraw : EventType.draw,
-            side: side,
-            cardId: overflow ? p.deck.first : null,
-          ),
-        );
+        final deck = p.deck.skip(1);
+        if (overflow) {
+          player(side, p.copyWith(deck: deck));
+          discard(side, p.deck.first);
+        } else {
+          player(side, p.withDraw(p.deck.first, event, deck: deck));
+        }
+        events.add(event);
       }
     }
   }

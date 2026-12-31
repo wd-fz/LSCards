@@ -119,7 +119,8 @@ final class AnimationDirector extends ChangeNotifier {
       ? view.handOrder
       : [
           for (final index in view.handOrder)
-            if (!awaitingDraw(view, index) || entering?.includes(index) == true)
+            if (!awaitingDraw(view, index) ||
+                entering?.includes(view, index) == true)
               index,
         ];
 

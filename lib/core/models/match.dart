@@ -1,6 +1,7 @@
 import 'dart:math' show max, min;
 
 import '../engine/codec.dart';
+import '../events/game_event.dart' show GameEvent;
 import 'cards.dart';
 import '../script/board.dart' show entryDefense;
 import 'types.dart';
@@ -378,6 +379,20 @@ List<Piece> insertInLine(List<Piece> pieces, Piece unit) {
 // replay, never used for targeting, random choices or the position hash.
 typedef _Slot = ({int position, bool known});
 
+/// A local draw event is an identity, even for adjacent copies of the
+/// same card. Only the owner sees the mapping. It is reconstructed during
+/// replay, never serialized, hashed, or used by a rule.
+final class DrawOrigins {
+  const DrawOrigins._(this._slots);
+  final Map<GameEvent, int> _slots;
+  int? operator [](GameEvent event) => _slots[event];
+
+  DrawOrigins _without(int index) => DrawOrigins._({
+    for (final e in _slots.entries)
+      if (e.value != index) e.key: e.value > index ? e.value - 1 : e.value,
+  });
+}
+
 final class Commander {
   Commander({
     required this.faction,
@@ -395,6 +410,7 @@ final class Commander {
     Iterable<String> hand = const [],
     Iterable<String> secrets = const [],
     Iterable<String> discard = const [],
+    this.drawOrigins,
     List<({int position, bool known})>? displaySlots,
   }) : campaign = campaign.isEmpty ? const {} : Map.unmodifiable(campaign),
        _displaySlots = displaySlots == null
@@ -424,6 +440,17 @@ final class Commander {
   final Set<String> formation;
   final bool reserve;
   final List<String> deck, hand, secrets, discard;
+  final DrawOrigins? drawOrigins;
+
+  Commander withDraw(String id, GameEvent event, {Iterable<String>? deck}) =>
+      copyWith(
+        deck: deck,
+        hand: [...hand, id],
+        drawOrigins: DrawOrigins._({
+          ...?drawOrigins?._slots,
+          event: hand.length,
+        }),
+      );
   // Activated counters stay reserved against the same nine-card limit.
   int get handSize => hand.length + secrets.length;
 
@@ -503,6 +530,7 @@ final class Commander {
   );
 
   Commander withoutCard(int index) => copyWith(
+    drawOrigins: drawOrigins?._without(index),
     displaySlots: _removeSlot(index),
     hand: hand.toList()..removeAt(index),
     revealed: revealed.isEmpty
@@ -528,8 +556,10 @@ final class Commander {
     Iterable<String>? hand,
     Iterable<String>? secrets,
     Iterable<String>? discard,
+    DrawOrigins? drawOrigins,
     List<({int position, bool known})>? displaySlots,
   }) => Commander(
+    drawOrigins: drawOrigins ?? this.drawOrigins,
     displaySlots: displaySlots ?? _extendSlots(hand, secrets),
     faction: faction,
     credits: credits ?? this.credits,

@@ -201,8 +201,9 @@ extension _Operations on _Resolution {
       discard(side, id);
       events.add(GameEvent(EventType.overdraw, side: side, cardId: id));
     } else {
-      player(side, p.copyWith(hand: [...p.hand, id]));
-      events.add(GameEvent(EventType.draw, side: side));
+      final event = GameEvent(EventType.draw, side: side);
+      player(side, p.withDraw(id, event));
+      events.add(event);
     }
   }
 
