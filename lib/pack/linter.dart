@@ -22,6 +22,11 @@ final class CardLinter {
       value.trim() == value &&
       !RegExp(r'[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]').hasMatch(value);
   static const cardLimit = 768;
+  // Bound the in-memory catalog independently of the number of selected mods.
+  // Allow the stock set and three full sets of card definitions and styles.
+  static const catalogScale = 4;
+  static const combinedCardLimit = cardLimit * catalogScale;
+
   static bool allowsTrigger(
     CardKind kind,
     Trigger trigger, {
@@ -53,7 +58,7 @@ final class CardLinter {
     final issues = <Diagnostic>[];
     if (rules.mainFactions.isEmpty ||
         rules.factions.length > 32 * parts ||
-        rules.cards.length > cardLimit * parts) {
+        rules.cards.length > (composed ? combinedCardLimit : cardLimit)) {
       issues.add(const Diagnostic('pack', 'pack.size', Severity.error));
     }
     if (rules.definitions.length > KeywordLibrary.maxDefinitions * parts) {
