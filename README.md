@@ -4,7 +4,7 @@
 
 [在浏览器中开局](https://cards.wd-fz.org/) · [官方模组仓库](https://cards-mods.wd-fz.org/) · [下载 Android 正式版（仅 arm64-v8a）](https://github.com/wd-fz/LSCards/releases/latest/download/LSCards-arm64-v8a.apk) · [发布说明](https://github.com/wd-fz/LSCards/releases/latest) · [校验文件](https://github.com/wd-fz/LSCards/releases/latest/download/SHA256SUMS.txt) · [规则与资料来源](docs/RULES.md) · [性能与对战验证](docs/VALIDATION.md)
 
-**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。从 1.10.0 构建 21 起，正式版只支持 arm64-v8a。在支持该架构的设备上可以覆盖安装同证书的 1.6.0 至 1.18.5。1.5.1 及更早的旧包可单独保留，两边的存档各自独立，不迁移数据。
+**Android 从 1.6.0 起使用正式签名**，包名为 `org.wd_fz.lscards`。从 1.10.0 构建 21 起，正式版只支持 arm64-v8a。在支持该架构的设备上可以覆盖安装同证书的 1.6.0 至 1.19.0。1.5.1 及更早的旧包可单独保留，两边的存档各自独立，不迁移数据。
 
 ![LSCards 的指挥部与黄昏海岸](docs/images/home.png)
 
@@ -13,6 +13,10 @@
 卡名左侧的大数字是出牌费用，单位卡的 K 下方标明行动费用。插画下方的兵种剪影在战场上保持一致。说明区用**粗体**突出关键词和触发时机。底部的四条灰杠、三条铜杠、两颗银星和一枚金色翼星分别对应可放入卡组的同名牌上限。
 
 ![枫林哨兵、震地榴弹炮、冰锤突击坦克和燃云飞行队的完整卡面](docs/images/rank-lineup.webp)
+
+## 1.19.1 · 修复大型模组同时启用失败
+
+组合牌库现在可容纳 3,072 条卡牌定义和 4,096 条外观记录。若之前遇到「组合牌库超过容量上限」，更新后可在工坊重新启用已安装的模组。联机时，双方都需要使用能加载该组合的客户端，并启用相同版本的模组。
 
 ## 1.19.0 · 多模组与抽牌时机
 
