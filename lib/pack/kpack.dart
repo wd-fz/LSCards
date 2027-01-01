@@ -25,6 +25,8 @@ const _factions = 'rules/factions.json';
 const _appearance = 'assets/appearance.json';
 const _manifest = 'manifest.json';
 const int _mb = 1024 * 1024;
+const _styleLimit = 1024;
+const _combinedStyleLimit = _styleLimit * CardLinter.catalogScale;
 
 Uint8List jsonBytes(Object? value) => utf8.encode(canonicalJson(value));
 
@@ -408,8 +410,7 @@ final class KPack {
     bool composed = false,
     KPack? standalone,
   }) {
-    // All overlays together share the same budget as the original two-pack
-    // union. Adding another mod never increases archive or runtime limits.
+    // Keep the existing file and byte budgets even for large card catalogs.
     final combined = composed || standalone != null;
     final parts = combined ? 2 : 1;
     if (!CardLinter.identifier.hasMatch(id) ||
@@ -438,7 +439,8 @@ final class KPack {
       ),
       standalone,
     );
-    if (pack.locales.isEmpty || pack.appearances.length > 1024 * parts) {
+    final styleLimit = combined ? _combinedStyleLimit : _styleLimit;
+    if (pack.locales.isEmpty || pack.appearances.length > styleLimit) {
       throw const FormatException('Invalid locale or appearance');
     }
     for (final path in files.keys.where((p) => p.startsWith(_iconDir))) {

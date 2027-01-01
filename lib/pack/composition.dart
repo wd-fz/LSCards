@@ -169,7 +169,8 @@ extension PackComposition on KPack {
         factions[f.id] = stockCopy?.rules.factions[f.id] ?? f;
       }
     }
-    if (cards.length > CardLinter.cardLimit * 2 ||
+    if (cards.length > CardLinter.combinedCardLimit ||
+        looks.length + (single == null ? 1 : 0) > _combinedStyleLimit ||
         factions.length > 64 ||
         library.length > KeywordLibrary.maxDefinitions * 2) {
       throw ModIssue.full;

@@ -26,6 +26,92 @@ void main() {
     starter: true,
   );
 
+  // Match the size of the three workshop releases without shipping mod assets.
+  KPack catalog(String id, int size, {int? styles}) {
+    final nation = '$id.country';
+    final cards = [
+      CardDef(
+        id: '$id.hq',
+        faction: nation,
+        kind: CardKind.headquarters,
+        health: 20,
+      ),
+      for (var i = 1; i < size; i++)
+        CardDef(
+          id: '$id.$i',
+          faction: nation,
+          kind: CardKind.infantry,
+          health: 1,
+          attack: 1,
+        ),
+    ];
+    return KPack.create(
+      id: id,
+      rules: RuleBook(
+        cards: cards,
+        factions: [Faction(nation, cards.first.id)],
+      ),
+      locales: {
+        'zh_CN': {'name.$id': id},
+      },
+      appearances: {
+        for (final card in cards) card.id: const Appearance(),
+        for (var i = size; i < (styles ?? size); i++)
+          '$id.extra.$i': const Appearance(),
+      },
+    );
+  }
+
+  test(
+    'large combinations preserve every card and appearance in either order',
+    () {
+      final a = catalog('alpha', 561, styles: 577);
+      final b = catalog('bravo', 622, styles: 630);
+      final c = catalog('charlie', 504, styles: 505);
+      expect(
+        base.withMods([a, b]).rules.cards,
+        hasLength(base.rules.cards.length + 1183),
+      );
+      final mods = [a, b, c];
+      final mixed = base.withMods(mods);
+      expect(mixed.rules.cards, hasLength(base.rules.cards.length + 1687));
+      expect(mixed.appearances.length, greaterThan(2048));
+      final sources = [base, ...mods];
+      expect(mixed.appearances.keys.toSet(), {
+        ...sources.expand((p) => p.appearances.keys),
+        mixed.id,
+      });
+      expect(
+        mixed.rules.cards.keys.toSet(),
+        sources.expand((p) => p.rules.cards.keys).toSet(),
+      );
+      expect(
+        mixed.networkRulesHash,
+        base.withMods(mods.reversed).networkRulesHash,
+      );
+    },
+  );
+
+  test('single archives and the combined library still have hard limits', () {
+    expect(() => catalog('oversize', 769), throwsFormatException);
+    expect(() => catalog('styles', 2, styles: 1025), throwsFormatException);
+    final packs = [
+      for (final id in ['a', 'b', 'c', 'd']) catalog(id, 768),
+    ];
+    final full = packs.first.withMods(packs.skip(1));
+    expect(full.rules.cards, hasLength(3072));
+    expect(() => KPack.decode(full.encode()), throwsFormatException);
+    expect(
+      () => packs.first.withMods([...packs.skip(1), catalog('extra', 1)]),
+      throwsA(ModIssue.full),
+    );
+    final styles = [
+      for (final id in ['a', 'b', 'c', 'd']) catalog(id, 1, styles: 1024),
+    ];
+    // Multi-mod libraries also have a style for the combined ID.
+    expect(() => styles.first.withMods(styles.skip(1)), throwsA(ModIssue.full));
+  });
+
   test('three independent packages preserve all cards and produce a portable order', () {
     final mods = [example('relay'), example('buoy'), example('watch')];
     final mixed = base.withMods(mods);
