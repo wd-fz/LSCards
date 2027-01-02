@@ -9,7 +9,7 @@ List<Deck> presets(KPack pack, {bool strict = false}) {
   if (bytes == null) return const [];
   final result = <Deck>[];
   try {
-    for (final raw in (readJson(bytes) as List).take(64)) {
+    for (final raw in (readJson(bytes) as List).take(256)) {
       try {
         final item = asJson(raw);
         final counts = asJson(item['copies']);

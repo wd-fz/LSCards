@@ -11,6 +11,22 @@ import '../style.dart';
 import '../words.dart';
 import 'keyword_filter.dart';
 
+/// Lower case, with full-width letters and digits from an IME made plain.
+String _plain(String text) => String.fromCharCodes(
+  text.runes.map(
+    (c) => c == 0x3000
+        ? 0x20
+        : c >= 0xff01 && c <= 0xff5e
+        ? c - 0xfee0
+        : c,
+  ),
+).toLowerCase();
+
+/// Titles such as SCP-173 or MTF Alpha-1 are found with or without the
+/// hyphen, middle dot and spaces.
+String _compact(String text) =>
+    _plain(text).replaceAll(RegExp(r'[\s\-\u2010-\u2014\u00b7\u30fb_]'), '');
+
 class Collection extends StatefulWidget {
   const Collection({
     super.key,
@@ -30,6 +46,7 @@ class Collection extends StatefulWidget {
 
 class _CollectionState extends State<Collection> {
   final _search = TextEditingController();
+  final _searchRow = GlobalKey();
   String? _faction;
   final _kinds = <CardKind>{};
   final _rarities = <Rarity>{};
@@ -55,15 +72,22 @@ class _CollectionState extends State<Collection> {
   }
 
   final _searchText = <String, String>{};
+  final _searchTitle = <String, String>{};
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _searchText.clear();
+    _searchTitle.clear();
   }
 
   @override
   void didUpdateWidget(Collection oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.pack != widget.pack) {
+      _searchText.clear();
+      _searchTitle.clear();
+      _pool = _collectibleCards();
+    }
     final rules = widget.pack.rules;
     final ally = widget.deck.partner(rules);
     if ((oldWidget.deck.faction != widget.deck.faction ||
@@ -74,7 +98,8 @@ class _CollectionState extends State<Collection> {
     }
   }
 
-  late final List<CardDef> _pool =
+  late List<CardDef> _pool = _collectibleCards();
+  List<CardDef> _collectibleCards() =>
       widget.pack.rules.cards.values.where((c) => c.collectible).toList()..sort(
         (a, b) =>
             a.cost == b.cost ? a.id.compareTo(b.id) : a.cost.compareTo(b.cost),
@@ -86,7 +111,7 @@ class _CollectionState extends State<Collection> {
     super.dispose();
   }
 
-  bool _visible(CardDef card) {
+  bool _visible(CardDef card, String query) {
     if (card.eliteOutside(widget.deck.faction) ||
         _faction != null && !card.belongsTo(_faction!) ||
         _kinds.isNotEmpty && !_kinds.contains(card.kind) ||
@@ -95,25 +120,38 @@ class _CollectionState extends State<Collection> {
         _costs.isNotEmpty && !_costs.contains(math.min(card.cost, 6))) {
       return false;
     }
-    final query = _search.text.trim().toLowerCase();
     if (query.isEmpty) return true;
-    return (_searchText[card.id] ??= [
-      card.id,
-      widget.pack.name(card.id),
-      widget.pack.description(card.id),
-      for (final id in card.keywordLevels.keys) ...[
-        id,
-        widget.pack.rules.keywords[id]?.description ?? '',
-      ],
-      widget.pack.name(card.faction),
-      if (card.exile.isNotEmpty) widget.pack.name(card.exile),
-      if (card.clearsBoard) context.tr('filter.sweep'),
-      if (card.addsSlots) context.tr('filter.ramp'),
-      if (card.destroysSlots) context.tr('filter.disrupt'),
-      context.tr('kind.${card.kind.name}'),
-      context.tr('rarity.${card.rarity.name}'),
-      for (final trait in card.traits) context.tr('trait.${trait.name}'),
-    ].join(' ').toLowerCase()).contains(query);
+    final text = _searchText[card.id] ??= _plain(
+      [
+        card.id,
+        widget.pack.name(card.id),
+        widget.pack.lookup('alias.${card.id}') ?? '',
+        widget.pack.description(card.id),
+        for (final id in card.keywordLevels.keys) ...[
+          id,
+          widget.pack.rules.keywords[id]?.name ?? '',
+          widget.pack.rules.keywords[id]?.description ?? '',
+        ],
+        widget.pack.name(card.faction),
+        if (card.exile.isNotEmpty) widget.pack.name(card.exile),
+        if (card.clearsBoard) context.tr('filter.sweep'),
+        if (card.addsSlots) context.tr('filter.ramp'),
+        if (card.destroysSlots) context.tr('filter.disrupt'),
+        context.tr('kind.${card.kind.name}'),
+        context.tr('rarity.${card.rarity.name}'),
+        for (final trait in card.traits) context.tr('trait.${trait.name}'),
+      ].join(' '),
+    );
+    final title = _searchTitle[card.id] ??= _compact(
+      '${card.id}\n${widget.pack.name(card.id)}\n'
+      '${widget.pack.lookup('alias.${card.id}') ?? ''}',
+    );
+    bool matches(String part) {
+      final code = _compact(part);
+      return text.contains(part) || code.isNotEmpty && title.contains(code);
+    }
+
+    return matches(query) || query.split(RegExp(r'\s+')).every(matches);
   }
 
   @override
@@ -127,7 +165,11 @@ class _CollectionState extends State<Collection> {
           partners == null ||
           c.belongsTo(main) ||
           c.nations.any(partners.contains);
-      final pool = _pool.where(_visible).where(available).toList();
+      final query = _plain(_search.text).trim();
+      final pool = _pool
+          .where(available)
+          .where((card) => _visible(card, query))
+          .toList();
       final filtered = pool.where(_keywords.matches);
       final cards = [
         ...filtered.where((c) => c.belongsTo(main)),
@@ -144,6 +186,7 @@ class _CollectionState extends State<Collection> {
       }
       final counts = widget.deck.counts;
       final field = Row(
+        key: _searchRow,
         children: [
           Expanded(
             child: TextField(
@@ -294,7 +337,9 @@ class _CollectionState extends State<Collection> {
                 padding: EdgeInsets.fromLTRB(pad, 6, pad, 4),
                 child: Column(
                   children: [
-                    if (wide || c.maxHeight < 420)
+                    // IME insets change the height while editing. Keep a narrow
+                    // search field on its own row and its EditableText mounted.
+                    if (wide)
                       Row(
                         children: [
                           Expanded(flex: 3, child: field),
