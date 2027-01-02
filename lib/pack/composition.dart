@@ -170,8 +170,8 @@ extension PackComposition on KPack {
       }
     }
     if (cards.length > CardLinter.combinedCardLimit ||
-        looks.length + (single == null ? 1 : 0) > _combinedStyleLimit ||
-        factions.length > 64 ||
+        looks.length + (single == null ? 1 : 0) > KPack.combinedStyleLimit ||
+        factions.length > CardLinter.combinedFactionLimit ||
         library.length > KeywordLibrary.maxDefinitions * 2) {
       throw ModIssue.full;
     }

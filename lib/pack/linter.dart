@@ -21,12 +21,10 @@ final class CardLinter {
       value.length <= 20 &&
       value.trim() == value &&
       !RegExp(r'[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]').hasMatch(value);
-  static const cardLimit = 768;
-  // Bound the in-memory catalog independently of the number of selected mods.
-  // Allow the stock set and three full sets of card definitions and styles.
-  static const catalogScale = 4;
-  static const combinedCardLimit = cardLimit * catalogScale;
-
+  // Standalone archives and in-memory unions have independent fixed limits.
+  static const cardLimit = 4096;
+  static const combinedCardLimit = 20480;
+  static const combinedFactionLimit = 128;
   static bool allowsTrigger(
     CardKind kind,
     Trigger trigger, {
@@ -57,7 +55,7 @@ final class CardLinter {
     final parts = composed ? 2 : 1;
     final issues = <Diagnostic>[];
     if (rules.mainFactions.isEmpty ||
-        rules.factions.length > 32 * parts ||
+        rules.factions.length > (composed ? combinedFactionLimit : 32) ||
         rules.cards.length > (composed ? combinedCardLimit : cardLimit)) {
       issues.add(const Diagnostic('pack', 'pack.size', Severity.error));
     }

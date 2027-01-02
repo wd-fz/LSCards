@@ -458,7 +458,7 @@ final class PackRepository {
       for (final bytes in pack.files.values) {
         total += bytes.length;
       }
-      if (total > 96 * 1024 * 1024 || packs.length >= 64) {
+      if (total > KPack.combinedByteLimit || packs.length >= 64) {
         throw ModIssue.full;
       }
       packs.add(pack);

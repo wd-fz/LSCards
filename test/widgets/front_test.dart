@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lscards/deck/deck.dart';
 import 'package:lscards/deck/library.dart';
+import 'package:lscards/pack/kpack.dart';
+import 'package:lscards/state/desk.dart';
+import 'package:lscards/state/store.dart';
 import 'package:lscards/state/vault.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +14,76 @@ import 'harness.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(prepareUi);
+  testWidgets('touch search survives keyboard insets and edits in portrait', (
+    t,
+  ) async {
+    await boot(t, viewport: const Size(390, 844));
+    await t.ensureVisible(by('home-decks'));
+    await click(t, 'home-decks');
+    await click(t, 'new-blank');
+    await t.tap(by('find-card'));
+    await t.pumpAndSettle();
+    expect(t.testTextInput.isVisible, isTrue);
+    addTearDown(t.view.resetViewInsets);
+    t.view.viewInsets = const FakeViewPadding(bottom: 340);
+    await t.pumpAndSettle();
+    expect(t.testTextInput.isVisible, isTrue);
+    t.testTextInput.enterText('迂回路线');
+    await t.pumpAndSettle();
+    expect(by('add-ridge.flank'), findsOneWidget);
+    expect(by('add-tide.scout'), findsNothing);
+    await t.tap(
+      find.descendant(of: by('find-card'), matching: find.byIcon(Icons.close)),
+    );
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(by('find-card')).controller!.text, isEmpty);
+    await t.tap(by('find-card'));
+    await t.pumpAndSettle();
+    t.testTextInput.enterText('闪击');
+    t.view.resetViewInsets();
+    await t.pumpAndSettle();
+    expect(by('add-tide.scout'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('search accepts numbered titles in any common spelling', (
+    t,
+  ) async {
+    final words = base.locales['zh_CN']!;
+    final renamed = base.change({
+      'locale/zh_CN.json': jsonBytes({
+        ...words,
+        'name.tide.scout': 'SCP-173',
+        'name.ridge.flank': 'MTF Alpha-1 红右手',
+        'alias.ridge.flank': '迂回路线',
+      }),
+    });
+    final store = MemoryStore();
+    await store.put('sound', 'off');
+    await mount(t, null, data: await GameResources.load(renamed, store));
+    await t.ensureVisible(by('home-decks'));
+    await click(t, 'home-decks');
+    await click(t, 'new-blank');
+    for (final (query, hit, miss) in [
+      ('SCP-173', 'tide.scout', 'ridge.flank'),
+      ('scp173', 'tide.scout', 'ridge.flank'),
+      ('SCP 173', 'tide.scout', 'ridge.flank'),
+      ('ＳＣＰ－１７３', 'tide.scout', 'ridge.flank'),
+      ('173', 'tide.scout', 'ridge.flank'),
+      ('mtf alpha1', 'ridge.flank', 'tide.scout'),
+      ('红右手 alpha', 'ridge.flank', 'tide.scout'),
+      ('迂回路线', 'ridge.flank', 'tide.scout'),
+    ]) {
+      await t.enterText(by('find-card'), query);
+      await t.pumpAndSettle();
+      expect(by('add-$hit'), findsOneWidget, reason: query);
+      expect(by('add-$miss'), findsNothing, reason: query);
+    }
+    // Separators alone still match literally instead of listing everything.
+    await t.enterText(by('find-card'), '--');
+    await t.pumpAndSettle();
+    expect(by('add-tide.scout'), findsNothing);
+  });
 
   testWidgets(
     'importing a borrowed elite identifies the rule and leaves the old list untouched',

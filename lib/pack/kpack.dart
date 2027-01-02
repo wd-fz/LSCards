@@ -25,8 +25,6 @@ const _factions = 'rules/factions.json';
 const _appearance = 'assets/appearance.json';
 const _manifest = 'manifest.json';
 const int _mb = 1024 * 1024;
-const _styleLimit = 1024;
-const _combinedStyleLimit = _styleLimit * CardLinter.catalogScale;
 
 Uint8List jsonBytes(Object? value) => utf8.encode(canonicalJson(value));
 
@@ -54,7 +52,16 @@ Object? readJson(Uint8List bytes, {int limit = 2 * _mb}) {
 /// The ZIP is a transport. Only path + canonical rules JSON affect gameplay.
 /// The bytes are retained for lossless round trips, including custom locales.
 final class KPack {
-  KPack._(this.id, this.files, [this._standalone]);
+  KPack._(this.id, this.files, [this._standalone, this._combined = false]);
+
+  // Only a union rebuilt from individually validated archives can have a
+  // larger generated JSON table. Keep every imported table bounded at 2 MiB.
+  final bool _combined;
+  static const styleLimit = CardLinter.cardLimit + 256;
+  static const combinedStyleLimit = CardLinter.combinedCardLimit + 1024;
+  static const combinedByteLimit = 192 * _mb;
+  Object? _table(Uint8List bytes) =>
+      readJson(bytes, limit: (_combined ? 8 : 2) * _mb);
 
   // Pre-overlay saves used the unmodified workshop archive's rules.
   final KPack? _standalone;
@@ -164,7 +171,7 @@ final class KPack {
   }
 
   late final RuleBook rules = RuleBook(
-    cards: readList(readJson(files[_cards]!), CardDef.fromJson),
+    cards: readList(_table(files[_cards]!), CardDef.fromJson),
     keywords: files.containsKey(_keywords)
         ? readList(readJson(files[_keywords]!), ScriptKeyword.fromJson)
         : const [],
@@ -174,19 +181,19 @@ final class KPack {
   late final Map<String, Map<String, String>> locales = Map.unmodifiable({
     for (final f in files.entries.where((f) => f.key.startsWith('locale/')))
       f.key.substring(7, f.key.length - 5): Map<String, String>.unmodifiable(
-        asJson(readJson(f.value)).cast<String, String>(),
+        asJson(_table(f.value)).cast<String, String>(),
       ),
   });
 
   late final Map<String, Appearance> appearances = Map.unmodifiable({
     if (files.containsKey(_appearance))
-      for (final e in asJson(readJson(files[_appearance]!)).entries)
+      for (final e in asJson(_table(files[_appearance]!)).entries)
         e.key: Appearance.fromJson(asJson(e.value)),
   });
 
   late final String rulesHash = hashJson({
     for (final e in files.entries.where((e) => e.key.startsWith('rules/')))
-      e.key: readJson(e.value),
+      e.key: _table(e.value),
   });
 
   // Archive IDs and saved games keep their existing keys. Only peers using
@@ -410,20 +417,20 @@ final class KPack {
     bool composed = false,
     KPack? standalone,
   }) {
-    // Keep the existing file and byte budgets even for large card catalogs.
     final combined = composed || standalone != null;
-    final parts = combined ? 2 : 1;
+    final byteLimit = combined ? combinedByteLimit : 48 * _mb;
+    final appearanceLimit = combined ? combinedStyleLimit : styleLimit;
     if (!CardLinter.identifier.hasMatch(id) ||
         !files.containsKey(_cards) ||
         !files.containsKey(_factions) ||
-        files.length > 256 * parts) {
+        files.length > (combined ? 1024 : 256)) {
       throw const FormatException('Invalid pack structure');
     }
     var total = 0;
     for (final entry in files.entries) {
       _validatePath(entry.key);
       total += entry.value.length;
-      if (entry.value.length > 8 * _mb || total > 48 * _mb * parts) {
+      if (entry.value.length > 8 * _mb || total > byteLimit) {
         throw const FormatException('Pack size limit');
       }
     }
@@ -438,9 +445,9 @@ final class KPack {
               },
       ),
       standalone,
+      combined,
     );
-    final styleLimit = combined ? _combinedStyleLimit : _styleLimit;
-    if (pack.locales.isEmpty || pack.appearances.length > styleLimit) {
+    if (pack.locales.isEmpty || pack.appearances.length > appearanceLimit) {
       throw const FormatException('Invalid locale or appearance');
     }
     for (final path in files.keys.where((p) => p.startsWith(_iconDir))) {

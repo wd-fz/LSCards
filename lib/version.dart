@@ -1,2 +1,2 @@
 /// Public client compatibility version (excluding build number).
-const appVersion = '1.19.1';
+const appVersion = '1.20.0';

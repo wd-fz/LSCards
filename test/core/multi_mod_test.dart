@@ -93,20 +93,25 @@ void main() {
   );
 
   test('single archives and the combined library still have hard limits', () {
-    expect(() => catalog('oversize', 769), throwsFormatException);
-    expect(() => catalog('styles', 2, styles: 1025), throwsFormatException);
-    final packs = [
-      for (final id in ['a', 'b', 'c', 'd']) catalog(id, 768),
-    ];
-    final full = packs.first.withMods(packs.skip(1));
-    expect(full.rules.cards, hasLength(3072));
-    expect(() => KPack.decode(full.encode()), throwsFormatException);
     expect(
-      () => packs.first.withMods([...packs.skip(1), catalog('extra', 1)]),
-      throwsA(ModIssue.full),
+      () => catalog('oversize', CardLinter.cardLimit + 1),
+      throwsFormatException,
     );
+    expect(
+      () => catalog('styles', 2, styles: KPack.styleLimit + 1),
+      throwsFormatException,
+    );
+    // An importable archive has a lower ceiling than the in-memory union.
+    final full = catalog('a', CardLinter.cardLimit).withMod(catalog('b', 2));
+    expect(full.rules.cards, hasLength(CardLinter.cardLimit + 2));
+    expect(() => KPack.decode(full.encode()), throwsFormatException);
     final styles = [
-      for (final id in ['a', 'b', 'c', 'd']) catalog(id, 1, styles: 1024),
+      for (var i = 0; i < KPack.combinedStyleLimit; i += KPack.styleLimit)
+        catalog(
+          'styles$i',
+          1,
+          styles: (KPack.combinedStyleLimit - i).clamp(1, KPack.styleLimit),
+        ),
     ];
     // Multi-mod libraries also have a style for the combined ID.
     expect(() => styles.first.withMods(styles.skip(1)), throwsA(ModIssue.full));

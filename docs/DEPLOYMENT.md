@@ -1,4 +1,4 @@
-# LSCards 部署与验证 · 1.19.1
+# LSCards 部署与验证 · 1.20.0
 
 生产入口为 [GitHub Pages](https://cards.wd-fz.org/) 和 [房间服务探活](https://lscards-api.wd-fz.org/health)。原生客户端内置局域网服务器，不需要部署本地服务。公网房间连接 Cloudflare Worker。官方模组目录与文件使用单独的静态 Pages 项目，仅在浏览仓库或下载时访问。
 

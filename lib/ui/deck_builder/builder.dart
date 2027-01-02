@@ -44,6 +44,7 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
   Future<void> _flush = Future.value();
   final _roster = ScrollController();
   final _focusName = FocusNode();
+  final _collectionKey = GlobalKey();
   final _anchors = <String, GlobalKey>{};
 
   bool _list = false;
@@ -528,6 +529,7 @@ class _DeckBuilderScreenState extends ConsumerState<DeckBuilderScreen> {
         ? 'ui.saved'
         : 'decks';
     final picker = Collection(
+      key: _collectionKey,
       pack: pack,
       deck: _deck,
       add: _add,
